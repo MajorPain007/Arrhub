@@ -1,0 +1,7 @@
+.git
+.claude
+CLAUDE.md
+**/node_modules
+web/dist/ui
+testenv
+/arrhub
