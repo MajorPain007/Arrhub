@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -858,5 +860,65 @@ func TestAddErrorsDoNotLeakAPIKey(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), secret) {
 		t.Errorf("error leaks API key: %v", err)
+	}
+}
+
+func TestTrustedProxiesDefaultIsEmpty(t *testing.T) {
+	c := mustLoad(t, t.TempDir())
+	if len(c.TrustedProxies) != 0 {
+		t.Errorf("TrustedProxies = %v, want empty", c.TrustedProxies)
+	}
+}
+
+func TestTrustedProxies(t *testing.T) {
+	p := netip.MustParsePrefix
+	tests := []struct {
+		name string
+		val  string
+		want []netip.Prefix
+	}{
+		{"cidr", "10.0.0.0/8", []netip.Prefix{p("10.0.0.0/8")}},
+		{"single ipv4", "192.168.1.5", []netip.Prefix{p("192.168.1.5/32")}},
+		{"single ipv6", "2001:db8::1", []netip.Prefix{p("2001:db8::1/128")}},
+		{"ipv6 cidr", "fd00::/8", []netip.Prefix{p("fd00::/8")}},
+		{"list", "10.0.0.0/8,172.16.0.5,fd00::/8", []netip.Prefix{p("10.0.0.0/8"), p("172.16.0.5/32"), p("fd00::/8")}},
+		{"spaces", " 10.0.0.0/8 , 172.16.0.5 ,\tfd00::/8 ", []netip.Prefix{p("10.0.0.0/8"), p("172.16.0.5/32"), p("fd00::/8")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := mustLoad(t, t.TempDir(), "ARRHUB_TRUSTED_PROXIES="+tt.val)
+			if !slices.Equal(c.TrustedProxies, tt.want) {
+				t.Errorf("TrustedProxies = %v, want %v", c.TrustedProxies, tt.want)
+			}
+		})
+	}
+}
+
+func TestTrustedProxiesInvalidEntry(t *testing.T) {
+	tests := []struct {
+		val string
+		bad string
+	}{
+		{"nonsense", "nonsense"},
+		{"10.0.0.0/33", "10.0.0.0/33"},
+		{"10.0.0.0/8,proxy.local", "proxy.local"},
+		{"10.0.0.0/8, 300.1.1.1", "300.1.1.1"},
+		{"fd00::/129", "fd00::/129"},
+		{"10.0.0.1/", "10.0.0.1/"},
+		{"10.0.0.0/8,,172.16.0.1", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.val, func(t *testing.T) {
+			_, err := config.Load(envFor(t.TempDir(), "ARRHUB_TRUSTED_PROXIES="+tt.val))
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			if !strings.Contains(err.Error(), "ARRHUB_TRUSTED_PROXIES") {
+				t.Errorf("error does not name ARRHUB_TRUSTED_PROXIES: %v", err)
+			}
+			if !strings.Contains(err.Error(), tt.bad) {
+				t.Errorf("error does not name the bad entry %q: %v", tt.bad, err)
+			}
+		})
 	}
 }

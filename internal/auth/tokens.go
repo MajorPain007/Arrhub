@@ -108,12 +108,15 @@ func (a *Auth) deleteToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) bearer(w http.ResponseWriter, r *http.Request, secret string, next http.Handler) {
-	var t config.Token
-	if !a.check(w, "API token check", func() bool {
-		var ok bool
-		t, ok = a.lookup(secret)
-		return ok
-	}, http.StatusUnauthorized, "API token is invalid or revoked") {
+	t, ok := a.lookup(secret)
+	if !ok {
+		ip := a.sender(r)
+		if wait := a.tokens.wait(ip); wait > 0 {
+			tooMany(w, wait, "wrong API tokens from this address")
+			return
+		}
+		a.tokens.fail(ip)
+		respond.Error(w, http.StatusUnauthorized, "API token is invalid or revoked")
 		return
 	}
 	p := path.Clean(r.URL.Path)

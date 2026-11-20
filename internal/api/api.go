@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MajorPain007/arrhub/internal/auth"
 	"github.com/MajorPain007/arrhub/internal/config"
 	"github.com/MajorPain007/arrhub/internal/proxy"
 	"github.com/MajorPain007/arrhub/internal/respond"
@@ -31,6 +32,7 @@ var statusRequests = map[string]struct{ path, query string }{
 type api struct {
 	cfg     *config.Config
 	proxy   *proxy.Proxy
+	locks   func() []auth.Lock
 	log     *slog.Logger
 	version string
 }
@@ -54,8 +56,8 @@ type instanceDiag struct {
 	Error      string `json:"error"`
 }
 
-func New(cfg *config.Config, p *proxy.Proxy, log *slog.Logger, version string) http.Handler {
-	a := &api{cfg: cfg, proxy: p, log: log, version: version}
+func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, log *slog.Logger, version string) http.Handler {
+	a := &api{cfg: cfg, proxy: p, locks: locks, log: log, version: version}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/instances", a.list)
 	mux.HandleFunc("POST /api/instances", a.create)
@@ -133,7 +135,8 @@ func (a *api) diag(w http.ResponseWriter, r *http.Request) {
 		ConfigPath string         `json:"configPath"`
 		Notices    []string       `json:"notices"`
 		Instances  []instanceDiag `json:"instances"`
-	}{a.version, a.cfg.Auth().Mode, a.cfg.Path(), append([]string{}, a.cfg.Notices...), checks})
+		Locks      []auth.Lock    `json:"locks"`
+	}{a.version, a.cfg.Auth().Mode, a.cfg.Path(), append([]string{}, a.cfg.Notices...), checks, a.locks()})
 }
 
 func (a *api) probe(ctx context.Context, in config.Instance) instanceDiag {

@@ -34,6 +34,7 @@ Open arrhub in the browser. On the first visit it asks you to create a user name
 Notes:
 
 - The example joins an existing external Docker network called `proxy`, where Traefik and the instances are reachable by their container names. Adjust the network and the instance URLs to your setup.
+- `ARRHUB_TRUSTED_PROXIES` must be the subnet of that network, so that arrhub sees the address of each client instead of Traefik's, see [Reverse proxy](#reverse-proxy). Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`.
 - The config folder must belong to `PUID:PGID`. On Unraid the defaults `99:100` (nobody:users) match, and `/mnt/user/appdata/arrhub:/config` is the usual volume.
 - To reach arrhub without a reverse proxy, add `ports: ["9797:9797"]` to the service.
 - The container needs no capabilities and works with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change, and a short check file on start.
@@ -48,6 +49,7 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_CONFIG_DIR` | `/config` | Folder for `arrhub.json` |
 | `ARRHUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ARRHUB_RESET_PASSWORD` | – | `1` deletes the password on start, see [Password reset](#password-reset) |
+| `ARRHUB_TRUSTED_PROXIES` | – | Comma-separated IP addresses or CIDR networks of reverse proxies whose `X-Forwarded-For` and `X-Real-IP` headers arrhub trusts, e.g. `172.18.0.0/16`, see [Reverse proxy](#reverse-proxy) |
 | `ARRHUB_<ID>_TYPE` | – | Instance type: `sonarr`, `radarr`, `sabnzbd`, `prowlarr` or `seerr` |
 | `ARRHUB_<ID>_URL` | – | Base URL of the instance, e.g. `http://sonarr:8989` or `http://host:8989/sonarr` |
 | `ARRHUB_<ID>_APIKEY` | – | API key of the instance |
@@ -71,7 +73,7 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
 - The token is shown only once, right after creating it (in the dialog or in the answer to `POST /api/tokens`). arrhub stores only its SHA-256 hash in `arrhub.json`. A lost token cannot be shown again; revoke it and create a new one.
 - `full`: everything a logged-in user may do, except managing logins and tokens (`/api/auth/*`, `/api/tokens`), which answer 403.
 - `read`: only `GET` and `HEAD` on arrhub's own endpoints and on a fixed list of instance endpoints without secrets: Sonarr/Radarr `queue`, `history`, `calendar`, `wanted`, `series`, `movie`, `episode`, `episodefile`, `moviefile`, `system/status`, `health`, `diskspace`, `command`, `MediaCover`; Prowlarr `indexer`, `indexerstats`, `history`, `health`, `system/status`; SABnzbd `mode=queue`, `history`, `version`, `warnings`, `server_stats` (without `name`, which SABnzbd uses for actions); Seerr `request`, `issue`, `status`, `movie`, `tv`. Everything else answers 403 "read token". New instance endpoints stay blocked for read tokens until they are added to the list.
-- Requests with a token need no `X-Arrhub` header. A missing, wrong or revoked token answers 401. Wrong tokens count into the same limit as failed logins: after 5 failures within 15 minutes, logins and all token requests are blocked for 60 seconds (429).
+- Requests with a token need no `X-Arrhub` header. A missing, wrong or revoked token answers 401. Wrong tokens are limited per client address, see [Failed logins and wrong tokens](#failed-logins-and-wrong-tokens). A valid token is never blocked.
 - "Last used" is kept in memory and written to `arrhub.json` with the next other change, so token requests cause no disk writes.
 
 ## Reverse proxy
@@ -80,6 +82,15 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
 - Set `X-Forwarded-Proto: https` when the proxy terminates TLS (Traefik does this by default). arrhub then marks the session cookie as `Secure`. Plain HTTP in the LAN also works, without the `Secure` flag.
 - Serve arrhub at the root of its own host name (`https://arrhub.example.com/`). A sub path such as `/arrhub/` is not supported.
 - Answers from the instances may take up to 120 seconds (interactive search). Keep the proxy timeout at least that long.
+- Set `ARRHUB_TRUSTED_PROXIES` to the address or network of the proxy (with Traefik in Docker: the subnet of the shared network). Only for requests from these addresses arrhub reads the client address from `X-Forwarded-For` (from right to left, skipping trusted proxies) or `X-Real-IP`. From all other addresses these headers are ignored, so a client cannot fake its address. Without the variable, every client behind the proxy has the proxy's address and shares one failure counter; the diagnostics page then lists the proxy's address as blocked. Trust only the proxy network: every container in it can set these headers.
+
+## Failed logins and wrong tokens
+
+- Failed logins and wrong API tokens have separate counters per client address (IPv6 per /64 network). After 5 failures within 15 minutes that address gets 429 with `Retry-After` for 60 seconds. Each further block of the same address lasts twice as long, up to 15 minutes; after 24 hours without a failure it starts again at 60 seconds. Other addresses are not affected.
+- While an address is blocked for logins, even the correct password answers 429. Valid API tokens and existing sessions are never blocked.
+- In addition, 50 failed logins within 15 minutes from all addresses together block all logins for 5 minutes, so that guessing from many addresses does not help. API tokens and sessions keep working.
+- Each block writes a warning to the log with address, kind (`login` or `token`) and duration. The diagnostics page lists the currently blocked addresses. Blocks live in memory and end with a restart.
+- arrhub tracks at most 10 000 addresses per kind and forgets addresses that are not blocked first, so a flood of addresses cannot fill the memory.
 
 ## Password reset
 
@@ -96,7 +107,7 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
 - The browser only talks to arrhub. arrhub adds the API key when it forwards a request to an instance and removes cookies, `Authorization` and API keys sent by the browser.
 - `/config/arrhub.json` contains the API keys of the instances added in the web interface, the password hash (PBKDF2-SHA256) and the SHA-256 hashes of the API tokens. It is written with permissions 0600. Protect the config folder and its backups accordingly.
 - Login modes: `local` (default) with user name and password, or `none` (Settings). With `none`, everyone who can reach arrhub controls all instances. Use it only behind another authentication layer.
-- Sessions live in memory for 30 days of inactivity and end with a restart or log out. After 5 failed logins or API token checks within 15 minutes all logins and token requests are blocked for 60 seconds.
+- Sessions live in memory for 30 days of inactivity and end with a restart or log out. Failed logins and wrong tokens are limited per address, see [Failed logins and wrong tokens](#failed-logins-and-wrong-tokens).
 - Do not expose arrhub to the internet without TLS and login.
 - The image is based on distroless `static`, runs as non-root (UID 65532 or `PUID:PGID`) and contains no shell. arrhub makes no requests except to your instances: no telemetry, no external fonts or scripts.
 

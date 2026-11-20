@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MajorPain007/arrhub/internal/api"
+	"github.com/MajorPain007/arrhub/internal/auth"
 	"github.com/MajorPain007/arrhub/internal/config"
 	"github.com/MajorPain007/arrhub/internal/proxy"
 )
@@ -108,7 +109,7 @@ func newEnvIn(t *testing.T, dir string, kv ...string) *env {
 	}
 	logs := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	e := &env{t: t, dir: dir, cfg: cfg, logs: logs, h: api.New(cfg, proxy.New(cfg, log), log, version)}
+	e := &env{t: t, dir: dir, cfg: cfg, logs: logs, h: api.New(cfg, proxy.New(cfg, log), func() []auth.Lock { return []auth.Lock{} }, log, version)}
 	t.Cleanup(e.checkNoLeaks)
 	return e
 }

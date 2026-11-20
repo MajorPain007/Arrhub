@@ -506,48 +506,6 @@ func TestTokenSecretsStayOutOfLogsAndResponses(t *testing.T) {
 	}
 }
 
-func TestTokenWrongBearerCountsIntoLoginRateLimit(t *testing.T) {
-	up := newUpstream(t)
-	e := newTokenEnv(t, up, modeLocal)
-	c := e.create("ci", "full")
-	for i := range 5 {
-		rec := e.do(http.MethodGet, "/api/instances", "", bearer("ah_"+strings.Repeat("C", 43))...)
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("wrong token %d = %d, want 401", i+1, rec.Code)
-		}
-	}
-	rec := e.do(http.MethodGet, "/api/instances", "", bearer(c.Token)...)
-	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("valid token while locked = %d, want 429", rec.Code)
-	}
-	if rec.Header().Get("Retry-After") == "" {
-		t.Error("429 for bearer lacks Retry-After")
-	}
-	errorMessage(t, rec)
-	login := e.do(http.MethodPost, "/api/auth/login", `{"username":"admin","password":"`+tokenPassword+`"}`, "X-Arrhub", "1")
-	if login.Code != http.StatusTooManyRequests {
-		t.Errorf("correct login while locked by token failures = %d, want 429", login.Code)
-	}
-	if login.Header().Get("Retry-After") == "" {
-		t.Error("429 for login lacks Retry-After")
-	}
-}
-
-func TestTokenFailedLoginsLockBearerRequests(t *testing.T) {
-	e := newTokenEnv(t, newUpstream(t), modeLocal)
-	c := e.create("ci", "full")
-	for i := range 5 {
-		rec := e.do(http.MethodPost, "/api/auth/login", `{"username":"admin","password":"definitely the wrong one"}`, "X-Arrhub", "1")
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("wrong login %d = %d, want 401", i+1, rec.Code)
-		}
-	}
-	rec := e.do(http.MethodGet, "/api/instances", "", bearer(c.Token)...)
-	if rec.Code != http.StatusTooManyRequests {
-		t.Errorf("valid token while locked by login failures = %d, want 429", rec.Code)
-	}
-}
-
 func TestTokenLastUsedStaysInRAMUntilNextConfigChange(t *testing.T) {
 	e := newTokenEnv(t, newUpstream(t), config.ModeNone)
 	c := e.create("ci", "full")

@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
-	"math"
 	"net/http"
 	"path"
 	"slices"
@@ -25,9 +24,6 @@ import (
 const (
 	cookieName  = "arrhub_session"
 	sessionIdle = 30 * 24 * time.Hour
-	failWindow  = 15 * time.Minute
-	maxFailures = 5
-	lockTime    = 60 * time.Second
 	minPassword = 10
 	maxUsername = 64
 	hashScheme  = "pbkdf2-sha256"
@@ -43,13 +39,16 @@ type Auth struct {
 	mu       sync.Mutex
 	sessions map[string]time.Time
 
-	loginMu     sync.Mutex
-	failures    []time.Time
-	lockedUntil time.Time
+	loginMu sync.Mutex
+	logins  *limiter
+	tokens  *limiter
 }
 
 func New(cfg *config.Config, log *slog.Logger) *Auth {
-	a := &Auth{cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{}}
+	a := &Auth{
+		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{},
+		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
+	}
 	a.csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		respond.Error(w, http.StatusForbidden, "cross-origin request rejected")
 	}))
@@ -176,7 +175,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	if !respond.Decode(w, r, &req) {
 		return
 	}
-	if !a.check(w, "login", func() bool { return a.credentialsOK(req.Username, req.Password) }, http.StatusUnauthorized, "wrong username or password") {
+	if !a.check(w, r, func() bool { return a.credentialsOK(req.Username, req.Password) }, http.StatusUnauthorized, "wrong username or password") {
 		return
 	}
 	a.log.Info("login successful")
@@ -206,7 +205,7 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 	if !respond.Decode(w, r, &req) || !a.checkNewPassword(w, req.New) {
 		return
 	}
-	if !a.check(w, "login", func() bool { return a.credentialsOK(a.cfg.Auth().Username, req.Current) }, http.StatusForbidden, "current password is wrong") {
+	if !a.check(w, r, func() bool { return a.credentialsOK(a.cfg.Auth().Username, req.Current) }, http.StatusForbidden, "current password is wrong") {
 		return
 	}
 	hash, ok := a.hash(w, req.New)
@@ -302,44 +301,20 @@ func (a *Auth) startSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *Auth) check(w http.ResponseWriter, what string, ok func() bool, code int, msg string) bool {
-	passed, wait := a.attempt(what, ok)
-	switch {
-	case wait > 0:
-		secs := strconv.Itoa(int(math.Ceil(wait.Seconds())))
-		w.Header().Set("Retry-After", secs)
-		respond.Error(w, http.StatusTooManyRequests, "too many failed logins or API token checks, try again in "+secs+" s")
-	case !passed:
-		respond.Error(w, code, msg)
-	}
-	return passed
-}
-
-func (a *Auth) attempt(what string, ok func() bool) (bool, time.Duration) {
+func (a *Auth) check(w http.ResponseWriter, r *http.Request, ok func() bool, code int, msg string) bool {
+	ip := a.sender(r)
 	a.loginMu.Lock()
 	defer a.loginMu.Unlock()
-	if wait := time.Until(a.lockedUntil); wait > 0 {
-		return false, wait
+	if wait := a.logins.wait(ip); wait > 0 {
+		tooMany(w, wait, "failed logins")
+		return false
 	}
 	if ok() {
-		return true, 0
+		return true
 	}
-	now := time.Now()
-	recent := a.failures[:0]
-	for _, t := range a.failures {
-		if now.Sub(t) < failWindow {
-			recent = append(recent, t)
-		}
-	}
-	a.failures = append(recent, now)
-	if len(a.failures) >= maxFailures {
-		a.failures = nil
-		a.lockedUntil = now.Add(lockTime)
-		a.log.Warn("login and API tokens locked after too many failed attempts", "failures", maxFailures, "seconds", int(lockTime.Seconds()))
-	} else {
-		a.log.Warn(what+" failed", "failures", len(a.failures))
-	}
-	return false, 0
+	a.logins.fail(ip)
+	respond.Error(w, code, msg)
+	return false
 }
 
 func (a *Auth) credentialsOK(username, password string) bool {

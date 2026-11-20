@@ -61,6 +61,26 @@
 
 {#if diag}
   <section>
+    <div class="bar"><h2>Blocked addresses</h2></div>
+    {#if diag.locks.length === 0}
+      <p class="dim">No address is blocked after failed logins or wrong API tokens.</p>
+    {:else}
+      <table class="list">
+        <thead><tr><th>Address</th><th>Blocked for</th><th>Remaining</th></tr></thead>
+        <tbody>
+          {#each diag.locks as l (l.kind + l.ip)}
+            <tr>
+              <td data-label="Address">{l.ip === 'all' ? 'all addresses' : l.ip}</td>
+              <td data-label="Blocked for">{l.kind === 'login' ? 'Login' : 'API tokens'}</td>
+              <td data-label="Remaining">{l.seconds} s</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+  </section>
+
+  <section>
     <div class="bar"><h2>arrhub</h2></div>
     <dl>
       <dt>Version</dt><dd>{diag.version}</dd>

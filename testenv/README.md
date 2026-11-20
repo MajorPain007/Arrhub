@@ -28,7 +28,7 @@ With the environment running:
 go test -tags integration -count=1 ./testenv/
 ```
 
-It compares answers through arrhub with direct answers of each instance, checks that query parameters survive and that keys sent by the browser are ignored, reads `/api/diag`, and adds a short-lived instance at an unreachable address to see a 502 within 5 seconds. On a fresh arrhub volume it creates the test login `admin` / `arrhub-testenv`, otherwise it logs in with it. If the volume holds another login, recreate arrhub:
+It compares answers through arrhub with direct answers of each instance, checks that query parameters survive and that keys sent by the browser are ignored, reads `/api/diag`, adds a short-lived instance at an unreachable address to see a 502 within 5 seconds, and sends wrong API tokens with changing `X-Forwarded-For` headers to see that they are blocked for this address while a valid token and the session keep working. On a fresh arrhub volume it creates the test login `admin` / `arrhub-testenv`, otherwise it logs in with it. If the volume holds another login, recreate arrhub:
 
 ```bash
 docker compose -f testenv/compose.yml rm -sf arrhub

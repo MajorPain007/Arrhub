@@ -17,12 +17,15 @@ export type InstanceCheck = {
   error: string;
 };
 
+export type Lock = { ip: string; kind: 'login' | 'token'; seconds: number };
+
 export type Diag = {
   version: string;
   loginMode: string;
   configPath: string;
   notices: string[];
   instances: InstanceCheck[];
+  locks: Lock[];
 };
 
 export type Group = { type: string; label: string; instances: Instance[] };

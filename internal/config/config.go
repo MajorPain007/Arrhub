@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -81,11 +82,12 @@ type file struct {
 }
 
 type Config struct {
-	Port          int
-	Dir           string
-	LogLevel      slog.Level
-	ResetPassword bool
-	Notices       []string
+	Port           int
+	Dir            string
+	LogLevel       slog.Level
+	ResetPassword  bool
+	TrustedProxies []netip.Prefix
+	Notices        []string
 
 	mu   sync.Mutex
 	env  []Instance
@@ -150,7 +152,24 @@ func (c *Config) loadSettings(env map[string]string) error {
 		}
 		c.ResetPassword = b
 	}
+	if v := strings.TrimSpace(env["ARRHUB_TRUSTED_PROXIES"]); v != "" {
+		for _, s := range strings.Split(v, ",") {
+			s = strings.TrimSpace(s)
+			p, err := parsePrefix(s)
+			if err != nil {
+				return fmt.Errorf("ARRHUB_TRUSTED_PROXIES entry %q is not an IP address or CIDR network, use a comma-separated list like 172.18.0.0/16,10.0.0.5", s)
+			}
+			c.TrustedProxies = append(c.TrustedProxies, p)
+		}
+	}
 	return nil
+}
+
+func parsePrefix(s string) (netip.Prefix, error) {
+	if a, err := netip.ParseAddr(s); err == nil && a.Zone() == "" {
+		return netip.PrefixFrom(a, a.BitLen()), nil
+	}
+	return netip.ParsePrefix(s)
 }
 
 func envInstances(env map[string]string) ([]Instance, error) {

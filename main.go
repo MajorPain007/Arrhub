@@ -33,7 +33,7 @@ func main() {
 	for _, n := range cfg.Notices {
 		log.Warn(n)
 	}
-	log.Info("configuration loaded", "version", version, "file", cfg.Path(), "port", cfg.Port, "instances", len(cfg.Instances()))
+	log.Info("configuration loaded", "version", version, "file", cfg.Path(), "port", cfg.Port, "instances", len(cfg.Instances()), "trustedProxies", cfg.TrustedProxies)
 	srv := &http.Server{
 		Addr:              ":" + strconv.Itoa(cfg.Port),
 		Handler:           routes(cfg, log, version),
@@ -55,7 +55,7 @@ func routes(cfg *config.Config, log *slog.Logger, version string) http.Handler {
 	mux.Handle("/api/tokens", ah)
 	mux.Handle("/api/tokens/", ah)
 	mux.Handle("/api/i/", p)
-	mux.Handle("/api/", api.New(cfg, p, log, version))
+	mux.Handle("/api/", api.New(cfg, p, a.Locks, log, version))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		respond.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})

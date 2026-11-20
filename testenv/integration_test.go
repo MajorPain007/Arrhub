@@ -5,6 +5,7 @@ package testenv
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -38,6 +39,11 @@ type instanceCheck struct {
 	Reachable bool
 	Version   string
 	Error     string
+}
+
+type lock struct {
+	IP, Kind string
+	Seconds  int
 }
 
 type answer struct {
@@ -181,5 +187,40 @@ func TestUnreachableInstanceAnswers502Quickly(t *testing.T) {
 func TestHealthzWithoutLogin(t *testing.T) {
 	if a := fetch(t, &http.Client{Timeout: 5 * time.Second}, http.MethodGet, arrhub+"/healthz", nil, nil); a.status != http.StatusOK {
 		t.Fatalf("/healthz answered %d", a.status)
+	}
+}
+
+func TestWrongTokensBlockOnlyTokenChecksOfThisAddress(t *testing.T) {
+	c := session(t)
+	a := fetch(t, c, http.MethodPost, arrhub+"/api/tokens", map[string]string{"name": "integration", "scope": "read"}, nil)
+	var tok struct{ ID, Token string }
+	if err := json.Unmarshal(a.body, &tok); a.status != http.StatusCreated || err != nil {
+		t.Fatalf("creating a token answered %d %s", a.status, a.body)
+	}
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, arrhub+"/api/tokens/"+tok.ID, nil, nil) })
+	plain := &http.Client{Timeout: 10 * time.Second}
+	var codes []int
+	for i := range 6 {
+		h := http.Header{"Authorization": {"Bearer ah_" + strings.Repeat("Z", 43)}, "X-Forwarded-For": {fmt.Sprintf("203.0.113.%d", i+1)}}
+		codes = append(codes, fetch(t, plain, http.MethodGet, arrhub+"/api/instances", nil, h).status)
+	}
+	if codes[5] != http.StatusTooManyRequests || slices.ContainsFunc(codes, func(c int) bool { return c != http.StatusUnauthorized && c != http.StatusTooManyRequests }) {
+		t.Fatalf("wrong tokens with changing X-Forwarded-For answered %v, want 401 and finally 429", codes)
+	}
+	if a := fetch(t, plain, http.MethodGet, arrhub+"/api/instances", nil, http.Header{"Authorization": {"Bearer " + tok.Token}}); a.status != http.StatusOK {
+		t.Errorf("valid token while wrong tokens are blocked answered %d", a.status)
+	}
+	if a := fetch(t, c, http.MethodGet, arrhub+"/api/instances", nil, nil); a.status != http.StatusOK {
+		t.Errorf("session while wrong tokens are blocked answered %d", a.status)
+	}
+	session(t)
+	var diag struct{ Locks []lock }
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/diag", nil, nil).body, &diag); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(diag.Locks, func(l lock) bool {
+		return l.Kind == "token" && l.Seconds > 0 && !strings.HasPrefix(l.IP, "203.0.113.")
+	}) {
+		t.Errorf("diagnostics lists no token block of the real address: %+v", diag.Locks)
 	}
 }
