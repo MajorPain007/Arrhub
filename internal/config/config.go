@@ -1,0 +1,377 @@
+package config
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"maps"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+const FileName = "arrhub.json"
+
+var Types = []string{"sonarr", "radarr", "sabnzbd", "prowlarr", "seerr"}
+
+var (
+	ErrNotFound = errors.New("instance not found")
+	ErrLocked   = errors.New("instance is defined by environment variables and can only be changed there")
+	ErrExists   = errors.New("an instance with this ID already exists")
+)
+
+var (
+	idPattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+	logLevels = map[string]slog.Level{"debug": slog.LevelDebug, "info": slog.LevelInfo, "warn": slog.LevelWarn, "error": slog.LevelError}
+)
+
+type Instance struct {
+	ID      string `json:"id"`
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	APIKey  string `json:"apiKey"`
+	FromEnv bool   `json:"-"`
+}
+
+type file struct {
+	Instances []Instance `json:"instances"`
+}
+
+type Config struct {
+	Port          int
+	Dir           string
+	LogLevel      slog.Level
+	ResetPassword bool
+	Notices       []string
+
+	mu   sync.Mutex
+	env  []Instance
+	file file
+}
+
+func Load(environ []string) (*Config, error) {
+	env := make(map[string]string, len(environ))
+	for _, kv := range environ {
+		k, v, _ := strings.Cut(kv, "=")
+		env[k] = v
+	}
+	c := &Config{Port: 9797, Dir: "/config", LogLevel: slog.LevelInfo}
+	if err := c.loadSettings(env); err != nil {
+		return nil, err
+	}
+	var err error
+	if c.env, err = envInstances(env); err != nil {
+		return nil, err
+	}
+	if err := checkWritable(c.Dir); err != nil {
+		return nil, err
+	}
+	if c.file, err = readFile(c.Dir); err != nil {
+		return nil, err
+	}
+	for _, in := range c.file.Instances {
+		if c.envIndex(in.ID) >= 0 {
+			c.Notices = append(c.Notices, fmt.Sprintf("instance %q in %s is ignored because ARRHUB_%s_* defines the same ID", in.ID, FileName, strings.ToUpper(in.ID)))
+		}
+	}
+	return c, nil
+}
+
+func (c *Config) loadSettings(env map[string]string) error {
+	if v, ok := env["ARRHUB_PORT"]; ok {
+		p, err := strconv.Atoi(v)
+		if err != nil || p < 1 || p > 65535 {
+			return fmt.Errorf("ARRHUB_PORT=%q is not a valid port, use a number from 1 to 65535", v)
+		}
+		c.Port = p
+	}
+	if v, ok := env["ARRHUB_CONFIG_DIR"]; ok {
+		c.Dir = v
+	}
+	if v, ok := env["ARRHUB_LOG_LEVEL"]; ok {
+		l, ok := logLevels[strings.ToLower(v)]
+		if !ok {
+			return fmt.Errorf("ARRHUB_LOG_LEVEL=%q is not valid, allowed: debug, info, warn, error", v)
+		}
+		c.LogLevel = l
+	}
+	if v, ok := env["ARRHUB_RESET_PASSWORD"]; ok {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("ARRHUB_RESET_PASSWORD=%q is not valid, use 1 to reset the password or remove the variable", v)
+		}
+		c.ResetPassword = b
+	}
+	return nil
+}
+
+func envInstances(env map[string]string) ([]Instance, error) {
+	var out []Instance
+	seen := map[string]string{}
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		raw, ok := envID(k)
+		if !ok {
+			continue
+		}
+		prefix := "ARRHUB_" + raw + "_"
+		if _, ok := env[prefix+"TYPE"]; !ok {
+			return nil, fmt.Errorf("%s is set but %sTYPE is missing, allowed types: %s", k, prefix, strings.Join(Types, ", "))
+		}
+		if !strings.HasSuffix(k, "_TYPE") {
+			continue
+		}
+		in := Instance{
+			ID:      strings.ToLower(raw),
+			Type:    env[prefix+"TYPE"],
+			Name:    env[prefix+"NAME"],
+			URL:     env[prefix+"URL"],
+			APIKey:  env[prefix+"APIKEY"],
+			FromEnv: true,
+		}
+		if other, ok := seen[in.ID]; ok {
+			return nil, fmt.Errorf("ARRHUB_%s_TYPE and ARRHUB_%s_TYPE both define instance %q, remove one of them", other, raw, in.ID)
+		}
+		seen[in.ID] = raw
+		if in.Name == "" {
+			in.Name = in.ID
+		}
+		if err := in.validate(func(field string) string {
+			if field == "ID" {
+				field = "TYPE"
+			}
+			return prefix + field
+		}); err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, nil
+}
+
+func envID(key string) (string, bool) {
+	rest, ok := strings.CutPrefix(key, "ARRHUB_")
+	if !ok {
+		return "", false
+	}
+	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME"} {
+		if raw, ok := strings.CutSuffix(rest, suffix); ok {
+			return raw, true
+		}
+	}
+	return "", false
+}
+
+func (in Instance) validate(name func(field string) string) error {
+	for _, check := range []struct {
+		field string
+		err   error
+	}{
+		{"ID", checkID(in.ID)},
+		{"TYPE", checkType(in.Type)},
+		{"URL", checkURL(in.URL)},
+		{"APIKEY", checkAPIKey(in.APIKey)},
+	} {
+		if check.err != nil {
+			return fmt.Errorf("%s: %w", name(check.field), check.err)
+		}
+	}
+	return nil
+}
+
+func checkID(id string) error {
+	if !idPattern.MatchString(id) {
+		return fmt.Errorf("instance ID %q is invalid, use 1 to 32 characters from a-z, 0-9, _ and -", id)
+	}
+	return nil
+}
+
+func checkType(t string) error {
+	if !slices.Contains(Types, t) {
+		return fmt.Errorf("type %q is unknown, allowed: %s", t, strings.Join(Types, ", "))
+	}
+	return nil
+}
+
+func checkURL(s string) error {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return errors.New("must be an http or https URL with a host, e.g. http://sonarr:8989")
+	}
+	return nil
+}
+
+func checkAPIKey(k string) error {
+	if k == "" {
+		return errors.New("API key is missing")
+	}
+	return nil
+}
+
+func checkWritable(dir string) error {
+	f, err := os.CreateTemp(dir, ".arrhub-check-*")
+	if err != nil {
+		return fmt.Errorf("config directory %s is not writable (%v); make sure it exists and belongs to the user set with PUID/PGID", dir, err)
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Remove(f.Name())
+}
+
+func readFile(dir string) (file, error) {
+	var f file
+	path := filepath.Join(dir, FileName)
+	b, err := fs.ReadFile(os.DirFS(dir), FileName)
+	if errors.Is(err, fs.ErrNotExist) {
+		return f, nil
+	}
+	if err != nil {
+		return f, fmt.Errorf("cannot read %s: %w", path, err)
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		return f, fmt.Errorf("%s is not valid JSON (%v); repair or delete the file", path, err)
+	}
+	seen := map[string]bool{}
+	for _, in := range f.Instances {
+		if err := in.validate(strings.ToLower); err != nil {
+			return f, fmt.Errorf("%s: instance %q: %v; repair or delete the file", path, in.ID, err)
+		}
+		if seen[in.ID] {
+			return f, fmt.Errorf("%s: instance %q is listed twice; repair or delete the file", path, in.ID)
+		}
+		seen[in.ID] = true
+	}
+	return f, nil
+}
+
+func (c *Config) Path() string {
+	return filepath.Join(c.Dir, FileName)
+}
+
+func (c *Config) Instances() []Instance {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := slices.Clone(c.env)
+	for _, in := range c.file.Instances {
+		if c.envIndex(in.ID) < 0 {
+			out = append(out, in)
+		}
+	}
+	slices.SortFunc(out, func(a, b Instance) int { return cmp.Compare(a.ID, b.ID) })
+	return out
+}
+
+func (c *Config) Add(in Instance) error {
+	in.ID = strings.ToLower(in.ID)
+	in.FromEnv = false
+	if in.Name == "" {
+		in.Name = in.ID
+	}
+	if err := in.validate(strings.ToLower); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.envIndex(in.ID) >= 0 || c.fileIndex(in.ID) >= 0 {
+		return fmt.Errorf("%q: %w", in.ID, ErrExists)
+	}
+	f := c.file
+	f.Instances = append(slices.Clone(f.Instances), in)
+	return c.save(f)
+}
+
+func (c *Config) Update(in Instance) error {
+	in.ID = strings.ToLower(in.ID)
+	in.FromEnv = false
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	i, err := c.storedIndex(in.ID)
+	if err != nil {
+		return err
+	}
+	if in.APIKey == "" {
+		in.APIKey = c.file.Instances[i].APIKey
+	}
+	if in.Name == "" {
+		in.Name = in.ID
+	}
+	if err := in.validate(strings.ToLower); err != nil {
+		return err
+	}
+	f := c.file
+	f.Instances = slices.Clone(f.Instances)
+	f.Instances[i] = in
+	return c.save(f)
+}
+
+func (c *Config) Delete(id string) error {
+	id = strings.ToLower(id)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	i, err := c.storedIndex(id)
+	if err != nil {
+		return err
+	}
+	f := c.file
+	f.Instances = slices.Delete(slices.Clone(f.Instances), i, i+1)
+	return c.save(f)
+}
+
+func (c *Config) storedIndex(id string) (int, error) {
+	if c.envIndex(id) >= 0 {
+		return -1, fmt.Errorf("%q: %w", id, ErrLocked)
+	}
+	i := c.fileIndex(id)
+	if i < 0 {
+		return -1, fmt.Errorf("%q: %w", id, ErrNotFound)
+	}
+	return i, nil
+}
+
+func (c *Config) envIndex(id string) int {
+	return slices.IndexFunc(c.env, func(in Instance) bool { return in.ID == id })
+}
+
+func (c *Config) fileIndex(id string) int {
+	return slices.IndexFunc(c.file.Instances, func(in Instance) bool { return in.ID == id })
+}
+
+func (c *Config) save(f file) error {
+	b, err := json.MarshalIndent(f, "", "  ")
+	if err == nil {
+		err = writeAtomic(c.Path(), b)
+	}
+	if err != nil {
+		return fmt.Errorf("cannot write %s: %w", c.Path(), err)
+	}
+	c.file = f
+	return nil
+}
+
+func writeAtomic(path string, b []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	_, err = tmp.Write(b)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
