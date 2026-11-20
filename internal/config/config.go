@@ -18,7 +18,10 @@ import (
 	"sync"
 )
 
-const FileName = "arrhub.json"
+const (
+	FileName    = "arrhub.json"
+	DefaultPort = 9797
+)
 
 const (
 	ModeLocal = "local"
@@ -31,6 +34,7 @@ var (
 	ErrNotFound = errors.New("instance not found")
 	ErrLocked   = errors.New("instance is defined by environment variables and can only be changed there")
 	ErrExists   = errors.New("an instance with this ID already exists")
+	ErrInvalid  = errors.New("invalid instance")
 )
 
 var (
@@ -76,7 +80,7 @@ func Load(environ []string) (*Config, error) {
 		k, v, _ := strings.Cut(kv, "=")
 		env[k] = v
 	}
-	c := &Config{Port: 9797, Dir: "/config", LogLevel: slog.LevelInfo}
+	c := &Config{Port: DefaultPort, Dir: "/config", LogLevel: slog.LevelInfo}
 	if err := c.loadSettings(env); err != nil {
 		return nil, err
 	}
@@ -220,10 +224,16 @@ func checkType(t string) error {
 
 func checkURL(s string) error {
 	u, err := url.Parse(s)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return errors.New("must be an http or https URL with a host, e.g. http://sonarr:8989")
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return errors.New("must be an http or https URL with a host and without user:password, e.g. http://sonarr:8989")
 	}
 	return nil
+}
+
+func sameHost(a, b string) bool {
+	ua, _ := url.Parse(a)
+	ub, _ := url.Parse(b)
+	return ua.Scheme == ub.Scheme && strings.EqualFold(ua.Host, ub.Host)
 }
 
 func checkAPIKey(k string) error {
@@ -327,7 +337,7 @@ func (c *Config) Add(in Instance) error {
 		in.Name = in.ID
 	}
 	if err := in.validate(strings.ToLower); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -349,13 +359,16 @@ func (c *Config) Update(in Instance) error {
 		return err
 	}
 	if in.APIKey == "" {
+		if checkURL(in.URL) == nil && !sameHost(c.file.Instances[i].URL, in.URL) {
+			return fmt.Errorf("%w: apikey: enter the API key again, it is only kept while scheme, host and port of the URL stay the same", ErrInvalid)
+		}
 		in.APIKey = c.file.Instances[i].APIKey
 	}
 	if in.Name == "" {
 		in.Name = in.ID
 	}
 	if err := in.validate(strings.ToLower); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	f := c.file
 	f.Instances = slices.Clone(f.Instances)

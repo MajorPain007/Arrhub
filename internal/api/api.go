@@ -1,0 +1,169 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/MajorPain007/arrhub/internal/config"
+	"github.com/MajorPain007/arrhub/internal/proxy"
+	"github.com/MajorPain007/arrhub/internal/respond"
+)
+
+const (
+	probeTimeout = 10 * time.Second
+	maxStatus    = 1 << 20
+)
+
+var statusRequests = map[string]struct{ path, query string }{
+	"sonarr":   {"api/v3/system/status", ""},
+	"radarr":   {"api/v3/system/status", ""},
+	"prowlarr": {"api/v1/system/status", ""},
+	"seerr":    {"api/v1/status", ""},
+	"sabnzbd":  {"api", "mode=version&output=json"},
+}
+
+type api struct {
+	cfg     *config.Config
+	proxy   *proxy.Proxy
+	log     *slog.Logger
+	version string
+}
+
+type instanceView struct {
+	ID     string `json:"id"`
+	Type   string `json:"type"`
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	Source string `json:"source"`
+	Locked bool   `json:"locked"`
+}
+
+type instanceDiag struct {
+	ID         string `json:"id"`
+	Type       string `json:"type"`
+	Name       string `json:"name"`
+	Reachable  bool   `json:"reachable"`
+	Version    string `json:"version"`
+	ResponseMs int64  `json:"responseMs"`
+	Error      string `json:"error"`
+}
+
+func New(cfg *config.Config, p *proxy.Proxy, log *slog.Logger, version string) http.Handler {
+	a := &api{cfg: cfg, proxy: p, log: log, version: version}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/instances", a.list)
+	mux.HandleFunc("POST /api/instances", a.create)
+	mux.HandleFunc("PUT /api/instances/{id}", a.update)
+	mux.HandleFunc("DELETE /api/instances/{id}", a.delete)
+	mux.HandleFunc("GET /api/diag", a.diag)
+	return mux
+}
+
+func (a *api) list(w http.ResponseWriter, _ *http.Request) {
+	out := []instanceView{}
+	for _, in := range a.cfg.Instances() {
+		v := instanceView{ID: in.ID, Type: in.Type, Name: in.Name, URL: in.URL, Source: "file", Locked: in.FromEnv}
+		if in.FromEnv {
+			v.Source = "env"
+		}
+		out = append(out, v)
+	}
+	respond.JSON(w, http.StatusOK, out)
+}
+
+func (a *api) create(w http.ResponseWriter, r *http.Request) {
+	var in config.Instance
+	if respond.Decode(w, r, &in) {
+		a.done(w, "instance added", in.ID, a.cfg.Add(in))
+	}
+}
+
+func (a *api) update(w http.ResponseWriter, r *http.Request) {
+	var in config.Instance
+	if respond.Decode(w, r, &in) {
+		in.ID = r.PathValue("id")
+		a.done(w, "instance changed", in.ID, a.cfg.Update(in))
+	}
+}
+
+func (a *api) delete(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	a.done(w, "instance deleted", id, a.cfg.Delete(id))
+}
+
+func (a *api) done(w http.ResponseWriter, msg, id string, err error) {
+	if err == nil {
+		a.log.Info(msg, "instance", id)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	code := http.StatusInternalServerError
+	switch {
+	case errors.Is(err, config.ErrInvalid):
+		code = http.StatusBadRequest
+	case errors.Is(err, config.ErrLocked):
+		code = http.StatusForbidden
+	case errors.Is(err, config.ErrNotFound):
+		code = http.StatusNotFound
+	case errors.Is(err, config.ErrExists):
+		code = http.StatusConflict
+	default:
+		a.log.Error("instance change failed", "instance", id, "error", err)
+	}
+	respond.Error(w, code, err.Error())
+}
+
+func (a *api) diag(w http.ResponseWriter, r *http.Request) {
+	instances := a.cfg.Instances()
+	checks := make([]instanceDiag, len(instances))
+	var wg sync.WaitGroup
+	for i, in := range instances {
+		wg.Go(func() { checks[i] = a.probe(r.Context(), in) })
+	}
+	wg.Wait()
+	respond.JSON(w, http.StatusOK, struct {
+		Version    string         `json:"version"`
+		LoginMode  string         `json:"loginMode"`
+		ConfigPath string         `json:"configPath"`
+		Notices    []string       `json:"notices"`
+		Instances  []instanceDiag `json:"instances"`
+	}{a.version, a.cfg.Auth().Mode, a.cfg.Path(), append([]string{}, a.cfg.Notices...), checks})
+}
+
+func (a *api) probe(ctx context.Context, in config.Instance) instanceDiag {
+	d := instanceDiag{ID: in.ID, Type: in.Type, Name: in.Name}
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	req := statusRequests[in.Type]
+	start := time.Now()
+	resp, err := a.proxy.Get(ctx, in, req.path, req.query)
+	d.ResponseMs = time.Since(start).Milliseconds()
+	if err != nil {
+		d.Error = err.Error()
+	} else {
+		defer func() { _ = resp.Body.Close() }()
+		var body struct {
+			Version string `json:"version"`
+		}
+		switch {
+		case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+			d.Error = "HTTP " + resp.Status + ", check the API key"
+		case resp.StatusCode != http.StatusOK:
+			d.Error = "HTTP " + resp.Status
+		case json.NewDecoder(io.LimitReader(resp.Body, maxStatus)).Decode(&body) != nil || body.Version == "":
+			d.Error = "answer contains no version, check the URL and the type"
+		default:
+			d.Reachable, d.Version = true, body.Version
+		}
+	}
+	if !d.Reachable {
+		a.log.Warn("instance check failed", "instance", in.ID, "error", d.Error)
+	}
+	return d
+}

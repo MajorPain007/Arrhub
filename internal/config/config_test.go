@@ -545,7 +545,7 @@ func TestUpdateEmptyAPIKeyKeepsOld(t *testing.T) {
 	if err := c.Add(validInstance()); err != nil {
 		t.Fatal(err)
 	}
-	upd := config.Instance{ID: "mysonarr", Type: "sonarr", Name: "Renamed", URL: "http://other:1"}
+	upd := config.Instance{ID: "mysonarr", Type: "sonarr", Name: "Renamed", URL: "http://sonarr:8989/other"}
 	if err := c.Update(upd); err != nil {
 		t.Fatal(err)
 	}
@@ -556,7 +556,7 @@ func TestUpdateEmptyAPIKeyKeepsOld(t *testing.T) {
 	if !ok {
 		t.Fatal("not found after reload")
 	}
-	if got.APIKey != "key1" || got.Name != "Renamed" || got.URL != "http://other:1" {
+	if got.APIKey != "key1" || got.Name != "Renamed" || got.URL != "http://sonarr:8989/other" {
 		t.Errorf("reloaded = %+v", got)
 	}
 }

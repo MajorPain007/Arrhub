@@ -5,6 +5,8 @@ import (
 	"net/http"
 )
 
+const maxBody = 64 << 10
+
 func JSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
@@ -13,4 +15,12 @@ func JSON(w http.ResponseWriter, code int, v any) {
 
 func Error(w http.ResponseWriter, code int, msg string) {
 	JSON(w, code, map[string]string{"error": msg})
+}
+
+func Decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
+		Error(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		return false
+	}
+	return true
 }

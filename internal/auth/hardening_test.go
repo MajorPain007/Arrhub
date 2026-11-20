@@ -130,3 +130,31 @@ func TestModeChangeIsLogged(t *testing.T) {
 		t.Errorf("no info about enabled login in log: %s", e.logs.String())
 	}
 }
+
+func TestMiddlewareRejectsDotSegmentsAfterCleaning(t *testing.T) {
+	cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := auth.New(cfg, slog.New(slog.DiscardHandler)).Middleware(http.HandlerFunc(ok200))
+	for _, p := range []string{
+		"/api/i/sonarr/%2e%2e/%2e%2e/auth/status",
+		"/api/i/sonarr/..%2f..%2fauth%2fstatus",
+		"/api/instances/x%2f..%2f..%2fauth%2fstatus",
+		"/api/auth/./status",
+		"/api/auth/x/%2e%2e/status",
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://"+host+p, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("GET %s = %d without login, want 400", p, rec.Code)
+		}
+	}
+	for _, p := range []string{"/api/auth/status", "/healthz", "/"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://"+host+p, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s = %d without login, want 200", p, rec.Code)
+		}
+	}
+}

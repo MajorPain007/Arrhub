@@ -6,12 +6,12 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,7 +30,6 @@ const (
 	lockTime    = 60 * time.Second
 	minPassword = 10
 	maxUsername = 64
-	maxBody     = 64 << 10
 	hashScheme  = "pbkdf2-sha256"
 	hashRounds  = 600000
 	hashLen     = 32
@@ -83,6 +82,10 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			respond.Error(w, http.StatusUnauthorized, "login required")
 			return
 		}
+		if slices.ContainsFunc(strings.Split(r.URL.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {
+			respond.Error(w, http.StatusBadRequest, "request rejected: path must not contain . or .. segments")
+			return
+		}
 		next.ServeHTTP(w, r)
 	}))
 }
@@ -106,7 +109,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
-	if !decode(w, r, &req) {
+	if !respond.Decode(w, r, &req) {
 		return
 	}
 	if n := utf8.RuneCountInString(req.Username); n < 1 || n > maxUsername {
@@ -157,7 +160,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
-	if !decode(w, r, &req) {
+	if !respond.Decode(w, r, &req) {
 		return
 	}
 	if !a.check(w, req.Username, req.Password, http.StatusUnauthorized, "wrong username or password") {
@@ -187,7 +190,7 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 		Current string `json:"current"`
 		New     string `json:"new"`
 	}
-	if !decode(w, r, &req) || !a.checkNewPassword(w, req.New) {
+	if !respond.Decode(w, r, &req) || !a.checkNewPassword(w, req.New) {
 		return
 	}
 	if !a.check(w, a.cfg.Auth().Username, req.Current, http.StatusForbidden, "current password is wrong") {
@@ -222,7 +225,7 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Mode string `json:"mode"`
 	}
-	if !decode(w, r, &req) {
+	if !respond.Decode(w, r, &req) {
 		return
 	}
 	if req.Mode != config.ModeLocal && req.Mode != config.ModeNone {
@@ -374,12 +377,4 @@ func setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int)
 		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
 		SameSite: http.SameSiteStrictMode,
 	})
-}
-
-func decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
-		respond.Error(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
-		return false
-	}
-	return true
 }

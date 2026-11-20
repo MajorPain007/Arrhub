@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net"
@@ -63,25 +64,11 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		respond.Error(w, http.StatusRequestEntityTooLarge, "request body is larger than 10 MB")
 		return
 	}
-	base, _ := url.Parse(in.URL)
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	rp := &httputil.ReverseProxy{
 		Transport: p.transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			out := pr.Out
-			out.URL.Scheme, out.URL.Host, out.Host = base.Scheme, base.Host, ""
-			out.URL.Path, out.URL.RawPath = strings.TrimSuffix(base.Path, "/")+cleanPath(rest), ""
-			out.URL.RawQuery = withoutAPIKey(out.URL.RawQuery)
-			out.Header.Del("Cookie")
-			out.Header.Del("Authorization")
-			out.Header.Del("X-Api-Key")
-			if in.Type == "sabnzbd" {
-				out.URL.RawQuery = strings.TrimPrefix(out.URL.RawQuery+"&apikey="+url.QueryEscape(in.APIKey), "&")
-			} else {
-				out.Header.Set("X-Api-Key", in.APIKey)
-			}
-		},
+		Rewrite:   func(pr *httputil.ProxyRequest) { aim(pr.Out, in, rest) },
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Header.Del("Set-Cookie")
 			return nil
@@ -95,6 +82,30 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		},
 	}
 	rp.ServeHTTP(w, r)
+}
+
+func (p *Proxy) Get(ctx context.Context, in config.Instance, rest, query string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "?"+query, nil)
+	if err != nil {
+		return nil, err
+	}
+	aim(req, in, rest)
+	return p.transport.RoundTrip(req)
+}
+
+func aim(out *http.Request, in config.Instance, rest string) {
+	base, _ := url.Parse(in.URL)
+	out.URL.Scheme, out.URL.Host, out.Host = base.Scheme, base.Host, ""
+	out.URL.Path, out.URL.RawPath = strings.TrimSuffix(base.Path, "/")+cleanPath(rest), ""
+	out.URL.RawQuery = withoutAPIKey(out.URL.RawQuery)
+	out.Header.Del("Cookie")
+	out.Header.Del("Authorization")
+	out.Header.Del("X-Api-Key")
+	if in.Type == "sabnzbd" {
+		out.URL.RawQuery = strings.TrimPrefix(out.URL.RawQuery+"&apikey="+url.QueryEscape(in.APIKey), "&")
+	} else {
+		out.Header.Set("X-Api-Key", in.APIKey)
+	}
 }
 
 func (p *Proxy) instance(id string) (config.Instance, bool) {
