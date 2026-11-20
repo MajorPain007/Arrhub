@@ -3,9 +3,11 @@
   import InstanceDialog from '../components/InstanceDialog.svelte';
   import Loading from '../components/Loading.svelte';
   import Notice from '../components/Notice.svelte';
-  import { request } from '../lib/api.ts';
+  import TokenDialog from '../components/TokenDialog.svelte';
+  import { messageOf, request } from '../lib/api.ts';
   import type { AuthStatus } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
+  import { when, type ApiToken } from '../lib/tokens.ts';
 
   let { status, instances, error, onchange, onstatus }: { status: AuthStatus; instances: Instance[] | null; error: string; onchange: () => Promise<void>; onstatus: () => Promise<void> } = $props();
   let sorted = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
@@ -15,6 +17,11 @@
   let deleteOpen = $state(false);
   let modeOpen = $state(false);
   let local = $derived(status.mode === 'local');
+  let tokens = $state<ApiToken[] | null>(null);
+  let tokensError = $state('');
+  let tokenOpen = $state(false);
+  let revoking = $state<ApiToken | null>(null);
+  let revokeOpen = $state(false);
 
   function edit(i: Instance | null) {
     editing = i;
@@ -29,6 +36,27 @@
   async function remove() {
     await request('DELETE', `/api/instances/${deleting?.id}`);
     await onchange();
+  }
+
+  async function loadTokens() {
+    try {
+      tokens = await request<ApiToken[]>('GET', '/api/tokens');
+      tokensError = '';
+    } catch (e) {
+      tokensError = messageOf(e);
+    }
+  }
+
+  loadTokens();
+
+  function askRevoke(t: ApiToken) {
+    revoking = t;
+    revokeOpen = true;
+  }
+
+  async function revoke() {
+    await request('DELETE', `/api/tokens/${revoking?.id}`);
+    await loadTokens();
   }
 
   async function switchMode() {
@@ -90,10 +118,46 @@
   {/if}
 </section>
 
+<section>
+  <div class="bar">
+    <h2>API tokens</h2>
+    <button class="btn primary" onclick={() => (tokenOpen = true)}>Create token</button>
+  </div>
+  <p class="dim intro">For scripts, Home Assistant or n8n: send the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+  {#if tokensError}
+    <Notice>API tokens could not be loaded: {tokensError}</Notice>
+  {:else if !tokens}
+    <Loading />
+  {:else if tokens.length === 0}
+    <p class="dim">No API tokens yet.</p>
+  {:else}
+    <table class="list">
+      <thead><tr><th>Name</th><th>Access</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+      <tbody>
+        {#each tokens as t (t.id)}
+          <tr>
+            <td data-label="Name">{t.name}</td>
+            <td data-label="Access"><span class="badge">{t.scope}</span></td>
+            <td data-label="Created">{when(t.created)}</td>
+            <td data-label="Last used" class:dim={!t.lastUsed}>{when(t.lastUsed)}</td>
+            <td class="end"><button class="btn small danger" onclick={() => askRevoke(t)}>Revoke</button></td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+</section>
+
 <InstanceDialog bind:open={formOpen} {editing} onsaved={onchange} />
 
 <ConfirmDialog bind:open={deleteOpen} title="Delete {deleting?.name}?" label="Delete" danger onconfirm={remove}>
   <p>arrhub forgets the instance <b>{deleting?.id}</b> and its API key. Nothing changes in the app itself.</p>
+</ConfirmDialog>
+
+<TokenDialog bind:open={tokenOpen} oncreated={loadTokens} />
+
+<ConfirmDialog bind:open={revokeOpen} title="Revoke {revoking?.name}?" label="Revoke" danger onconfirm={revoke}>
+  <p>Requests with this token are rejected from now on. This cannot be undone; scripts need a new token.</p>
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={modeOpen} title={local ? 'Disable login?' : 'Enable login?'} label={local ? 'Disable login' : 'Enable login'} danger={local} onconfirm={switchMode}>
@@ -118,6 +182,10 @@
 
   .warn {
     color: var(--warn);
+  }
+
+  .intro {
+    margin-bottom: 10px;
   }
 
   .end .btn + .btn {
