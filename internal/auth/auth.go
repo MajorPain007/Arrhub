@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MajorPain007/arrhub/internal/config"
+	"github.com/MajorPain007/arrhub/internal/respond"
 )
 
 const (
@@ -51,7 +52,7 @@ type Auth struct {
 func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{}}
 	a.csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		writeError(w, http.StatusForbidden, "cross-origin request rejected")
+		respond.Error(w, http.StatusForbidden, "cross-origin request rejected")
 	}))
 	return a
 }
@@ -73,13 +74,13 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
 			if r.Header.Get("X-Arrhub") != "1" {
-				writeError(w, http.StatusForbidden, "request rejected: header X-Arrhub: 1 is missing")
+				respond.Error(w, http.StatusForbidden, "request rejected: header X-Arrhub: 1 is missing")
 				return
 			}
 		}
 		p := path.Clean(r.URL.Path)
 		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") && !a.authorized(w, r) {
-			writeError(w, http.StatusUnauthorized, "login required")
+			respond.Error(w, http.StatusUnauthorized, "login required")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -97,7 +98,7 @@ func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.session(w, r); ok {
 		s.Authenticated, s.Username = true, cur.Username
 	}
-	writeJSON(w, http.StatusOK, s)
+	respond.JSON(w, http.StatusOK, s)
 }
 
 func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +110,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if n := utf8.RuneCountInString(req.Username); n < 1 || n > maxUsername {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("username must have 1 to %d characters", maxUsername))
+		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("username must have 1 to %d characters", maxUsername))
 		return
 	}
 	if !a.checkNewPassword(w, req.Password) {
@@ -137,7 +138,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 }
 
 func alreadySet(w http.ResponseWriter) {
-	writeError(w, http.StatusConflict, "a password is already set; log in, or start arrhub once with ARRHUB_RESET_PASSWORD=1 to reset it")
+	respond.Error(w, http.StatusConflict, "a password is already set; log in, or start arrhub once with ARRHUB_RESET_PASSWORD=1 to reset it")
 }
 
 func (a *Auth) setInitial(username, hash string) (bool, error) {
@@ -179,7 +180,7 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 	token, ok := a.session(w, r)
 	if !ok && a.cfg.Auth().Mode != config.ModeNone {
-		writeError(w, http.StatusUnauthorized, "login required")
+		respond.Error(w, http.StatusUnauthorized, "login required")
 		return
 	}
 	var req struct {
@@ -215,7 +216,7 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 
 func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 	if !a.authorized(w, r) {
-		writeError(w, http.StatusUnauthorized, "login required")
+		respond.Error(w, http.StatusUnauthorized, "login required")
 		return
 	}
 	var req struct {
@@ -225,7 +226,7 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Mode != config.ModeLocal && req.Mode != config.ModeNone {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("mode %q is unknown, allowed: %s, %s", req.Mode, config.ModeLocal, config.ModeNone))
+		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("mode %q is unknown, allowed: %s, %s", req.Mode, config.ModeLocal, config.ModeNone))
 		return
 	}
 	a.mu.Lock()
@@ -291,9 +292,9 @@ func (a *Auth) check(w http.ResponseWriter, username, password string, code int,
 	case wait > 0:
 		secs := strconv.Itoa(int(math.Ceil(wait.Seconds())))
 		w.Header().Set("Retry-After", secs)
-		writeError(w, http.StatusTooManyRequests, "too many failed logins, try again in "+secs+" s")
+		respond.Error(w, http.StatusTooManyRequests, "too many failed logins, try again in "+secs+" s")
 	case !ok:
-		writeError(w, code, msg)
+		respond.Error(w, code, msg)
 	}
 	return ok
 }
@@ -329,7 +330,7 @@ func (a *Auth) verify(username, password string) (bool, time.Duration) {
 
 func (a *Auth) checkNewPassword(w http.ResponseWriter, password string) bool {
 	if utf8.RuneCountInString(password) < minPassword {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("password must have at least %d characters", minPassword))
+		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("password must have at least %d characters", minPassword))
 		return false
 	}
 	return true
@@ -360,7 +361,7 @@ func checkHash(stored, password string) bool {
 
 func (a *Auth) fail(w http.ResponseWriter, err error) {
 	a.log.Error("auth request failed", "error", err)
-	writeError(w, http.StatusInternalServerError, err.Error())
+	respond.Error(w, http.StatusInternalServerError, err.Error())
 }
 
 func setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
@@ -377,18 +378,8 @@ func setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int)
 
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		respond.Error(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
 		return false
 	}
 	return true
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-func writeError(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, map[string]string{"error": msg})
 }
