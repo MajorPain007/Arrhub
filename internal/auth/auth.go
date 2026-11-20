@@ -1,0 +1,394 @@
+package auth
+
+import (
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"math"
+	"net/http"
+	"path"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/MajorPain007/arrhub/internal/config"
+)
+
+const (
+	cookieName  = "arrhub_session"
+	sessionIdle = 30 * 24 * time.Hour
+	failWindow  = 15 * time.Minute
+	maxFailures = 5
+	lockTime    = 60 * time.Second
+	minPassword = 10
+	maxUsername = 64
+	maxBody     = 64 << 10
+	hashScheme  = "pbkdf2-sha256"
+	hashRounds  = 600000
+	hashLen     = 32
+)
+
+type Auth struct {
+	cfg  *config.Config
+	log  *slog.Logger
+	csrf *http.CrossOriginProtection
+
+	mu       sync.Mutex
+	sessions map[string]time.Time
+
+	loginMu     sync.Mutex
+	failures    []time.Time
+	lockedUntil time.Time
+}
+
+func New(cfg *config.Config, log *slog.Logger) *Auth {
+	a := &Auth{cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{}}
+	a.csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "cross-origin request rejected")
+	}))
+	return a
+}
+
+func (a *Auth) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/auth/status", a.status)
+	mux.HandleFunc("POST /api/auth/setup", a.setup)
+	mux.HandleFunc("POST /api/auth/login", a.login)
+	mux.HandleFunc("POST /api/auth/logout", a.logout)
+	mux.HandleFunc("POST /api/auth/password", a.password)
+	mux.HandleFunc("PUT /api/auth/mode", a.mode)
+	return mux
+}
+
+func (a *Auth) Middleware(next http.Handler) http.Handler {
+	return a.csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		default:
+			if r.Header.Get("X-Arrhub") != "1" {
+				writeError(w, http.StatusForbidden, "request rejected: header X-Arrhub: 1 is missing")
+				return
+			}
+		}
+		p := path.Clean(r.URL.Path)
+		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") && !a.authorized(w, r) {
+			writeError(w, http.StatusUnauthorized, "login required")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
+	cur := a.cfg.Auth()
+	s := struct {
+		Mode          string `json:"mode"`
+		SetupRequired bool   `json:"setupRequired"`
+		Authenticated bool   `json:"authenticated"`
+		Username      string `json:"username,omitempty"`
+	}{Mode: cur.Mode, SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
+	if _, ok := a.session(w, r); ok {
+		s.Authenticated, s.Username = true, cur.Username
+	}
+	writeJSON(w, http.StatusOK, s)
+}
+
+func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if n := utf8.RuneCountInString(req.Username); n < 1 || n > maxUsername {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("username must have 1 to %d characters", maxUsername))
+		return
+	}
+	if !a.checkNewPassword(w, req.Password) {
+		return
+	}
+	if a.cfg.Auth().PasswordHash != "" {
+		alreadySet(w)
+		return
+	}
+	hash, ok := a.hash(w, req.Password)
+	if !ok {
+		return
+	}
+	set, err := a.setInitial(req.Username, hash)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	if !set {
+		alreadySet(w)
+		return
+	}
+	a.log.Info("login set up")
+	a.startSession(w, r)
+}
+
+func alreadySet(w http.ResponseWriter) {
+	writeError(w, http.StatusConflict, "a password is already set; log in, or start arrhub once with ARRHUB_RESET_PASSWORD=1 to reset it")
+}
+
+func (a *Auth) setInitial(username, hash string) (bool, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cur := a.cfg.Auth()
+	if cur.PasswordHash != "" {
+		return false, nil
+	}
+	cur.Username, cur.PasswordHash = username, hash
+	return true, a.cfg.SetAuth(cur)
+}
+
+func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if !a.check(w, req.Username, req.Password, http.StatusUnauthorized, "wrong username or password") {
+		return
+	}
+	a.log.Info("login successful")
+	a.startSession(w, r)
+}
+
+func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		a.mu.Lock()
+		delete(a.sessions, c.Value)
+		a.mu.Unlock()
+	}
+	setCookie(w, r, "", -1)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
+	token, ok := a.session(w, r)
+	if !ok && a.cfg.Auth().Mode != config.ModeNone {
+		writeError(w, http.StatusUnauthorized, "login required")
+		return
+	}
+	var req struct {
+		Current string `json:"current"`
+		New     string `json:"new"`
+	}
+	if !decode(w, r, &req) || !a.checkNewPassword(w, req.New) {
+		return
+	}
+	if !a.check(w, a.cfg.Auth().Username, req.Current, http.StatusForbidden, "current password is wrong") {
+		return
+	}
+	hash, ok := a.hash(w, req.New)
+	if !ok {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cur := a.cfg.Auth()
+	cur.PasswordHash = hash
+	if err := a.cfg.SetAuth(cur); err != nil {
+		a.fail(w, err)
+		return
+	}
+	for t := range a.sessions {
+		if t != token {
+			delete(a.sessions, t)
+		}
+	}
+	a.log.Info("password changed, other sessions ended")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
+	if !a.authorized(w, r) {
+		writeError(w, http.StatusUnauthorized, "login required")
+		return
+	}
+	var req struct {
+		Mode string `json:"mode"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Mode != config.ModeLocal && req.Mode != config.ModeNone {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("mode %q is unknown, allowed: %s, %s", req.Mode, config.ModeLocal, config.ModeNone))
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cur := a.cfg.Auth()
+	cur.Mode = req.Mode
+	if err := a.cfg.SetAuth(cur); err != nil {
+		a.fail(w, err)
+		return
+	}
+	if req.Mode == config.ModeNone {
+		a.log.Warn("login disabled, everyone who can reach arrhub has full access")
+	} else {
+		a.log.Info("login enabled")
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) authorized(w http.ResponseWriter, r *http.Request) bool {
+	if a.cfg.Auth().Mode == config.ModeNone {
+		return true
+	}
+	_, ok := a.session(w, r)
+	return ok
+}
+
+func (a *Auth) session(w http.ResponseWriter, r *http.Request) (string, bool) {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return "", false
+	}
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	last, ok := a.sessions[c.Value]
+	if !ok || now.Sub(last) >= sessionIdle {
+		delete(a.sessions, c.Value)
+		return "", false
+	}
+	a.sessions[c.Value] = now
+	setCookie(w, r, c.Value, int(sessionIdle.Seconds()))
+	return c.Value, true
+}
+
+func (a *Auth) startSession(w http.ResponseWriter, r *http.Request) {
+	token := rand.Text()
+	now := time.Now()
+	a.mu.Lock()
+	for t, last := range a.sessions {
+		if now.Sub(last) >= sessionIdle {
+			delete(a.sessions, t)
+		}
+	}
+	a.sessions[token] = now
+	a.mu.Unlock()
+	setCookie(w, r, token, int(sessionIdle.Seconds()))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) check(w http.ResponseWriter, username, password string, code int, msg string) bool {
+	ok, wait := a.verify(username, password)
+	switch {
+	case wait > 0:
+		secs := strconv.Itoa(int(math.Ceil(wait.Seconds())))
+		w.Header().Set("Retry-After", secs)
+		writeError(w, http.StatusTooManyRequests, "too many failed logins, try again in "+secs+" s")
+	case !ok:
+		writeError(w, code, msg)
+	}
+	return ok
+}
+
+func (a *Auth) verify(username, password string) (bool, time.Duration) {
+	a.loginMu.Lock()
+	defer a.loginMu.Unlock()
+	if wait := time.Until(a.lockedUntil); wait > 0 {
+		return false, wait
+	}
+	cur := a.cfg.Auth()
+	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(cur.Username)) == 1
+	if checkHash(cur.PasswordHash, password) && userOK {
+		return true, 0
+	}
+	now := time.Now()
+	recent := a.failures[:0]
+	for _, t := range a.failures {
+		if now.Sub(t) < failWindow {
+			recent = append(recent, t)
+		}
+	}
+	a.failures = append(recent, now)
+	if len(a.failures) >= maxFailures {
+		a.failures = nil
+		a.lockedUntil = now.Add(lockTime)
+		a.log.Warn("login locked after too many failed attempts", "failures", maxFailures, "seconds", int(lockTime.Seconds()))
+	} else {
+		a.log.Warn("login failed", "failures", len(a.failures))
+	}
+	return false, 0
+}
+
+func (a *Auth) checkNewPassword(w http.ResponseWriter, password string) bool {
+	if utf8.RuneCountInString(password) < minPassword {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("password must have at least %d characters", minPassword))
+		return false
+	}
+	return true
+}
+
+func (a *Auth) hash(w http.ResponseWriter, password string) (string, bool) {
+	salt := rand.Text()
+	key, err := pbkdf2.Key(sha256.New, password, []byte(salt), hashRounds, hashLen)
+	if err != nil {
+		a.fail(w, fmt.Errorf("cannot hash password: %w", err))
+		return "", false
+	}
+	return hashScheme + "$" + strconv.Itoa(hashRounds) + "$" + salt + "$" + base64.RawStdEncoding.EncodeToString(key), true
+}
+
+func checkHash(stored, password string) bool {
+	parts := strings.Split(stored, "$")
+	if len(parts) != 4 || parts[0] != hashScheme || parts[1] != strconv.Itoa(hashRounds) {
+		return false
+	}
+	want, err := base64.RawStdEncoding.DecodeString(parts[3])
+	if err != nil {
+		return false
+	}
+	got, err := pbkdf2.Key(sha256.New, password, []byte(parts[2]), hashRounds, hashLen)
+	return err == nil && subtle.ConstantTimeCompare(got, want) == 1
+}
+
+func (a *Auth) fail(w http.ResponseWriter, err error) {
+	a.log.Error("auth request failed", "error", err)
+	writeError(w, http.StatusInternalServerError, err.Error())
+}
+
+func setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     cookieName,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}

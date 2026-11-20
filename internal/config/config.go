@@ -20,6 +20,11 @@ import (
 
 const FileName = "arrhub.json"
 
+const (
+	ModeLocal = "local"
+	ModeNone  = "none"
+)
+
 var Types = []string{"sonarr", "radarr", "sabnzbd", "prowlarr", "seerr"}
 
 var (
@@ -42,8 +47,15 @@ type Instance struct {
 	FromEnv bool   `json:"-"`
 }
 
+type Auth struct {
+	Mode         string `json:"mode"`
+	Username     string `json:"username"`
+	PasswordHash string `json:"passwordHash"`
+}
+
 type file struct {
 	Instances []Instance `json:"instances"`
+	Auth      Auth       `json:"auth,omitzero"`
 }
 
 type Config struct {
@@ -81,6 +93,11 @@ func Load(environ []string) (*Config, error) {
 	for _, in := range c.file.Instances {
 		if c.envIndex(in.ID) >= 0 {
 			c.Notices = append(c.Notices, fmt.Sprintf("instance %q in %s is ignored because ARRHUB_%s_* defines the same ID", in.ID, FileName, strings.ToUpper(in.ID)))
+		}
+	}
+	if c.ResetPassword {
+		if err := c.resetPassword(); err != nil {
+			return nil, err
 		}
 	}
 	return c, nil
@@ -240,6 +257,9 @@ func readFile(dir string) (file, error) {
 	if err := json.Unmarshal(b, &f); err != nil {
 		return f, fmt.Errorf("%s is not valid JSON (%v); repair or delete the file", path, err)
 	}
+	if f.Auth.Mode != "" && f.Auth.Mode != ModeLocal && f.Auth.Mode != ModeNone {
+		return f, fmt.Errorf("%s: login mode %q is unknown, allowed: %s, %s; repair or delete the file", path, f.Auth.Mode, ModeLocal, ModeNone)
+	}
 	seen := map[string]bool{}
 	for _, in := range f.Instances {
 		if err := in.validate(strings.ToLower); err != nil {
@@ -251,6 +271,36 @@ func readFile(dir string) (file, error) {
 		seen[in.ID] = true
 	}
 	return f, nil
+}
+
+func (c *Config) resetPassword() error {
+	if c.file.Auth.PasswordHash != "" || c.file.Auth.Username != "" {
+		f := c.file
+		f.Auth.Username, f.Auth.PasswordHash = "", ""
+		if err := c.save(f); err != nil {
+			return err
+		}
+	}
+	c.Notices = append(c.Notices, "password deleted because ARRHUB_RESET_PASSWORD is set; set a new one in the web interface and remove the variable, otherwise the password is deleted on every start")
+	return nil
+}
+
+func (c *Config) Auth() Auth {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := c.file.Auth
+	if a.Mode == "" {
+		a.Mode = ModeLocal
+	}
+	return a
+}
+
+func (c *Config) SetAuth(a Auth) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f := c.file
+	f.Auth = a
+	return c.save(f)
 }
 
 func (c *Config) Path() string {
