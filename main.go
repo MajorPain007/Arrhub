@@ -15,6 +15,7 @@ import (
 	"github.com/MajorPain007/arrhub/internal/config"
 	"github.com/MajorPain007/arrhub/internal/proxy"
 	"github.com/MajorPain007/arrhub/internal/respond"
+	"github.com/MajorPain007/arrhub/web"
 )
 
 var version = "dev"
@@ -55,6 +56,7 @@ func routes(cfg *config.Config, log *slog.Logger, version string) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		respond.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	mux.Handle("/", web.Handler(log))
 	return securityHeaders(a.Middleware(mux))
 }
 

@@ -228,6 +228,27 @@ func TestModeNoneProxyReachesUpstreamWithKey(t *testing.T) {
 	}
 }
 
+func TestInterfaceIsServedWithoutLogin(t *testing.T) {
+	up := newUpstream(t)
+	a := newApp(t, up, "")
+	rec := a.do(http.MethodGet, "/", "")
+	switch rec.Code {
+	case http.StatusOK:
+		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+			t.Errorf("Content-Type = %q, want text/html", ct)
+		}
+	case http.StatusServiceUnavailable:
+		if !strings.Contains(rec.Body.String(), "npm run build") {
+			t.Errorf("body = %q, want a hint how to build the interface", rec.Body.String())
+		}
+	default:
+		t.Fatalf("GET / = %d, want 200 or 503 (body %q)", rec.Code, rec.Body.String())
+	}
+	if rec := a.do(http.MethodGet, "/api/nope", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("GET /api/nope = %d, want 401", rec.Code)
+	}
+}
+
 func TestSecurityHeaders(t *testing.T) {
 	up := newUpstream(t)
 	a := newApp(t, up, modeNone)
@@ -237,7 +258,7 @@ func TestSecurityHeaders(t *testing.T) {
 		"Referrer-Policy":         "same-origin",
 		"X-Frame-Options":         "DENY",
 	}
-	for _, target := range []string{"/healthz", "/api/instances", "/api/auth/status", "/api/nope"} {
+	for _, target := range []string{"/", "/healthz", "/api/instances", "/api/auth/status", "/api/nope"} {
 		t.Run(target, func(t *testing.T) {
 			rec := a.do(http.MethodGet, target, "")
 			for k, v := range want {

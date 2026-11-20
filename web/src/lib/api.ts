@@ -1,0 +1,54 @@
+const maxMessage = 200;
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+let unauthorized = () => {};
+
+export function onUnauthorized(fn: () => void) {
+  unauthorized = fn;
+}
+
+export function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export function errorMessage(status: number, statusText: string, contentType: string | null, body: string): string {
+  const fallback = `HTTP ${status} ${statusText}`.trim();
+  if (contentType?.includes('json')) {
+    try {
+      const err = JSON.parse(body)?.error;
+      return typeof err === 'string' && err ? err : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  const text = body.trim();
+  if (contentType?.startsWith('text/plain') && text) return text.slice(0, maxMessage);
+  return fallback;
+}
+
+export async function request<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'X-Arrhub': '1' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  let res: Response;
+  try {
+    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
+  } catch (e) {
+    throw new ApiError(0, `arrhub is not reachable: ${messageOf(e)}`);
+  }
+  const type = res.headers.get('Content-Type');
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/')) unauthorized();
+    throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, await res.text()));
+  }
+  if (res.status === 204) return undefined as T;
+  return (type?.includes('json') ? res.json() : res.text()) as Promise<T>;
+}

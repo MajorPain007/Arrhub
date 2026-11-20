@@ -1,0 +1,28 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newPasswordProblem, screenFor } from './auth.ts';
+
+test('local mode without password shows the setup', () => {
+  assert.equal(screenFor({ mode: 'local', setupRequired: true, authenticated: false }), 'setup');
+});
+
+test('local mode with password but no session shows the login', () => {
+  assert.equal(screenFor({ mode: 'local', setupRequired: false, authenticated: false }), 'login');
+});
+
+test('a valid session shows the app', () => {
+  assert.equal(screenFor({ mode: 'local', setupRequired: false, authenticated: true, username: 'admin' }), 'app');
+});
+
+test('mode none shows the app even without a password', () => {
+  assert.equal(screenFor({ mode: 'none', setupRequired: true, authenticated: true }), 'app');
+  assert.equal(screenFor({ mode: 'none', setupRequired: false, authenticated: true }), 'app');
+});
+
+test('new passwords need 10 characters and a matching repeat', () => {
+  assert.match(newPasswordProblem('short', 'short'), /10 characters/);
+  assert.match(newPasswordProblem('ääääääääää'.slice(0, 9), 'ääääääääää'.slice(0, 9)), /10 characters/);
+  assert.equal(newPasswordProblem('ääääääääää', 'ääääääääää'), '');
+  assert.match(newPasswordProblem('long enough!', 'long enough?'), /do not match/);
+  assert.equal(newPasswordProblem('long enough!', 'long enough!'), '');
+});

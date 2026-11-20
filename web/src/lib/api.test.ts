@@ -1,0 +1,107 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { ApiError, errorMessage, messageOf, onUnauthorized, request } from './api.ts';
+
+type Call = { url: string; init: RequestInit };
+let calls: Call[] = [];
+let reply: () => Promise<Response>;
+
+beforeEach(() => {
+  calls = [];
+  onUnauthorized(() => {});
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return reply();
+  }) as typeof fetch;
+});
+
+function headers(c: Call): Headers {
+  return new Headers(c.init.headers);
+}
+
+test('errorMessage uses the error field of a JSON answer', () => {
+  assert.equal(errorMessage(400, 'Bad Request', 'application/json', '{"error":"name is missing"}'), 'name is missing');
+});
+
+test('errorMessage uses plain text answers of the Go mux', () => {
+  assert.equal(errorMessage(404, 'Not Found', 'text/plain; charset=utf-8', '404 page not found\n'), '404 page not found');
+  assert.equal(errorMessage(405, 'Method Not Allowed', 'text/plain; charset=utf-8', 'Method Not Allowed\n'), 'Method Not Allowed');
+});
+
+test('errorMessage falls back to the status for HTML, empty or broken JSON answers', () => {
+  assert.equal(errorMessage(502, 'Bad Gateway', 'text/html', '<html><body>bad</body></html>'), 'HTTP 502 Bad Gateway');
+  assert.equal(errorMessage(500, 'Internal Server Error', null, ''), 'HTTP 500 Internal Server Error');
+  assert.equal(errorMessage(500, 'Internal Server Error', 'application/json', '{broken'), 'HTTP 500 Internal Server Error');
+  assert.equal(errorMessage(500, 'Internal Server Error', 'application/json', '{"error":42}'), 'HTTP 500 Internal Server Error');
+});
+
+test('errorMessage shortens very long text answers', () => {
+  const msg = errorMessage(500, 'Internal Server Error', 'text/plain', 'x'.repeat(1000));
+  assert.ok(msg.length <= 201, `length ${msg.length}`);
+});
+
+test('request sends X-Arrhub: 1 on every method', async () => {
+  reply = async () => new Response(null, { status: 204 });
+  for (const m of ['GET', 'POST', 'PUT', 'DELETE']) await request(m, '/api/instances');
+  assert.equal(calls.length, 4);
+  for (const c of calls) assert.equal(headers(c).get('X-Arrhub'), '1');
+});
+
+test('request sends a JSON body and returns the parsed JSON answer', async () => {
+  reply = async () => Response.json([{ id: 'sonarr' }]);
+  const out = await request<{ id: string }[]>('POST', '/api/instances', { id: 'sonarr' });
+  assert.deepEqual(out, [{ id: 'sonarr' }]);
+  assert.equal(calls[0].url, '/api/instances');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.body, '{"id":"sonarr"}');
+  assert.equal(headers(calls[0]).get('Content-Type'), 'application/json');
+});
+
+test('request without body sends no body and returns undefined on 204', async () => {
+  reply = async () => new Response(null, { status: 204 });
+  assert.equal(await request('POST', '/api/auth/logout'), undefined);
+  assert.equal(calls[0].init.body, undefined);
+});
+
+test('request throws ApiError with status and the JSON error message', async () => {
+  reply = async () => Response.json({ error: 'wrong username or password' }, { status: 401 });
+  await assert.rejects(request('POST', '/api/auth/login', {}), (e: unknown) => {
+    assert.ok(e instanceof ApiError);
+    assert.equal(e.status, 401);
+    assert.equal(e.message, 'wrong username or password');
+    return true;
+  });
+});
+
+test('request throws ApiError with the plain text of the Go mux', async () => {
+  reply = async () => new Response('404 page not found\n', { status: 404, statusText: 'Not Found', headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  await assert.rejects(request('GET', '/api/nothing'), { name: 'ApiError', status: 404, message: '404 page not found' });
+});
+
+test('request reports an unreachable server as ApiError with status 0', async () => {
+  reply = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(request('GET', '/api/instances'), (e: unknown) => {
+    assert.ok(e instanceof ApiError);
+    assert.equal(e.status, 0);
+    assert.match(e.message, /not reachable/);
+    return true;
+  });
+});
+
+test('a 401 outside /api/auth/ calls the unauthorized handler', async () => {
+  let n = 0;
+  onUnauthorized(() => { n++; });
+  reply = async () => Response.json({ error: 'login required' }, { status: 401 });
+  await assert.rejects(request('GET', '/api/instances'));
+  assert.equal(n, 1);
+  await assert.rejects(request('POST', '/api/auth/login', {}));
+  assert.equal(n, 1);
+  reply = async () => Response.json({ error: 'bad' }, { status: 403 });
+  await assert.rejects(request('GET', '/api/instances'));
+  assert.equal(n, 1);
+});
+
+test('messageOf reads errors and other thrown values', () => {
+  assert.equal(messageOf(new ApiError(400, 'bad input')), 'bad input');
+  assert.equal(messageOf('plain'), 'plain');
+});
