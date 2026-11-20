@@ -44,7 +44,7 @@
 {:else if screenFor(status) === 'login'}
   <Login ondone={refresh} />
 {:else}
-  <Shell {status} onlogout={logout} />
+  <Shell {status} onlogout={logout} onstatus={refresh} />
 {/if}
 
 <style>

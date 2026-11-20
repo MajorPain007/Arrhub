@@ -2,13 +2,15 @@
   import Header from './components/Header.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Notice from './components/Notice.svelte';
+  import Diagnostics from './pages/Diagnostics.svelte';
   import Placeholder from './pages/Placeholder.svelte';
+  import Settings from './pages/Settings.svelte';
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
   import { parseHash } from './lib/router.ts';
 
-  let { status, onlogout }: { status: AuthStatus; onlogout: () => void } = $props();
+  let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
   let route = $state(parseHash(location.hash));
   let menuOpen = $state(false);
   let instances = $state<Instance[] | null>(null);
@@ -21,9 +23,16 @@
   });
   let title = $derived(route.page === 'instance' ? (instance?.name ?? route.id) : titles[route.page]);
 
-  request<Instance[]>('GET', '/api/instances')
-    .then((list) => (instances = list))
-    .catch((e) => (error = messageOf(e)));
+  async function loadInstances() {
+    try {
+      instances = await request<Instance[]>('GET', '/api/instances');
+      error = '';
+    } catch (e) {
+      error = messageOf(e);
+    }
+  }
+
+  loadInstances();
 
   function navigated() {
     route = parseHash(location.hash);
@@ -51,6 +60,10 @@
         {:else if error}
           <Notice>Instances could not be loaded: {error}</Notice>
         {/if}
+      {:else if route.page === 'settings'}
+        <Settings {status} {instances} {error} onchange={loadInstances} {onstatus} />
+      {:else if route.page === 'diagnostics'}
+        <Diagnostics />
       {:else if route.page === 'notfound'}
         <Placeholder text="This page does not exist." />
       {:else}

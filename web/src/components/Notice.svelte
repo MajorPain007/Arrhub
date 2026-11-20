@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { kind = 'error', children }: { kind?: 'error' | 'info'; children: Snippet } = $props();
+  let { kind = 'error', children }: { kind?: 'error' | 'info' | 'ok'; children: Snippet } = $props();
 </script>
 
 <div class="notice {kind}" role={kind === 'error' ? 'alert' : 'status'}>{@render children()}</div>
@@ -18,5 +18,9 @@
 
   .error {
     border-left-color: var(--err);
+  }
+
+  .ok {
+    border-left-color: var(--ok);
   }
 </style>

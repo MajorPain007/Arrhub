@@ -9,9 +9,10 @@
   --hover: #303030;
   --txt: #e6e6e6;
   --dim: #999999;
-  --acc: #ff8c2f;
-  --acc-hover: #ffa152;
-  --stripe: linear-gradient(90deg, #e22828, #ff8c2f);
+  --acc: #4493f8;
+  --acc-hover: #6cadff;
+  --stripe: linear-gradient(90deg, #1f6feb, #4493f8);
+  --ok: #3fb950;
   --err: #f85149;
   --warn: #e3b341;
   --radius: 6px;
@@ -106,6 +107,23 @@ h3 {
   background: var(--acc-hover);
 }
 
+.btn.danger {
+  border-color: var(--err);
+  background: transparent;
+  color: var(--err);
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: var(--err);
+  color: #111;
+}
+
+.btn.small {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
 .btn.ghost {
   border-color: transparent;
   background: transparent;
@@ -138,10 +156,130 @@ h3 {
   font: inherit;
 }
 
+.input:disabled {
+  color: var(--dim);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.bar h2 {
+  flex: 1;
+  font-size: 15px;
+}
+
+.list {
+  width: 100%;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  border-spacing: 0;
+  background: var(--panel);
+}
+
+.list th,
+.list td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line2);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+.list th {
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.list tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.list tbody tr:hover {
+  background: var(--panel2);
+}
+
+.list .end {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.badge.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.badge.err {
+  border-color: var(--err);
+  color: var(--err);
+}
+
+@media (max-width: 768px) {
+  .list,
+  .list tbody,
+  .list tr,
+  .list td {
+    display: block;
+  }
+
+  .list {
+    border: 0;
+    background: none;
+  }
+
+  .list thead {
+    display: none;
+  }
+
+  .list tbody tr {
+    margin-bottom: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+
+  .list td {
+    display: flex;
+    gap: 8px;
+    padding: 3px 0;
+    border: 0;
+  }
+
+  .list td[data-label]::before {
+    flex: 0 0 84px;
+    color: var(--dim);
+    content: attr(data-label);
+  }
+
+  .list .end {
+    justify-content: flex-end;
+    padding-top: 6px;
+  }
 }

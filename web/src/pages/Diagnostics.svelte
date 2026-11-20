@@ -1,0 +1,106 @@
+<script lang="ts">
+  import Loading from '../components/Loading.svelte';
+  import Notice from '../components/Notice.svelte';
+  import { messageOf, request } from '../lib/api.ts';
+  import { typeLabels, type Diag } from '../lib/instances.ts';
+  import { hrefFor } from '../lib/router.ts';
+
+  let diag = $state<Diag | null>(null);
+  let error = $state('');
+  let busy = $state(false);
+  let reachable = $derived(diag?.instances.filter((i) => i.reachable).length ?? 0);
+
+  async function load() {
+    busy = true;
+    error = '';
+    try {
+      diag = await request<Diag>('GET', '/api/diag');
+    } catch (e) {
+      error = messageOf(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  load();
+</script>
+
+<section>
+  <div class="bar">
+    <h2>
+      {#if diag}{reachable} of {diag.instances.length} instances reachable{:else}Instances{/if}
+    </h2>
+    <button class="btn" disabled={busy} onclick={load}>{busy ? 'Checking…' : 'Check again'}</button>
+  </div>
+  {#if error}<Notice>Diagnostics could not be loaded: {error}</Notice>{/if}
+  {#if !diag}
+    {#if busy}<Loading label="Checking all instances…" />{/if}
+  {:else}
+    {#each diag.notices as n (n)}<Notice kind="info">{n}</Notice>{/each}
+    {#if diag.instances.length === 0}
+      <p class="dim">No instances configured.</p>
+    {:else}
+      <table class="list" class:stale={busy}>
+        <thead><tr><th>Instance</th><th>Type</th><th>Status</th><th>Version</th><th>Response</th><th>Error</th></tr></thead>
+        <tbody>
+          {#each diag.instances as i (i.id)}
+            <tr>
+              <td data-label="Instance"><a href={hrefFor({ page: 'instance', id: i.id })}>{i.name || i.id}</a></td>
+              <td data-label="Type">{typeLabels[i.type]}</td>
+              <td data-label="Status">{#if i.reachable}<span class="badge ok">reachable</span>{:else}<span class="badge err">error</span>{/if}</td>
+              <td data-label="Version">{i.version || '–'}</td>
+              <td data-label="Response">{i.responseMs} ms</td>
+              <td data-label="Error" class:err={i.error}>{i.error || '–'}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+  {/if}
+</section>
+
+{#if diag}
+  <section>
+    <div class="bar"><h2>arrhub</h2></div>
+    <dl>
+      <dt>Version</dt><dd>{diag.version}</dd>
+      <dt>Login mode</dt><dd>{diag.loginMode}</dd>
+      <dt>Config file</dt><dd>{diag.configPath}</dd>
+    </dl>
+  </section>
+{/if}
+
+<style>
+  section {
+    max-width: 1100px;
+    margin-bottom: 24px;
+  }
+
+  section :global(.notice) {
+    margin-bottom: 8px;
+  }
+
+  .err {
+    color: var(--err);
+  }
+
+  .stale {
+    opacity: 0.6;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 0;
+  }
+
+  dt {
+    color: var(--dim);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+</style>
