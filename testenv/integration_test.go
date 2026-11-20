@@ -1,0 +1,185 @@
+//go:build integration
+
+package testenv
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	arrhub   = "http://127.0.0.1:9797"
+	user     = "admin"
+	password = "arrhub-testenv"
+)
+
+type instance struct {
+	id, url, key string
+	paths        []string
+}
+
+var instances = []instance{
+	{"sonarr", "http://127.0.0.1:8989", "11111111111111111111111111111111", []string{"/api/v3/series", "/api/v3/history?page=1&pageSize=7"}},
+	{"sonarr2", "http://127.0.0.1:8990", "22222222222222222222222222222222", []string{"/api/v3/history?page=1&pageSize=7"}},
+	{"radarr", "http://127.0.0.1:7878", "33333333333333333333333333333333", []string{"/api/v3/movie", "/api/v3/history?page=1&pageSize=7"}},
+	{"prowlarr", "http://127.0.0.1:9696", "44444444444444444444444444444444", []string{"/api/v1/indexer", "/api/v1/history?page=1&pageSize=7"}},
+	{"sabnzbd", "http://127.0.0.1:8080", "55555555555555555555555555555555", []string{"/api?mode=get_cats&output=json", "/api?mode=get_cats&output=xml"}},
+}
+
+type instanceCheck struct {
+	ID        string
+	Reachable bool
+	Version   string
+	Error     string
+}
+
+type answer struct {
+	status      int
+	contentType string
+	body        []byte
+}
+
+func fetch(t *testing.T, c *http.Client, method, url string, body any, header http.Header) answer {
+	t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = bytes.NewReader(b)
+	}
+	req, err := http.NewRequest(method, url, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range header {
+		req.Header[k] = v
+	}
+	req.Header.Set("X-Arrhub", "1")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v (is the test environment running? see testenv/README.md)", method, url, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return answer{resp.StatusCode, resp.Header.Get("Content-Type"), b}
+}
+
+func session(t *testing.T) *http.Client {
+	t.Helper()
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, Timeout: 30 * time.Second}
+	var status struct{ SetupRequired bool }
+	_ = json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/auth/status", nil, nil).body, &status)
+	step := "/api/auth/login"
+	if status.SetupRequired {
+		step = "/api/auth/setup"
+	}
+	if a := fetch(t, c, http.MethodPost, arrhub+step, map[string]string{"username": user, "password": password}, nil); a.status != http.StatusNoContent {
+		t.Fatalf("%s answered %d %s; the arrhub volume holds another login, recreate it as described in testenv/README.md", step, a.status, a.body)
+	}
+	return c
+}
+
+func TestProxyAnswersLikeTheInstance(t *testing.T) {
+	c := session(t)
+	direct := &http.Client{Timeout: 30 * time.Second}
+	for _, in := range instances {
+		for _, p := range in.paths {
+			t.Run(in.id+p, func(t *testing.T) {
+				h := http.Header{}
+				u := in.url + p
+				if in.id == "sabnzbd" {
+					u += "&apikey=" + in.key
+				} else {
+					h.Set("X-Api-Key", in.key)
+				}
+				want := fetch(t, direct, http.MethodGet, u, nil, h)
+				got := fetch(t, c, http.MethodGet, arrhub+"/api/i/"+in.id+p, nil, nil)
+				if want.status != http.StatusOK {
+					t.Fatalf("direct request answered %d, the test key does not work", want.status)
+				}
+				if got.status != want.status || got.contentType != want.contentType || !bytes.Equal(got.body, want.body) {
+					t.Fatalf("proxy answered %d %q %s, instance %d %q %s", got.status, got.contentType, got.body, want.status, want.contentType, want.body)
+				}
+			})
+		}
+	}
+}
+
+func TestProxyKeepsQueryParameters(t *testing.T) {
+	c := session(t)
+	var page struct{ PageSize int }
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/i/sonarr/api/v3/history?page=1&pageSize=7", nil, nil).body, &page); err != nil || page.PageSize != 7 {
+		t.Fatalf("pageSize = %d (%v), want 7", page.PageSize, err)
+	}
+	if ct := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?mode=get_cats&output=xml", nil, nil).contentType; !strings.Contains(ct, "xml") {
+		t.Fatalf("SABnzbd with output=xml answered %q", ct)
+	}
+}
+
+func TestProxyNeedsNoKeyFromTheBrowserAndIgnoresOne(t *testing.T) {
+	c := session(t)
+	for _, in := range instances {
+		if a := fetch(t, &http.Client{Timeout: 30 * time.Second}, http.MethodGet, in.url+in.paths[0], nil, nil); a.status < 400 {
+			t.Fatalf("%s answers %d without a key, the test proves nothing", in.id, a.status)
+		}
+		h := http.Header{"X-Api-Key": {"wrong"}}
+		sep := "?"
+		if strings.Contains(in.paths[0], "?") {
+			sep = "&"
+		}
+		if a := fetch(t, c, http.MethodGet, arrhub+"/api/i/"+in.id+in.paths[0]+sep+"apikey=wrong", nil, h); a.status != http.StatusOK {
+			t.Fatalf("%s via arrhub with a wrong browser key answered %d %s", in.id, a.status, a.body)
+		}
+	}
+}
+
+func TestDiagnosticsReachesAllInstances(t *testing.T) {
+	c := session(t)
+	var diag struct{ Instances []instanceCheck }
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/diag", nil, nil).body, &diag); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range instances {
+		i := slices.IndexFunc(diag.Instances, func(d instanceCheck) bool { return d.ID == in.id })
+		if i < 0 {
+			t.Errorf("%s missing in /api/diag", in.id)
+		} else if d := diag.Instances[i]; !d.Reachable || d.Version == "" {
+			t.Errorf("%s: reachable=%v version=%q error=%q", d.ID, d.Reachable, d.Version, d.Error)
+		}
+	}
+}
+
+func TestUnreachableInstanceAnswers502Quickly(t *testing.T) {
+	c := session(t)
+	add := map[string]string{"id": "unreachable", "type": "sonarr", "url": "http://10.255.255.1:8989", "apiKey": "unused"}
+	fetch(t, c, http.MethodDelete, arrhub+"/api/instances/unreachable", nil, nil)
+	if a := fetch(t, c, http.MethodPost, arrhub+"/api/instances", add, nil); a.status != http.StatusNoContent {
+		t.Fatalf("adding the instance answered %d %s", a.status, a.body)
+	}
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, arrhub+"/api/instances/unreachable", nil, nil) })
+	start := time.Now()
+	a := fetch(t, c, http.MethodGet, arrhub+"/api/i/unreachable/api/v3/series", nil, nil)
+	took := time.Since(start)
+	var e struct{ Error string }
+	_ = json.Unmarshal(a.body, &e)
+	if a.status != http.StatusBadGateway || !strings.HasPrefix(e.Error, "unreachable unreachable: ") || took > 6*time.Second {
+		t.Fatalf("answered %d %q after %v, want 502 within 5 s", a.status, e.Error, took)
+	}
+}
+
+func TestHealthzWithoutLogin(t *testing.T) {
+	if a := fetch(t, &http.Client{Timeout: 5 * time.Second}, http.MethodGet, arrhub+"/healthz", nil, nil); a.status != http.StatusOK {
+		t.Fatalf("/healthz answered %d", a.status)
+	}
+}

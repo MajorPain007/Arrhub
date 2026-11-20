@@ -20,6 +20,22 @@ The Servarr apps take their key from `<APP>__AUTH__APIKEY`. SABnzbd gets a prepa
 
 arrhub in this environment knows all instances by their container names and logs at `debug`. On the first visit it asks for a user name and password.
 
+## Integration test
+
+With the environment running:
+
+```bash
+go test -tags integration -count=1 ./testenv/
+```
+
+It compares answers through arrhub with direct answers of each instance, checks that query parameters survive and that keys sent by the browser are ignored, reads `/api/diag`, and adds a short-lived instance at an unreachable address to see a 502 within 5 seconds. On a fresh arrhub volume it creates the test login `admin` / `arrhub-testenv`, otherwise it logs in with it. If the volume holds another login, recreate arrhub:
+
+```bash
+docker compose -f testenv/compose.yml rm -sf arrhub
+docker volume rm arrhubtest_arrhub
+docker compose -f testenv/compose.yml up -d arrhub
+```
+
 To run arrhub outside Docker against these instances:
 
 ```bash
