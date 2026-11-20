@@ -59,6 +59,21 @@ Instances defined by environment variables are locked in the web interface. Inst
 
 arrhub refuses to start if a variable is invalid and names the variable and the allowed values.
 
+## API tokens
+
+Scripts, Home Assistant, n8n and similar tools use the same API as the web interface, with an API token instead of a login:
+
+```sh
+curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/api/v3/queue
+```
+
+- Tokens are managed by a logged-in user (or by anyone in login mode `none`): `GET /api/tokens` lists them, `POST /api/tokens` with `{"name": "home-assistant", "scope": "read"}` creates one, `DELETE /api/tokens/<id>` revokes it. Changing requests from the browser need the header `X-Arrhub: 1`.
+- The token is shown only in the answer to `POST /api/tokens`. arrhub stores only its SHA-256 hash in `arrhub.json`. A lost token cannot be shown again; revoke it and create a new one.
+- `full`: everything a logged-in user may do, except managing logins and tokens (`/api/auth/*`, `/api/tokens`), which answer 403.
+- `read`: only `GET` and `HEAD` on arrhub's own endpoints and on a fixed list of instance endpoints without secrets: Sonarr/Radarr `queue`, `history`, `calendar`, `wanted`, `series`, `movie`, `episode`, `episodefile`, `moviefile`, `system/status`, `health`, `diskspace`, `command`, `MediaCover`; Prowlarr `indexer`, `indexerstats`, `history`, `health`, `system/status`; SABnzbd `mode=queue`, `history`, `version`, `warnings`, `server_stats` (without `name`, which SABnzbd uses for actions); Seerr `request`, `issue`, `status`, `movie`, `tv`. Everything else answers 403 "read token". New instance endpoints stay blocked for read tokens until they are added to the list.
+- Requests with a token need no `X-Arrhub` header. A missing, wrong or revoked token answers 401. Wrong tokens count into the same limit as failed logins: after 5 failures within 15 minutes, logins and all token requests are blocked for 60 seconds (429).
+- "Last used" is kept in memory and written to `arrhub.json` with the next other change, so token requests cause no disk writes.
+
 ## Reverse proxy
 
 - Pass the `Host` header through unchanged. arrhub answers 403 to changing requests (POST, PUT, DELETE) from other origins; for browsers that do not send `Sec-Fetch-Site` it compares `Origin` with `Host`. Traefik keeps the header by default; with nginx use `proxy_set_header Host $host;`.
@@ -79,9 +94,9 @@ arrhub refuses to start if a variable is invalid and names the variable and the 
 ## Security
 
 - The browser only talks to arrhub. arrhub adds the API key when it forwards a request to an instance and removes cookies, `Authorization` and API keys sent by the browser.
-- `/config/arrhub.json` contains the API keys of the instances added in the web interface and the password hash (PBKDF2-SHA256). It is written with permissions 0600. Protect the config folder and its backups accordingly.
+- `/config/arrhub.json` contains the API keys of the instances added in the web interface, the password hash (PBKDF2-SHA256) and the SHA-256 hashes of the API tokens. It is written with permissions 0600. Protect the config folder and its backups accordingly.
 - Login modes: `local` (default) with user name and password, or `none` (Settings). With `none`, everyone who can reach arrhub controls all instances. Use it only behind another authentication layer.
-- Sessions live in memory for 30 days of inactivity and end with a restart or log out. After 5 failed logins within 15 minutes all logins are blocked for 60 seconds.
+- Sessions live in memory for 30 days of inactivity and end with a restart or log out. After 5 failed logins or API token checks within 15 minutes all logins and token requests are blocked for 60 seconds.
 - Do not expose arrhub to the internet without TLS and login.
 - The image is based on distroless `static`, runs as non-root (UID 65532 or `PUID:PGID`) and contains no shell. arrhub makes no requests except to your instances: no telemetry, no external fonts or scripts.
 

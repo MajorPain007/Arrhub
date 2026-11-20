@@ -51,7 +51,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
-	in, ok := p.instance(id)
+	in, ok := p.cfg.Instance(id)
 	if !ok {
 		respond.Error(w, http.StatusNotFound, "instance "+id+" not found")
 		return
@@ -106,15 +106,6 @@ func aim(out *http.Request, in config.Instance, rest string) {
 	} else {
 		out.Header.Set("X-Api-Key", in.APIKey)
 	}
-}
-
-func (p *Proxy) instance(id string) (config.Instance, bool) {
-	for _, in := range p.cfg.Instances() {
-		if in.ID == id {
-			return in, true
-		}
-	}
-	return config.Instance{}, false
 }
 
 func escapes(rest string) bool {

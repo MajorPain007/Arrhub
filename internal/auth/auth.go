@@ -64,11 +64,21 @@ func (a *Auth) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", a.logout)
 	mux.HandleFunc("POST /api/auth/password", a.password)
 	mux.HandleFunc("PUT /api/auth/mode", a.mode)
+	mux.HandleFunc("GET /api/tokens", a.listTokens)
+	mux.HandleFunc("POST /api/tokens", a.createToken)
+	mux.HandleFunc("DELETE /api/tokens/{id}", a.deleteToken)
 	return mux
 }
 
 func (a *Auth) Middleware(next http.Handler) http.Handler {
-	return a.csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	checked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if slices.ContainsFunc(strings.Split(r.URL.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {
+			respond.Error(w, http.StatusBadRequest, "request rejected: path must not contain . or .. segments")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+	session := a.csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
@@ -82,12 +92,15 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			respond.Error(w, http.StatusUnauthorized, "login required")
 			return
 		}
-		if slices.ContainsFunc(strings.Split(r.URL.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {
-			respond.Error(w, http.StatusBadRequest, "request rejected: path must not contain . or .. segments")
+		checked.ServeHTTP(w, r)
+	}))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if secret, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+			a.bearer(w, r, secret, checked)
 			return
 		}
-		next.ServeHTTP(w, r)
-	}))
+		session.ServeHTTP(w, r)
+	})
 }
 
 func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
@@ -163,7 +176,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	if !respond.Decode(w, r, &req) {
 		return
 	}
-	if !a.check(w, req.Username, req.Password, http.StatusUnauthorized, "wrong username or password") {
+	if !a.check(w, "login", func() bool { return a.credentialsOK(req.Username, req.Password) }, http.StatusUnauthorized, "wrong username or password") {
 		return
 	}
 	a.log.Info("login successful")
@@ -193,7 +206,7 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 	if !respond.Decode(w, r, &req) || !a.checkNewPassword(w, req.New) {
 		return
 	}
-	if !a.check(w, a.cfg.Auth().Username, req.Current, http.StatusForbidden, "current password is wrong") {
+	if !a.check(w, "login", func() bool { return a.credentialsOK(a.cfg.Auth().Username, req.Current) }, http.StatusForbidden, "current password is wrong") {
 		return
 	}
 	hash, ok := a.hash(w, req.New)
@@ -289,28 +302,26 @@ func (a *Auth) startSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *Auth) check(w http.ResponseWriter, username, password string, code int, msg string) bool {
-	ok, wait := a.verify(username, password)
+func (a *Auth) check(w http.ResponseWriter, what string, ok func() bool, code int, msg string) bool {
+	passed, wait := a.attempt(what, ok)
 	switch {
 	case wait > 0:
 		secs := strconv.Itoa(int(math.Ceil(wait.Seconds())))
 		w.Header().Set("Retry-After", secs)
-		respond.Error(w, http.StatusTooManyRequests, "too many failed logins, try again in "+secs+" s")
-	case !ok:
+		respond.Error(w, http.StatusTooManyRequests, "too many failed logins or API token checks, try again in "+secs+" s")
+	case !passed:
 		respond.Error(w, code, msg)
 	}
-	return ok
+	return passed
 }
 
-func (a *Auth) verify(username, password string) (bool, time.Duration) {
+func (a *Auth) attempt(what string, ok func() bool) (bool, time.Duration) {
 	a.loginMu.Lock()
 	defer a.loginMu.Unlock()
 	if wait := time.Until(a.lockedUntil); wait > 0 {
 		return false, wait
 	}
-	cur := a.cfg.Auth()
-	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(cur.Username)) == 1
-	if checkHash(cur.PasswordHash, password) && userOK {
+	if ok() {
 		return true, 0
 	}
 	now := time.Now()
@@ -324,11 +335,17 @@ func (a *Auth) verify(username, password string) (bool, time.Duration) {
 	if len(a.failures) >= maxFailures {
 		a.failures = nil
 		a.lockedUntil = now.Add(lockTime)
-		a.log.Warn("login locked after too many failed attempts", "failures", maxFailures, "seconds", int(lockTime.Seconds()))
+		a.log.Warn("login and API tokens locked after too many failed attempts", "failures", maxFailures, "seconds", int(lockTime.Seconds()))
 	} else {
-		a.log.Warn("login failed", "failures", len(a.failures))
+		a.log.Warn(what+" failed", "failures", len(a.failures))
 	}
 	return false, 0
+}
+
+func (a *Auth) credentialsOK(username, password string) bool {
+	cur := a.cfg.Auth()
+	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(cur.Username)) == 1
+	return checkHash(cur.PasswordHash, password) && userOK
 }
 
 func (a *Auth) checkNewPassword(w http.ResponseWriter, password string) bool {

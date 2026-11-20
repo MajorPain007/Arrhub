@@ -50,7 +50,10 @@ func routes(cfg *config.Config, log *slog.Logger, version string) http.Handler {
 	a := auth.New(cfg, log)
 	p := proxy.New(cfg, log)
 	mux := http.NewServeMux()
-	mux.Handle("/api/auth/", a.Handler())
+	ah := a.Handler()
+	mux.Handle("/api/auth/", ah)
+	mux.Handle("/api/tokens", ah)
+	mux.Handle("/api/tokens/", ah)
 	mux.Handle("/api/i/", p)
 	mux.Handle("/api/", api.New(cfg, p, log, version))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {

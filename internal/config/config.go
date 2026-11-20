@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -28,6 +29,11 @@ const (
 	ModeNone  = "none"
 )
 
+const (
+	ScopeRead = "read"
+	ScopeFull = "full"
+)
+
 var Types = []string{"sonarr", "radarr", "sabnzbd", "prowlarr", "seerr"}
 
 var (
@@ -35,6 +41,8 @@ var (
 	ErrLocked   = errors.New("instance is defined by environment variables and can only be changed there")
 	ErrExists   = errors.New("an instance with this ID already exists")
 	ErrInvalid  = errors.New("invalid instance")
+
+	ErrTokenNotFound = errors.New("API token not found")
 )
 
 var (
@@ -57,9 +65,19 @@ type Auth struct {
 	PasswordHash string `json:"passwordHash"`
 }
 
+type Token struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Scope    string    `json:"scope"`
+	Hash     string    `json:"hash"`
+	Created  time.Time `json:"created"`
+	LastUsed time.Time `json:"lastUsed,omitzero"`
+}
+
 type file struct {
 	Instances []Instance `json:"instances"`
 	Auth      Auth       `json:"auth,omitzero"`
+	Tokens    []Token    `json:"tokens,omitempty"`
 }
 
 type Config struct {
@@ -270,6 +288,11 @@ func readFile(dir string) (file, error) {
 	if f.Auth.Mode != "" && f.Auth.Mode != ModeLocal && f.Auth.Mode != ModeNone {
 		return f, fmt.Errorf("%s: login mode %q is unknown, allowed: %s, %s; repair or delete the file", path, f.Auth.Mode, ModeLocal, ModeNone)
 	}
+	for _, t := range f.Tokens {
+		if t.Scope != ScopeRead && t.Scope != ScopeFull {
+			return f, fmt.Errorf("%s: API token %q has unknown scope %q, allowed: %s, %s; repair or delete the file", path, t.ID, t.Scope, ScopeRead, ScopeFull)
+		}
+	}
 	seen := map[string]bool{}
 	for _, in := range f.Instances {
 		if err := in.validate(strings.ToLower); err != nil {
@@ -328,6 +351,50 @@ func (c *Config) Instances() []Instance {
 	}
 	slices.SortFunc(out, func(a, b Instance) int { return cmp.Compare(a.ID, b.ID) })
 	return out
+}
+
+func (c *Config) Instance(id string) (Instance, bool) {
+	for _, in := range c.Instances() {
+		if in.ID == id {
+			return in, true
+		}
+	}
+	return Instance{}, false
+}
+
+func (c *Config) Tokens() []Token {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.file.Tokens)
+}
+
+func (c *Config) AddToken(t Token) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f := c.file
+	f.Tokens = append(slices.Clone(f.Tokens), t)
+	return c.save(f)
+}
+
+func (c *Config) DeleteToken(id string) (Token, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	i := slices.IndexFunc(c.file.Tokens, func(t Token) bool { return t.ID == id })
+	if i < 0 {
+		return Token{}, fmt.Errorf("%q: %w", id, ErrTokenNotFound)
+	}
+	t := c.file.Tokens[i]
+	f := c.file
+	f.Tokens = slices.Delete(slices.Clone(f.Tokens), i, i+1)
+	return t, c.save(f)
+}
+
+func (c *Config) TouchToken(id string, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if i := slices.IndexFunc(c.file.Tokens, func(t Token) bool { return t.ID == id }); i >= 0 {
+		c.file.Tokens[i].LastUsed = at
+	}
 }
 
 func (c *Config) Add(in Instance) error {
