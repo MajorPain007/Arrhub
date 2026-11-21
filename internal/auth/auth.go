@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
@@ -89,6 +90,11 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		p := path.Clean(r.URL.Path)
 		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") && !a.authorized(w, r) {
 			respond.Error(w, http.StatusUnauthorized, "login required")
+			return
+		}
+		if strings.HasPrefix(p, "/api/i/") && !a.fromInterface(r, p) {
+			a.log.Warn("instance request rejected, not from the web interface", "method", r.Method, "path", p, "fetchSite", r.Header.Get("Sec-Fetch-Site"), "fetchDest", r.Header.Get("Sec-Fetch-Dest"))
+			respond.Error(w, http.StatusForbidden, "request rejected: requests to instances need the header X-Arrhub: 1 from the arrhub web interface, or an API token")
 			return
 		}
 		checked.ServeHTTP(w, r)
@@ -258,6 +264,31 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 		a.log.Info("login enabled")
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) fromInterface(r *http.Request, p string) bool {
+	site := r.Header.Get("Sec-Fetch-Site")
+	if site != "" && site != "same-origin" {
+		return false
+	}
+	if r.Header.Get("X-Arrhub") == "1" {
+		return true
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	if site == "" {
+		ref, err := url.Parse(r.Header.Get("Referer"))
+		if err != nil || ref.Host != r.Host {
+			return false
+		}
+	} else if r.Header.Get("Sec-Fetch-Dest") != "image" {
+		return false
+	}
+	id, rest, _ := strings.Cut(strings.TrimPrefix(p, "/api/i/"), "/")
+	in, _ := a.cfg.Instance(id)
+	prefix, ok := imagePaths[in.Type]
+	return ok && strings.HasPrefix(rest, prefix) && readPathChars.MatchString(rest)
 }
 
 func (a *Auth) authorized(w http.ResponseWriter, r *http.Request) bool {

@@ -3,7 +3,7 @@
   "info": {
     "title": "arrhub API",
     "version": "1.0.0",
-    "description": "The web interface of arrhub uses this API, and scripts can use it with an API token. All answers of arrhub itself are JSON; errors are {\"error\": \"<message>\"}. POST, PUT and DELETE need the header X-Arrhub: 1, except with Authorization: Bearer <token>. In login mode none every endpoint works without login."
+    "description": "The web interface of arrhub uses this API, and scripts can use it with an API token. All answers of arrhub itself are JSON; errors are {\"error\": \"<message>\"}. POST, PUT and DELETE need the header X-Arrhub: 1, and requests to /api/i/ need it for every method, also GET, except with Authorization: Bearer <token>. In login mode none every endpoint works without login."
   },
   "tags": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "name": "Proxy",
-      "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance; the answer of the instance comes back unchanged, except that arrhub removes Set-Cookie and the CORS headers (Access-Control-*)."
+      "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance; the answer of the instance comes back unchanged, except that arrhub removes Set-Cookie and the CORS headers (Access-Control-*). Without a token, every request needs the header X-Arrhub: 1 and is rejected with 403 if Sec-Fetch-Site is not same-origin; only images of the web interface below MediaCover/ of Sonarr and Radarr work without the header (GET or HEAD with Sec-Fetch-Site: same-origin and Sec-Fetch-Dest: image, or without Sec-Fetch-Site and with a Referer from arrhub itself, as browsers send over plain HTTP)."
     },
     {
       "name": "Diagnostics",

@@ -39,6 +39,7 @@ var (
 		"api/v3/episode", "api/v3/episodefile", "api/v3/moviefile", "api/v3/system/status", "api/v3/health",
 		"api/v3/diskspace", "api/v3/command", "MediaCover",
 	}
+	imagePaths    = map[string]string{"sonarr": "MediaCover/", "radarr": "MediaCover/"}
 	sabReadModes  = []string{"queue", "history", "version", "warnings", "server_stats"}
 	readPathChars = regexp.MustCompile(`^[A-Za-z0-9/._-]*$`)
 )

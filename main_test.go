@@ -219,12 +219,31 @@ func TestModeNoneOpensAPI(t *testing.T) {
 func TestModeNoneProxyReachesUpstreamWithKey(t *testing.T) {
 	up := newUpstream(t)
 	a := newApp(t, up, modeNone)
-	rec := a.do(http.MethodGet, "/api/i/sonarr/api/v3/series", "")
+	rec := a.do(http.MethodGet, "/api/i/sonarr/api/v3/series", "", "X-Arrhub", "1")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body %q)", rec.Code, rec.Body.String())
 	}
 	if v := up.lastHeader(t).Get("X-Api-Key"); v != sonarrKey {
 		t.Errorf("upstream X-Api-Key = %q, want the configured key", v)
+	}
+}
+
+func TestModeNoneProxyRejectsRequestsFromOtherSites(t *testing.T) {
+	up := newUpstream(t)
+	a := newApp(t, up, modeNone)
+	for _, site := range []string{"cross-site", "same-site", "none"} {
+		if rec := a.do(http.MethodGet, "/api/i/sonarr/api/v3/series", "", "Sec-Fetch-Site", site, "Sec-Fetch-Dest", "image"); rec.Code != http.StatusForbidden {
+			t.Errorf("Sec-Fetch-Site %s = %d, want 403", site, rec.Code)
+		}
+	}
+	if rec := a.do(http.MethodGet, "/api/i/sonarr/api/v3/series", ""); rec.Code != http.StatusForbidden {
+		t.Errorf("without X-Arrhub = %d, want 403", rec.Code)
+	}
+	if n := up.count(); n != 0 {
+		t.Errorf("upstream received %d rejected requests", n)
+	}
+	if rec := a.do(http.MethodGet, "/api/i/sonarr/MediaCover/1/poster.jpg", "", "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Dest", "image"); rec.Code != http.StatusOK || up.count() != 1 {
+		t.Errorf("image of the web interface = %d, upstream requests %d, want 200 and 1", rec.Code, up.count())
 	}
 }
 
