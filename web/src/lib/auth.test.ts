@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newPasswordProblem, screenFor } from './auth.ts';
+import { clampRunes, newPasswordProblem, screenFor } from './auth.ts';
 
 test('local mode without password shows the setup', () => {
   assert.equal(screenFor({ mode: 'local', setupRequired: true, authenticated: false }), 'setup');
@@ -25,4 +25,10 @@ test('new passwords need 10 characters and a matching repeat', () => {
   assert.equal(newPasswordProblem('ääääääääää', 'ääääääääää'), '');
   assert.match(newPasswordProblem('long enough!', 'long enough?'), /do not match/);
   assert.equal(newPasswordProblem('long enough!', 'long enough!'), '');
+});
+
+test('clampRunes counts characters, not UTF-16 units', () => {
+  assert.equal(clampRunes('abcdef', 3), 'abc');
+  assert.equal(clampRunes('😀😀😀😀', 3), '😀😀😀');
+  assert.equal(clampRunes('abc', 3), 'abc');
 });

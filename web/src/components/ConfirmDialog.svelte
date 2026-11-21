@@ -36,7 +36,7 @@
   {@render children()}
   {#if error}<Notice>{error}</Notice>{/if}
   <div class="actions">
-    <button class="btn" onclick={() => (open = false)}>Cancel</button>
+    <button class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
     <button class="btn {danger ? 'danger' : 'primary'}" disabled={busy} onclick={confirm}>{label}</button>
   </div>
 </Dialog>

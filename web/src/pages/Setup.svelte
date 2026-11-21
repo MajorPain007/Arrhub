@@ -2,7 +2,7 @@
   import AuthCard from '../components/AuthCard.svelte';
   import Notice from '../components/Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { minPassword, newPasswordProblem } from '../lib/auth.ts';
+  import { clampRunes, maxUsername, minPassword, newPasswordProblem } from '../lib/auth.ts';
 
   let { ondone }: { ondone: () => void } = $props();
   let username = $state('admin');
@@ -30,7 +30,7 @@
 
 <AuthCard title="Create the login for arrhub">
   <form onsubmit={submit} novalidate>
-    <label class="field"><span>Username</span><input class="input" bind:value={username} autocomplete="username" required /></label>
+    <label class="field"><span>Username</span><input class="input" bind:value={username} oninput={() => (username = clampRunes(username, maxUsername))} autocomplete="username" required /></label>
     <label class="field"><span>Password (at least {minPassword} characters)</span><input class="input" type="password" bind:value={password} autocomplete="new-password" required /></label>
     <label class="field"><span>Repeat password</span><input class="input" type="password" bind:value={repeat} autocomplete="new-password" required /></label>
     <label class="field"><span>Setup code</span><input class="input" bind:value={code} autocomplete="off" autocapitalize="characters" spellcheck="false" required /></label>

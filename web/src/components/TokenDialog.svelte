@@ -2,6 +2,7 @@
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { clampRunes } from '../lib/auth.ts';
   import { maxTokenName, scopeHints, type ApiToken, type Scope } from '../lib/tokens.ts';
 
   let { open = $bindable(false), oncreated }: { open?: boolean; oncreated: () => Promise<void> } = $props();
@@ -58,7 +59,7 @@
     <div class="actions"><button class="btn" onclick={() => (open = false)}>Done</button></div>
   {:else}
     <form onsubmit={submit} novalidate>
-      <label class="field"><span>Name</span><input class="input" bind:value={name} maxlength={maxTokenName} placeholder="e.g. home-assistant" autocapitalize="none" spellcheck="false" /></label>
+      <label class="field"><span>Name</span><input class="input" bind:value={name} oninput={() => (name = clampRunes(name, maxTokenName))} placeholder="e.g. home-assistant" autocapitalize="none" spellcheck="false" /></label>
       <label class="field">
         <span>Access</span>
         <select class="input" bind:value={scope}>
