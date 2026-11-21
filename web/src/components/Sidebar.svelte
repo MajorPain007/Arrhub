@@ -4,7 +4,7 @@
   import { groupByType, type Instance } from '../lib/instances.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
 
-  let { route, instances, error, open }: { route: Route; instances: Instance[] | null; error: string; open: boolean } = $props();
+  let { route, instances, error }: { route: Route; instances: Instance[] | null; error: string } = $props();
   let current = $derived(hrefFor(route));
   let groups = $derived(groupByType(instances ?? []));
 </script>
@@ -14,14 +14,13 @@
   <a {href} class:active={href === current} aria-current={href === current ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
 {/snippet}
 
-<nav id="sidebar" class:open aria-label="Main">
+<nav aria-label="Main">
   <div class="brand">arr<span>hub</span></div>
   <div class="section">
     {@render link({ page: 'activity' }, 'Activity', 'activity')}
-    {@render link({ page: 'calendar' }, 'Calendar', 'calendar')}
   </div>
   {#each groups as g (g.type)}
-    <div class="section">
+    <div class="section instances">
       <h3>{g.label}</h3>
       {#each g.instances as i (i.id)}
         {@render link({ page: 'instance', id: i.id }, i.name || i.id, 'server')}
@@ -53,8 +52,8 @@
   }
 
   .brand {
-    padding: 2px 10px 12px;
-    font-size: 20px;
+    padding: var(--s1) var(--s3) var(--s3);
+    font-size: var(--fs-xxl);
     font-weight: 700;
   }
 
@@ -66,20 +65,20 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
-    margin-bottom: 14px;
+    margin-bottom: var(--s4);
   }
 
   .bottom {
     margin-top: auto;
     margin-bottom: 0;
-    padding-top: 10px;
+    padding-top: var(--s3);
     border-top: 1px solid var(--line2);
   }
 
   h3 {
-    padding: 0 10px 4px;
+    padding: 0 var(--s3) var(--s1);
     color: var(--dim);
-    font-size: 11px;
+    font-size: var(--fs-s);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -94,6 +93,10 @@
     border-radius: 0 var(--radius) var(--radius) 0;
     color: var(--txt);
     overflow: hidden;
+    transition:
+      background var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
   }
 
   a span {
@@ -114,9 +117,9 @@
   }
 
   .hint {
-    margin: 0 10px 14px;
+    margin: 0 var(--s3) var(--s4);
     color: var(--dim);
-    font-size: 13px;
+    font-size: var(--fs-m);
   }
 
   .hint a {
@@ -134,24 +137,47 @@
   @media (max-width: 768px) {
     nav {
       position: fixed;
-      top: 0;
+      right: 0;
       bottom: 0;
       left: 0;
       z-index: 20;
-      padding-top: calc(var(--s3) + var(--safe-top));
-      padding-bottom: calc(var(--s3) + var(--safe-bottom));
-      padding-left: calc(var(--s2) + var(--safe-left));
-      visibility: hidden;
-      transform: translateX(-100%);
-      transition:
-        transform 0.15s ease,
-        visibility 0.15s;
+      flex-direction: row;
+      width: auto;
+      height: calc(var(--bottom-nav) + var(--safe-bottom));
+      padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+      overflow: visible;
+      border-top: 1px solid var(--line2);
+      border-right: 0;
     }
 
-    nav.open {
-      visibility: visible;
-      transform: none;
-      box-shadow: 0 0 40px var(--shade-strong);
+    .brand,
+    nav .instances,
+    .hint,
+    h3 {
+      display: none;
+    }
+
+    .section,
+    .bottom {
+      display: contents;
+    }
+
+    a {
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      min-width: var(--tap);
+      min-height: var(--bottom-nav);
+      padding: var(--s1) 0;
+      border-top: 3px solid transparent;
+      border-left: 0;
+      border-radius: 0;
+      font-size: var(--fs-s);
+    }
+
+    a.active {
+      border-top-color: var(--acc);
     }
   }
 </style>

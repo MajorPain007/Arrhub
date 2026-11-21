@@ -4,7 +4,7 @@
   import type { AuthStatus } from '../lib/auth.ts';
   import { hrefFor } from '../lib/router.ts';
 
-  let { title, status, menuOpen, onmenu, onlogout }: { title: string; status: AuthStatus; menuOpen: boolean; onmenu: () => void; onlogout: () => void } = $props();
+  let { title, status, onlogout }: { title: string; status: AuthStatus; onlogout: () => void } = $props();
   let userOpen = $state(false);
   let passwordOpen = $state(false);
 </script>
@@ -12,9 +12,6 @@
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
 
 <header>
-  <button class="btn ghost menu" onclick={onmenu} aria-label="Menu" aria-controls="sidebar" aria-expanded={menuOpen}>
-    <Icon name="menu" size={22} />
-  </button>
   <h1>{title}</h1>
   {#if status.mode === 'local' && status.username}
     <div class="user">
@@ -54,12 +51,6 @@
     font-size: var(--fs-xl);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .menu {
-    display: none;
-    min-width: var(--tap);
-    padding: 0 var(--s2);
   }
 
   .user {
@@ -117,10 +108,6 @@
     header {
       padding-right: calc(var(--s2) + var(--safe-right));
       padding-left: calc(var(--s2) + var(--safe-left));
-    }
-
-    .menu {
-      display: inline-flex;
     }
   }
 </style>

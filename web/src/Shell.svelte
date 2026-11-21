@@ -2,6 +2,7 @@
   import Header from './components/Header.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Notice from './components/Notice.svelte';
+  import Activity from './pages/Activity.svelte';
   import Api from './pages/Api.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
   import Placeholder from './pages/Placeholder.svelte';
@@ -9,11 +10,10 @@
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
-  import { parseHash } from './lib/router.ts';
+  import { hrefFor, parseHash } from './lib/router.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
   let route = $state(parseHash(location.hash));
-  let menuOpen = $state(false);
   let instances = $state<Instance[] | null>(null);
   let error = $state('');
 
@@ -37,22 +37,20 @@
 
   function navigated() {
     route = parseHash(location.hash);
-    menuOpen = false;
   }
 </script>
 
 <svelte:head><title>{title} · arrhub</title></svelte:head>
 
-<svelte:window onhashchange={navigated} onkeydown={(e) => e.key === 'Escape' && (menuOpen = false)} />
+<svelte:window onhashchange={navigated} />
 
 <div class="shell">
-  <Sidebar {route} {instances} {error} open={menuOpen} />
-  {#if menuOpen}
-    <button class="backdrop" aria-label="Close menu" onclick={() => (menuOpen = false)}></button>
-  {/if}
+  <Sidebar {route} {instances} {error} />
   <div class="main">
-    <Header {title} {status} {menuOpen} onmenu={() => (menuOpen = !menuOpen)} {onlogout} />
+    <Header {title} {status} {onlogout} />
     <main class="content">
+      {#key hrefFor(route)}
+      <div class="rise">
       {#if route.page === 'instance'}
         {#if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
@@ -69,9 +67,13 @@
         <Api />
       {:else if route.page === 'notfound'}
         <Placeholder text="This page does not exist." />
+      {:else if route.page === 'activity'}
+        <Activity />
       {:else}
         <Placeholder text="This section is not built yet." />
       {/if}
+      </div>
+      {/key}
     </main>
   </div>
 </div>
@@ -97,18 +99,9 @@
     overflow: auto;
   }
 
-  .backdrop {
-    display: none;
-  }
-
   @media (max-width: 768px) {
-    .backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      display: block;
-      border: 0;
-      background: var(--shade);
+    .content {
+      padding-bottom: calc(var(--s4) + var(--bottom-nav) + var(--safe-bottom));
     }
   }
 </style>
