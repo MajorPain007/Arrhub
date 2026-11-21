@@ -68,7 +68,7 @@
       {:else if route.page === 'notfound'}
         <Placeholder text="This page does not exist." />
       {:else if route.page === 'activity'}
-        <Activity />
+        <Activity {instances} />
       {:else}
         <Placeholder text="This section is not built yet." />
       {/if}

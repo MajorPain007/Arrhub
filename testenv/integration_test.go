@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -312,5 +313,57 @@ func TestUnknownHostNameIsRejected(t *testing.T) {
 		return strings.Contains(n, "rebind.example") && strings.Contains(n, "ARRHUB_HOSTS")
 	}) {
 		t.Errorf("diagnostics notices %q do not name the rejected host", diag.Notices)
+	}
+}
+
+func TestQueueListsSabDownloadsAndAllInstances(t *testing.T) {
+	sab := instances[len(instances)-1]
+	nzb := `<?xml version="1.0" encoding="UTF-8"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="t" date="1" subject="arrhub-queue-test.bin (1/1)"><groups><group>alt.binaries.test</group></groups><segments><segment bytes="1000" number="1">arrhub-queue-test@example.invalid</segment></segments></file></nzb>`
+	var form bytes.Buffer
+	mw := multipart.NewWriter(&form)
+	fw, _ := mw.CreateFormFile("name", "arrhub-queue-test.nzb")
+	_, _ = io.WriteString(fw, nzb)
+	_ = mw.Close()
+	resp, err := http.Post(sab.url+"/api?mode=addfile&output=json&priority=-2&apikey="+sab.key, mw.FormDataContentType(), &form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var added struct {
+		NzoIDs []string `json:"nzo_ids"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&added)
+	_ = resp.Body.Close()
+	if len(added.NzoIDs) != 1 {
+		t.Fatalf("SABnzbd did not take the test NZB: %v", added)
+	}
+	t.Cleanup(func() {
+		r, err := http.Get(sab.url + "/api?mode=queue&name=delete&del_files=1&output=json&value=" + added.NzoIDs[0] + "&apikey=" + sab.key)
+		if err == nil {
+			_ = r.Body.Close()
+		}
+	})
+	type row struct {
+		Instance, Type string
+		Sab            struct{ NzoID string }
+	}
+	var q struct {
+		Items       []row
+		Downloaders []struct{ Instance string }
+		Errors      []struct{ Instance, Error string }
+	}
+	a := fetch(t, session(t), http.MethodGet, arrhub+"/api/activity/queue", nil, nil)
+	if err := json.Unmarshal(a.body, &q); err != nil || a.status != http.StatusOK {
+		t.Fatalf("queue answered %d %s", a.status, a.body)
+	}
+	if len(q.Errors) != 0 {
+		t.Errorf("errors = %v, want none", q.Errors)
+	}
+	if len(q.Downloaders) != 1 || q.Downloaders[0].Instance != sab.id {
+		t.Errorf("downloaders = %v, want %s", q.Downloaders, sab.id)
+	}
+	if !slices.ContainsFunc(q.Items, func(i row) bool {
+		return i.Type == "sabnzbd" && i.Instance == sab.id && i.Sab.NzoID == added.NzoIDs[0]
+	}) {
+		t.Errorf("the test download %s is missing in %s", added.NzoIDs[0], a.body)
 	}
 }

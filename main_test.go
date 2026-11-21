@@ -36,6 +36,10 @@ func newUpstream(t *testing.T) *upstream {
 		u.reqs = append(u.reqs, r.Header.Clone())
 		u.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/api/v3/queue") {
+			_, _ = io.WriteString(w, `{"records":[{"id":1,"seriesId":2,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":2},"title":"Show.S01E02","quality":{"quality":{"name":"HDTV-720p"}},"size":10,"sizeleft":5,"timeleft":"00:00:05","status":"downloading","trackedDownloadState":"downloading","statusMessages":[{"messages":["slow"]}],"downloadId":"SABnzbd_nzo_x"}]}`)
+			return
+		}
 		_, _ = io.WriteString(w, `{"version":"x.y.z"}`)
 	}))
 	t.Cleanup(u.Close)

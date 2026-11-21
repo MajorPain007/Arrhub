@@ -76,6 +76,7 @@ func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender fu
 	mux.HandleFunc("PUT /api/instances/{id}", a.update)
 	mux.HandleFunc("DELETE /api/instances/{id}", a.delete)
 	mux.HandleFunc("GET /api/diag", a.diag)
+	mux.HandleFunc("GET /api/activity/queue", a.queue)
 	mux.HandleFunc("GET /api/openapi.json", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(openapi)
@@ -181,6 +182,18 @@ func (a *api) diag(w http.ResponseWriter, r *http.Request) {
 	}{a.version, a.cfg.Auth().Mode, a.cfg.Path(), notices, checks, a.locks(), client{a.sender(r), peer.String()}, trusted})
 }
 
+func statusProblem(resp *http.Response) string {
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+		return "the app rejected the API key, check the API key"
+	case resp.StatusCode == http.StatusNotFound:
+		return "the app does not know this address, check the URL base (for example /sonarr) and the type"
+	case resp.StatusCode != http.StatusOK:
+		return "the app answered HTTP " + resp.Status + ", check its log"
+	}
+	return ""
+}
+
 func (a *api) probe(ctx context.Context, in config.Instance) instanceDiag {
 	d := instanceDiag{ID: in.ID, Type: in.Type, Name: in.Name}
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
@@ -196,14 +209,9 @@ func (a *api) probe(ctx context.Context, in config.Instance) instanceDiag {
 		var body struct {
 			Version string `json:"version"`
 		}
-		d.Detail = "HTTP " + resp.Status
+		d.Detail, d.Error = "HTTP "+resp.Status, statusProblem(resp)
 		switch {
-		case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-			d.Error = "the app rejected the API key, check the API key"
-		case resp.StatusCode == http.StatusNotFound:
-			d.Error = "the app does not know this address, check the URL base (for example /sonarr) and the type"
-		case resp.StatusCode != http.StatusOK:
-			d.Error = "the app answered HTTP " + resp.Status + ", check its log"
+		case d.Error != "":
 		case json.NewDecoder(io.LimitReader(resp.Body, maxStatus)).Decode(&body) != nil || body.Version == "":
 			d.Error, d.Detail = "the answer contains no version, check the type and the URL including its base path", d.Detail+", Content-Type "+resp.Header.Get("Content-Type")
 		default:

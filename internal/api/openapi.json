@@ -15,6 +15,10 @@
       "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance; the answer of the instance comes back unchanged, except that arrhub removes Set-Cookie and the CORS headers (Access-Control-*). Without a token, every request needs the header X-Arrhub: 1 and is rejected with 403 if Sec-Fetch-Site is not same-origin; only images of the web interface below MediaCover/ of Sonarr and Radarr work without the header (GET or HEAD with Sec-Fetch-Site: same-origin and Sec-Fetch-Dest: image, or without Sec-Fetch-Site and with a Referer from arrhub itself, as browsers send over plain HTTP)."
     },
     {
+      "name": "Activity",
+      "description": "What all instances are doing right now, merged by arrhub."
+    },
+    {
       "name": "Diagnostics",
       "description": "Live check of all instances, blocked addresses and the state of arrhub."
     },
@@ -817,6 +821,34 @@
           }
         }
       }
+    },
+    "/api/activity/queue": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "Merged download queue",
+        "description": "Asks every Sonarr, Radarr and SABnzbd instance for its queue, in parallel, at most 10 s each, and returns one list. A Sonarr or Radarr entry and the SABnzbd entry with the same download ID (SABnzbd nzo_id) are one item; Sonarr entries of one download (a season pack) are one item with all episodes. arrhub asks the apps only when this endpoint is called; the web interface calls it every 4 s while the page is visible. An instance that cannot be asked appears in errors, the other items are still returned.",
+        "x-arrhub-access": "read",
+        "responses": {
+          "200": {
+            "description": "The merged queue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1398,6 +1430,182 @@
           "peer": {
             "type": "string",
             "description": "Address of the direct peer of the connection, for example the reverse proxy."
+          }
+        }
+      },
+      "Queue": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "description": "Sonarr and Radarr items first, in the order of the instances and their queues, then SABnzbd downloads without a Sonarr or Radarr item."
+          },
+          "downloaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Downloader"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueError"
+            },
+            "description": "Instances that could not be asked."
+          }
+        }
+      },
+      "QueueItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Unique for this item, stable between calls."
+          },
+          "instance": {
+            "type": "string",
+            "description": "ID of the Sonarr or Radarr instance, or of the SABnzbd instance for a download without one."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sonarr",
+              "radarr",
+              "sabnzbd"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Series or movie title; for a SABnzbd download without Sonarr or Radarr item its name."
+          },
+          "release": {
+            "type": "string",
+            "description": "Release name of the Sonarr or Radarr item."
+          },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Episodes of a Sonarr item, for example S01E02."
+          },
+          "queueIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Queue IDs in Sonarr or Radarr, for DELETE /api/v3/queue/{id} through the proxy."
+          },
+          "seriesId": {
+            "type": "integer",
+            "description": "Sonarr series; poster at /api/i/{instance}/MediaCover/{seriesId}/poster-250.jpg."
+          },
+          "movieId": {
+            "type": "integer",
+            "description": "Radarr movie; poster at /api/i/{instance}/MediaCover/{movieId}/poster-250.jpg."
+          },
+          "downloadId": {
+            "type": "string",
+            "description": "ID in the download client."
+          },
+          "quality": {
+            "type": "string",
+            "description": "Quality name, for example WEBDL-1080p."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Size in bytes."
+          },
+          "left": {
+            "type": "integer",
+            "description": "Bytes left."
+          },
+          "progress": {
+            "type": "number",
+            "description": "Percent done, 0 to 100."
+          },
+          "timeLeft": {
+            "type": "integer",
+            "description": "Seconds left, 0 if unknown."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status in the app, for example downloading, paused, queued, completed (Sonarr/Radarr) or Downloading, Paused (SABnzbd)."
+          },
+          "state": {
+            "type": "string",
+            "description": "Sonarr/Radarr tracked download state, for example downloading, importPending, importing, failedPending."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Messages of the app about this item."
+          },
+          "sab": {
+            "$ref": "#/components/schemas/QueueSab"
+          }
+        }
+      },
+      "QueueSab": {
+        "type": "object",
+        "description": "The matching SABnzbd download, missing if there is none.",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "description": "ID of the SABnzbd instance."
+          },
+          "nzoId": {
+            "type": "string",
+            "description": "SABnzbd nzo_id, for the SABnzbd actions through the proxy."
+          },
+          "category": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string",
+            "description": "For example Normal, High, Force, Low."
+          },
+          "status": {
+            "type": "string",
+            "description": "For example Downloading, Queued, Paused."
+          }
+        }
+      },
+      "Downloader": {
+        "type": "object",
+        "description": "State of a SABnzbd instance.",
+        "properties": {
+          "instance": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "The whole queue is paused."
+          },
+          "speed": {
+            "type": "integer",
+            "description": "Current speed in bytes per second."
+          },
+          "speedLimit": {
+            "type": "integer",
+            "description": "Speed limit in percent of the configured maximum, 0 or 100 for none."
+          }
+        }
+      },
+      "QueueError": {
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string",
+            "description": "Reason in plain words, starting with the instance name, for example \"Sonarr unreachable: connection refused, check …\"."
           }
         }
       }

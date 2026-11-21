@@ -1,9 +1,31 @@
 <script lang="ts">
   import Backdrop from '../components/Backdrop.svelte';
+  import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
+  import Skeleton from '../components/Skeleton.svelte';
+  import { posterUrl, queueInterval, type Queue } from '../lib/activity.ts';
+  import { messageOf, request } from '../lib/api.ts';
+  import type { Instance } from '../lib/instances.ts';
+  import { poll } from '../lib/poll.ts';
+
+  let { instances }: { instances: Instance[] | null } = $props();
+  let queue = $state<Queue | null>(null);
+  let error = $state('');
+  let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
 
   const slots = [0, 1, 2, 3, 4];
+
+  async function load() {
+    try {
+      queue = await request<Queue>('GET', '/api/activity/queue');
+      error = '';
+    } catch (e) {
+      error = messageOf(e);
+    }
+  }
+
+  $effect(() => poll(load, queueInterval));
 </script>
 
 <div class="page">
@@ -23,12 +45,32 @@
 
   <section>
     <h2 class="title">Queue</h2>
-    <div class="row rise" style:--i="2">
-      <Poster width="28px" />
-      <div class="meta">
-        <span class="dim">Nothing is downloading</span>
-        <Progress value={0} label="Download progress" />
-      </div>
+    {#if error}
+      <Notice>The queue could not be loaded: {error}</Notice>
+    {/if}
+    {#each queue?.errors ?? [] as e (e.instance)}
+      <Notice>{e.error}</Notice>
+    {/each}
+    {#if queue === null && !error}
+      <Skeleton rows={2} label="Loading the queue…" />
+    {:else if queue?.items.length === 0}
+      <p class="dim">Nothing in the queue</p>
+    {/if}
+    <div class="queue">
+      {#each queue?.items ?? [] as item, i (item.key)}
+        <div class="row rise" style:--i={i}>
+          <Poster src={posterUrl(item)} title={item.title} width="28px" />
+          <div class="meta">
+            <span class="name">
+              <span class="badge">{names.get(item.instance) ?? item.instance}</span>
+              {#if item.sab && item.sab.instance !== item.instance}<span class="badge">{names.get(item.sab.instance) ?? item.sab.instance}</span>{/if}
+              {item.title}
+              {#if item.episodes}<span class="dim">{item.episodes.join(', ')}</span>{/if}
+            </span>
+            <Progress value={item.progress} label="Download progress of {item.title}" />
+          </div>
+        </div>
+      {/each}
     </div>
   </section>
 </div>
@@ -68,6 +110,18 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--panel);
+  }
+
+  .queue {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .meta {
