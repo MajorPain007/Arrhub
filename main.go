@@ -55,7 +55,7 @@ func routes(cfg *config.Config, log *slog.Logger, version string) http.Handler {
 	mux.Handle("/api/tokens", ah)
 	mux.Handle("/api/tokens/", ah)
 	mux.Handle("/api/i/", p)
-	mux.Handle("/api/", api.New(cfg, p, a.Locks, log, version))
+	mux.Handle("/api/", api.New(cfg, p, a.Locks, a.Sender, log, version))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		respond.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})

@@ -91,6 +91,9 @@
       <dt>Version</dt><dd>{diag.version}</dd>
       <dt>Login mode</dt><dd>{diag.loginMode}</dd>
       <dt>Config file</dt><dd>{diag.configPath}</dd>
+      <dt>Your address</dt><dd>{diag.client.address}</dd>
+      <dt>Connected from</dt><dd>{diag.client.peer}</dd>
+      <dt>Trusted proxies</dt><dd>{diag.trustedProxies.join(', ') || 'none'}</dd>
     </dl>
   </section>
 {/if}

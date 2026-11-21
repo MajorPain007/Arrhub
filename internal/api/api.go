@@ -5,9 +5,11 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -20,7 +22,10 @@ import (
 const (
 	probeTimeout = 10 * time.Second
 	maxStatus    = 1 << 20
+	proxyHint    = "Requests reach arrhub from %s, an address in a Docker network, and ARRHUB_TRUSTED_PROXIES is not set. If a reverse proxy forwards them, all clients share its address and one failure counter: set ARRHUB_TRUSTED_PROXIES to the proxy network, see Reverse proxy in the README."
 )
+
+var dockerNet = netip.MustParsePrefix("172.16.0.0/12")
 
 //go:embed openapi.json
 var openapi []byte
@@ -37,6 +42,7 @@ type api struct {
 	cfg     *config.Config
 	proxy   *proxy.Proxy
 	locks   func() []auth.Lock
+	sender  func(*http.Request) string
 	log     *slog.Logger
 	version string
 }
@@ -61,8 +67,8 @@ type instanceDiag struct {
 	Detail     string `json:"detail"`
 }
 
-func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, log *slog.Logger, version string) http.Handler {
-	a := &api{cfg: cfg, proxy: p, locks: locks, log: log, version: version}
+func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender func(*http.Request) string, log *slog.Logger, version string) http.Handler {
+	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, log: log, version: version}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/instances", a.list)
 	mux.HandleFunc("POST /api/instances", a.create)
@@ -138,14 +144,30 @@ func (a *api) diag(w http.ResponseWriter, r *http.Request) {
 		wg.Go(func() { checks[i] = a.probe(r.Context(), in) })
 	}
 	wg.Wait()
+	ap, _ := netip.ParseAddrPort(r.RemoteAddr)
+	peer := ap.Addr().Unmap()
+	notices := append([]string{}, a.cfg.Notices...)
+	if len(a.cfg.TrustedProxies) == 0 && dockerNet.Contains(peer) {
+		notices = append(notices, fmt.Sprintf(proxyHint, peer))
+	}
+	trusted := []string{}
+	for _, p := range a.cfg.TrustedProxies {
+		trusted = append(trusted, p.String())
+	}
+	type client struct {
+		Address string `json:"address"`
+		Peer    string `json:"peer"`
+	}
 	respond.JSON(w, http.StatusOK, struct {
-		Version    string         `json:"version"`
-		LoginMode  string         `json:"loginMode"`
-		ConfigPath string         `json:"configPath"`
-		Notices    []string       `json:"notices"`
-		Instances  []instanceDiag `json:"instances"`
-		Locks      []auth.Lock    `json:"locks"`
-	}{a.version, a.cfg.Auth().Mode, a.cfg.Path(), append([]string{}, a.cfg.Notices...), checks, a.locks()})
+		Version        string         `json:"version"`
+		LoginMode      string         `json:"loginMode"`
+		ConfigPath     string         `json:"configPath"`
+		Notices        []string       `json:"notices"`
+		Instances      []instanceDiag `json:"instances"`
+		Locks          []auth.Lock    `json:"locks"`
+		Client         client         `json:"client"`
+		TrustedProxies []string       `json:"trustedProxies"`
+	}{a.version, a.cfg.Auth().Mode, a.cfg.Path(), notices, checks, a.locks(), client{a.sender(r), peer.String()}, trusted})
 }
 
 func (a *api) probe(ctx context.Context, in config.Instance) instanceDiag {

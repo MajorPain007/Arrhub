@@ -110,7 +110,7 @@ func (a *Auth) deleteToken(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) bearer(w http.ResponseWriter, r *http.Request, secret string, next http.Handler) {
 	t, ok := a.lookup(secret)
 	if !ok {
-		ip := a.sender(r)
+		ip := a.Sender(r)
 		if wait := a.tokens.wait(ip); wait > 0 {
 			tooMany(w, wait, "wrong API tokens from this address")
 			return

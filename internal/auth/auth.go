@@ -302,7 +302,7 @@ func (a *Auth) startSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) check(w http.ResponseWriter, r *http.Request, ok func() bool, code int, msg string) bool {
-	ip := a.sender(r)
+	ip := a.Sender(r)
 	a.loginMu.Lock()
 	defer a.loginMu.Unlock()
 	if wait := a.logins.wait(ip); wait > 0 {

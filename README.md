@@ -85,6 +85,7 @@ The page API in the web interface lists all endpoints with parameters, answers, 
 - Serve arrhub at the root of its own host name (`https://arrhub.example.com/`). A sub path such as `/arrhub/` is not supported.
 - Answers from the instances may take up to 120 seconds (interactive search). Keep the proxy timeout at least that long.
 - Set `ARRHUB_TRUSTED_PROXIES` to the address or network of the proxy (with Traefik in Docker: the subnet of the shared network). Only for requests from these addresses arrhub reads the client address from `X-Forwarded-For` (from right to left, skipping trusted proxies) or `X-Real-IP`. From all other addresses these headers are ignored, so a client cannot fake its address. Without the variable, every client behind the proxy has the proxy's address and shares one failure counter; the diagnostics page then lists the proxy's address as blocked. Trust only the proxy network: every container in it can set these headers.
+- To check the setting, open the diagnostics page through the proxy: "Your address" must be the address of your device, "Connected from" is the proxy. If the request comes from a Docker network address (172.16.0.0/12) while `ARRHUB_TRUSTED_PROXIES` is empty, the page shows a hint. Without a reverse proxy (published port) this hint can be ignored.
 
 ## Failed logins and wrong tokens
 
@@ -102,7 +103,7 @@ The page API in the web interface lists all endpoints with parameters, answers, 
 
 ## Diagnostics
 
-The page Diagnostics (`GET /api/diag`) asks every instance for its version. If an instance does not answer correctly, it shows the reason in plain words with a hint what to check, for example a host name that cannot be resolved, a refused connection, no answer in time, a TLS problem, a rejected API key, an unknown address (wrong URL base) or an answer without a version (wrong type). The technical cause is under "Details" and in the log. Requests through arrhub to an unreachable instance answer 502 with the same reason in `error` and the technical cause in `detail`.
+The page Diagnostics (`GET /api/diag`) asks every instance for its version. If an instance does not answer correctly, it shows the reason in plain words with a hint what to check, for example a host name that cannot be resolved, a refused connection, no answer in time, a TLS problem, a rejected API key, an unknown address (wrong URL base) or an answer without a version (wrong type). The technical cause is under "Details" and in the log. It also shows the client address arrhub determined for your request, the direct peer and the trusted proxies, see [Reverse proxy](#reverse-proxy). Requests through arrhub to an unreachable instance answer 502 with the same reason in `error` and the technical cause in `detail`.
 
 ## Health check
 

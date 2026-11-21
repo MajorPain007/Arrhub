@@ -1077,7 +1077,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Hints about the configuration, for example an ignored stored instance."
+            "description": "Hints about the configuration, for example an ignored stored instance, or missing ARRHUB_TRUSTED_PROXIES when this request comes from a Docker network address."
           },
           "instances": {
             "type": "array",
@@ -1091,6 +1091,16 @@
               "$ref": "#/components/schemas/Lock"
             },
             "description": "Addresses that are blocked right now."
+          },
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "trustedProxies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Networks from ARRHUB_TRUSTED_PROXIES, for example 172.18.0.0/16; a single address appears as /32 or /128."
           }
         }
       },
@@ -1337,6 +1347,20 @@
         "example": {
           "error": "sonarr unreachable: connection refused, check the port in the URL and that the app is running",
           "detail": "dial tcp 172.18.0.5:8989: connect: connection refused"
+        }
+      },
+      "Client": {
+        "type": "object",
+        "description": "Who sent this request, as arrhub sees it.",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Client address that the failure counters use: X-Forwarded-For or X-Real-IP from a trusted proxy, otherwise the direct peer (IPv6 as /64 network)."
+          },
+          "peer": {
+            "type": "string",
+            "description": "Address of the direct peer of the connection, for example the reverse proxy."
+          }
         }
       }
     }

@@ -27,6 +27,8 @@ export type Diag = {
   notices: string[];
   instances: InstanceCheck[];
   locks: Lock[];
+  client: { address: string; peer: string };
+  trustedProxies: string[];
 };
 
 export type Group = { type: string; label: string; instances: Instance[] };

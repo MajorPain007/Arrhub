@@ -87,7 +87,7 @@ func TestSender(t *testing.T) {
 			if c.real != "" {
 				r.Header.Set("X-Real-IP", c.real)
 			}
-			if got := a.sender(r); got != c.want {
+			if got := a.Sender(r); got != c.want {
 				t.Errorf("sender = %q, want %q", got, c.want)
 			}
 		})

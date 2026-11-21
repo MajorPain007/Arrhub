@@ -161,7 +161,7 @@ func tooMany(w http.ResponseWriter, wait time.Duration, what string) {
 	respond.Error(w, http.StatusTooManyRequests, "too many "+what+", try again in "+secs+" s")
 }
 
-func (a *Auth) sender(r *http.Request) string {
+func (a *Auth) Sender(r *http.Request) string {
 	peer, _ := netip.ParseAddrPort(r.RemoteAddr)
 	addr := peer.Addr().Unmap()
 	if a.trusted(addr) {
