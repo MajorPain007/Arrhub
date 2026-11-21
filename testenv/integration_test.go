@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -918,5 +919,127 @@ func TestEditingATitleSavesTheWholeObjectAndTheHistoryAnswers(t *testing.T) {
 		if a := fetch(t, c, http.MethodGet, tc.base()+fmt.Sprintf(history, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &rows) != nil {
 			t.Errorf("%s history answered %d %s", tc.id, a.status, a.body)
 		}
+	}
+}
+
+func inContainer(t *testing.T, container, script string) string {
+	t.Helper()
+	out, err := exec.Command("limactl", "shell", "arrhubtest", "docker", "exec", container, "sh", "-c", script).CombinedOutput()
+	if err != nil {
+		t.Fatalf("in %s %q: %v %s", container, script, err, out)
+	}
+	return string(out)
+}
+
+func runCommand(t *testing.T, c *http.Client, base string, body map[string]any) {
+	t.Helper()
+	a := fetch(t, c, http.MethodPost, base+"command", body, nil)
+	var cmd struct{ ID int }
+	if err := json.Unmarshal(a.body, &cmd); err != nil || a.status >= 300 || cmd.ID == 0 {
+		t.Fatalf("command %v answered %d %s", body["name"], a.status, a.body)
+	}
+	for i := 0; i < 60; i++ {
+		var st struct{ Status, Message string }
+		a = fetch(t, c, http.MethodGet, fmt.Sprintf("%scommand/%d", base, cmd.ID), nil, nil)
+		if err := json.Unmarshal(a.body, &st); err != nil || a.status != http.StatusOK {
+			t.Fatalf("command status answered %d %s", a.status, a.body)
+		}
+		switch st.Status {
+		case "completed":
+			return
+		case "failed":
+			t.Fatalf("command %v failed: %s", body["name"], st.Message)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	t.Fatalf("command %v did not complete within 30 seconds", body["name"])
+}
+
+type fileCase struct {
+	title                                  testTitle
+	container, subdir, original            string
+	idKey, filesPath, namingKey, fileIDKey string
+	rescan                                 func(id int) map[string]any
+}
+
+func TestFilesCanBeListedRenamedAndDeletedThroughTheProxy(t *testing.T) {
+	for _, fc := range []fileCase{
+		{testTitles[1], "arrhubtest-radarr-1", "", "Casablanca.1942.1080p.BluRay.x264-TEST.mkv", "movieId", "moviefile", "renameMovies", "movieFileId", func(id int) map[string]any { return map[string]any{"name": "RescanMovie", "movieIds": []int{id}} }},
+		{testTitles[0], "arrhubtest-sonarr-1", "Season 1/", "Seinfeld.S01E02.720p.HDTV.x264-TEST.mkv", "seriesId", "episodefile", "renameEpisodes", "episodeFileId", func(id int) map[string]any { return map[string]any{"name": "RescanSeries", "seriesId": id} }},
+	} {
+		t.Run(fc.title.id, func(t *testing.T) { checkFileLifecycle(t, fc) })
+	}
+}
+
+func checkFileLifecycle(t *testing.T, fc fileCase) {
+	c := session(t)
+	base := fc.title.base()
+	id, path, _ := fc.title.add(t, c)
+	t.Cleanup(func() { fc.title.remove(t, c, id, true) })
+	t.Cleanup(func() { inContainer(t, fc.container, "rm -rf '"+path+"'") })
+
+	relative := fc.subdir + fc.original
+	inContainer(t, fc.container, "mkdir -p '"+path+"/"+fc.subdir+"' && echo dummy > '"+path+"/"+relative+"'")
+	exists := func(rel string) bool {
+		return strings.TrimSpace(inContainer(t, fc.container, "[ -e '"+path+"/"+rel+"' ] && echo yes; true")) == "yes"
+	}
+
+	type file struct {
+		ID           int
+		RelativePath string
+	}
+	files := func() []file {
+		var list []file
+		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s%s?%s=%d", base, fc.filesPath, fc.idKey, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &list) != nil {
+			t.Fatalf("%s answered %d %s", fc.filesPath, a.status, a.body)
+		}
+		return list
+	}
+	runCommand(t, c, base, fc.rescan(id))
+	if list := files(); len(list) != 1 || list[0].RelativePath != relative {
+		t.Fatalf("after the rescan there are files %+v", list)
+	}
+
+	var naming map[string]any
+	if a := fetch(t, c, http.MethodGet, base+"config/naming", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &naming) != nil {
+		t.Fatalf("config/naming answered %d %s", a.status, a.body)
+	}
+	namingURL := fmt.Sprintf("%sconfig/naming/%v", base, naming["id"])
+	previous := naming[fc.namingKey]
+	setRename := func(value any) {
+		naming[fc.namingKey] = value
+		if a := fetch(t, c, http.MethodPut, namingURL, naming, nil); a.status >= 300 {
+			t.Fatalf("config/naming update answered %d %s", a.status, a.body)
+		}
+	}
+	setRename(true)
+	t.Cleanup(func() { setRename(previous) })
+
+	var proposals []map[string]any
+	if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%srename?%s=%d", base, fc.idKey, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &proposals) != nil {
+		t.Fatalf("rename answered %d %s", a.status, a.body)
+	}
+	if len(proposals) != 1 || proposals[0][fc.fileIDKey] == nil || proposals[0]["existingPath"] == proposals[0]["newPath"] {
+		t.Fatalf("rename proposals %v", proposals)
+	}
+	newPath := proposals[0]["newPath"].(string)
+	runCommand(t, c, base, map[string]any{"name": "RenameFiles", fc.idKey: id, "files": []any{proposals[0][fc.fileIDKey]}})
+
+	list := files()
+	if len(list) != 1 || list[0].RelativePath != newPath || newPath == relative {
+		t.Fatalf("after the rename there are files %+v, want %q", list, newPath)
+	}
+	if !exists(newPath) || exists(relative) {
+		t.Errorf("in the container %q should exist and %q should not", newPath, relative)
+	}
+
+	if a := fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%d", base, fc.filesPath, list[0].ID), nil, nil); a.status >= 300 {
+		t.Fatalf("%s delete answered %d %s", fc.filesPath, a.status, a.body)
+	}
+	if left := files(); len(left) != 0 {
+		t.Errorf("after the delete there are still files %+v", left)
+	}
+	if exists(newPath) {
+		t.Errorf("%q still exists in the container", newPath)
 	}
 }

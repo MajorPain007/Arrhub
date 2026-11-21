@@ -36,6 +36,7 @@
     type Target,
   } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { deleteFileCall, fileRows, filesUrl, renameCall, renameRows, renameUrl, type FileRecord, type FileRow, type RenameRecord, type RenameRow } from '../lib/files.ts';
   import { availabilities, seriesTypes } from '../lib/add.ts';
   import { libraryUrls, type Named, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -63,6 +64,13 @@
   let history = $state<HistoryRow[] | null>(null);
   let historyError = $state('');
   let historyOpen = $state(false);
+  let files = $state<FileRow[] | null>(null);
+  let filesError = $state('');
+  let filesOpen = $state(false);
+  let fileToDelete = $state<FileRow | null>(null);
+  let fileDeleting = $state(false);
+  let renames = $state<RenameRow[]>([]);
+  let renaming = $state(false);
 
   let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes) : []);
   let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
@@ -90,6 +98,7 @@
       profiles = p;
       tags = t;
       error = '';
+      if (files) void loadFiles();
       if (first && fresh.seasons?.length) open = [Math.max(...fresh.seasons.map((s) => s.seasonNumber))];
     } catch (e) {
       error = messageOf(e);
@@ -191,6 +200,60 @@
     if (historyOpen && !history) void loadHistory();
   }
 
+  async function loadFiles() {
+    try {
+      const rows = fileRows(await request<FileRecord[]>('GET', filesUrl(type, instance.id, id)));
+      if (!alive) return;
+      files = rows;
+      filesError = '';
+    } catch (e) {
+      filesError = messageOf(e);
+    }
+  }
+
+  function toggleFiles() {
+    filesOpen = !filesOpen;
+    if (filesOpen && !files) void loadFiles();
+  }
+
+  function askDeleteFile(f: FileRow) {
+    fileToDelete = f;
+    fileDeleting = true;
+  }
+
+  async function removeFile() {
+    const call = deleteFileCall(type, instance.id, fileToDelete!.id);
+    try {
+      await request(call.method, call.path);
+    } catch (e) {
+      await loadFiles();
+      throw e;
+    }
+    toast(`${fileToDelete!.name} was deleted`);
+    await load();
+  }
+
+  async function askRename() {
+    actionError = '';
+    try {
+      renames = renameRows(type, await request<RenameRecord[]>('GET', renameUrl(type, instance.id, id)));
+    } catch (e) {
+      actionError = `The rename preview could not be loaded: ${messageOf(e)}`;
+      return;
+    }
+    if (renames.length) renaming = true;
+    else toast('All files already have the right names');
+  }
+
+  async function rename() {
+    const call = renameCall(type, instance.id, id, renames.map((r) => r.fileId));
+    const started = await request<{ id: number }>(call.method, call.path, call.body);
+    const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 60);
+    if (end.state === 'failed') throw new Error(`Rename failed: ${end.message}`);
+    toast(end.state === 'completed' ? 'Files were renamed' : 'Rename is still running, see Activity');
+    await load();
+  }
+
   function toggle(n: number) {
     open = open.includes(n) ? open.filter((x) => x !== n) : [...open, n];
   }
@@ -281,6 +344,36 @@
 
     <section class="season">
       <div class="season-head">
+        <button class="btn ghost toggle" aria-expanded={filesOpen} onclick={toggleFiles}><Icon name="chevron" size={16} />Files</button>
+        {#if filesOpen}
+          <button class="btn small" disabled={busy} onclick={askRename}><Icon name="edit" size={16} />Rename…</button>
+        {/if}
+      </div>
+      {#if filesOpen}
+        <div class="episodes">
+          {#if filesError}
+            <Notice>The files could not be loaded: {filesError}</Notice>
+          {:else if !files}
+            <Skeleton rows={2} label="Loading…" />
+          {:else}
+            {#each files as f (f.id)}
+              <div class="episode file">
+                <span class="etitle">{f.name}</span>
+                <span class="badge">{f.quality}</span>
+                {#if f.language}<span class="dim date">{f.language}</span>{/if}
+                <span class="dim date">{size(f.size)}</span>
+                <button class="btn small ghost danger" disabled={busy} aria-label="Delete {f.name}" onclick={() => askDeleteFile(f)}><Icon name="trash" size={16} /></button>
+              </div>
+            {:else}
+              <p class="dim pad">No files</p>
+            {/each}
+          {/if}
+        </div>
+      {/if}
+    </section>
+
+    <section class="season">
+      <div class="season-head">
         <button class="btn ghost toggle" aria-expanded={historyOpen} onclick={toggleHistory}><Icon name="chevron" size={16} />History</button>
       </div>
       {#if historyOpen}
@@ -305,6 +398,20 @@
     </section>
   {/if}
 </div>
+
+<ConfirmDialog bind:open={fileDeleting} title="Delete this file?" label="Delete file" danger onconfirm={removeFile}>
+  <p><strong>{fileToDelete?.name ?? ''}</strong></p>
+  <p class="path">{fileToDelete?.path ?? ''}{fileToDelete ? ` (${size(fileToDelete.size)})` : ''}</p>
+  <p>The file will be deleted from the disk and cannot be restored. {item?.title ?? ''} stays in {instance.name || instance.id}.</p>
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={renaming} title="Rename {renames.length} file{renames.length === 1 ? '' : 's'}?" label="Rename" onconfirm={rename}>
+  <ul class="renames">
+    {#each renames as r (r.fileId)}
+      <li><span class="dim">{r.before}</span> → <strong>{r.after}</strong></li>
+    {/each}
+  </ul>
+</ConfirmDialog>
 
 <ConfirmDialog bind:open={editing} title="Edit {item?.title ?? ''}" label="Save" onconfirm={save}>
   <label class="check"><input type="checkbox" bind:checked={form.monitored} />Monitored</label>
@@ -420,6 +527,21 @@
     width: 18px;
     height: 18px;
     accent-color: var(--acc);
+  }
+
+  .path {
+    overflow-wrap: anywhere;
+    color: var(--dim);
+  }
+
+  .renames {
+    margin: 0 0 var(--s3);
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    overflow-wrap: anywhere;
   }
 
   .pad {

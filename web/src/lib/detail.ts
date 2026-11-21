@@ -19,7 +19,7 @@ export type Episode = {
 
 export type SeasonGroup = { number: number; monitored: boolean; summary: string; episodes: Episode[] };
 
-const base = (instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3`;
+export const base = (instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3`;
 
 export const commandStatusUrl = (instance: string, id: number) => `${base(instance)}/command/${id}`;
 
