@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -190,39 +189,6 @@ func TestTokenCreateShowsTokenOnceAndStoresOnlyHash(t *testing.T) {
 	}
 }
 
-func TestTokenCreateValidation(t *testing.T) {
-	e := newTokenEnv(t, newUpstream(t), modeLocal)
-	cases := []struct {
-		name, body string
-	}{
-		{"empty name", `{"name":"","scope":"read"}`},
-		{"name too long", `{"name":"` + strings.Repeat("a", 65) + `","scope":"read"}`},
-		{"unknown scope", `{"name":"x","scope":"admin"}`},
-		{"missing scope", `{"name":"x"}`},
-		{"empty scope", `{"name":"x","scope":""}`},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			rec := e.do(http.MethodPost, "/api/tokens", c.body, e.admin...)
-			if rec.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want 400 (body %q)", rec.Code, rec.Body.String())
-			}
-		})
-	}
-	if rec := e.do(http.MethodPost, "/api/tokens", `{"name":"`+strings.Repeat("a", 64)+`","scope":"full"}`, e.admin...); rec.Code != http.StatusCreated {
-		t.Errorf("64 character name = %d, want 201", rec.Code)
-	}
-	if rec := e.do(http.MethodPost, "/api/tokens", `{"name":"x","scope":"read"}`, e.admin[2:]...); rec.Code != http.StatusForbidden {
-		t.Errorf("create without X-Arrhub = %d, want 403", rec.Code)
-	}
-	if rec := e.do(http.MethodPost, "/api/tokens", `{"name":"x","scope":"read"}`, "X-Arrhub", "1"); rec.Code != http.StatusUnauthorized {
-		t.Errorf("create without session = %d, want 401", rec.Code)
-	}
-	if rec := e.do(http.MethodGet, "/api/tokens", ""); rec.Code != http.StatusUnauthorized {
-		t.Errorf("list without session = %d, want 401", rec.Code)
-	}
-}
-
 func TestTokenRevokeAndUnknownId(t *testing.T) {
 	for _, mode := range []string{modeLocal, config.ModeNone} {
 		t.Run(mode, func(t *testing.T) {
@@ -350,131 +316,6 @@ func TestTokenBasicAuthorizationIsIgnored(t *testing.T) {
 	none := newTokenEnv(t, newUpstream(t), config.ModeNone)
 	if rec := none.do(http.MethodGet, "/api/instances", "", "Authorization", "Basic dXNlcjpwdw=="); rec.Code != http.StatusOK {
 		t.Errorf("Basic scheme in mode none = %d, want 200", rec.Code)
-	}
-}
-
-func TestTokenReadScopeAllowListAndForbiddenPaths(t *testing.T) {
-	up := newUpstream(t)
-	e := newTokenEnv(t, up, config.ModeNone)
-	e.addInstance("prowlarr", "prowlarr", up.URL)
-	e.addInstance("sab", "sabnzbd", up.URL)
-	e.addInstance("seerr", "seerr", up.URL)
-	c := e.create("viewer", "read")
-	b := bearer(c.Token)
-
-	allowed := []struct{ name, method, target string }{
-		{"instances", http.MethodGet, "/api/instances"},
-		{"diag", http.MethodGet, "/api/diag"},
-		{"sonarr queue", http.MethodGet, "/api/i/sonarr/api/v3/queue"},
-		{"sonarr queue details", http.MethodGet, "/api/i/sonarr/api/v3/queue/details"},
-		{"sonarr series id", http.MethodGet, "/api/i/sonarr/api/v3/series/12"},
-		{"sonarr history query", http.MethodGet, "/api/i/sonarr/api/v3/history?page=1&pageSize=20"},
-		{"sonarr system status", http.MethodGet, "/api/i/sonarr/api/v3/system/status"},
-		{"sonarr calendar", http.MethodGet, "/api/i/sonarr/api/v3/calendar"},
-		{"sonarr health", http.MethodGet, "/api/i/sonarr/api/v3/health"},
-		{"sonarr diskspace", http.MethodGet, "/api/i/sonarr/api/v3/diskspace"},
-		{"sonarr MediaCover", http.MethodGet, "/api/i/sonarr/MediaCover/1/poster.jpg"},
-		{"sonarr HEAD queue", http.MethodHead, "/api/i/sonarr/api/v3/queue"},
-		{"prowlarr indexer", http.MethodGet, "/api/i/prowlarr/api/v1/indexer"},
-		{"prowlarr indexerstats", http.MethodGet, "/api/i/prowlarr/api/v1/indexerstats"},
-		{"prowlarr system status", http.MethodGet, "/api/i/prowlarr/api/v1/system/status"},
-		{"sab queue", http.MethodGet, "/api/i/sab/api?mode=queue"},
-		{"sab history", http.MethodGet, "/api/i/sab/api?mode=history"},
-		{"sab version", http.MethodGet, "/api/i/sab/api?mode=version"},
-		{"sab warnings", http.MethodGet, "/api/i/sab/api?mode=warnings"},
-		{"sab server_stats", http.MethodGet, "/api/i/sab/api?mode=server_stats"},
-		{"seerr request", http.MethodGet, "/api/i/seerr/api/v1/request"},
-		{"seerr status", http.MethodGet, "/api/i/seerr/api/v1/status"},
-		{"seerr movie", http.MethodGet, "/api/i/seerr/api/v1/movie/603"},
-	}
-	for _, c := range allowed {
-		t.Run("allowed "+c.name, func(t *testing.T) {
-			before := up.count()
-			rec := e.do(c.method, c.target, "", b...)
-			if rec.Code != http.StatusOK {
-				t.Errorf("status = %d, want 200 (body %q)", rec.Code, rec.Body.String())
-			}
-			if strings.HasPrefix(c.target, "/api/i/") && up.count() != before+1 {
-				t.Errorf("upstream received %d requests, want 1", up.count()-before)
-			}
-		})
-	}
-
-	inst := `{"id":"radarr","type":"radarr","name":"R","url":"http://r:7878","apiKey":"` + newKey + `"}`
-	forbidden := []struct{ name, method, target, body string }{
-		{"sonarr config", http.MethodGet, "/api/i/sonarr/api/v3/config/host", ""},
-		{"sonarr unknown v3", http.MethodGet, "/api/i/sonarr/api/v3/downloadclient", ""},
-		{"sonarr root", http.MethodGet, "/api/i/sonarr/", ""},
-		{"sonarr name only starts like queue", http.MethodGet, "/api/i/sonarr/api/v3/queuedetails", ""},
-		{"sonarr backslash path", http.MethodGet, "/api/i/sonarr/api/v3/series/..%5C..%5Cconfig%5Chost", ""},
-		{"sonarr space in path", http.MethodGet, "/api/i/sonarr/api/v3/series/1%20x", ""},
-		{"prowlarr indexerproxy", http.MethodGet, "/api/i/prowlarr/api/v1/indexerproxy", ""},
-		{"sab other path with allowed mode", http.MethodGet, "/api/i/sab/sabnzbd/api?mode=queue", ""},
-		{"sab api sub path with allowed mode", http.MethodGet, "/api/i/sab/api/x?mode=queue", ""},
-		{"sonarr POST queue", http.MethodPost, "/api/i/sonarr/api/v3/queue", `{}`},
-		{"sonarr POST command", http.MethodPost, "/api/i/sonarr/api/v3/command", `{"name":"RefreshSeries"}`},
-		{"sonarr PUT series", http.MethodPut, "/api/i/sonarr/api/v3/series/1", `{}`},
-		{"sonarr DELETE queue", http.MethodDelete, "/api/i/sonarr/api/v3/queue/1", ""},
-		{"sonarr DELETE series", http.MethodDelete, "/api/i/sonarr/api/v3/series/1", ""},
-		{"sonarr PATCH series", http.MethodPatch, "/api/i/sonarr/api/v3/series/1", `{}`},
-		{"prowlarr config", http.MethodGet, "/api/i/prowlarr/api/v1/config/host", ""},
-		{"prowlarr POST indexer", http.MethodPost, "/api/i/prowlarr/api/v1/indexer", `{}`},
-		{"sab get_config", http.MethodGet, "/api/i/sab/api?mode=get_config", ""},
-		{"sab queue delete", http.MethodGet, "/api/i/sab/api?mode=queue&name=delete", ""},
-		{"sab no mode", http.MethodGet, "/api/i/sab/api", ""},
-		{"sab pause", http.MethodGet, "/api/i/sab/api?mode=pause", ""},
-		{"sab POST queue", http.MethodPost, "/api/i/sab/api?mode=queue", ""},
-		{"seerr settings", http.MethodGet, "/api/i/seerr/api/v1/settings/main", ""},
-		{"seerr POST request", http.MethodPost, "/api/i/seerr/api/v1/request", `{}`},
-		{"POST instances", http.MethodPost, "/api/instances", inst},
-		{"PUT instances", http.MethodPut, "/api/instances/sonarr", inst},
-		{"DELETE instances", http.MethodDelete, "/api/instances/seerr", ""},
-		{"auth status", http.MethodGet, "/api/auth/status", ""},
-		{"tokens list", http.MethodGet, "/api/tokens", ""},
-	}
-	for _, c := range forbidden {
-		t.Run("forbidden "+c.name, func(t *testing.T) {
-			before := up.count()
-			rec := e.do(c.method, c.target, c.body, b...)
-			if rec.Code != http.StatusForbidden {
-				t.Fatalf("status = %d, want 403 (body %q)", rec.Code, rec.Body.String())
-			}
-			if msg := errorMessage(t, rec); !strings.Contains(msg, "read token") {
-				t.Errorf("error %q does not mention \"read token\"", msg)
-			}
-			if up.count() != before {
-				t.Error("forbidden request reached the upstream")
-			}
-		})
-	}
-	if rec := e.do(http.MethodGet, "/api/instances", "", e.admin...); strings.Contains(rec.Body.String(), `"radarr"`) || !strings.Contains(rec.Body.String(), `"seerr"`) {
-		t.Errorf("a forbidden write changed the instances: %s", rec.Body.String())
-	}
-}
-
-func TestTokenReadScopeSabQueryEscapes(t *testing.T) {
-	up := newUpstream(t)
-	e := newTokenEnv(t, up, config.ModeNone)
-	e.addInstance("sab", "sabnzbd", up.URL)
-	b := bearer(e.create("viewer", "read").Token)
-	for name, q := range map[string]string{
-		"extra name":        "mode=queue&name=delete&value=all",
-		"encoded mode":      "mode=" + url.QueryEscape("get_config"),
-		"second mode":       "mode=queue&mode=get_config",
-		"name before mode":  "name=delete&mode=history",
-		"mode with suffix":  "mode=queue%00&x=1",
-		"upper case config": "mode=GET_CONFIG",
-	} {
-		t.Run(name, func(t *testing.T) {
-			before := up.count()
-			rec := e.do(http.MethodGet, "/api/i/sab/api?"+q, "", b...)
-			if rec.Code != http.StatusForbidden {
-				t.Errorf("status = %d, want 403", rec.Code)
-			}
-			if up.count() != before {
-				t.Error("request reached the upstream")
-			}
-		})
 	}
 }
 

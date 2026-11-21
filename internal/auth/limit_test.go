@@ -218,3 +218,15 @@ func TestLimiterPruneKeepsLockedAndDropsUnlocked(t *testing.T) {
 		}
 	})
 }
+
+func TestLimiterLockDoublesUpToTheCap(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		for _, want := range []time.Duration{lockTime, 2 * lockTime, 4 * lockTime, 8 * lockTime, maxLockTime, maxLockTime} {
+			if got := lockFor(l, "192.0.2.1"); got != want {
+				t.Fatalf("lock = %v, want %v", got, want)
+			}
+			time.Sleep(want)
+		}
+	})
+}

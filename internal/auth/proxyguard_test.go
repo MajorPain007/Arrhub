@@ -31,6 +31,7 @@ func newProxyEnv(t *testing.T, mode string) *proxyEnv {
 		"ARRHUB_RADARR_TYPE=radarr", "ARRHUB_RADARR_URL=http://radarr:7878", "ARRHUB_RADARR_APIKEY=radarrkey",
 		"ARRHUB_SAB_TYPE=sabnzbd", "ARRHUB_SAB_URL=http://sab:8080", "ARRHUB_SAB_APIKEY=sabkey",
 		"ARRHUB_PROWLARR_TYPE=prowlarr", "ARRHUB_PROWLARR_URL=http://prowlarr:9696", "ARRHUB_PROWLARR_APIKEY=prowlarrkey",
+		"ARRHUB_SEERR_TYPE=seerr", "ARRHUB_SEERR_URL=http://seerr:5055", "ARRHUB_SEERR_APIKEY=seerrkey",
 	})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -40,6 +41,8 @@ func newProxyEnv(t *testing.T, mode string) *proxyEnv {
 	a := auth.New(cfg, slog.New(slog.NewTextHandler(logs, nil)))
 	mux := http.NewServeMux()
 	mux.Handle("/api/auth/", a.Handler())
+	mux.Handle("/api/tokens", a.Handler())
+	mux.Handle("/api/tokens/", a.Handler())
 	mux.HandleFunc("/api/instances", ok200)
 	mux.HandleFunc("/api/i/", func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
