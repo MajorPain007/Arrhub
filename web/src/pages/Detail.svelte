@@ -563,7 +563,7 @@
 </div>
 
 <ConfirmDialog bind:open={grabConfirm} title="Download a rejected release?" label="Download anyway" danger onconfirm={() => grab(grabbing!)}>
-  <p><strong>{grabbing?.title ?? ''}</strong></p>
+  <p class="long"><strong>{grabbing?.title ?? ''}</strong></p>
   <p>{instance.name || instance.id} rejected this release:</p>
   <ul class="renames">
     {#each grabbing?.rejections ?? [] as why (why)}<li>{why}</li>{/each}
@@ -571,7 +571,7 @@
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={fileDeleting} title="Delete this file?" label="Delete file" danger onconfirm={removeFile}>
-  <p><strong>{fileToDelete?.name ?? ''}</strong></p>
+  <p class="long"><strong>{fileToDelete?.name ?? ''}</strong></p>
   <p class="path">{fileToDelete?.path ?? ''}{fileToDelete ? ` (${size(fileToDelete.size)})` : ''}</p>
   <p>The file will be deleted from the disk and cannot be restored. {item?.title ?? ''} stays in {instance.name || instance.id}.</p>
 </ConfirmDialog>
@@ -639,6 +639,10 @@
 </ConfirmDialog>
 
 <style>
+  .long {
+    overflow-wrap: anywhere;
+  }
+
   .page {
     display: flex;
     flex-direction: column;
