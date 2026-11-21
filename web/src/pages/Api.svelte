@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Loading from '../components/Loading.svelte';
+  import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { accessHints, groups, types, type Field, type Spec } from '../lib/openapi.ts';
@@ -38,7 +38,7 @@
 {#if error}
   <Notice>The API description could not be loaded: {error}</Notice>
 {:else if !spec}
-  <Loading />
+  <Skeleton rows={4} label="Loading the API description…" />
 {:else}
   <section>
     <div class="bar"><h2>{spec.info.title} {spec.info.version}</h2><a class="btn small" href="/api/openapi.json" download="arrhub-openapi.json">openapi.json</a></div>

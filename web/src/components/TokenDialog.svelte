@@ -2,6 +2,7 @@
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { toast } from '../lib/toast.svelte.ts';
   import { clampRunes } from '../lib/auth.ts';
   import { maxTokenName, scopeHints, type ApiToken, type Scope } from '../lib/tokens.ts';
 
@@ -41,6 +42,7 @@
     try {
       await navigator.clipboard.writeText(token);
       copied = true;
+      toast('Token copied');
     } catch {
       copied = false;
       field?.select();

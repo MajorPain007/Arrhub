@@ -1,12 +1,14 @@
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import InstanceDialog from '../components/InstanceDialog.svelte';
-  import Loading from '../components/Loading.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import TokenDialog from '../components/TokenDialog.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import type { AuthStatus } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
+  import { toast } from '../lib/toast.svelte.ts';
   import { when, type ApiToken } from '../lib/tokens.ts';
 
   let { status, instances, error, onchange, onstatus }: { status: AuthStatus; instances: Instance[] | null; error: string; onchange: () => Promise<void>; onstatus: () => Promise<void> } = $props();
@@ -36,6 +38,7 @@
   async function remove() {
     await request('DELETE', `/api/instances/${deleting?.id}`);
     await onchange();
+    toast(`Instance ${deleting?.id} deleted`);
   }
 
   async function loadTokens() {
@@ -57,23 +60,30 @@
   async function revoke() {
     await request('DELETE', `/api/tokens/${revoking?.id}`);
     await loadTokens();
+    toast(`Token ${revoking?.name} revoked`);
   }
 
   async function switchMode() {
     await request('PUT', '/api/auth/mode', { mode: local ? 'none' : 'local' });
     await onstatus();
+    toast(local ? 'Login disabled' : 'Login enabled');
+  }
+
+  async function saved() {
+    await onchange();
+    toast('Instance saved');
   }
 </script>
 
 <section>
   <div class="bar">
     <h2>Instances</h2>
-    <button class="btn primary" onclick={() => edit(null)}>Add instance</button>
+    <button class="btn primary" onclick={() => edit(null)}><Icon name="plus" size={16} />Add instance</button>
   </div>
   {#if error}
     <Notice>Instances could not be loaded: {error}</Notice>
   {:else if !instances}
-    <Loading />
+    <Skeleton rows={3} />
   {:else if sorted.length === 0}
     <p class="dim">No instances yet. Add Sonarr, Radarr, SABnzbd, Prowlarr or Seerr with “Add instance”.</p>
   {:else}
@@ -91,8 +101,8 @@
               {#if i.locked}
                 <span class="dim">Change in the environment</span>
               {:else}
-                <button class="btn small" onclick={() => edit(i)}>Edit</button>
-                <button class="btn small danger" onclick={() => askDelete(i)}>Delete</button>
+                <button class="btn small" onclick={() => edit(i)}><Icon name="edit" size={16} />Edit</button>
+                <button class="btn small danger" onclick={() => askDelete(i)}><Icon name="trash" size={16} />Delete</button>
               {/if}
             </td>
           </tr>
@@ -121,13 +131,13 @@
 <section>
   <div class="bar">
     <h2>API tokens</h2>
-    <button class="btn primary" onclick={() => (tokenOpen = true)}>Create token</button>
+    <button class="btn primary" onclick={() => (tokenOpen = true)}><Icon name="plus" size={16} />Create token</button>
   </div>
   <p class="dim intro">For scripts, Home Assistant or n8n: send the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
   {#if tokensError}
     <Notice>API tokens could not be loaded: {tokensError}</Notice>
   {:else if !tokens}
-    <Loading />
+    <Skeleton rows={3} />
   {:else if tokens.length === 0}
     <p class="dim">No API tokens yet.</p>
   {:else}
@@ -140,7 +150,7 @@
             <td data-label="Access"><span class="badge">{t.scope}</span></td>
             <td data-label="Created">{when(t.created)}</td>
             <td data-label="Last used" class:dim={!t.lastUsed}>{when(t.lastUsed)}</td>
-            <td class="end"><button class="btn small danger" onclick={() => askRevoke(t)}>Revoke</button></td>
+            <td class="end"><button class="btn small danger" onclick={() => askRevoke(t)}><Icon name="trash" size={16} />Revoke</button></td>
           </tr>
         {/each}
       </tbody>
@@ -148,7 +158,7 @@
   {/if}
 </section>
 
-<InstanceDialog bind:open={formOpen} {editing} onsaved={onchange} />
+<InstanceDialog bind:open={formOpen} {editing} onsaved={saved} />
 
 <ConfirmDialog bind:open={deleteOpen} title="Delete {deleting?.name}?" label="Delete" danger onconfirm={remove}>
   <p>arrhub forgets the instance <b>{deleting?.id}</b> and its API key. Nothing changes in the app itself.</p>

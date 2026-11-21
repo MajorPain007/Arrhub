@@ -1,5 +1,6 @@
 <script lang="ts">
-  import Loading from '../components/Loading.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { typeLabels, type Diag } from '../lib/instances.ts';
@@ -30,11 +31,11 @@
     <h2>
       {#if diag}{reachable} of {diag.instances.length} instances reachable{:else}Instances{/if}
     </h2>
-    <button class="btn" disabled={busy} onclick={load}>{busy ? 'Checking…' : 'Check again'}</button>
+    <button class="btn" disabled={busy} onclick={load}><Icon name="refresh" size={16} />{busy ? 'Checking…' : 'Check again'}</button>
   </div>
   {#if error}<Notice>Diagnostics could not be loaded: {error}</Notice>{/if}
   {#if !diag}
-    {#if busy}<Loading label="Checking all instances…" />{/if}
+    {#if busy}<Skeleton rows={4} label="Checking all instances…" />{/if}
   {:else}
     {#each diag.notices as n (n)}<Notice kind="info">{n}</Notice>{/each}
     {#if diag.instances.length === 0}
@@ -118,6 +119,7 @@
   }
 
   summary {
+    line-height: var(--tap);
     cursor: pointer;
   }
 

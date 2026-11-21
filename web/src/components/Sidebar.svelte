@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
+  import Icon from './Icon.svelte';
   import { groupByType, type Instance } from '../lib/instances.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
 
@@ -7,22 +9,22 @@
   let groups = $derived(groupByType(instances ?? []));
 </script>
 
-{#snippet link(target: Route, label: string)}
+{#snippet link(target: Route, label: string, icon: ComponentProps<typeof Icon>['name'])}
   {@const href = hrefFor(target)}
-  <a {href} class:active={href === current} aria-current={href === current ? 'page' : undefined}>{label}</a>
+  <a {href} class:active={href === current} aria-current={href === current ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
 {/snippet}
 
 <nav id="sidebar" class:open aria-label="Main">
   <div class="brand">arr<span>hub</span></div>
   <div class="section">
-    {@render link({ page: 'activity' }, 'Activity')}
-    {@render link({ page: 'calendar' }, 'Calendar')}
+    {@render link({ page: 'activity' }, 'Activity', 'activity')}
+    {@render link({ page: 'calendar' }, 'Calendar', 'calendar')}
   </div>
   {#each groups as g (g.type)}
     <div class="section">
       <h3>{g.label}</h3>
       {#each g.instances as i (i.id)}
-        {@render link({ page: 'instance', id: i.id }, i.name || i.id)}
+        {@render link({ page: 'instance', id: i.id }, i.name || i.id, 'server')}
       {/each}
     </div>
   {/each}
@@ -32,9 +34,9 @@
     <p class="hint">No instances yet. Add them under <a href={hrefFor({ page: 'settings' })}>Settings</a>.</p>
   {/if}
   <div class="section bottom">
-    {@render link({ page: 'settings' }, 'Settings')}
-    {@render link({ page: 'diagnostics' }, 'Diagnostics')}
-    {@render link({ page: 'api' }, 'API')}
+    {@render link({ page: 'settings' }, 'Settings', 'settings')}
+    {@render link({ page: 'diagnostics' }, 'Diagnostics', 'diagnostics')}
+    {@render link({ page: 'api' }, 'API', 'api')}
   </div>
 </nav>
 
@@ -44,7 +46,7 @@
     flex-direction: column;
     width: var(--side-width);
     height: 100%;
-    padding: 12px 10px;
+    padding: var(--s3) var(--s2);
     overflow-y: auto;
     border-right: 1px solid var(--line2);
     background: var(--side);
@@ -83,10 +85,18 @@
   }
 
   a {
-    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    min-height: var(--tap);
+    padding: var(--s1) var(--s3);
     border-left: 3px solid transparent;
     border-radius: 0 var(--radius) var(--radius) 0;
     color: var(--txt);
+    overflow: hidden;
+  }
+
+  a span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -111,6 +121,7 @@
 
   .hint a {
     display: inline;
+    min-height: 0;
     padding: 0;
     border: 0;
     color: var(--acc);
@@ -127,11 +138,14 @@
       bottom: 0;
       left: 0;
       z-index: 20;
+      padding-top: calc(var(--s3) + var(--safe-top));
+      padding-bottom: calc(var(--s3) + var(--safe-bottom));
+      padding-left: calc(var(--s2) + var(--safe-left));
       visibility: hidden;
       transform: translateX(-100%);
       transition:
-        transform 0.2s ease,
-        visibility 0.2s;
+        transform 0.15s ease,
+        visibility 0.15s;
     }
 
     nav.open {

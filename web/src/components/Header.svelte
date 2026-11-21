@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
   import type { AuthStatus } from '../lib/auth.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -12,12 +13,12 @@
 
 <header>
   <button class="btn ghost menu" onclick={onmenu} aria-label="Menu" aria-controls="sidebar" aria-expanded={menuOpen}>
-    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+    <Icon name="menu" size={22} />
   </button>
   <h1>{title}</h1>
   {#if status.mode === 'local' && status.username}
     <div class="user">
-      <button class="btn ghost" aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}>{status.username} ▾</button>
+      <button class="btn ghost" aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}>{status.username}<Icon name="chevron" size={16} /></button>
       {#if userOpen}
         <div class="dropdown" role="menu">
           <button role="menuitem" onclick={() => (passwordOpen = true)}>Change password</button>
@@ -39,9 +40,9 @@
   header {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: var(--header);
-    padding: 0 16px;
+    gap: var(--s2);
+    height: calc(var(--header) + var(--safe-top));
+    padding: var(--safe-top) calc(var(--s4) + var(--safe-right)) 0 calc(var(--s4) + var(--safe-left));
     border-bottom: 1px solid var(--line2);
     background: var(--panel);
   }
@@ -50,14 +51,15 @@
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    font-size: 17px;
+    font-size: var(--fs-xl);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .menu {
     display: none;
-    padding: 0 8px;
+    min-width: var(--tap);
+    padding: 0 var(--s2);
   }
 
   .user {
@@ -80,7 +82,8 @@
   }
 
   .dropdown button {
-    padding: 8px 10px;
+    min-height: var(--tap);
+    padding: var(--s2) var(--s3);
     border: 0;
     border-radius: 4px;
     background: none;
@@ -98,7 +101,7 @@
   }
 
   .nologin {
-    padding: 8px 16px;
+    padding: var(--s2) var(--s4);
     border-bottom: 1px solid var(--line2);
     border-left: 4px solid var(--warn);
     background: var(--panel2);
@@ -112,7 +115,8 @@
 
   @media (max-width: 768px) {
     header {
-      padding: 0 8px;
+      padding-right: calc(var(--s2) + var(--safe-right));
+      padding-left: calc(var(--s2) + var(--safe-left));
     }
 
     .menu {

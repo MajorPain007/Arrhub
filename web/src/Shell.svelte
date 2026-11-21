@@ -93,7 +93,7 @@
 
   .content {
     flex: 1;
-    padding: 16px;
+    padding: var(--s4) calc(var(--s4) + var(--safe-right)) calc(var(--s4) + var(--safe-bottom)) calc(var(--s4) + var(--safe-left));
     overflow: auto;
   }
 

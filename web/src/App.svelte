@@ -1,6 +1,7 @@
 <script lang="ts">
   import Shell from './Shell.svelte';
   import Loading from './components/Loading.svelte';
+  import Toasts from './components/Toasts.svelte';
   import Notice from './components/Notice.svelte';
   import Login from './pages/Login.svelte';
   import Setup from './pages/Setup.svelte';
@@ -46,6 +47,8 @@
 {:else}
   <Shell {status} onlogout={logout} onstatus={refresh} />
 {/if}
+
+<Toasts />
 
 <style>
   .center {

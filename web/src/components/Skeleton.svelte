@@ -1,0 +1,29 @@
+<script lang="ts">
+  let { rows = 3, label = 'Loading…' }: { rows?: number; label?: string } = $props();
+</script>
+
+<div class="skeleton" role="status" aria-label={label}>
+  {#each { length: rows } as _, i (i)}<div class="row"></div>{/each}
+</div>
+
+<style>
+  .skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .row {
+    height: 40px;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--panel);
+    animation: pulse 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes pulse {
+    to {
+      background: var(--panel2);
+    }
+  }
+</style>

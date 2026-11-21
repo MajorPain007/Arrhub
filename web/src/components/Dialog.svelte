@@ -10,7 +10,7 @@
   });
 </script>
 
-<dialog bind:this={dialog} oncancel={(e) => busy && e.preventDefault()} onclose={() => (busy ? dialog.showModal() : (open = false))} aria-labelledby="dialog-title">
+<dialog bind:this={dialog} closedby={busy ? 'none' : 'closerequest'} oncancel={(e) => busy && e.preventDefault()} onclose={() => (busy ? dialog.showModal() : (open = false))} aria-labelledby="dialog-title">
   {#if open}
     <h2 id="dialog-title">{title}</h2>
     <div class="body">{@render children()}</div>
@@ -19,11 +19,13 @@
 
 <style>
   dialog {
-    width: min(440px, calc(100vw - 32px));
+    width: min(440px, calc(100vw - 2 * var(--s4)));
+    max-height: calc(100dvh - 2 * var(--s4));
     padding: 0;
+    overflow: auto;
     border: 1px solid var(--line);
     border-top: 3px solid var(--acc);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     background: var(--panel);
     color: var(--txt);
   }
@@ -33,11 +35,40 @@
   }
 
   h2 {
-    padding: 14px 18px 0;
-    font-size: 16px;
+    padding: var(--s4) var(--s5) 0;
+    font-size: var(--fs-l);
   }
 
   .body {
-    padding: 12px 18px 16px;
+    padding: var(--s3) var(--s5) var(--s5);
+  }
+
+  @media (max-width: 768px) {
+    dialog {
+      width: 100%;
+      max-width: 100%;
+      max-height: 90dvh;
+      margin: auto 0 0;
+      border-right: 0;
+      border-bottom: 0;
+      border-left: 0;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      animation: sheet 0.15s ease-out;
+    }
+
+    h2 {
+      padding: var(--s4) var(--s4) 0;
+    }
+
+    .body {
+      padding: var(--s3) var(--s4) calc(var(--s4) + var(--safe-bottom));
+    }
+  }
+
+  @keyframes sheet {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
   }
 </style>
