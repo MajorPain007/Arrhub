@@ -4,7 +4,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd, Prowlarr and Seerr insta
 
 arrhub runs as a single small container. It keeps the API keys of your instances on the server side and talks to the instances on behalf of the browser, so the keys never reach the browser.
 
-Status: early development. The current version covers instance management, login and diagnostics.
+Status: early development. The current version covers instance management, login, API tokens with API documentation, and diagnostics.
 
 ## Installation
 
@@ -75,6 +75,8 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
 - `read`: only `GET` and `HEAD` on arrhub's own endpoints and on a fixed list of instance endpoints without secrets: Sonarr/Radarr `queue`, `history`, `calendar`, `wanted`, `series`, `movie`, `episode`, `episodefile`, `moviefile`, `system/status`, `health`, `diskspace`, `command`, `MediaCover`; Prowlarr `indexer`, `indexerstats`, `history`, `health`, `system/status`; SABnzbd `mode=queue`, `history`, `version`, `warnings`, `server_stats` (without `name`, which SABnzbd uses for actions); Seerr `request`, `issue`, `status`, `movie`, `tv`. Everything else answers 403 "read token". New instance endpoints stay blocked for read tokens until they are added to the list.
 - Requests with a token need no `X-Arrhub` header. A missing, wrong or revoked token answers 401. Wrong tokens are limited per client address, see [Failed logins and wrong tokens](#failed-logins-and-wrong-tokens). A valid token is never blocked.
 - "Last used" is kept in memory and written to `arrhub.json` with the next other change, so token requests cause no disk writes.
+
+The page API in the web interface lists all endpoints with parameters, answers, access levels and curl examples. The same description is available as OpenAPI 3.1 at `GET /api/openapi.json` (login or token needed), for tools that generate clients or import it.
 
 ## Reverse proxy
 

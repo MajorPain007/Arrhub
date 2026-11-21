@@ -1,8 +1,8 @@
-export type Section = 'activity' | 'calendar' | 'settings' | 'diagnostics';
+export type Section = 'activity' | 'calendar' | 'settings' | 'diagnostics' | 'api';
 
 export type Route = { page: Section } | { page: 'instance'; id: string } | { page: 'notfound' };
 
-const sections: Section[] = ['activity', 'calendar', 'settings', 'diagnostics'];
+const sections: Section[] = ['activity', 'calendar', 'settings', 'diagnostics', 'api'];
 const instanceID = /^[a-z0-9_-]{1,32}$/;
 
 export function parseHash(hash: string): Route {

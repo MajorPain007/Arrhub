@@ -34,6 +34,7 @@
   <div class="section bottom">
     {@render link({ page: 'settings' }, 'Settings')}
     {@render link({ page: 'diagnostics' }, 'Diagnostics')}
+    {@render link({ page: 'api' }, 'API')}
   </div>
 </nav>
 

@@ -2,6 +2,7 @@
   import Header from './components/Header.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Notice from './components/Notice.svelte';
+  import Api from './pages/Api.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
@@ -16,7 +17,7 @@
   let instances = $state<Instance[] | null>(null);
   let error = $state('');
 
-  const titles = { activity: 'Activity', calendar: 'Calendar', settings: 'Settings', diagnostics: 'Diagnostics', notfound: 'Page not found' };
+  const titles = { activity: 'Activity', calendar: 'Calendar', settings: 'Settings', diagnostics: 'Diagnostics', api: 'API', notfound: 'Page not found' };
   let instance = $derived.by(() => {
     const r = route;
     return r.page === 'instance' ? instances?.find((i) => i.id === r.id) : undefined;
@@ -64,6 +65,8 @@
         <Settings {status} {instances} {error} onchange={loadInstances} {onstatus} />
       {:else if route.page === 'diagnostics'}
         <Diagnostics />
+      {:else if route.page === 'api'}
+        <Api />
       {:else if route.page === 'notfound'}
         <Placeholder text="This page does not exist." />
       {:else}

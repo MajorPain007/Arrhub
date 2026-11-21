@@ -1,0 +1,1319 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "arrhub API",
+    "version": "1.0.0",
+    "description": "The web interface of arrhub uses this API, and scripts can use it with an API token. All answers of arrhub itself are JSON; errors are {\"error\": \"<message>\"}. POST, PUT and DELETE need the header X-Arrhub: 1, except with Authorization: Bearer <token>. In login mode none every endpoint works without login."
+  },
+  "tags": [
+    {
+      "name": "Instances",
+      "description": "Instances that arrhub knows. Instances from environment variables are locked."
+    },
+    {
+      "name": "Proxy",
+      "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance; the answer of the instance comes back unchanged."
+    },
+    {
+      "name": "Diagnostics",
+      "description": "Live check of all instances, blocked addresses and the state of arrhub."
+    },
+    {
+      "name": "Tokens",
+      "description": "API tokens for scripts. Only the web interface (session cookie) can manage them."
+    },
+    {
+      "name": "Login",
+      "description": "Login of the web interface. Only the web interface (session cookie) can change it."
+    },
+    {
+      "name": "Health",
+      "description": "Health check and this description."
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    },
+    {
+      "session": []
+    }
+  ],
+  "paths": {
+    "/api/instances": {
+      "get": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "List instances",
+        "x-arrhub-access": "read",
+        "responses": {
+          "200": {
+            "description": "All instances, without API keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Instance"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Add an instance",
+        "description": "Stores the instance in arrhub.json. The URL must be http or https with a host and without user name or password.",
+        "x-arrhub-access": "full",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInstance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Added."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "An instance with this ID exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    },
+    "/api/instances/{id}": {
+      "put": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Change an instance",
+        "description": "An empty apiKey keeps the stored key, as long as scheme, host and port of the URL stay the same.",
+        "x-arrhub-access": "full",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InstanceID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The instance is set by environment variables, or the request was rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Delete an instance",
+        "description": "arrhub forgets the instance and its API key. Nothing changes in the app itself.",
+        "x-arrhub-access": "full",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InstanceID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The instance is set by environment variables, or the request was rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    },
+    "/api/i/{id}/{path}": {
+      "get": {
+        "tags": [
+          "Proxy"
+        ],
+        "summary": "Read from an instance",
+        "description": "Sonarr, Radarr, Prowlarr and Seerr get the header X-Api-Key, SABnzbd gets apikey in the query (for example api?mode=queue&output=json). Read tokens may only use a fixed list of paths without secrets, see the README.",
+        "x-arrhub-access": "read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InstanceID"
+          },
+          {
+            "$ref": "#/components/parameters/ProxyPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Answer of the instance: status, body and Content-Type unchanged."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "502": {
+            "$ref": "#/components/responses/Unreachable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Proxy"
+        ],
+        "summary": "Send to an instance",
+        "description": "The body (at most 10 MB) is passed on unchanged.",
+        "x-arrhub-access": "full",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InstanceID"
+          },
+          {
+            "$ref": "#/components/parameters/ProxyPath"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "RefreshMonitoredDownloads"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer of the instance, unchanged."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "description": "The body is larger than 10 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "502": {
+            "$ref": "#/components/responses/Unreachable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Proxy"
+        ],
+        "summary": "Change on an instance",
+        "description": "The body (at most 10 MB) is passed on unchanged.",
+        "x-arrhub-access": "full",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InstanceID"
+          },
+          {
+            "$ref": "#/components/parameters/ProxyPath"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer of the instance, unchanged."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "description": "The body is larger than 10 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "502": {
+            "$ref": "#/components/responses/Unreachable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Proxy"
+        ],
+        "summary": "Delete on an instance",
+        "x-arrhub-access": "full",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InstanceID"
+          },
+          {
+            "$ref": "#/components/parameters/ProxyPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Answer of the instance, unchanged."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "502": {
+            "$ref": "#/components/responses/Unreachable"
+          }
+        }
+      }
+    },
+    "/api/diag": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Check all instances",
+        "description": "Asks every instance for its version, in parallel, at most 10 s each.",
+        "x-arrhub-access": "read",
+        "responses": {
+          "200": {
+            "description": "Result of the check.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diag"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    },
+    "/api/tokens": {
+      "get": {
+        "tags": [
+          "Tokens"
+        ],
+        "summary": "List API tokens",
+        "description": "The list never contains the token itself.",
+        "x-arrhub-access": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All tokens.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Token"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tokens"
+        ],
+        "summary": "Create an API token",
+        "description": "The answer contains the token once. arrhub stores only its SHA-256 hash.",
+        "x-arrhub-access": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/tokens/{id}": {
+      "delete": {
+        "tags": [
+          "Tokens"
+        ],
+        "summary": "Revoke an API token",
+        "x-arrhub-access": "session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TokenID"
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked. Requests with this token answer 401 from now on."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/auth/status": {
+      "get": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Login state",
+        "x-arrhub-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Login mode and whether this request is logged in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/setup": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Create the login",
+        "description": "Only possible while no password is set. Sets the session cookie.",
+        "x-arrhub-access": "public",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Login created and logged in."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "A password is already set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Log in",
+        "description": "Sets the session cookie (HttpOnly, SameSite=Strict, 30 days without use).",
+        "x-arrhub-access": "public",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Logged in."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Wrong user name or password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Log out",
+        "x-arrhub-access": "public",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "Session ended and cookie deleted."
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/auth/password": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Change the password",
+        "description": "Ends all other sessions.",
+        "x-arrhub-access": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The current password is wrong, or the request was rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    },
+    "/api/auth/mode": {
+      "put": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Switch the login mode",
+        "description": "With none, everyone who can reach arrhub has full access.",
+        "x-arrhub-access": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Switched."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Health check",
+        "description": "Used by the Docker health check.",
+        "x-arrhub-access": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "arrhub runs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "This API description",
+        "x-arrhub-access": "read",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 description.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API token from Settings → API tokens, scope read or full."
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "arrhub_session",
+        "description": "Session cookie of the web interface, set by login or setup."
+      }
+    },
+    "parameters": {
+      "InstanceID": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "ID of the instance: a-z, 0-9, _ and -, up to 32 characters.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,32}$"
+        },
+        "example": "sonarr"
+      },
+      "ProxyPath": {
+        "name": "path",
+        "in": "path",
+        "required": true,
+        "description": "Path below the base URL of the instance, may contain slashes, for example api/v3/queue. Query parameters are passed on.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "api/v3/queue"
+      },
+      "TokenID": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "ID of the token.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "x7k2m9q4w8e3r6t1y5u0i2o4p6"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request is invalid; the message says why.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Login or a valid API token is missing.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Rejected: read token on a changing or not allowed request, token on login or token management, header X-Arrhub missing, or request from another origin.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Unknown ID.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooMany": {
+        "description": "Too many failed logins or wrong API tokens from this address; the header Retry-After says how many seconds to wait.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unreachable": {
+        "description": "The instance did not answer (connect at most 5 s, answer at most 120 s).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "What went wrong."
+          }
+        },
+        "example": {
+          "error": "instance sonarr not found"
+        }
+      },
+      "Instance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the instance."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sonarr",
+              "radarr",
+              "sabnzbd",
+              "prowlarr",
+              "seerr"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "url": {
+            "type": "string",
+            "description": "Base URL."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "env",
+              "file"
+            ],
+            "description": "env: set by environment variables, file: stored in arrhub.json."
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "true for instances from environment variables, which cannot be changed by the API."
+          }
+        }
+      },
+      "NewInstance": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "url",
+          "apiKey"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "a-z, 0-9, _ and -, up to 32 characters."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sonarr",
+              "radarr",
+              "sabnzbd",
+              "prowlarr",
+              "seerr"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, the ID if empty."
+          },
+          "url": {
+            "type": "string",
+            "description": "Base URL, http or https."
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "API key of the instance."
+          }
+        },
+        "example": {
+          "id": "sonarr_4k",
+          "type": "sonarr",
+          "name": "Sonarr 4K",
+          "url": "http://sonarr4k:8989",
+          "apiKey": "<api key>"
+        }
+      },
+      "InstanceChange": {
+        "type": "object",
+        "required": [
+          "type",
+          "url"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "sonarr",
+              "radarr",
+              "sabnzbd",
+              "prowlarr",
+              "seerr"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "url": {
+            "type": "string",
+            "description": "Base URL, http or https."
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "New API key; empty keeps the stored one if the host stays the same."
+          }
+        },
+        "example": {
+          "type": "sonarr",
+          "name": "Sonarr 4K",
+          "url": "http://sonarr4k:8989",
+          "apiKey": ""
+        }
+      },
+      "Diag": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Version of arrhub."
+          },
+          "loginMode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "none"
+            ]
+          },
+          "configPath": {
+            "type": "string",
+            "description": "Path of arrhub.json."
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Hints about the configuration, for example an ignored stored instance."
+          },
+          "instances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstanceCheck"
+            }
+          },
+          "locks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lock"
+            },
+            "description": "Addresses that are blocked right now."
+          }
+        }
+      },
+      "InstanceCheck": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "true if the instance answered 200 with a version."
+          },
+          "version": {
+            "type": "string",
+            "description": "Version of the app."
+          },
+          "responseMs": {
+            "type": "integer",
+            "description": "Response time in milliseconds."
+          },
+          "error": {
+            "type": "string",
+            "description": "Reason if not reachable, empty otherwise."
+          }
+        }
+      },
+      "Lock": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "description": "Client address (IPv6 as /64 network), or all for the block of all logins."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "login",
+              "token"
+            ]
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "Remaining seconds."
+          }
+        }
+      },
+      "Token": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "read",
+              "full"
+            ]
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsed": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Missing if never used."
+          }
+        }
+      },
+      "CreatedToken": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "read",
+              "full"
+            ]
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "token": {
+            "type": "string",
+            "description": "The token, shown only in this answer: ah_ and 43 characters."
+          }
+        }
+      },
+      "NewToken": {
+        "type": "object",
+        "required": [
+          "name",
+          "scope"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 64 characters."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "read",
+              "full"
+            ]
+          }
+        },
+        "example": {
+          "name": "home-assistant",
+          "scope": "read"
+        }
+      },
+      "AuthStatus": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "none"
+            ]
+          },
+          "setupRequired": {
+            "type": "boolean",
+            "description": "true while no password is set."
+          },
+          "authenticated": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string",
+            "description": "Only when logged in."
+          }
+        }
+      },
+      "Credentials": {
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "1 to 64 characters."
+          },
+          "password": {
+            "type": "string",
+            "description": "At least 10 characters."
+          }
+        },
+        "example": {
+          "username": "admin",
+          "password": "<password>"
+        }
+      },
+      "PasswordChange": {
+        "type": "object",
+        "required": [
+          "current",
+          "new"
+        ],
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "new": {
+            "type": "string",
+            "description": "At least 10 characters."
+          }
+        },
+        "example": {
+          "current": "<current password>",
+          "new": "<new password>"
+        }
+      },
+      "Mode": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "none"
+            ]
+          }
+        },
+        "example": {
+          "mode": "local"
+        }
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

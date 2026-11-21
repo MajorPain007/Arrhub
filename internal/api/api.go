@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,6 +21,9 @@ const (
 	probeTimeout = 10 * time.Second
 	maxStatus    = 1 << 20
 )
+
+//go:embed openapi.json
+var openapi []byte
 
 var statusRequests = map[string]struct{ path, query string }{
 	"sonarr":   {"api/v3/system/status", ""},
@@ -64,6 +68,10 @@ func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, log *slog
 	mux.HandleFunc("PUT /api/instances/{id}", a.update)
 	mux.HandleFunc("DELETE /api/instances/{id}", a.delete)
 	mux.HandleFunc("GET /api/diag", a.diag)
+	mux.HandleFunc("GET /api/openapi.json", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(openapi)
+	})
 	return mux
 }
 
