@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { posterUrl, type QueueItem } from './activity.ts';
+import { duration, limitText, posterUrl, rate, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -11,4 +11,76 @@ test('poster of a series or movie goes through the MediaCover proxy of its insta
 
 test('items without series or movie have no poster', () => {
   assert.equal(posterUrl({ ...base, instance: 'sab', type: 'sabnzbd' }), '');
+});
+
+const sab = '/api/i/sab/api?output=json&mode=';
+
+test('removing an arr entry with one queue id deletes it with both choices in the query', () => {
+  assert.deepEqual(removeArr({ ...base, queueIds: [5] }, true, false), { method: 'DELETE', path: '/api/i/sonarr/api/v3/queue/5?removeFromClient=true&blocklist=false' });
+  assert.deepEqual(removeArr({ ...base, instance: 'radarr', type: 'radarr', queueIds: [9] }, false, true), { method: 'DELETE', path: '/api/i/radarr/api/v3/queue/9?removeFromClient=false&blocklist=true' });
+});
+
+test('removing a season pack deletes all its queue ids in one bulk call', () => {
+  assert.deepEqual(removeArr({ ...base, queueIds: [5, 6, 7] }, true, true), {
+    method: 'DELETE',
+    path: '/api/i/sonarr/api/v3/queue/bulk?removeFromClient=true&blocklist=true',
+    body: { ids: [5, 6, 7] },
+  });
+});
+
+test('SABnzbd actions on one download use mode=queue with the nzo id', () => {
+  assert.deepEqual(sabItem('sab', 'SABnzbd_nzo_1', 'pause'), { method: 'GET', path: `${sab}queue&name=pause&value=SABnzbd_nzo_1` });
+  assert.deepEqual(sabItem('sab', 'SABnzbd_nzo_1', 'resume'), { method: 'GET', path: `${sab}queue&name=resume&value=SABnzbd_nzo_1` });
+  assert.deepEqual(sabPriority('sab', 'SABnzbd_nzo_1', 1), { method: 'GET', path: `${sab}queue&name=priority&value=SABnzbd_nzo_1&value2=1` });
+});
+
+test('SABnzbd delete keeps files unless asked', () => {
+  assert.deepEqual(sabDelete('sab', 'n1', false), { method: 'GET', path: `${sab}queue&name=delete&value=n1&del_files=0` });
+  assert.deepEqual(sabDelete('sab', 'n1', true), { method: 'GET', path: `${sab}queue&name=delete&value=n1&del_files=1` });
+});
+
+test('SABnzbd pause and resume of the whole queue', () => {
+  assert.deepEqual(sabAll('sab', 'pause'), { method: 'GET', path: `${sab}pause` });
+  assert.deepEqual(sabAll('sab', 'resume'), { method: 'GET', path: `${sab}resume` });
+});
+
+test('SABnzbd speed limit in percent, KB/s or none', () => {
+  assert.deepEqual(sabSpeedLimit('sab', 50, '%'), { method: 'GET', path: `${sab}config&name=speedlimit&value=50` });
+  assert.deepEqual(sabSpeedLimit('sab', 400, 'KB/s'), { method: 'GET', path: `${sab}config&name=speedlimit&value=400K` });
+  assert.deepEqual(sabSpeedLimit('sab', 0, 'KB/s'), { method: 'GET', path: `${sab}config&name=speedlimit&value=0` });
+});
+
+test('instance ids and nzo ids are escaped', () => {
+  assert.equal(sabItem('my sab', 'a&b', 'pause').path, '/api/i/my%20sab/api?output=json&mode=queue&name=pause&value=a%26b');
+});
+
+test('a SABnzbd answer with status false becomes an error with its message', async () => {
+  const real = globalThis.fetch;
+  const answer = (body: unknown) => async () => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+  try {
+    globalThis.fetch = answer({ status: false, error: 'No such nzo' });
+    await assert.rejects(send(sabItem('sab', 'n1', 'pause')), /No such nzo/);
+    globalThis.fetch = answer({ position: -1 });
+    await assert.rejects(send(sabPriority('sab', 'gone', 1)), /does not know/);
+    globalThis.fetch = answer({ status: true });
+    await send(sabItem('sab', 'n1', 'pause'));
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('speed limit text', () => {
+  assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 0, speedLimitPercent: 0 }), 'No limit');
+  assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 409600, speedLimitPercent: 100 }), '400 KB/s');
+  assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 5242880, speedLimitPercent: 50 }), '50 % (5.0 MB/s)');
+});
+
+test('sizes, rates and durations', () => {
+  assert.equal(size(512 * 1024), '512 KB');
+  assert.equal(size(3 * 1024 * 1024), '3.0 MB');
+  assert.equal(size(1.5 * 1024 * 1024 * 1024), '1.5 GB');
+  assert.equal(rate(400 * 1024), '400 KB/s');
+  assert.equal(duration(45), '45 s');
+  assert.equal(duration(125), '2 min');
+  assert.equal(duration(3 * 3600 + 5 * 60), '3 h 5 min');
 });

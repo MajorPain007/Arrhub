@@ -1,24 +1,64 @@
 <script lang="ts">
   import Backdrop from '../components/Backdrop.svelte';
+  import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { posterUrl, queueInterval, type Queue } from '../lib/activity.ts';
+  import {
+    duration,
+    limitText,
+    posterUrl,
+    priorities,
+    queueInterval,
+    rate,
+    removeArr,
+    sabAll,
+    sabDelete,
+    sabItem,
+    sabPriority,
+    sabSpeedLimit,
+    send,
+    size,
+    type Call,
+    type Downloader,
+    type Queue,
+    type QueueItem,
+  } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { poll } from '../lib/poll.ts';
+  import { toast } from '../lib/toast.svelte.ts';
 
   let { instances }: { instances: Instance[] | null } = $props();
   let queue = $state<Queue | null>(null);
   let error = $state('');
+  let actionError = $state('');
+  let busy = $state<Record<string, boolean>>({});
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
 
+  let removing = $state<QueueItem | null>(null);
+  let removeOpen = $state(false);
+  let fromClient = $state(true);
+  let blocklist = $state(false);
+  let deleteFiles = $state(false);
+  let limiting = $state<Downloader | null>(null);
+  let limitOpen = $state(false);
+  let limitValue = $state(0);
+  let limitUnit = $state<'%' | 'KB/s'>('KB/s');
+
   const slots = [0, 1, 2, 3, 4];
+  const name = (id: string) => names.get(id) ?? id;
+
+  let latest = 0;
 
   async function load() {
+    const mine = ++latest;
     try {
-      queue = await request<Queue>('GET', '/api/activity/queue');
+      const fresh = await request<Queue>('GET', '/api/activity/queue');
+      if (mine !== latest) return;
+      queue = fresh;
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -26,6 +66,59 @@
   }
 
   $effect(() => poll(load, queueInterval));
+
+  async function act(key: string, call: Call, done: string) {
+    busy[key] = true;
+    try {
+      await send(call);
+      actionError = '';
+      toast(done);
+    } catch (e) {
+      actionError = messageOf(e);
+    } finally {
+      await load();
+      delete busy[key];
+    }
+  }
+
+  function paused(item: QueueItem) {
+    return item.sab?.status === 'Paused';
+  }
+
+  function priorityValue(item: QueueItem) {
+    return priorities.find((p) => p.label === item.sab?.priority)?.value ?? 0;
+  }
+
+  function askRemove(item: QueueItem) {
+    removing = item;
+    fromClient = true;
+    blocklist = false;
+    deleteFiles = false;
+    removeOpen = true;
+  }
+
+  async function remove() {
+    const item = removing!;
+    actionError = '';
+    await send(item.queueIds?.length ? removeArr(item, fromClient, blocklist) : sabDelete(item.sab!.instance, item.sab!.nzoId, deleteFiles));
+    toast(`${item.title} removed`);
+    await load();
+  }
+
+  function askLimit(d: Downloader) {
+    limiting = d;
+    limitValue = Math.round(d.speedLimit / 1024);
+    limitUnit = 'KB/s';
+    limitOpen = true;
+  }
+
+  async function setLimit() {
+    const d = limiting!;
+    actionError = '';
+    await send(sabSpeedLimit(d.instance, Math.max(0, Math.round(limitValue || 0)), limitUnit));
+    toast(`Speed limit of ${name(d.instance)} set`);
+    await load();
+  }
 </script>
 
 <div class="page">
@@ -51,6 +144,29 @@
     {#each queue?.errors ?? [] as e (e.instance)}
       <Notice>{e.error}</Notice>
     {/each}
+    {#if actionError}
+      <Notice>{actionError}</Notice>
+    {/if}
+
+    {#if queue?.downloaders.length}
+      <div class="downloaders">
+        {#each queue.downloaders as d (d.instance)}
+          {@const key = `all/${d.instance}`}
+          <div class="downloader">
+            <span class="badge">{name(d.instance)}</span>
+            {#if d.paused}<span class="badge err">Paused</span>{:else}<span>{rate(d.speed)}</span>{/if}
+            <span class="dim">Limit: {limitText(d)}</span>
+            <span class="buttons">
+              <button class="btn small" disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), `${name(d.instance)} ${d.paused ? 'resumed' : 'paused'}`)}>
+                <Icon name={d.paused ? 'play' : 'pause'} size={16} />{d.paused ? 'Resume all' : 'Pause all'}
+              </button>
+              <button class="btn small" onclick={() => askLimit(d)}><Icon name="gauge" size={16} />Speed limit</button>
+            </span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
     {#if queue === null && !error}
       <Skeleton rows={2} label="Loading the queue…" />
     {:else if queue?.items.length === 0}
@@ -58,22 +174,85 @@
     {/if}
     <div class="queue">
       {#each queue?.items ?? [] as item, i (item.key)}
+        {@const sab = item.sab}
         <div class="row rise" style:--i={i}>
-          <Poster src={posterUrl(item)} title={item.title} width="28px" />
+          <Poster src={posterUrl(item)} title={item.title} width="40px" />
           <div class="meta">
             <span class="name">
-              <span class="badge">{names.get(item.instance) ?? item.instance}</span>
-              {#if item.sab && item.sab.instance !== item.instance}<span class="badge">{names.get(item.sab.instance) ?? item.sab.instance}</span>{/if}
+              <span class="badge">{name(item.instance)}</span>
+              {#if sab && sab.instance !== item.instance}<span class="badge">{name(sab.instance)}</span>{/if}
               {item.title}
               {#if item.episodes}<span class="dim">{item.episodes.join(', ')}</span>{/if}
             </span>
+            <span class="facts dim">
+              {#if item.quality}<span>{item.quality}</span>{/if}
+              <span>{size(item.size - item.left)} of {size(item.size)}</span>
+              <span>{sab?.status ?? item.status}</span>
+              {#if item.timeLeft > 0}<span>{duration(item.timeLeft)} left</span>{/if}
+              {#if sab?.category}<span>{sab.category}</span>{/if}
+            </span>
             <Progress value={item.progress} label="Download progress of {item.title}" />
+            {#each item.warnings as w (w)}<span class="warning">{w}</span>{/each}
+          </div>
+          <div class="buttons">
+            {#if sab}
+              <button
+                class="btn small ghost"
+                disabled={busy[item.key]}
+                aria-label="{paused(item) ? 'Resume' : 'Pause'} {item.title}"
+                title={paused(item) ? 'Resume' : 'Pause'}
+                onclick={() => act(item.key, sabItem(sab.instance, sab.nzoId, paused(item) ? 'resume' : 'pause'), `${item.title} ${paused(item) ? 'resumed' : 'paused'}`)}
+              >
+                <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
+              </button>
+              <select
+                class="input priority"
+                aria-label="Priority of {item.title}"
+                disabled={busy[item.key]}
+                value={priorityValue(item)}
+                onchange={async (e) => {
+                  const select = e.currentTarget;
+                  await act(item.key, sabPriority(sab.instance, sab.nzoId, Number(select.value)), `Priority of ${item.title} changed`);
+                  const fresh = queue?.items.find((i) => i.key === item.key);
+                  if (fresh) select.value = String(priorityValue(fresh));
+                }}
+              >
+                {#each priorities as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
+              </select>
+            {/if}
+            <button class="btn small ghost" disabled={busy[item.key]} aria-label="Remove {item.title}" title="Remove" onclick={() => askRemove(item)}>
+              <Icon name="trash" size={16} />
+            </button>
           </div>
         </div>
       {/each}
     </div>
   </section>
 </div>
+
+<ConfirmDialog bind:open={removeOpen} title="Remove {removing?.title}?" label="Remove" danger onconfirm={remove}>
+  {#if removing?.queueIds?.length}
+    <p>{name(removing.instance)} removes the entry from its queue.</p>
+    <label class="check"><input type="checkbox" bind:checked={fromClient} />Remove from download client</label>
+    <label class="check"><input type="checkbox" bind:checked={blocklist} />Add to blocklist</label>
+  {:else}
+    <p>{name(removing?.sab?.instance ?? '')} deletes the download from its queue.</p>
+    <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
+  {/if}
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={limitOpen} title="Speed limit of {name(limiting?.instance ?? '')}" label="Set limit" onconfirm={setLimit}>
+  <div class="limit">
+    <label class="field"><span>Limit (0 removes it)</span><input class="input" type="number" min="0" bind:value={limitValue} /></label>
+    <label class="field"><span>Unit</span>
+      <select class="input" bind:value={limitUnit}>
+        <option value="KB/s">KB/s</option>
+        <option value="%">%</option>
+      </select>
+    </label>
+  </div>
+  <p class="dim">Percent needs a maximum line speed in SABnzbd (Config → General → Downloading).</p>
+</ConfirmDialog>
 
 <style>
   .page {
@@ -102,8 +281,23 @@
     gap: var(--s3);
   }
 
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .downloaders,
+  .queue {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .downloader,
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s3);
     padding: var(--s2) var(--s3);
@@ -112,10 +306,16 @@
     background: var(--panel);
   }
 
-  .queue {
+  .row {
+    flex-wrap: nowrap;
+  }
+
+  .buttons {
     display: flex;
-    flex-direction: column;
+    flex: none;
+    align-items: center;
     gap: var(--s2);
+    margin-left: auto;
   }
 
   .name {
@@ -124,12 +324,50 @@
     white-space: nowrap;
   }
 
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    font-size: var(--fs-s);
+  }
+
+  .warning {
+    color: var(--warn);
+    font-size: var(--fs-s);
+    overflow-wrap: anywhere;
+  }
+
   .meta {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--s2);
+    gap: var(--s1);
     min-width: 0;
+  }
+
+  .priority {
+    width: auto;
+    min-height: var(--tap-small);
+    padding: 0 var(--s2);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--tap);
+  }
+
+  .check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--acc);
+  }
+
+  .limit {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: var(--s3);
   }
 
   @media (max-width: 768px) {
@@ -139,6 +377,24 @@
 
     .posters > :nth-child(n + 4) {
       display: none;
+    }
+
+    .row {
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    .meta {
+      flex-basis: calc(100% - 40px - var(--s3));
+    }
+
+    .name {
+      white-space: normal;
+    }
+
+    .buttons {
+      width: 100%;
+      justify-content: flex-end;
     }
   }
 </style>

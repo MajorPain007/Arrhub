@@ -58,10 +58,11 @@ type sabPart struct {
 }
 
 type downloader struct {
-	Instance   string `json:"instance"`
-	Paused     bool   `json:"paused"`
-	Speed      int64  `json:"speed"`
-	SpeedLimit int    `json:"speedLimit"`
+	Instance          string `json:"instance"`
+	Paused            bool   `json:"paused"`
+	Speed             int64  `json:"speed"`
+	SpeedLimit        int64  `json:"speedLimit"`
+	SpeedLimitPercent int    `json:"speedLimitPercent"`
 }
 
 type queueError struct {
@@ -108,6 +109,7 @@ type sabQueue struct {
 		Paused     bool   `json:"paused"`
 		KBPerSec   string `json:"kbpersec"`
 		SpeedLimit string `json:"speedlimit"`
+		LimitAbs   string `json:"speedlimit_abs"`
 		Slots      []struct {
 			NzoID    string `json:"nzo_id"`
 			Filename string `json:"filename"`
@@ -218,8 +220,9 @@ func merge(results []*fetched) any {
 		}
 		q := f.sab.Queue
 		kb, _ := strconv.ParseFloat(q.KBPerSec, 64)
-		limit, _ := strconv.Atoi(q.SpeedLimit)
-		downloaders = append(downloaders, downloader{f.in.ID, q.Paused, int64(kb * 1024), limit})
+		pct, _ := strconv.Atoi(q.SpeedLimit)
+		limit, _ := strconv.ParseInt(q.LimitAbs, 10, 64)
+		downloaders = append(downloaders, downloader{f.in.ID, q.Paused, int64(kb * 1024), limit, pct})
 		for _, s := range q.Slots {
 			part := &sabPart{Instance: f.in.ID, NzoID: s.NzoID, Category: s.Cat, Priority: s.Priority, Status: s.Status}
 			matched := false

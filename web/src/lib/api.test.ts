@@ -23,6 +23,10 @@ test('errorMessage uses the error field of a JSON answer', () => {
   assert.equal(errorMessage(400, 'Bad Request', 'application/json', '{"error":"name is missing"}'), 'name is missing');
 });
 
+test('errorMessage uses the message field of Sonarr and Radarr', () => {
+  assert.equal(errorMessage(500, 'Internal Server Error', 'application/json', '{"message":"Download client unavailable"}'), 'Download client unavailable');
+});
+
 test('errorMessage uses plain text answers of the Go mux', () => {
   assert.equal(errorMessage(404, 'Not Found', 'text/plain; charset=utf-8', '404 page not found\n'), '404 page not found');
   assert.equal(errorMessage(405, 'Method Not Allowed', 'text/plain; charset=utf-8', 'Method Not Allowed\n'), 'Method Not Allowed');

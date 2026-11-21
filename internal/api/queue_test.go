@@ -42,10 +42,11 @@ type queueItem struct {
 }
 
 type queueDownloader struct {
-	Instance   string `json:"instance"`
-	Paused     bool   `json:"paused"`
-	Speed      int64  `json:"speed"`
-	SpeedLimit int    `json:"speedLimit"`
+	Instance          string `json:"instance"`
+	Paused            bool   `json:"paused"`
+	Speed             int64  `json:"speed"`
+	SpeedLimit        int64  `json:"speedLimit"`
+	SpeedLimitPercent int    `json:"speedLimitPercent"`
 }
 
 type queueError struct {
@@ -78,7 +79,7 @@ const radarrQueue = `{"page":1,"pageSize":1000,"totalRecords":1,"records":[
 "size":2000,"sizeleft":500,"timeleft":"00:01:30","status":"downloading","trackedDownloadState":"downloading",
 "statusMessages":[],"errorMessage":"disk almost full","downloadId":"SABNZBD_NZO_MOV","protocol":"usenet","downloadClient":"SABnzbd"}]}`
 
-const sabQueue = `{"queue":{"paused":true,"kbpersec":"1024.0","speedlimit":"50","slots":[
+const sabQueue = `{"queue":{"paused":true,"kbpersec":"1024.0","speedlimit":"50","speedlimit_abs":"5242880","slots":[
 {"nzo_id":"SABnzbd_nzo_abc","filename":"Show.S01E02","cat":"tv","mb":"1000.0","mbleft":"250.0","percentage":"75","timeleft":"0:10:00","status":"Downloading","priority":"Normal"},
 {"nzo_id":"SABnzbd_nzo_mov","filename":"Film.2024","cat":"movies","mb":"2000.0","mbleft":"500.0","percentage":"75","timeleft":"0:01:30","status":"Downloading","priority":"High"},
 {"nzo_id":"SABnzbd_nzo_orphan","filename":"Manual.Download","cat":"*","mb":"100.0","mbleft":"40.0","percentage":"60","timeleft":"0:00:20","status":"Queued","priority":"Low"}]}}`
@@ -245,8 +246,8 @@ func TestQueueReportsDownloaders(t *testing.T) {
 		t.Fatalf("downloaders = %+v, want one", r.Downloaders)
 	}
 	d := r.Downloaders[0]
-	if d.Instance != "sab" || !d.Paused || d.Speed != 1024*1024 || d.SpeedLimit != 50 {
-		t.Errorf("downloader = %+v, want sab/paused/1048576/50", d)
+	if d.Instance != "sab" || !d.Paused || d.Speed != 1024*1024 || d.SpeedLimit != 5242880 || d.SpeedLimitPercent != 50 {
+		t.Errorf("downloader = %+v, want sab/paused/1048576/5242880/50", d)
 	}
 }
 

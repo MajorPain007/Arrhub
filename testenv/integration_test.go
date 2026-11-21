@@ -316,7 +316,8 @@ func TestUnknownHostNameIsRejected(t *testing.T) {
 	}
 }
 
-func TestQueueListsSabDownloadsAndAllInstances(t *testing.T) {
+func addSabDownload(t *testing.T) string {
+	t.Helper()
 	sab := instances[len(instances)-1]
 	nzb := `<?xml version="1.0" encoding="UTF-8"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="t" date="1" subject="arrhub-queue-test.bin (1/1)"><groups><group>alt.binaries.test</group></groups><segments><segment bytes="1000" number="1">arrhub-queue-test@example.invalid</segment></segments></file></nzb>`
 	var form bytes.Buffer
@@ -342,6 +343,12 @@ func TestQueueListsSabDownloadsAndAllInstances(t *testing.T) {
 			_ = r.Body.Close()
 		}
 	})
+	return added.NzoIDs[0]
+}
+
+func TestQueueListsSabDownloadsAndAllInstances(t *testing.T) {
+	sab := instances[len(instances)-1]
+	nzo := addSabDownload(t)
 	type row struct {
 		Instance, Type string
 		Sab            struct{ NzoID string }
@@ -362,8 +369,111 @@ func TestQueueListsSabDownloadsAndAllInstances(t *testing.T) {
 		t.Errorf("downloaders = %v, want %s", q.Downloaders, sab.id)
 	}
 	if !slices.ContainsFunc(q.Items, func(i row) bool {
-		return i.Type == "sabnzbd" && i.Instance == sab.id && i.Sab.NzoID == added.NzoIDs[0]
+		return i.Type == "sabnzbd" && i.Instance == sab.id && i.Sab.NzoID == nzo
 	}) {
-		t.Errorf("the test download %s is missing in %s", added.NzoIDs[0], a.body)
+		t.Errorf("the test download %s is missing in %s", nzo, a.body)
+	}
+}
+
+type sabState struct {
+	Items []struct {
+		Sab struct{ NzoID, Status, Priority string }
+	}
+	Downloaders []struct {
+		Paused            bool
+		SpeedLimit        int64
+		SpeedLimitPercent int
+	}
+}
+
+func sabState1(t *testing.T, c *http.Client) sabState {
+	t.Helper()
+	var s sabState
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/activity/queue", nil, nil).body, &s); err != nil || len(s.Downloaders) != 1 {
+		t.Fatalf("queue = %+v, err %v", s, err)
+	}
+	return s
+}
+
+func TestSabActionsThroughTheProxyChangeTheQueue(t *testing.T) {
+	c := session(t)
+	nzo := addSabDownload(t)
+	call := func(query string) {
+		t.Helper()
+		a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?output=json&"+query, nil, nil)
+		var r struct {
+			Status *bool
+			Error  string
+		}
+		if err := json.Unmarshal(a.body, &r); err != nil || a.status != http.StatusOK || r.Status != nil && !*r.Status {
+			t.Fatalf("%s answered %d %s", query, a.status, a.body)
+		}
+	}
+	t.Cleanup(func() {
+		call("mode=resume")
+		call("mode=config&name=speedlimit&value=0")
+	})
+	itemOf := func() (status, priority string) {
+		for _, i := range sabState1(t, c).Items {
+			if i.Sab.NzoID == nzo {
+				return i.Sab.Status, i.Sab.Priority
+			}
+		}
+		t.Fatalf("download %s is missing in the queue", nzo)
+		return
+	}
+
+	call("mode=queue&name=pause&value=" + nzo)
+	if st, _ := itemOf(); st != "Paused" {
+		t.Errorf("status after pause = %q, want Paused", st)
+	}
+	call("mode=queue&name=resume&value=" + nzo)
+	if st, _ := itemOf(); st == "Paused" {
+		t.Errorf("status after resume = %q, want not Paused", st)
+	}
+	call("mode=queue&name=priority&value=" + nzo + "&value2=1")
+	if _, pr := itemOf(); pr != "High" {
+		t.Errorf("priority = %q, want High", pr)
+	}
+
+	call("mode=pause")
+	if !sabState1(t, c).Downloaders[0].Paused {
+		t.Error("the downloader is not paused after pause")
+	}
+	call("mode=resume")
+	if sabState1(t, c).Downloaders[0].Paused {
+		t.Error("the downloader is still paused after resume")
+	}
+
+	call("mode=config&name=speedlimit&value=400K")
+	if d := sabState1(t, c).Downloaders[0]; d.SpeedLimit != 400*1024 {
+		t.Errorf("speed limit = %d, want %d", d.SpeedLimit, 400*1024)
+	}
+	call("mode=config&name=speedlimit&value=50")
+	if d := sabState1(t, c).Downloaders[0]; d.SpeedLimitPercent != 50 {
+		t.Errorf("speed limit percent = %d, want 50", d.SpeedLimitPercent)
+	}
+	call("mode=config&name=speedlimit&value=0")
+	if d := sabState1(t, c).Downloaders[0]; d.SpeedLimit != 0 {
+		t.Errorf("speed limit = %d, want none", d.SpeedLimit)
+	}
+
+	call("mode=queue&name=delete&del_files=0&value=" + nzo)
+	for _, i := range sabState1(t, c).Items {
+		if i.Sab.NzoID == nzo {
+			t.Errorf("download %s is still in the queue after delete", nzo)
+		}
+	}
+}
+
+func TestArrQueueRemovalsReachTheInstance(t *testing.T) {
+	c := session(t)
+	one := fetch(t, c, http.MethodDelete, arrhub+"/api/i/sonarr/api/v3/queue/999999?removeFromClient=true&blocklist=false", nil, nil)
+	if one.status != http.StatusNotFound || !strings.Contains(string(one.body), "NotFound") {
+		t.Errorf("single removal answered %d %s, want Sonarr's 404", one.status, one.body)
+	}
+	bulk := fetch(t, c, http.MethodDelete, arrhub+"/api/i/sonarr/api/v3/queue/bulk?removeFromClient=true&blocklist=true", map[string][]int{"ids": {999998, 999999}}, nil)
+	if bulk.status != http.StatusNotFound && bulk.status != http.StatusOK {
+		t.Errorf("bulk removal answered %d %s, want Sonarr's answer", bulk.status, bulk.body)
 	}
 }

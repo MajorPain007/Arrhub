@@ -1593,7 +1593,11 @@
           },
           "speedLimit": {
             "type": "integer",
-            "description": "Speed limit in percent of the configured maximum, 0 or 100 for none."
+            "description": "Speed limit in bytes per second, 0 for none."
+          },
+          "speedLimitPercent": {
+            "type": "integer",
+            "description": "Speed limit in percent of the maximum line speed set in SABnzbd; only meaningful when that maximum is set."
           }
         }
       },

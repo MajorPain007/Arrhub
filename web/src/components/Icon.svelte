@@ -13,6 +13,9 @@
     api: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
     film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4',
     server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+    pause: 'M9 5v14M15 5v14',
+    play: 'M7 5l12 7-12 7z',
+    gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6',
   } as const;
 
   let { name, size = 18 }: { name: keyof typeof paths; size?: number } = $props();

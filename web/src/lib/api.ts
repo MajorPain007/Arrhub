@@ -24,7 +24,8 @@ export function errorMessage(status: number, statusText: string, contentType: st
   const fallback = `HTTP ${status} ${statusText}`.trim();
   if (contentType?.includes('json')) {
     try {
-      const err = JSON.parse(body)?.error;
+      const json = JSON.parse(body);
+      const err = json?.error ?? json?.message;
       return typeof err === 'string' && err ? err : fallback;
     } catch {
       return fallback;
