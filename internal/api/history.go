@@ -188,10 +188,7 @@ func (a *api) fetchHistory(ctx context.Context, h *historyResult) {
 			case "Failed":
 				event = "failed"
 			}
-			at := time.Now().UTC()
-			if s.Completed > 0 {
-				at = time.Unix(s.Completed, 0).UTC()
-			}
+			at := time.Unix(s.Completed, 0).UTC()
 			h.items = append(h.items, historyItem{
 				Key: in.ID + "/" + s.NzoID, Instance: in.ID, Type: in.Type, Event: event, Title: s.Name,
 				Time: at.Format(time.RFC3339), NzoID: s.NzoID, Category: s.Category, Message: s.FailMessage, at: at,

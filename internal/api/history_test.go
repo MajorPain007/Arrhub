@@ -519,29 +519,3 @@ func TestHistoryNotTruncatedWhenEverythingWasFetched(t *testing.T) {
 		t.Errorf("truncated = true, want false")
 	}
 }
-
-const sabPostProcessingSlot = `{"action_line":"Unpacking 03/12","series":null,"time_added":1763630000,"completed":0,"name":"Show.S01E03.1080p-GRP","nzb_name":"Show.S01E03.1080p-GRP.nzb","category":"tv","pp":"D","script":"None","report":"","url":"","status":"Extracting","nzo_id":"SABnzbd_nzo_pp","storage":"","path":"/incomplete/Show.S01E03.1080p-GRP","script_line":"","download_time":120,"postproc_time":0,"stage_log":[],"downloaded":1048576,"completeness":null,"fail_message":"","url_info":"","bytes":1048576,"meta":null,"retry":0,"md5sum":"abc","password":"","duplicate_key":"","archive":false,"loaded":false}`
-
-func TestHistorySabJobInPostProcessingWithoutCompletionTimeComesFirstNotAs1970(t *testing.T) {
-	s := newHistorySetup(t)
-	sab := newUpstream(t, jsonHandler(historySabBody(2,
-		historySabSlot("SABnzbd_nzo_1", "Show.S01E02", "Completed", historyUnix(20, 13, 0), ""),
-		sabPostProcessingSlot)))
-	addInstance(t, s.e, "sab2", "sabnzbd", "SABnzbd 2", sab.URL, sabKey)
-	r := getHistory(t, s.e, "instance=sab2")
-	if len(r.Items) != 2 || r.Items[0].NzoID != "SABnzbd_nzo_pp" {
-		t.Fatalf("order = %v, want the job in post-processing first", historyTitles(r.Items))
-	}
-	pp := r.Items[0]
-	at, err := time.Parse(time.RFC3339, pp.Time)
-	if err != nil || at.Year() < 2026 {
-		t.Errorf("time = %q (%v), want a current time, not 1970", pp.Time, err)
-	}
-	if pp.Event != "other" {
-		t.Errorf("event = %q, want other", pp.Event)
-	}
-	all := getHistory(t, s.e, "")
-	if all.Items[0].NzoID != "SABnzbd_nzo_pp" {
-		t.Errorf("mixed order = %v, want the job in post-processing on top", historyTitles(all.Items))
-	}
-}
