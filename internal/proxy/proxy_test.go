@@ -35,6 +35,7 @@ const (
 
 type seen struct {
 	method   string
+	host     string
 	path     string
 	rawQuery string
 	header   http.Header
@@ -55,6 +56,7 @@ func newUpstream(t *testing.T, h http.HandlerFunc) *upstream {
 		u.mu.Lock()
 		u.reqs = append(u.reqs, seen{
 			method:   r.Method,
+			host:     r.Host,
 			path:     r.URL.Path,
 			rawQuery: r.URL.RawQuery,
 			header:   r.Header.Clone(),
