@@ -12,7 +12,7 @@
     },
     {
       "name": "Proxy",
-      "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance; the answer of the instance comes back unchanged."
+      "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance; the answer of the instance comes back unchanged, except that arrhub removes Set-Cookie and the CORS headers (Access-Control-*)."
     },
     {
       "name": "Diagnostics",

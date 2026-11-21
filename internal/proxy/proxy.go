@@ -74,6 +74,11 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		Rewrite:   func(pr *httputil.ProxyRequest) { aim(pr.Out, in, rest) },
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Header.Del("Set-Cookie")
+			for k := range resp.Header {
+				if strings.HasPrefix(k, "Access-Control-") {
+					delete(resp.Header, k)
+				}
+			}
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {

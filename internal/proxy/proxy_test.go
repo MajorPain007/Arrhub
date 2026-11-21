@@ -412,6 +412,52 @@ func TestSetCookieIsRemovedFromResponse(t *testing.T) {
 	}
 }
 
+func TestCORSHeadersAreRemovedFromResponse(t *testing.T) {
+	u := newUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", "*")
+		h.Set("Access-Control-Allow-Credentials", "true")
+		h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
+		h.Set("Access-Control-Allow-Headers", "*")
+		h.Set("access-control-expose-headers", "X-Api-Key")
+		h.Set("Access-Control-Max-Age", "600")
+		h.Set("Access-Control-Allow-Private-Network", "true")
+		h.Set("Content-Type", "text/plain")
+		h.Set("X-Application-Version", "4.0.0")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		_, _ = io.WriteString(w, "hello")
+	})
+	e := newEnv(t, instance("sonarr", "sonarr", u.URL, sonarrKey), instance("sab", "sabnzbd", u.URL, sabKey))
+	cases := []struct {
+		method, target string
+		status         int
+	}{
+		{http.MethodGet, "/api/i/sonarr/api/v3/config/host", http.StatusOK},
+		{http.MethodOptions, "/api/i/sonarr/api/v3/config/host", http.StatusNoContent},
+		{http.MethodGet, "/api/i/sab/api?mode=get_config", http.StatusOK},
+		{http.MethodOptions, "/api/i/sab/api?mode=get_config", http.StatusNoContent},
+	}
+	for _, c := range cases {
+		t.Run(c.method+" "+c.target, func(t *testing.T) {
+			rec := e.do(c.method, c.target, nil, withHeader("Origin", "https://evil.example"), withHeader("Access-Control-Request-Method", "GET"))
+			if rec.Code != c.status {
+				t.Fatalf("status = %d, want %d", rec.Code, c.status)
+			}
+			for k, v := range rec.Result().Header {
+				if strings.HasPrefix(strings.ToLower(k), "access-control-") {
+					t.Errorf("header %s: %v reached the browser", k, v)
+				}
+			}
+			if got := rec.Result().Header.Get("X-Application-Version"); got != "4.0.0" {
+				t.Errorf("other headers must pass, X-Application-Version = %q", got)
+			}
+		})
+	}
+}
+
 func TestPathEscapingTheBaseIsRejected(t *testing.T) {
 	targets := []string{
 		"/api/i/sonarr/../x",

@@ -112,6 +112,7 @@ The page Diagnostics (`GET /api/diag`) asks every instance for its version. If a
 ## Security
 
 - The browser only talks to arrhub. arrhub adds the API key when it forwards a request to an instance and removes cookies, `Authorization` and API keys sent by the browser.
+- arrhub removes `Set-Cookie` and the CORS headers (`Access-Control-*`) from the answers of the instances. Sonarr, Radarr, Prowlarr and SABnzbd allow every origin (`Access-Control-Allow-Origin: *`); without this, any web page opened in a browser that can reach arrhub could read the answers through arrhub in login mode `none`, including the API keys in the settings of the instances.
 - `/config/arrhub.json` contains the API keys of the instances added in the web interface, the password hash (PBKDF2-SHA256) and the SHA-256 hashes of the API tokens. It is written with permissions 0600. Protect the config folder and its backups accordingly.
 - Login modes: `local` (default) with user name and password, or `none` (Settings). With `none`, everyone who can reach arrhub controls all instances. Use it only behind another authentication layer.
 - Sessions live in memory for 30 days of inactivity and end with a restart or log out. Failed logins and wrong tokens are limited per address, see [Failed logins and wrong tokens](#failed-logins-and-wrong-tokens).
