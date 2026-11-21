@@ -15,8 +15,13 @@
     priorities,
     rate,
     removeArr,
+    arrOwned,
     errorOutdated,
     errorRowKey,
+    moveAll,
+    sabCategories,
+    selectedOf,
+    toggleAll,
     sabAll,
     sabDelete,
     sabItem,
@@ -28,7 +33,7 @@
     type Downloader,
     type QueueItem,
   } from '../lib/activity.ts';
-  import { messageOf } from '../lib/api.ts';
+  import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -51,6 +56,14 @@
   let limitOpen = $state(false);
   let limitValue = $state(0);
   let limitUnit = $state<'%' | 'KB/s'>('KB/s');
+
+  let selected = $state<Record<string, boolean>>({});
+  let moving = $state<QueueItem[]>([]);
+  let warnOpen = $state(false);
+  let moveOpen = $state(false);
+  let categories = $state<string[]>([]);
+  let category = $state('');
+  let categoryError = $state('');
 
   const slots = [0, 1, 2, 3, 4];
   const name = (id: string) => names.get(id) ?? id;
@@ -102,6 +115,45 @@
     actionError = '';
     await send(item.queueIds?.length ? removeArr(item, fromClient, blocklist) : sabDelete(item.sab!.instance, item.sab!.nzoId, deleteFiles));
     toast(`${item.title} removed`);
+    await reloadQueue();
+  }
+
+  function askMove(items: QueueItem[]) {
+    moving = items;
+    if (arrOwned(items).length) warnOpen = true;
+    else openMove();
+  }
+
+  let latestCategories = 0;
+
+  async function openMove() {
+    const mine = ++latestCategories;
+    categories = [];
+    category = '';
+    categoryError = '';
+    moveOpen = true;
+    try {
+      const answer = await request<{ categories: string[] }>('GET', sabCategories(moving[0].sab!.instance).path);
+      if (mine !== latestCategories) return;
+      categories = answer.categories;
+      category = categories.find((c) => c !== moving[0].sab!.category) ?? categories[0] ?? '';
+    } catch (e) {
+      if (mine === latestCategories) categoryError = messageOf(e);
+    }
+  }
+
+  async function move() {
+    if (!category) throw new Error(categoryError || 'No category to move to');
+    const items = moving;
+    const failed = await moveAll(items, category);
+    for (const i of items) if (!failed.some((f) => f.item === i)) delete selected[i.key];
+    if (failed.length) {
+      actionError = failed.map((f) => `${f.item.title}: ${f.error}`).join(' · ');
+      errorKey = '';
+    } else {
+      actionError = '';
+      toast(`${items.length === 1 ? items[0].title : `${items.length} downloads`} moved to ${category}`);
+    }
     await reloadQueue();
   }
 
@@ -159,11 +211,17 @@
       <div class="downloaders">
         {#each queue.downloaders as d (d.instance)}
           {@const key = `all/${d.instance}`}
+          {@const own = queue.items.filter((i) => i.sab?.instance === d.instance)}
+          {@const picked = selectedOf(queue.items, selected, d.instance)}
           <div class="downloader">
             <span class="badge">{name(d.instance)}</span>
             {#if d.paused}<span class="badge err">Paused</span>{:else}<span>{rate(d.speed)}</span>{/if}
             <span class="dim">Limit: {limitText(d)}</span>
             <span class="buttons">
+              {#if own.length}
+                <label class="check"><input type="checkbox" aria-label="Select all in {name(d.instance)}" checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, queue!.items, d.instance))} />Select all</label>
+                <button class="btn small" disabled={!picked.length} aria-label="Move selected downloads of {name(d.instance)} to category" onclick={() => askMove(picked)}><Icon name="folder" size={16} />Move to category</button>
+              {/if}
               <button class="btn small" disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), `${name(d.instance)} ${d.paused ? 'resumed' : 'paused'}`)}>
                 <Icon name={d.paused ? 'play' : 'pause'} size={16} />{d.paused ? 'Resume all' : 'Pause all'}
               </button>
@@ -183,6 +241,7 @@
       {#each queue?.items ?? [] as item, i (item.key)}
         {@const sab = item.sab}
         <div class="row rise" style:--i={i}>
+          {#if sab}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
           <Poster src={posterUrl(item)} title={item.title} width="40px" />
           <div class="meta">
             <span class="name">
@@ -226,6 +285,9 @@
               >
                 {#each priorities as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
               </select>
+              <button class="btn small ghost" disabled={busy[item.key]} aria-label="Move {item.title} to another category" title="Move to category" onclick={() => askMove([item])}>
+                <Icon name="folder" size={16} />
+              </button>
             {/if}
             <button class="btn small ghost" disabled={busy[item.key]} aria-label="Remove {item.title}" title="Remove" onclick={() => askRemove(item)}>
               <Icon name="trash" size={16} />
@@ -247,6 +309,25 @@
     <p>{name(removing?.sab?.instance ?? '')} deletes the download from its queue.</p>
     <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
   {/if}
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={warnOpen} title="Downloads of Sonarr or Radarr" label="Continue" danger onconfirm={async () => openMove()}>
+  <p>These downloads belong to Sonarr or Radarr. After the move, Sonarr or Radarr usually does not import them any more:</p>
+  <ul>
+    {#each arrOwned(moving) as i (i.key)}<li>{i.title}</li>{/each}
+  </ul>
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={moveOpen} title="Move to category" label="Move" onconfirm={move}>
+  {#if categoryError}
+    <Notice>The categories could not be loaded: {categoryError}</Notice>
+  {/if}
+  <label class="field">
+    <span>{moving.length === 1 ? moving[0].title : `${moving.length} downloads`} in {name(moving[0]?.sab?.instance ?? '')}</span>
+    <select class="input" bind:value={category}>
+      {#each categories as c (c)}<option value={c}>{c === '*' ? 'Default (*)' : c}</option>{/each}
+    </select>
+  </label>
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={limitOpen} title="Speed limit of {name(limiting?.instance ?? '')}" label="Set limit" onconfirm={setLimit}>
@@ -343,6 +424,7 @@
   .buttons {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
     margin-left: auto;
@@ -386,6 +468,27 @@
     align-items: center;
     gap: var(--s2);
     min-height: var(--tap);
+  }
+
+  .pick {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+  }
+
+  .pick input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--acc);
+  }
+
+  ul {
+    margin: var(--s2) 0 0;
+    padding-left: var(--s5);
+    overflow-wrap: anywhere;
   }
 
   .check input {

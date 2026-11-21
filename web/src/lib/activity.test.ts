@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type History, type QueueItem } from './activity.ts';
+import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -133,4 +133,37 @@ test('an action error is tied to its row and goes when the row is gone', () => {
   assert.equal(errorOutdated([rows[0]], 'b'), true);
   assert.equal(errorOutdated([], 'b'), true);
   assert.equal(errorOutdated(rows, ''), false);
+});
+
+const dl = (key: string, instance: string, extra: Partial<QueueItem> = {}): QueueItem => ({ ...base, key, title: `T${key}`, instance, type: 'sabnzbd', sab: { instance, nzoId: `n${key}`, category: 'tv', priority: 'Normal', status: 'Downloading' }, ...extra });
+
+test('categories are read with get_cats and a download changes its category with change_cat', () => {
+  assert.deepEqual(sabCategories('sab'), { method: 'GET', path: '/api/i/sab/api?output=json&mode=get_cats' });
+  assert.deepEqual(sabChangeCategory('sab', 'n1', 'my cat'), { method: 'GET', path: `${sab}change_cat&value=n1&value2=my%20cat` });
+});
+
+test('only downloads that belong to Sonarr or Radarr need the warning', () => {
+  const owned = dl('b', 'sonarr', { type: 'sonarr', queueIds: [4] });
+  assert.deepEqual(arrOwned([dl('a', 'sab'), owned]), [owned]);
+  assert.deepEqual(arrOwned([dl('a', 'sab')]), []);
+});
+
+test('selection works per SABnzbd instance and ignores rows that are gone', () => {
+  const items = [dl('a', 'sab'), dl('b', 'sab'), dl('c', 'sab2')];
+  assert.deepEqual(selectedOf(items, { a: true, c: true, gone: true }, 'sab').map((i) => i.key), ['a']);
+  assert.deepEqual(toggleAll({}, items, 'sab'), { a: true, b: true });
+  assert.deepEqual(toggleAll({ a: true, b: true, c: true }, items, 'sab'), { c: true });
+  assert.deepEqual(toggleAll({ a: true }, items, 'sab'), { a: true, b: true });
+});
+
+test('moving continues after a failure and names each download that failed', async () => {
+  const calls: string[] = [];
+  const run = async (c: { path: string }) => {
+    calls.push(c.path);
+    if (c.path.includes('value=nb&')) throw new Error('no such job');
+  };
+  const failed = await moveAll([dl('a', 'sab'), dl('b', 'sab'), dl('c', 'sab')], 'movies', run);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(failed.map((f) => [f.item.key, f.error]), [['b', 'no such job']]);
+  assert.deepEqual(await moveAll([dl('a', 'sab')], 'movies', async () => {}), []);
 });

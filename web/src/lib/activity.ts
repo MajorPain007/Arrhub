@@ -1,4 +1,4 @@
-import { request } from './api.ts';
+import { messageOf, request } from './api.ts';
 
 export type QueueItem = {
   key: string;
@@ -122,6 +122,45 @@ export function sabAll(instance: string, action: 'pause' | 'resume'): Call {
 
 export function sabSpeedLimit(instance: string, value: number, unit: '%' | 'KB/s'): Call {
   return sabCall(instance, [['mode', 'config'], ['name', 'speedlimit'], ['value', unit === 'KB/s' && value > 0 ? `${value}K` : String(value)]]);
+}
+
+export function sabCategories(instance: string): Call {
+  return sabCall(instance, [['mode', 'get_cats']]);
+}
+
+export function sabChangeCategory(instance: string, nzoId: string, category: string): Call {
+  return sabCall(instance, [['mode', 'change_cat'], ['value', nzoId], ['value2', category]]);
+}
+
+export function arrOwned(items: QueueItem[]): QueueItem[] {
+  return items.filter((i) => i.queueIds?.length);
+}
+
+export function selectedOf(items: QueueItem[], selected: Record<string, boolean>, instance: string): QueueItem[] {
+  return items.filter((i) => i.sab?.instance === instance && selected[i.key]);
+}
+
+export function toggleAll(selected: Record<string, boolean>, items: QueueItem[], instance: string): Record<string, boolean> {
+  const own = items.filter((i) => i.sab?.instance === instance);
+  const all = own.length > 0 && own.every((i) => selected[i.key]);
+  const next = { ...selected };
+  for (const i of own) if (all) delete next[i.key];
+  else next[i.key] = true;
+  return next;
+}
+
+export type MoveFailure = { item: QueueItem; error: string };
+
+export async function moveAll(items: QueueItem[], category: string, run: (call: Call) => Promise<void> = send): Promise<MoveFailure[]> {
+  const failed: MoveFailure[] = [];
+  for (const i of items) {
+    try {
+      await run(sabChangeCategory(i.sab!.instance, i.sab!.nzoId, category));
+    } catch (e) {
+      failed.push({ item: i, error: messageOf(e) });
+    }
+  }
+  return failed;
 }
 
 export async function send(call: Call): Promise<void> {

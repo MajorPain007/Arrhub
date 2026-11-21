@@ -526,6 +526,54 @@ func TestSabActionsThroughTheProxyChangeTheQueue(t *testing.T) {
 	}
 }
 
+func TestSabDownloadChangesItsCategoryThroughTheProxy(t *testing.T) {
+	c := session(t)
+	nzo := addSabDownload(t, "tv")
+	call := func(query string) []byte {
+		t.Helper()
+		a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?output=json&"+query, nil, nil)
+		if a.status != http.StatusOK {
+			t.Fatalf("%s answered %d %s", query, a.status, a.body)
+		}
+		return a.body
+	}
+	categoryOf := func() string {
+		for _, i := range sabCategoryState(t, c) {
+			if i.Sab.NzoID == nzo {
+				return i.Sab.Category
+			}
+		}
+		t.Fatalf("download %s is missing in the queue", nzo)
+		return ""
+	}
+	var cats struct{ Categories []string }
+	if err := json.Unmarshal(call("mode=get_cats"), &cats); err != nil || !slices.Contains(cats.Categories, "movies") || !slices.Contains(cats.Categories, "tv") {
+		t.Fatalf("categories = %v, err %v", cats.Categories, err)
+	}
+	if got := categoryOf(); got != "tv" {
+		t.Fatalf("category before = %q, want tv", got)
+	}
+	call("mode=change_cat&value=" + nzo + "&value2=movies")
+	if got := categoryOf(); got != "movies" {
+		t.Errorf("category after change_cat = %q, want movies", got)
+	}
+}
+
+func sabCategoryState(t *testing.T, c *http.Client) []struct {
+	Sab struct{ NzoID, Category string }
+} {
+	t.Helper()
+	var q struct {
+		Items []struct {
+			Sab struct{ NzoID, Category string }
+		}
+	}
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/activity/queue", nil, nil).body, &q); err != nil {
+		t.Fatal(err)
+	}
+	return q.Items
+}
+
 func TestArrQueueRemovalsReachTheInstance(t *testing.T) {
 	c := session(t)
 	one := fetch(t, c, http.MethodDelete, arrhub+"/api/i/sonarr/api/v3/queue/999999?removeFromClient=true&blocklist=false", nil, nil)
