@@ -126,8 +126,8 @@ export function groups(spec: Spec, origin: string): Group[] {
   return spec.tags.map((t) => ({ name: t.name, description: t.description, operations: ops.filter((o) => o.tag === t.name).map((o) => o.op) })).filter((g) => g.operations.length > 0);
 }
 
-export function types(spec: Spec): { name: string; description: string; fields: Field[] }[] {
+export function types(spec: Spec): { name: string; fields: Field[] }[] {
   return Object.entries(spec.components.schemas)
     .filter(([, s]) => s.properties)
-    .map(([name, s]) => ({ name, description: s.description ?? '', fields: fields(spec, s) }));
+    .map(([name, s]) => ({ name, fields: fields(spec, s) }));
 }
