@@ -13,6 +13,7 @@
   import Library from './pages/Library.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
+  import ManualImport from './pages/ManualImport.svelte';
   import Wanted from './pages/Wanted.svelte';
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
@@ -65,6 +66,8 @@
             <Detail {instance} id={route.item} />
           {:else if route.view === 'add'}
             <Add {instance} />
+          {:else if route.view === 'import'}
+            <ManualImport {instance} />
           {:else if route.view === 'wanted'}
             <Wanted {instance} />
           {:else}

@@ -1095,3 +1095,75 @@ func TestReleaseListsAndGrabsGoThroughTheProxyWithoutIndexers(t *testing.T) {
 		t.Errorf("the SAB queue changed from %s to %s", before, after)
 	}
 }
+
+type importCase struct {
+	title     testTitle
+	container string
+	name      string
+}
+
+func TestManualImportCopiesAndMovesADummyFileThroughTheProxy(t *testing.T) {
+	cases := []importCase{
+		{testTitles[1], "arrhubtest-radarr-1", "Casablanca.1942.1080p.BluRay.x264-TEST.mkv"},
+		{testTitles[0], "arrhubtest-sonarr-1", "Seinfeld.S01E02.720p.HDTV.x264-TEST.mkv"},
+	}
+	for _, ic := range cases {
+		for _, mode := range []string{"copy", "move"} {
+			t.Run(ic.title.id+"/"+mode, func(t *testing.T) { checkManualImport(t, ic, mode) })
+		}
+	}
+}
+
+func checkManualImport(t *testing.T, ic importCase, mode string) {
+	c := session(t)
+	base := ic.title.base()
+	id, path, _ := ic.title.add(t, c)
+	t.Cleanup(func() { ic.title.remove(t, c, id, true) })
+	t.Cleanup(func() { inContainer(t, ic.container, "rm -rf '"+path+"'") })
+
+	folder := "/tmp/arrhub-import-" + mode
+	t.Cleanup(func() { inContainer(t, ic.container, "rm -rf '"+folder+"'") })
+	inContainer(t, ic.container, "rm -rf '"+folder+"' && mkdir -p '"+folder+"' && echo dummy > '"+folder+"/"+ic.name+"'")
+	source := folder + "/" + ic.name
+	exists := func(p string) bool {
+		return strings.TrimSpace(inContainer(t, ic.container, "[ -e '"+p+"' ] && echo yes; true")) == "yes"
+	}
+
+	var found []map[string]any
+	if a := fetch(t, c, http.MethodGet, base+"manualimport?folder="+strings.ReplaceAll(folder, "/", "%2F"), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
+		t.Fatalf("manualimport answered %d %s", a.status, a.body)
+	}
+	if len(found) != 1 || found[0]["path"] != source {
+		t.Fatalf("manualimport found %v, want only %s", found, source)
+	}
+	rec := found[0]
+
+	file := map[string]any{"path": source, "quality": rec["quality"], "languages": rec["languages"], "releaseGroup": "", "downloadId": "", "indexerFlags": 0}
+	if ic.title.id == "sonarr" {
+		var episodes []struct{ ID, SeasonNumber, EpisodeNumber int }
+		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%sepisode?seriesId=%d", base, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &episodes) != nil {
+			t.Fatalf("episode answered %d %s", a.status, a.body)
+		}
+		var episodeID int
+		for _, e := range episodes {
+			if e.SeasonNumber == 1 && e.EpisodeNumber == 2 {
+				episodeID = e.ID
+			}
+		}
+		if episodeID == 0 {
+			t.Fatalf("no S01E02 in %d episodes", len(episodes))
+		}
+		file["seriesId"], file["episodeIds"], file["releaseType"] = id, []int{episodeID}, "singleEpisode"
+	} else {
+		file["movieId"] = id
+	}
+	runCommand(t, c, base, map[string]any{"name": "ManualImport", "files": []any{file}, "importMode": mode})
+
+	imported := strings.TrimSpace(inContainer(t, ic.container, "find '"+path+"' -type f"))
+	if imported == "" || strings.Contains(imported, "\n") {
+		t.Fatalf("below %s there should be exactly one file, got %q", path, imported)
+	}
+	if got := exists(source); got != (mode == "copy") {
+		t.Errorf("%s: source exists is %v", mode, got)
+	}
+}
