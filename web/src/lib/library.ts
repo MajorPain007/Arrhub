@@ -83,3 +83,13 @@ export function sortItems(items: LibItem[], key: SortKey, direction: 'asc' | 'de
 export function statuses(items: LibItem[]): string[] {
   return [...new Set(items.map((i) => i.status))].sort();
 }
+
+export type Added = { instance: string; id: number; title: string };
+
+export function newest(lists: { instance: string; items: LibItem[] }[], n: number): Added[] {
+  return lists
+    .flatMap((l) => l.items.map((i) => ({ instance: l.instance, id: i.id, title: i.title, added: i.added })))
+    .sort((a, b) => (a.added < b.added ? 1 : a.added > b.added ? -1 : 0))
+    .slice(0, n)
+    .map(({ instance, id, title }) => ({ instance, id, title }));
+}

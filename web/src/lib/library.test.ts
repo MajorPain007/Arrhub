@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterItems, libraryItems, libraryUrls, noFilter, sortItems, statuses, type LibItem } from './library.ts';
+import { filterItems, libraryItems, libraryUrls, newest, noFilter, sortItems, statuses, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', ...o,
@@ -93,4 +93,13 @@ test('sorting does not change the given list', () => {
 
 test('statuses lists each status once, sorted', () => {
   assert.deepEqual(statuses(list), ['continuing', 'ended']);
+});
+
+test('newest takes the latest additions over all libraries and keeps where each one lives', () => {
+  const a = [item({ id: 1, title: 'Old', added: '2020-01-01T00:00:00Z' }), item({ id: 2, title: 'Mid', added: '2022-05-01T00:00:00Z' })];
+  const b = [item({ id: 7, title: 'New', added: '2024-02-01T00:00:00Z' }), item({ id: 8, title: 'None', added: '' })];
+  const got = newest([{ instance: 'sonarr', items: a }, { instance: 'radarr', items: b }], 3);
+  assert.deepEqual(got.map((i) => [i.instance, i.id, i.title]), [['radarr', 7, 'New'], ['sonarr', 2, 'Mid'], ['sonarr', 1, 'Old']]);
+  assert.deepEqual(newest([], 5), []);
+  assert.equal(newest([{ instance: 'x', items: a }], 1).length, 1);
 });

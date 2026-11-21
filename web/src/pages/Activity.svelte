@@ -34,6 +34,9 @@
     type QueueItem,
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
+  import { coverUrl } from '../lib/detail.ts';
+  import { libraryItems, libraryUrls, newest, type Added } from '../lib/library.ts';
+  import { hrefFor } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -66,11 +69,31 @@
   let categoryError = $state('');
 
   const slots = [0, 1, 2, 3, 4];
+  let added = $state<Added[]>([]);
   const name = (id: string) => names.get(id) ?? id;
 
   $effect(() => {
     if (tab === 'queue') return watchQueue();
   });
+
+  $effect(() => {
+    const arr = instances?.filter((i) => i.type === 'sonarr' || i.type === 'radarr');
+    if (arr) loadAdded(arr);
+  });
+
+  async function loadAdded(arr: Instance[]) {
+    const lists = await Promise.all(
+      arr.map(async (i) => {
+        const type = i.type as 'sonarr' | 'radarr';
+        try {
+          return { instance: i.id, items: libraryItems(type, await request<never[]>('GET', libraryUrls(type, i.id).items)) };
+        } catch {
+          return { instance: i.id, items: [] };
+        }
+      }),
+    );
+    added = newest(lists, slots.length);
+  }
 
   $effect(() => {
     const items = live.queue?.items;
@@ -174,16 +197,26 @@
 </script>
 
 <div class="page">
-  <Backdrop>
-    <p class="eyebrow">Just downloaded</p>
-    <h2>Nothing yet</h2>
+  <Backdrop src={added[0] ? coverUrl(added[0].instance, added[0].id, 'fanart-1280.jpg') : ''}>
+    <p class="eyebrow">{added[0] ? 'Latest addition' : 'Just added'}</p>
+    <h2>{added[0]?.title ?? 'Nothing yet'}</h2>
   </Backdrop>
 
   <section>
     <h2 class="title">New in the library</h2>
     <div class="posters">
       {#each slots as i (i)}
-        <div class="rise" style:--i={i}><Poster lift /></div>
+        {@const a = added[i]}
+        <div class="rise" style:--i={i}>
+          {#if a}
+            <a class="cover" href={hrefFor({ page: 'instance', id: a.instance, item: a.id })}>
+              <Poster lift src={posterUrl({ instance: a.instance, seriesId: a.id })} title={a.title} />
+              <span class="caption">{a.title}</span>
+            </a>
+          {:else}
+            <Poster lift />
+          {/if}
+        </div>
       {/each}
     </div>
   </section>
@@ -386,9 +419,24 @@
     font-size: var(--fs-l);
   }
 
+  .cover {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    color: var(--txt);
+    text-decoration: none;
+  }
+
+  .caption {
+    overflow: hidden;
+    font-size: var(--fs-s);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .posters {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--s3);
   }
 
@@ -505,7 +553,7 @@
 
   @media (max-width: 768px) {
     .posters {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .posters > :nth-child(n + 4) {
