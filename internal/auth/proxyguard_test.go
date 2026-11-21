@@ -48,6 +48,11 @@ func newProxyEnv(t *testing.T, mode string) *proxyEnv {
 		hits.Add(1)
 		w.WriteHeader(http.StatusOK)
 	})
+	mux.HandleFunc("/api/diag", func(w http.ResponseWriter, r *http.Request) {
+		if auth.ReadOnly(r) {
+			w.Header().Set("X-Read-Only", "1")
+		}
+	})
 	mux.HandleFunc("/", ok200)
 	e := &env{t: t, dir: dir, cfg: cfg, h: a.Middleware(mux), logs: logs}
 	p := &proxyEnv{env: e, hits: hits}

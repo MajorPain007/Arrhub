@@ -206,3 +206,26 @@ func TestTokenReadScopeAllowList(t *testing.T) {
 		}
 	}
 }
+
+func TestReadOnlyOnlyForReadTokens(t *testing.T) {
+	p := newProxyEnv(t, config.ModeLocal)
+	_, read := p.createToken("read", config.ScopeRead)
+	_, full := p.createToken("full", config.ScopeFull)
+	none := newProxyEnv(t, config.ModeNone)
+	for name, c := range map[string]struct {
+		env     *proxyEnv
+		headers map[string]string
+		session bool
+		want    string
+	}{
+		"read token":          {p, hdr("Authorization", "Bearer "+read), false, "1"},
+		"full token":          {p, hdr("Authorization", "Bearer "+full), false, ""},
+		"session":             {p, nil, true, ""},
+		"mode none, no token": {none, nil, false, ""},
+	} {
+		rec, _ := c.env.send(http.MethodGet, "/api/diag", c.headers, c.session)
+		if rec.Code != http.StatusOK || rec.Header().Get("X-Read-Only") != c.want {
+			t.Errorf("%s: GET /api/diag = %d, read only %q, want 200 and %q", name, rec.Code, rec.Header().Get("X-Read-Only"), c.want)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -43,6 +44,8 @@ var (
 	sabReadModes  = []string{"queue", "history", "version", "warnings", "server_stats"}
 	readPathChars = regexp.MustCompile(`^[A-Za-z0-9/._-]*$`)
 )
+
+type readKey struct{}
 
 type tokenView struct {
 	ID       string    `json:"id"`
@@ -134,7 +137,14 @@ func (a *Auth) bearer(w http.ResponseWriter, r *http.Request, secret string, nex
 		return
 	}
 	a.cfg.TouchToken(t.ID, time.Now().UTC().Truncate(time.Second))
+	if t.Scope == config.ScopeRead {
+		r = r.WithContext(context.WithValue(r.Context(), readKey{}, true))
+	}
 	next.ServeHTTP(w, r)
+}
+
+func ReadOnly(r *http.Request) bool {
+	return r.Context().Value(readKey{}) != nil
 }
 
 func (a *Auth) lookup(secret string) (config.Token, bool) {

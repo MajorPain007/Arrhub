@@ -231,6 +231,60 @@ func TestWrongTokensBlockOnlyTokenChecksOfThisAddress(t *testing.T) {
 	}
 }
 
+func TestDiagAnswersByAccess(t *testing.T) {
+	c := session(t)
+	plain := &http.Client{Timeout: 10 * time.Second}
+	token := func(scope string) string {
+		a := fetch(t, c, http.MethodPost, arrhub+"/api/tokens", map[string]string{"name": "integration-diag-" + scope, "scope": scope}, nil)
+		var tok struct{ ID, Token string }
+		if err := json.Unmarshal(a.body, &tok); a.status != http.StatusCreated || err != nil {
+			t.Fatalf("creating a %s token answered %d %s", scope, a.status, a.body)
+		}
+		t.Cleanup(func() { fetch(t, c, http.MethodDelete, arrhub+"/api/tokens/"+tok.ID, nil, nil) })
+		return tok.Token
+	}
+	keys := func(client *http.Client, token string) ([]string, []byte) {
+		h := http.Header{}
+		if token != "" {
+			h.Set("Authorization", "Bearer "+token)
+		}
+		a := fetch(t, client, http.MethodGet, arrhub+"/api/diag", nil, h)
+		if a.status != http.StatusOK {
+			t.Fatalf("/api/diag answered %d %s", a.status, a.body)
+		}
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(a.body, &m); err != nil {
+			t.Fatal(err)
+		}
+		var ks []string
+		for k := range m {
+			ks = append(ks, k)
+		}
+		slices.Sort(ks)
+		return ks, a.body
+	}
+	all := []string{"client", "configPath", "instances", "locks", "loginMode", "notices", "trustedProxies", "version"}
+	ks, body := keys(plain, token("read"))
+	if !slices.Equal(ks, []string{"instances", "version"}) {
+		t.Fatalf("read token sees keys %v, want only instances and version", ks)
+	}
+	var diag struct{ Instances []instanceCheck }
+	if err := json.Unmarshal(body, &diag); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range instances {
+		if !slices.ContainsFunc(diag.Instances, func(d instanceCheck) bool { return d.ID == in.id && d.Reachable }) {
+			t.Errorf("read token diag: instance %s is missing or unreachable: %+v", in.id, diag.Instances)
+		}
+	}
+	if ks, _ := keys(plain, token("full")); !slices.Equal(ks, all) {
+		t.Errorf("full token sees keys %v, want %v", ks, all)
+	}
+	if ks, _ := keys(c, ""); !slices.Equal(ks, all) {
+		t.Errorf("session sees keys %v, want %v", ks, all)
+	}
+}
+
 func TestUnknownHostNameIsRejected(t *testing.T) {
 	c := session(t)
 	plain := &http.Client{Timeout: 10 * time.Second}

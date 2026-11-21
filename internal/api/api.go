@@ -145,6 +145,13 @@ func (a *api) diag(w http.ResponseWriter, r *http.Request) {
 		wg.Go(func() { checks[i] = a.probe(r.Context(), in) })
 	}
 	wg.Wait()
+	if auth.ReadOnly(r) {
+		respond.JSON(w, http.StatusOK, struct {
+			Version   string         `json:"version"`
+			Instances []instanceDiag `json:"instances"`
+		}{a.version, checks})
+		return
+	}
 	ap, _ := netip.ParseAddrPort(r.RemoteAddr)
 	peer := ap.Addr().Unmap()
 	notices := append([]string{}, a.cfg.Notices...)

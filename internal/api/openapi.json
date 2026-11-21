@@ -408,7 +408,7 @@
           "Diagnostics"
         ],
         "summary": "Check all instances",
-        "description": "Asks every instance for its version, in parallel, at most 10 s each.",
+        "description": "Asks every instance for its version, in parallel, at most 10 s each. A read token gets only version and instances; loginMode, configPath, notices, locks, client and trustedProxies are left out, because they contain addresses and the configuration.",
         "x-arrhub-access": "read",
         "responses": {
           "200": {
@@ -1066,6 +1066,7 @@
       },
       "Diag": {
         "type": "object",
+        "description": "With a read token only version and instances.",
         "properties": {
           "version": {
             "type": "string",
