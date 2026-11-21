@@ -204,8 +204,11 @@
       <div class="grid">
         {#each shown as i (i.id)}
           <div class="card">
-            <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
-            <label class="name"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /><a class="title" href={href(i)}>{i.title}</a></label>
+            <div class="cover">
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
+              <label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>
+            </div>
+            <a class="title" href={href(i)}>{i.title}</a>
             <span class="dim small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
           </div>
         {/each}
@@ -354,28 +357,46 @@
     color: var(--txt);
   }
 
-  .name {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .title {
+    display: block;
+    white-space: nowrap;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .name input,
+  .pick input,
   .sel input {
     flex: none;
     width: 22px;
     height: 22px;
     accent-color: var(--acc);
+  }
+
+  .cover {
+    position: relative;
+  }
+
+  .pick {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .disc {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--line3);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--panel) 85%, transparent);
   }
 
   .hit {
