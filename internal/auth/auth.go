@@ -8,7 +8,10 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
+	"maps"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path"
 	"slices"
@@ -30,6 +33,9 @@ const (
 	hashScheme  = "pbkdf2-sha256"
 	hashRounds  = 600000
 	hashLen     = 32
+
+	maxRejectedHosts = 20
+	maxHostName      = 253
 )
 
 type Auth struct {
@@ -40,6 +46,7 @@ type Auth struct {
 
 	mu       sync.Mutex
 	sessions map[string]time.Time
+	rejected map[string]bool
 
 	loginMu sync.Mutex
 	logins  *limiter
@@ -48,7 +55,7 @@ type Auth struct {
 
 func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{
-		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{},
+		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{}, rejected: map[string]bool{},
 		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
 	}
 	if cfg.Auth().PasswordHash == "" {
@@ -84,6 +91,12 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 	session := a.csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if host := hostName(r.Host); !a.hostAllowed(host) && r.URL.Path != "/healthz" {
+			host = host[:min(len(host), maxHostName)]
+			a.reject(host)
+			respond.Error(w, http.StatusForbidden, fmt.Sprintf("arrhub does not answer to the host name %q; add it to ARRHUB_HOSTS and restart arrhub, or open arrhub by its IP address", host))
+			return
+		}
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
@@ -299,6 +312,34 @@ func (a *Auth) fromInterface(r *http.Request, p string) bool {
 	in, _ := a.cfg.Instance(id)
 	prefix, ok := imagePaths[in.Type]
 	return ok && strings.HasPrefix(rest, prefix) && readPathChars.MatchString(rest)
+}
+
+func hostName(h string) string {
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		h = host
+	}
+	return strings.TrimSuffix(strings.ToLower(strings.Trim(h, "[]")), ".")
+}
+
+func (a *Auth) hostAllowed(host string) bool {
+	_, err := netip.ParseAddr(host)
+	return err == nil || host == "localhost" || slices.Contains(a.cfg.Hosts, host)
+}
+
+func (a *Auth) reject(host string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.rejected[host] || len(a.rejected) >= maxRejectedHosts {
+		return
+	}
+	a.rejected[host] = true
+	a.log.Warn("request for an unknown host name rejected; if arrhub should answer to it, add it to ARRHUB_HOSTS", "host", host)
+}
+
+func (a *Auth) RejectedHosts() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Sorted(maps.Keys(a.rejected))
 }
 
 func (a *Auth) authorized(w http.ResponseWriter, r *http.Request) bool {

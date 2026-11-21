@@ -49,8 +49,9 @@ var (
 )
 
 var (
-	idPattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
-	logLevels = map[string]slog.Level{"debug": slog.LevelDebug, "info": slog.LevelInfo, "warn": slog.LevelWarn, "error": slog.LevelError}
+	idPattern   = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+	hostPattern = regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+)*$`)
+	logLevels   = map[string]slog.Level{"debug": slog.LevelDebug, "info": slog.LevelInfo, "warn": slog.LevelWarn, "error": slog.LevelError}
 )
 
 type Instance struct {
@@ -90,6 +91,7 @@ type Config struct {
 	LogLevel       slog.Level
 	ResetPassword  string
 	TrustedProxies []netip.Prefix
+	Hosts          []string
 	Notices        []string
 
 	mu   sync.Mutex
@@ -151,6 +153,15 @@ func (c *Config) loadSettings(env map[string]string) error {
 	if v := env["ARRHUB_RESET_PASSWORD"]; v != "" {
 		if on, err := strconv.ParseBool(v); err != nil || on {
 			c.ResetPassword = v
+		}
+	}
+	if v := strings.TrimSpace(env["ARRHUB_HOSTS"]); v != "" {
+		for _, s := range strings.Split(v, ",") {
+			h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(s)), ".")
+			if !hostPattern.MatchString(h) {
+				return fmt.Errorf("ARRHUB_HOSTS entry %q is not a host name, use a comma-separated list of names without scheme and port, like arrhub.example.com,nas.local", strings.TrimSpace(s))
+			}
+			c.Hosts = append(c.Hosts, h)
 		}
 	}
 	if v := strings.TrimSpace(env["ARRHUB_TRUSTED_PROXIES"]); v != "" {

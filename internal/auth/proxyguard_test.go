@@ -26,7 +26,7 @@ func newProxyEnv(t *testing.T, mode string) *proxyEnv {
 	t.Helper()
 	dir := t.TempDir()
 	cfg, err := config.Load([]string{
-		"ARRHUB_CONFIG_DIR=" + dir,
+		"ARRHUB_HOSTS=example.com,arrhub.local", "ARRHUB_CONFIG_DIR=" + dir,
 		"ARRHUB_SONARR_TYPE=sonarr", "ARRHUB_SONARR_URL=http://sonarr:8989", "ARRHUB_SONARR_APIKEY=sonarrkey",
 		"ARRHUB_RADARR_TYPE=radarr", "ARRHUB_RADARR_URL=http://radarr:7878", "ARRHUB_RADARR_APIKEY=radarrkey",
 		"ARRHUB_SAB_TYPE=sabnzbd", "ARRHUB_SAB_URL=http://sab:8080", "ARRHUB_SAB_APIKEY=sabkey",

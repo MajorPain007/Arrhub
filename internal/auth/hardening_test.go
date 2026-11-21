@@ -16,7 +16,7 @@ import (
 )
 
 func TestMiddlewareGuardsAPIPathsItself(t *testing.T) {
-	cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir()})
+	cfg, err := config.Load([]string{"ARRHUB_HOSTS=example.com,arrhub.local", "ARRHUB_CONFIG_DIR=" + t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestModeChangeIsLogged(t *testing.T) {
 }
 
 func TestMiddlewareRejectsDotSegmentsAfterCleaning(t *testing.T) {
-	cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir()})
+	cfg, err := config.Load([]string{"ARRHUB_HOSTS=example.com,arrhub.local", "ARRHUB_CONFIG_DIR=" + t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

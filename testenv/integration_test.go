@@ -230,3 +230,33 @@ func TestWrongTokensBlockOnlyTokenChecksOfThisAddress(t *testing.T) {
 		t.Errorf("diagnostics lists no token block of the real address: %+v", diag.Locks)
 	}
 }
+
+func TestUnknownHostNameIsRejected(t *testing.T) {
+	c := session(t)
+	plain := &http.Client{Timeout: 10 * time.Second}
+	for host, want := range map[string]int{"rebind.example": http.StatusForbidden, "localhost:9797": http.StatusOK, "127.0.0.1:9797": http.StatusOK} {
+		req, err := http.NewRequest(http.MethodGet, arrhub+"/api/auth/status", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = host
+		resp, err := plain.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != want || want == http.StatusForbidden && !strings.Contains(string(b), "ARRHUB_HOSTS") {
+			t.Errorf("Host %s answered %d %s, want %d", host, resp.StatusCode, b, want)
+		}
+	}
+	var diag struct{ Notices []string }
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/diag", nil, nil).body, &diag); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(diag.Notices, func(n string) bool {
+		return strings.Contains(n, "rebind.example") && strings.Contains(n, "ARRHUB_HOSTS")
+	}) {
+		t.Errorf("diagnostics notices %q do not name the rejected host", diag.Notices)
+	}
+}

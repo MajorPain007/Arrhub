@@ -122,7 +122,7 @@ func newEnvIn(t *testing.T, dir string, kv ...string) *env {
 	}
 	logs := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	e := &env{t: t, dir: dir, cfg: cfg, logs: logs, h: api.New(cfg, proxy.New(cfg, log), func() []auth.Lock { return []auth.Lock{} }, func(*http.Request) string { return "" }, log, version)}
+	e := &env{t: t, dir: dir, cfg: cfg, logs: logs, h: api.New(cfg, proxy.New(cfg, log), func() []auth.Lock { return []auth.Lock{} }, func(*http.Request) string { return "" }, func() []string { return nil }, log, version)}
 	t.Cleanup(e.checkNoLeaks)
 	return e
 }

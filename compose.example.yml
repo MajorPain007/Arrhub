@@ -10,6 +10,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
+      ARRHUB_HOSTS: arrhub.example.com
       ARRHUB_TRUSTED_PROXIES: 172.18.0.0/16
       ARRHUB_SONARR_TYPE: sonarr
       ARRHUB_SONARR_URL: http://sonarr:8989

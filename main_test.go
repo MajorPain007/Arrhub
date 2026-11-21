@@ -73,7 +73,7 @@ func newApp(t *testing.T, up *upstream, authFile string) *app {
 		}
 	}
 	cfg, err := config.Load([]string{
-		"ARRHUB_CONFIG_DIR=" + dir,
+		"ARRHUB_HOSTS=example.com,arrhub.local", "ARRHUB_CONFIG_DIR=" + dir,
 		"ARRHUB_SONARR_TYPE=sonarr",
 		"ARRHUB_SONARR_URL=" + up.URL,
 		"ARRHUB_SONARR_APIKEY=" + sonarrKey,

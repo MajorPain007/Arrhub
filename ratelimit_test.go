@@ -36,7 +36,7 @@ type rlEnv struct {
 
 func newRLEnv(t *testing.T, proxies string, setup bool) *rlEnv {
 	t.Helper()
-	env := []string{"ARRHUB_CONFIG_DIR=" + t.TempDir()}
+	env := []string{"ARRHUB_HOSTS=example.com,arrhub.local", "ARRHUB_CONFIG_DIR=" + t.TempDir()}
 	if proxies != "" {
 		env = append(env, "ARRHUB_TRUSTED_PROXIES="+proxies)
 	}

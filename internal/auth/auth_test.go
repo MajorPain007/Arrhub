@@ -51,7 +51,7 @@ func newEnv(t *testing.T, kv ...string) *env {
 
 func newEnvIn(t *testing.T, dir string, kv ...string) *env {
 	t.Helper()
-	cfg, err := config.Load(append([]string{"ARRHUB_CONFIG_DIR=" + dir}, kv...))
+	cfg, err := config.Load(append([]string{"ARRHUB_HOSTS=example.com,arrhub.local", "ARRHUB_CONFIG_DIR=" + dir}, kv...))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -447,7 +447,7 @@ func TestModeNone(t *testing.T) {
 	if got := e.cfg.Auth().Mode; got != "none" {
 		t.Errorf("cfg mode = %q", got)
 	}
-	reloaded, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + e.dir})
+	reloaded, err := config.Load([]string{"ARRHUB_HOSTS=example.com,arrhub.local", "ARRHUB_CONFIG_DIR=" + e.dir})
 	if err != nil {
 		t.Fatal(err)
 	}

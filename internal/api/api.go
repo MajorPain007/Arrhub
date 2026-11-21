@@ -39,12 +39,13 @@ var statusRequests = map[string]struct{ path, query string }{
 }
 
 type api struct {
-	cfg     *config.Config
-	proxy   *proxy.Proxy
-	locks   func() []auth.Lock
-	sender  func(*http.Request) string
-	log     *slog.Logger
-	version string
+	cfg           *config.Config
+	proxy         *proxy.Proxy
+	locks         func() []auth.Lock
+	sender        func(*http.Request) string
+	rejectedHosts func() []string
+	log           *slog.Logger
+	version       string
 }
 
 type instanceView struct {
@@ -67,8 +68,8 @@ type instanceDiag struct {
 	Detail     string `json:"detail"`
 }
 
-func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender func(*http.Request) string, log *slog.Logger, version string) http.Handler {
-	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, log: log, version: version}
+func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender func(*http.Request) string, rejectedHosts func() []string, log *slog.Logger, version string) http.Handler {
+	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, rejectedHosts: rejectedHosts, log: log, version: version}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/instances", a.list)
 	mux.HandleFunc("POST /api/instances", a.create)
@@ -149,6 +150,9 @@ func (a *api) diag(w http.ResponseWriter, r *http.Request) {
 	notices := append([]string{}, a.cfg.Notices...)
 	if len(a.cfg.TrustedProxies) == 0 && dockerNet.Contains(peer) {
 		notices = append(notices, fmt.Sprintf(proxyHint, peer))
+	}
+	for _, h := range a.rejectedHosts() {
+		notices = append(notices, fmt.Sprintf("requests for the host name %q were rejected; if arrhub should answer to it, add it to ARRHUB_HOSTS and restart arrhub", h))
 	}
 	trusted := []string{}
 	for _, p := range a.cfg.TrustedProxies {

@@ -40,6 +40,7 @@ On Unraid the log is also under Docker → arrhub → Logs. arrhub writes a new 
 Notes:
 
 - The example joins an existing external Docker network called `proxy`, where Traefik and the instances are reachable by their container names. Adjust the network and the instance URLs to your setup.
+- `ARRHUB_HOSTS` must contain the host name of the Traefik rule, otherwise arrhub rejects the requests, see [Host names](#host-names).
 - `ARRHUB_TRUSTED_PROXIES` must be the subnet of that network, so that arrhub sees the address of each client instead of Traefik's, see [Reverse proxy](#reverse-proxy). Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`.
 - The config folder must belong to `PUID:PGID`. On Unraid the defaults `99:100` (nobody:users) match, and `/mnt/user/appdata/arrhub:/config` is the usual volume.
 - To reach arrhub without a reverse proxy, add `ports: ["9797:9797"]` to the service.
@@ -55,6 +56,7 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_CONFIG_DIR` | `/config` | Folder for `arrhub.json` |
 | `ARRHUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ARRHUB_RESET_PASSWORD` | – | A new value deletes the password on the next start, see [Password reset](#password-reset) |
+| `ARRHUB_HOSTS` | – | Comma-separated host names under which arrhub is opened, e.g. `arrhub.example.com,tower.local`, without scheme and port. IP addresses and `localhost` always work, see [Host names](#host-names) |
 | `ARRHUB_TRUSTED_PROXIES` | – | Comma-separated IP addresses or CIDR networks of reverse proxies whose `X-Forwarded-For` and `X-Real-IP` headers arrhub trusts, e.g. `172.18.0.0/16`, see [Reverse proxy](#reverse-proxy) |
 | `ARRHUB_<ID>_TYPE` | – | Instance type: `sonarr`, `radarr`, `sabnzbd`, `prowlarr` or `seerr` |
 | `ARRHUB_<ID>_URL` | – | Base URL of the instance, e.g. `http://sonarr:8989` or `http://host:8989/sonarr` |
@@ -86,12 +88,18 @@ The page API in the web interface lists all endpoints with parameters, answers, 
 
 ## Reverse proxy
 
-- Pass the `Host` header through unchanged. arrhub answers 403 to changing requests (POST, PUT, DELETE) from other origins; for browsers that do not send `Sec-Fetch-Site` it compares `Origin` with `Host`. Traefik keeps the header by default; with nginx use `proxy_set_header Host $host;`.
+- Pass the `Host` header through unchanged and add the host name to `ARRHUB_HOSTS`, see [Host names](#host-names). arrhub answers 403 to changing requests (POST, PUT, DELETE) from other origins; for browsers that do not send `Sec-Fetch-Site` it compares `Origin` with `Host`. Traefik keeps the header by default; with nginx use `proxy_set_header Host $host;`.
 - Set `X-Forwarded-Proto: https` when the proxy terminates TLS (Traefik does this by default). arrhub then marks the session cookie as `Secure`. Plain HTTP in the LAN also works, without the `Secure` flag.
 - Serve arrhub at the root of its own host name (`https://arrhub.example.com/`). A sub path such as `/arrhub/` is not supported.
 - Answers from the instances may take up to 120 seconds (interactive search). Keep the proxy timeout at least that long.
 - Set `ARRHUB_TRUSTED_PROXIES` to the address or network of the proxy (with Traefik in Docker: the subnet of the shared network). Only for requests from these addresses arrhub reads the client address from `X-Forwarded-For` (from right to left, skipping trusted proxies) or `X-Real-IP`. From all other addresses these headers are ignored, so a client cannot fake its address. Without the variable, every client behind the proxy has the proxy's address and shares one failure counter; the diagnostics page then lists the proxy's address as blocked. Trust only the proxy network: every container in it can set these headers.
 - To check the setting, open the diagnostics page through the proxy: "Your address" must be the address of your device, "Connected from" is the proxy. If the request comes from a Docker network address (172.16.0.0/12) while `ARRHUB_TRUSTED_PROXIES` is empty, the page shows a hint. Without a reverse proxy (published port) this hint can be ignored.
+
+## Host names
+
+arrhub answers only to IP addresses, `localhost` and the names in `ARRHUB_HOSTS`. Opened under any other name (also through a reverse proxy, which passes its host name on), every page and API request answers 403 with the rejected name and the hint to add it to `ARRHUB_HOSTS`; the log and the diagnostics page (opened by IP address) list such names, up to 20 until the next restart. Set the variable to the name in your reverse proxy rule, for example `ARRHUB_HOSTS: arrhub.example.com`, and add the LAN name if you open arrhub by it (`tower.local`). Names are compared without port and case; a name does not cover its sub domains, and wildcards are not supported. `/healthz` and requests with an API token (`Authorization: Bearer`) are not checked, so health checks and scripts may use any name; a wrong token still answers 401.
+
+The check protects against DNS rebinding: a web page on a foreign domain can let its name point to the LAN address of arrhub after loading, and the browser then treats arrhub as part of that page. With a check of the name, such requests carry the foreign name and are rejected.
 
 ## Failed logins and wrong tokens
 
