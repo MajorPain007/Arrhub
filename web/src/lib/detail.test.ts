@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitCommand, commandStatusUrl, coverUrl, detailUrls, episodeStatus, groupSeasons, monitorEpisodes, monitorItem, monitorSeason, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
+import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, detailUrls, episodeStatus, groupSeasons, monitorEpisodes, monitorItem, monitorSeason, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
 
 test('search commands carry the ids the apps expect', () => {
   const cmd = (body: unknown) => ({ method: 'POST', path: '/api/i/s/api/v3/command', body });
@@ -97,4 +97,9 @@ test('a command that never ends is given up on after the tries', async () => {
 
 test('a lookup error while following ends the wait with its message', async () => {
   assert.deepEqual(await awaitCommand(async () => Promise.reject(new Error('boom')), 0, 3), { state: 'failed', message: 'boom' });
+});
+
+test('deleting sends DELETE with both flags explicitly', () => {
+  assert.deepEqual(deleteCall('sonarr', 'sonarr-4k', 7, false, false), { method: 'DELETE', path: '/api/i/sonarr-4k/api/v3/series/7?deleteFiles=false&addImportListExclusion=false' });
+  assert.deepEqual(deleteCall('radarr', 'radarr', 3, true, true), { method: 'DELETE', path: '/api/i/radarr/api/v3/movie/3?deleteFiles=true&addImportListExclusion=true' });
 });

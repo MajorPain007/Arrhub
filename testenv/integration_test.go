@@ -755,62 +755,109 @@ func TestCommandsCanBeFollowedAndMonitoringEndpointsAnswer(t *testing.T) {
 	}
 }
 
+type testTitle struct {
+	id, list, term, idField string
+}
+
+var testTitles = []testTitle{{"sonarr", "series", "seinfeld", "tvdbId"}, {"radarr", "movie", "casablanca 1942", "tmdbId"}}
+
+func (tc testTitle) base() string { return arrhub + "/api/i/" + tc.id + "/api/v3/" }
+
+func (tc testTitle) lookup(t *testing.T, c *http.Client) []map[string]any {
+	t.Helper()
+	var found []map[string]any
+	if a := fetch(t, c, http.MethodGet, tc.base()+tc.list+"/lookup?term="+strings.ReplaceAll(tc.term, " ", "%20"), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
+		t.Fatalf("%s lookup answered %d %s", tc.id, a.status, a.body)
+	}
+	if len(found) == 0 || found[0][tc.idField] == nil {
+		t.Fatalf("%s lookup of %q found nothing usable", tc.id, tc.term)
+	}
+	return found
+}
+
+func (tc testTitle) add(t *testing.T, c *http.Client) (id int, path, root string) {
+	t.Helper()
+	body := tc.lookup(t, c)[0]
+	if id, _ := body["id"].(float64); id != 0 {
+		t.Fatalf("%s: %q is already in the library (id %v), the test needs a title that is not there", tc.id, tc.term, id)
+	}
+	var roots []struct{ Path string }
+	var profiles []struct{ ID int }
+	if a := fetch(t, c, http.MethodGet, tc.base()+"rootfolder", nil, nil); json.Unmarshal(a.body, &roots) != nil || len(roots) == 0 {
+		t.Fatalf("%s rootfolder answered %d %s", tc.id, a.status, a.body)
+	}
+	if a := fetch(t, c, http.MethodGet, tc.base()+"qualityprofile", nil, nil); json.Unmarshal(a.body, &profiles) != nil || len(profiles) == 0 {
+		t.Fatalf("%s qualityprofile answered %d %s", tc.id, a.status, a.body)
+	}
+	delete(body, "path")
+	delete(body, "added")
+	delete(body, "id")
+	body["qualityProfileId"] = profiles[0].ID
+	body["rootFolderPath"] = roots[0].Path
+	body["monitored"] = false
+	body["tags"] = []int{}
+	if tc.id == "sonarr" {
+		body["addOptions"] = map[string]any{"monitor": "none", "searchForMissingEpisodes": false, "searchForCutoffUnmetEpisodes": false}
+	} else {
+		body["addOptions"] = map[string]any{"monitor": "movieOnly", "searchForMovie": false}
+	}
+	a := fetch(t, c, http.MethodPost, tc.base()+tc.list, body, nil)
+	var created struct {
+		ID   int
+		Path string
+	}
+	if json.Unmarshal(a.body, &created) != nil || a.status >= 300 || created.ID == 0 {
+		t.Fatalf("%s add answered %d %s", tc.id, a.status, a.body)
+	}
+	return created.ID, created.Path, roots[0].Path
+}
+
+func (tc testTitle) remove(t *testing.T, c *http.Client, id int, deleteFiles bool) answer {
+	t.Helper()
+	return fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%d?deleteFiles=%t&addImportListExclusion=false", tc.base(), tc.list, id, deleteFiles), nil, nil)
+}
+
 func TestTitlesAreLookedUpAddedAndRemovedThroughTheProxy(t *testing.T) {
 	c := session(t)
-	for _, tc := range []struct{ id, list, term, idField string }{{"sonarr", "series", "seinfeld", "tvdbId"}, {"radarr", "movie", "casablanca 1942", "tmdbId"}} {
-		base := arrhub + "/api/i/" + tc.id + "/api/v3/"
-		lookup := func() []map[string]any {
-			var found []map[string]any
-			if a := fetch(t, c, http.MethodGet, base+tc.list+"/lookup?term="+strings.ReplaceAll(tc.term, " ", "%20"), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
-				t.Fatalf("%s lookup answered %d %s", tc.id, a.status, a.body)
-			}
-			return found
+	for _, tc := range testTitles {
+		id, path, root := tc.add(t, c)
+		t.Cleanup(func() { tc.remove(t, c, id, true) })
+		if !strings.HasPrefix(path, root+"/") {
+			t.Errorf("%s: path %q is not below the chosen root folder %q", tc.id, path, root)
 		}
-		found := lookup()
-		if len(found) == 0 || found[0][tc.idField] == nil {
-			t.Fatalf("%s lookup of %q found nothing usable", tc.id, tc.term)
+		if again := tc.lookup(t, c); int(again[0]["id"].(float64)) != id {
+			t.Errorf("%s: after adding, the lookup says id %v instead of %d", tc.id, again[0]["id"], id)
 		}
-		if id, _ := found[0]["id"].(float64); id != 0 {
-			t.Fatalf("%s: %q is already in the library (id %v), the test needs a title that is not there", tc.id, tc.term, id)
-		}
-		var roots []struct{ Path string }
-		var profiles []struct{ ID int }
-		if a := fetch(t, c, http.MethodGet, base+"rootfolder", nil, nil); json.Unmarshal(a.body, &roots) != nil || len(roots) == 0 {
-			t.Fatalf("%s rootfolder answered %d %s", tc.id, a.status, a.body)
-		}
-		if a := fetch(t, c, http.MethodGet, base+"qualityprofile", nil, nil); json.Unmarshal(a.body, &profiles) != nil || len(profiles) == 0 {
-			t.Fatalf("%s qualityprofile answered %d %s", tc.id, a.status, a.body)
-		}
-		body := found[0]
-		delete(body, "path")
-		delete(body, "added")
-		delete(body, "id")
-		body["qualityProfileId"] = profiles[0].ID
-		body["rootFolderPath"] = roots[0].Path
-		body["monitored"] = false
-		body["tags"] = []int{}
-		if tc.id == "sonarr" {
-			body["addOptions"] = map[string]any{"monitor": "none", "searchForMissingEpisodes": false, "searchForCutoffUnmetEpisodes": false}
-		} else {
-			body["addOptions"] = map[string]any{"monitor": "movieOnly", "searchForMovie": false}
-		}
-		a := fetch(t, c, http.MethodPost, base+tc.list, body, nil)
-		var created struct {
-			ID   int
-			Path string
-		}
-		if json.Unmarshal(a.body, &created) != nil || a.status >= 300 || created.ID == 0 {
-			t.Fatalf("%s add answered %d %s", tc.id, a.status, a.body)
-		}
+	}
+}
+
+func TestDeletingWithBothFlagsOffRemovesOnlyTheEntry(t *testing.T) {
+	c := session(t)
+	for _, tc := range testTitles {
+		id, _, _ := tc.add(t, c)
+		deleted := false
 		t.Cleanup(func() {
-			fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%d?deleteFiles=true&addImportListExclusion=false", base, tc.list, created.ID), nil, nil)
+			if !deleted {
+				tc.remove(t, c, id, true)
+			}
 		})
-		if !strings.HasPrefix(created.Path, roots[0].Path+"/") {
-			t.Errorf("%s: path %q is not below the chosen root folder %q", tc.id, created.Path, roots[0].Path)
+		if a := tc.remove(t, c, id, false); a.status >= 300 {
+			t.Fatalf("%s delete answered %d %s", tc.id, a.status, a.body)
 		}
-		again := lookup()
-		if id, _ := again[0]["id"].(float64); int(id) != created.ID {
-			t.Errorf("%s: after adding, the lookup says id %v instead of %d", tc.id, again[0]["id"], created.ID)
+		deleted = true
+		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s%s/%d", tc.base(), tc.list, id), nil, nil); a.status != http.StatusNotFound {
+			t.Errorf("%s: the title still answers %d after the delete", tc.id, a.status)
+		}
+		exclusions := "importlistexclusion"
+		if tc.id == "radarr" {
+			exclusions = "exclusions"
+		}
+		var excluded []map[string]any
+		if a := fetch(t, c, http.MethodGet, tc.base()+exclusions, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &excluded) != nil {
+			t.Fatalf("%s %s answered %d %s", tc.id, exclusions, a.status, a.body)
+		}
+		if len(excluded) != 0 {
+			t.Errorf("%s: a delete with addImportListExclusion=false left %d exclusions", tc.id, len(excluded))
 		}
 	}
 }

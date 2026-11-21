@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Backdrop from '../components/Backdrop.svelte';
+  import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -12,6 +13,7 @@
     commandStatusUrl,
     coverUrl,
     day,
+    deleteCall,
     detailUrls,
     episodeStatus,
     groupSeasons,
@@ -43,6 +45,9 @@
   let busy = $state(false);
   let open = $state<number[]>([]);
   let alive = true;
+  let deleting = $state(false);
+  let deleteFiles = $state(false);
+  let exclusion = $state(false);
 
   let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes) : []);
   let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
@@ -124,6 +129,19 @@
 
   const search = (target: Target, label: string) => run(searchCommand(type, instance.id, id, target), label);
 
+  function askDelete() {
+    deleteFiles = false;
+    exclusion = false;
+    deleting = true;
+  }
+
+  async function remove() {
+    const call = deleteCall(type, instance.id, id, deleteFiles, exclusion);
+    await request(call.method, call.path);
+    toast(`${item!.title} was deleted`);
+    location.hash = back;
+  }
+
   function toggle(n: number) {
     open = open.includes(n) ? open.filter((x) => x !== n) : [...open, n];
   }
@@ -162,6 +180,7 @@
       <button class="btn small" aria-pressed={item.monitored} disabled={busy} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}>
         <Icon name={item.monitored ? 'check' : 'close'} size={16} />{item.monitored ? 'Monitored' : 'Not monitored'}
       </button>
+      <button class="btn small danger" disabled={busy} onclick={askDelete}><Icon name="trash" size={16} />Delete</button>
     </div>
 
     <dl class="facts">
@@ -212,6 +231,19 @@
   {/if}
 </div>
 
+<ConfirmDialog bind:open={deleting} title="Delete {item?.title ?? ''}?" label={deleteFiles ? 'Delete with files' : 'Delete'} danger onconfirm={remove}>
+  <p>
+    {item?.title ?? ''} will be removed from {instance.name || instance.id}.
+    {#if deleteFiles}
+      <strong>Its files in {item?.path ?? ''}{total ? ` (${size(total)})` : ''} will be deleted from the disk and cannot be restored.</strong>
+    {:else}
+      Its files stay on the disk.
+    {/if}
+  </p>
+  <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
+  <label class="check"><input type="checkbox" bind:checked={exclusion} />Add import list exclusion</label>
+</ConfirmDialog>
+
 <style>
   .page {
     display: flex;
@@ -259,6 +291,19 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--tap);
+  }
+
+  .check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--acc);
   }
 
   .buttons {
