@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
@@ -37,6 +37,7 @@
   } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
   import { deleteFileCall, fileRows, filesUrl, renameCall, renameRows, renameUrl, type FileRecord, type FileRow, type RenameRecord, type RenameRow } from '../lib/files.ts';
+  import { grabCall, releaseRows, releasesUrl, sortReleases, type ReleaseRecord, type ReleaseRow, type ReleaseSort, type ReleaseTarget } from '../lib/releases.ts';
   import { availabilities, seriesTypes } from '../lib/add.ts';
   import { libraryUrls, type Named, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -71,6 +72,31 @@
   let fileDeleting = $state(false);
   let renames = $state<RenameRow[]>([]);
   let renaming = $state(false);
+  let searchLabel = $state('');
+  let releases = $state<ReleaseRow[] | null>(null);
+  let searching = $state(false);
+  let releaseError = $state('');
+  let releaseSort = $state<ReleaseSort>('score');
+  let releaseDir = $state<'asc' | 'desc'>('desc');
+  let grabbing = $state<ReleaseRow | null>(null);
+  let grabConfirm = $state(false);
+  let searchStop: AbortController | null = null;
+  let searchTarget = $state<ReleaseTarget | null>(null);
+  let grabBusy = $state(false);
+  let panel = $state<HTMLElement>();
+  const searchLimit = 120;
+  const sortKeys: { key: ReleaseSort; label: string }[] = [
+    { key: 'title', label: 'Title' },
+    { key: 'indexer', label: 'Indexer' },
+    { key: 'quality', label: 'Quality' },
+    { key: 'language', label: 'Language' },
+    { key: 'size', label: 'Size' },
+    { key: 'age', label: 'Age' },
+    { key: 'peers', label: 'Peers' },
+    { key: 'score', label: 'Score' },
+  ];
+
+  let sortedReleases = $derived(releases ? sortReleases(releases, releaseSort, releaseDir) : []);
 
   let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes) : []);
   let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
@@ -79,7 +105,10 @@
   const now = new Date();
   let back = $derived(hrefFor({ page: 'instance', id: instance.id }));
 
-  onDestroy(() => (alive = false));
+  onDestroy(() => {
+    alive = false;
+    searchStop?.abort();
+  });
 
   async function load() {
     const urls = detailUrls(type, instance.id, id);
@@ -254,6 +283,76 @@
     await load();
   }
 
+  async function interactive(target: ReleaseTarget, label: string) {
+    searchStop?.abort();
+    const stop = new AbortController();
+    searchStop = stop;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop.abort();
+    }, searchLimit * 1000);
+    searchLabel = label;
+    searchTarget = target;
+    releases = null;
+    releaseError = '';
+    searching = true;
+    void tick().then(() => panel?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    try {
+      const rows = releaseRows(await request<ReleaseRecord[]>('GET', releasesUrl(instance.id, target), undefined, stop.signal));
+      if (searchStop === stop) releases = rows;
+    } catch (e) {
+      if (searchStop !== stop) return;
+      if (!stop.signal.aborted) releaseError = messageOf(e);
+      else if (timedOut) releaseError = `The indexers did not answer within ${searchLimit} seconds`;
+      else closeSearch();
+    } finally {
+      clearTimeout(timer);
+      if (searchStop === stop) searching = false;
+    }
+  }
+
+  function sortBy(key: ReleaseSort) {
+    if (releaseSort === key) releaseDir = releaseDir === 'asc' ? 'desc' : 'asc';
+    else {
+      releaseSort = key;
+      releaseDir = 'asc';
+    }
+  }
+
+  function closeSearch() {
+    searchStop?.abort();
+    searchStop = null;
+    searchLabel = '';
+    releases = null;
+    releaseError = '';
+    searching = false;
+  }
+
+  async function grab(row: ReleaseRow) {
+    const call = grabCall(instance.id, row, searchTarget!);
+    await request(call.method, call.path, call.body);
+    toast(`${row.title} was sent to the download client`);
+  }
+
+  async function grabNow(row: ReleaseRow) {
+    actionError = '';
+    grabBusy = true;
+    try {
+      await grab(row);
+    } catch (e) {
+      actionError = `The release could not be downloaded: ${messageOf(e)}`;
+    } finally {
+      grabBusy = false;
+    }
+  }
+
+  function askGrab(row: ReleaseRow) {
+    if (!row.rejected) return void grabNow(row);
+    grabbing = row;
+    grabConfirm = true;
+  }
+
   function toggle(n: number) {
     open = open.includes(n) ? open.filter((x) => x !== n) : [...open, n];
   }
@@ -289,12 +388,74 @@
     <div class="buttons">
       <button class="btn small" disabled={busy} onclick={() => run(refreshCommand(type, instance.id, id), 'Refresh & scan')}><Icon name="refresh" size={16} />Refresh &amp; scan</button>
       <button class="btn small" disabled={busy} onclick={() => search(type === 'sonarr' ? { kind: 'series' } : { kind: 'movie' }, 'Search')}><Icon name="search" size={16} />Search</button>
+      {#if type === 'radarr'}
+        <button class="btn small" disabled={busy} onclick={() => interactive({ kind: 'movie', id }, 'Interactive search')}><Icon name="search" size={16} />Interactive search</button>
+      {/if}
       <button class="btn small" aria-pressed={item.monitored} disabled={busy} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}>
         <Icon name={item.monitored ? 'check' : 'close'} size={16} />{item.monitored ? 'Monitored' : 'Not monitored'}
       </button>
       <button class="btn small" disabled={busy} onclick={askEdit}><Icon name="edit" size={16} />Edit</button>
       <button class="btn small danger" disabled={busy} onclick={askDelete}><Icon name="trash" size={16} />Delete</button>
     </div>
+
+    {#if searchLabel}
+      <section class="releases" aria-label={searchLabel} bind:this={panel}>
+        <div class="season-head">
+          <strong>{searchLabel}</strong>
+          <button class="btn small" onclick={closeSearch}>{searching ? 'Cancel' : 'Close'}</button>
+        </div>
+        {#if searching}
+          <Skeleton rows={2} label="Asking the indexers, this can take up to {searchLimit} seconds…" />
+        {:else if releaseError}
+          <Notice>The search failed: {releaseError}</Notice>
+        {:else if releases}
+          {#if releases.length === 0}
+            <p class="dim pad">No releases found</p>
+          {:else}
+            <div class="sortbar">
+              <select class="input" aria-label="Sort by" bind:value={releaseSort}>
+                {#each sortKeys as k (k.key)}<option value={k.key}>Sort: {k.label}</option>{/each}
+              </select>
+              <button class="btn small" aria-label={releaseDir === 'asc' ? 'Ascending' : 'Descending'} onclick={() => (releaseDir = releaseDir === 'asc' ? 'desc' : 'asc')}>
+                <Icon name="chevron" size={16} />{releaseDir === 'asc' ? 'Asc' : 'Desc'}
+              </button>
+            </div>
+            <table class="list">
+              <thead>
+                <tr>
+                  {#each sortKeys as k (k.key)}
+                    <th aria-sort={releaseSort === k.key ? (releaseDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button class="btn ghost small" onclick={() => sortBy(k.key)}>{k.label}</button>
+                    </th>
+                  {/each}
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each sortedReleases as r (r.guid)}
+                  <tr>
+                    <td data-label="Title">
+                      <div class="titlebox">
+                        {r.title}
+                        {#each r.rejections as why (why)}<span class="why">{why}</span>{/each}
+                      </div>
+                    </td>
+                    <td data-label="Indexer">{r.indexer}</td>
+                    <td data-label="Quality"><span class="badge">{r.quality}</span></td>
+                    <td data-label="Language">{r.language}</td>
+                    <td data-label="Size">{size(r.size)}</td>
+                    <td data-label="Age">{r.age}</td>
+                    <td data-label="Peers">{r.seeders === null ? '–' : `${r.seeders} / ${r.leechers ?? 0}`}</td>
+                    <td data-label="Score">{r.score}</td>
+                    <td class="end"><button class="btn small" class:danger={r.rejected} disabled={grabBusy} aria-label="Download {r.title}" onclick={() => askGrab(r)}>{r.rejected ? 'Download…' : 'Download'}</button></td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {/if}
+        {/if}
+      </section>
+    {/if}
 
     <dl class="facts">
       <dt>Path</dt><dd>{item.path}</dd>
@@ -319,6 +480,7 @@
               <Icon name={g.monitored ? 'check' : 'close'} size={16} />{g.monitored ? 'Monitored' : 'Not monitored'}
             </button>
             <button class="btn small" disabled={busy} aria-label="Search {seasonLabel(g.number)}" onclick={() => search({ kind: 'season', season: g.number }, `Search of ${seasonLabel(g.number)}`)}><Icon name="search" size={16} />Search</button>
+            <button class="btn small" disabled={busy} aria-label="Interactive search {seasonLabel(g.number)}" onclick={() => interactive({ kind: 'season', seriesId: id, season: g.number }, `Interactive search of ${seasonLabel(g.number)}`)}><Icon name="search" size={16} />Interactive</button>
           </span>
         </div>
         {#if open.includes(g.number)}
@@ -333,6 +495,7 @@
                 <span class="dim date">{day(e.airDateUtc)}</span>
                 <span class="badge" class:err={episodeStatus(e, now) === 'Missing'}>{episodeStatus(e, now)}</span>
                 <button class="btn small ghost" disabled={busy} aria-label="Search episode {e.episodeNumber}" onclick={() => search({ kind: 'episode', id: e.id }, `Search of episode ${e.episodeNumber}`)}><Icon name="search" size={16} /></button>
+                <button class="btn small ghost" disabled={busy} aria-label="Interactive search episode {e.episodeNumber}" onclick={() => interactive({ kind: 'episode', id: e.id }, `Interactive search of ${seasonLabel(g.number)} episode ${e.episodeNumber}`)}>Interactive</button>
               </div>
             {:else}
               <p class="dim">No episodes</p>
@@ -398,6 +561,14 @@
     </section>
   {/if}
 </div>
+
+<ConfirmDialog bind:open={grabConfirm} title="Download a rejected release?" label="Download anyway" danger onconfirm={() => grab(grabbing!)}>
+  <p><strong>{grabbing?.title ?? ''}</strong></p>
+  <p>{instance.name || instance.id} rejected this release:</p>
+  <ul class="renames">
+    {#each grabbing?.rejections ?? [] as why (why)}<li>{why}</li>{/each}
+  </ul>
+</ConfirmDialog>
 
 <ConfirmDialog bind:open={fileDeleting} title="Delete this file?" label="Delete file" danger onconfirm={removeFile}>
   <p><strong>{fileToDelete?.name ?? ''}</strong></p>
@@ -542,6 +713,38 @@
     flex-direction: column;
     gap: var(--s2);
     overflow-wrap: anywhere;
+  }
+
+  .releases {
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: var(--s2) var(--s3) var(--s3);
+  }
+
+  .sortbar {
+    display: none;
+    gap: var(--s2);
+    margin-bottom: var(--s2);
+  }
+
+  .titlebox {
+    overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .why {
+    display: block;
+    color: var(--err);
+    font-size: var(--fs-s);
+  }
+
+  @media (max-width: 768px) {
+    .sortbar {
+      display: flex;
+    }
   }
 
   .pad {

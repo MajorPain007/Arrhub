@@ -36,13 +36,14 @@ export function errorMessage(status: number, statusText: string, contentType: st
   return fallback;
 }
 
-export async function request<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T = void>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { 'X-Arrhub': '1' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
+    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin', signal });
   } catch (e) {
+    if (signal?.aborted) throw e;
     throw new ApiError(0, `arrhub is not reachable: ${messageOf(e)}`);
   }
   const type = res.headers.get('Content-Type');

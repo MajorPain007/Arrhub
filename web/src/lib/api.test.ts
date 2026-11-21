@@ -109,3 +109,40 @@ test('messageOf reads errors and other thrown values', () => {
   assert.equal(messageOf(new ApiError(400, 'bad input')), 'bad input');
   assert.equal(messageOf('plain'), 'plain');
 });
+
+test('request passes the abort signal on to fetch', async () => {
+  reply = async () => new Response(null, { status: 204 });
+  const controller = new AbortController();
+  await request('GET', '/api/i/s/api/v3/release?movieId=1', undefined, controller.signal);
+  assert.equal(calls[0].init.signal, controller.signal);
+});
+
+test('request without a signal sends none to fetch', async () => {
+  reply = async () => new Response(null, { status: 204 });
+  await request('GET', '/api/instances');
+  assert.equal(calls[0].init.signal ?? undefined, undefined);
+});
+
+test('an aborted request rethrows the AbortError instead of an ApiError', async () => {
+  const controller = new AbortController();
+  reply = async () => {
+    controller.abort();
+    throw new DOMException('The operation was aborted.', 'AbortError');
+  };
+  await assert.rejects(request('GET', '/api/i/s/api/v3/release?movieId=1', undefined, controller.signal), (e: unknown) => {
+    assert.ok(!(e instanceof ApiError));
+    assert.equal((e as Error).name, 'AbortError');
+    return true;
+  });
+});
+
+test('a network error with an unaborted signal is still an ApiError with status 0', async () => {
+  const controller = new AbortController();
+  reply = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(request('GET', '/api/instances', undefined, controller.signal), (e: unknown) => {
+    assert.ok(e instanceof ApiError);
+    assert.equal(e.status, 0);
+    assert.match(e.message, /arrhub is not reachable/);
+    return true;
+  });
+});

@@ -1043,3 +1043,55 @@ func checkFileLifecycle(t *testing.T, fc fileCase) {
 		t.Errorf("%q still exists in the container", newPath)
 	}
 }
+
+func TestReleaseListsAndGrabsGoThroughTheProxyWithoutIndexers(t *testing.T) {
+	c := session(t)
+	sonarr, radarr := testTitles[0].base(), testTitles[1].base()
+	list := func(url string) {
+		t.Helper()
+		var releases []struct {
+			GUID      string
+			IndexerID *int
+			Title     string
+		}
+		a := fetch(t, c, http.MethodGet, url, nil, nil)
+		if a.status != http.StatusOK || json.Unmarshal(a.body, &releases) != nil || releases == nil {
+			t.Fatalf("%s answered %d %s", url, a.status, a.body)
+		}
+		for _, r := range releases {
+			if r.GUID == "" || r.IndexerID == nil || r.Title == "" {
+				t.Errorf("%s: release %+v lacks guid, indexerId or title", url, r)
+			}
+		}
+		t.Logf("%s: %d releases", url, len(releases))
+	}
+
+	var series []struct{ ID int }
+	if a := fetch(t, c, http.MethodGet, sonarr+"series", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &series) != nil || len(series) == 0 {
+		t.Fatalf("series answered %d %s", a.status, a.body)
+	}
+	var episodes []struct{ ID, SeasonNumber int }
+	if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%sepisode?seriesId=%d", sonarr, series[0].ID), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &episodes) != nil || len(episodes) == 0 {
+		t.Fatalf("episode answered %d %s", a.status, a.body)
+	}
+	list(fmt.Sprintf("%srelease?episodeId=%d", sonarr, episodes[0].ID))
+	list(fmt.Sprintf("%srelease?seriesId=%d&seasonNumber=%d", sonarr, series[0].ID, episodes[0].SeasonNumber))
+
+	var movies []struct{ ID int }
+	if a := fetch(t, c, http.MethodGet, radarr+"movie", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &movies) != nil || len(movies) == 0 {
+		t.Fatalf("movie answered %d %s", a.status, a.body)
+	}
+	list(fmt.Sprintf("%srelease?movieId=%d", radarr, movies[0].ID))
+
+	before := fmt.Sprintf("%+v", sabState1(t, c))
+	for _, base := range []string{sonarr, radarr} {
+		a := fetch(t, c, http.MethodPost, base+"release", map[string]any{"guid": "arrhub-test-unknown", "indexerId": 1}, nil)
+		if a.status != http.StatusNotFound {
+			t.Errorf("%s grab of an unknown release answered %d %s, want 404", base, a.status, a.body)
+		}
+		t.Logf("%s grab answered %d", base, a.status)
+	}
+	if after := fmt.Sprintf("%+v", sabState1(t, c)); after != before {
+		t.Errorf("the SAB queue changed from %s to %s", before, after)
+	}
+}

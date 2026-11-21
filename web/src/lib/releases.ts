@@ -1,0 +1,103 @@
+import type { Call } from './activity.ts';
+
+export type ReleaseTarget = { kind: 'episode'; id: number } | { kind: 'season'; seriesId: number; season: number } | { kind: 'movie'; id: number };
+
+export type ReleaseRecord = {
+  guid: string;
+  indexerId: number;
+  indexer?: string;
+  title: string;
+  size: number;
+  ageMinutes: number;
+  seeders?: number;
+  leechers?: number;
+  protocol?: string;
+  quality?: { quality?: { name?: string } };
+  languages?: { name?: string }[];
+  customFormatScore?: number;
+  rejected?: boolean;
+  rejections?: string[];
+};
+
+export type ReleaseRow = {
+  guid: string;
+  indexerId: number;
+  indexer: string;
+  title: string;
+  quality: string;
+  language: string;
+  size: number;
+  ageMinutes: number;
+  age: string;
+  seeders: number | null;
+  leechers: number | null;
+  score: number;
+  rejected: boolean;
+  rejections: string[];
+};
+
+export type ReleaseSort = 'title' | 'indexer' | 'quality' | 'language' | 'size' | 'age' | 'peers' | 'score';
+
+const base = (instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3`;
+
+export function releasesUrl(instance: string, target: ReleaseTarget): string {
+  if (target.kind === 'episode') return `${base(instance)}/release?episodeId=${target.id}`;
+  if (target.kind === 'season') return `${base(instance)}/release?seriesId=${target.seriesId}&seasonNumber=${target.season}`;
+  return `${base(instance)}/release?movieId=${target.id}`;
+}
+
+export function ageLabel(minutes: number): string {
+  if (minutes < 60) return `${Math.floor(minutes)} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h`;
+  if (minutes < 525600) return `${Math.floor(minutes / 1440)} d`;
+  return `${(minutes / 525600).toFixed(1)} y`;
+}
+
+export function releaseRows(raw: ReleaseRecord[]): ReleaseRow[] {
+  return raw.map((r) => ({
+    guid: r.guid,
+    indexerId: r.indexerId,
+    indexer: r.indexer ?? '',
+    title: r.title,
+    quality: r.quality?.quality?.name ?? 'Unknown',
+    language: (r.languages ?? []).map((l) => l.name).join(', '),
+    size: r.size,
+    ageMinutes: r.ageMinutes,
+    age: ageLabel(r.ageMinutes),
+    seeders: r.seeders ?? null,
+    leechers: r.leechers ?? null,
+    score: r.customFormatScore ?? 0,
+    rejected: r.rejected ?? false,
+    rejections: r.rejections ?? [],
+  }));
+}
+
+const text = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+const compare: Record<ReleaseSort, (a: ReleaseRow, b: ReleaseRow) => number> = {
+  title: (a, b) => text(a.title, b.title),
+  indexer: (a, b) => text(a.indexer, b.indexer),
+  quality: (a, b) => text(a.quality, b.quality),
+  language: (a, b) => text(a.language, b.language),
+  size: (a, b) => a.size - b.size,
+  age: (a, b) => a.ageMinutes - b.ageMinutes,
+  peers: (a, b) => (a.seeders ?? -1) - (b.seeders ?? -1),
+  score: (a, b) => a.score - b.score,
+};
+
+export function sortReleases(rows: ReleaseRow[], key: ReleaseSort, direction: 'asc' | 'desc'): ReleaseRow[] {
+  const sign = direction === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => sign * compare[key](a, b));
+}
+
+function targetPayload(target: ReleaseTarget) {
+  if (target.kind === 'episode') return { episodeId: target.id };
+  if (target.kind === 'season') return { seriesId: target.seriesId, seasonNumber: target.season };
+  return { movieId: target.id };
+}
+
+export const grabCall = (instance: string, row: ReleaseRow, target: ReleaseTarget): Call => ({
+  method: 'POST',
+  path: `${base(instance)}/release`,
+  body: { guid: row.guid, indexerId: row.indexerId, ...targetPayload(target) },
+});
