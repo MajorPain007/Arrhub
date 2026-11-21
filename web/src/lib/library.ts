@@ -93,3 +93,13 @@ export function newest(lists: { instance: string; items: LibItem[] }[], n: numbe
     .slice(0, n)
     .map(({ instance, id, title }) => ({ instance, id, title }));
 }
+
+export type AddedStatus = 'loading' | 'ready' | 'unreachable';
+
+export const addedStatus = (total: number, failed: number): AddedStatus => (failed > 0 && failed === total ? 'unreachable' : 'ready');
+
+export function latestHead(status: AddedStatus, latest?: string): { eyebrow: string; title: string } {
+  if (latest) return { eyebrow: 'Latest addition', title: latest };
+  const title = status === 'loading' ? 'Loading…' : status === 'unreachable' ? 'The libraries could not be loaded' : 'Nothing yet';
+  return { eyebrow: 'Just added', title };
+}

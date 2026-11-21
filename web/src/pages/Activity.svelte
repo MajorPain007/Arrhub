@@ -35,7 +35,7 @@
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { coverUrl } from '../lib/detail.ts';
-  import { libraryItems, libraryUrls, newest, type Added } from '../lib/library.ts';
+  import { addedStatus, latestHead, libraryItems, libraryUrls, newest, type Added, type AddedStatus } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
@@ -70,6 +70,8 @@
 
   const slots = [0, 1, 2, 3, 4];
   let added = $state<Added[]>([]);
+  let addedLoad = $state<AddedStatus>('loading');
+  let head = $derived(latestHead(addedLoad, added[0]?.title));
   const name = (id: string) => names.get(id) ?? id;
 
   $effect(() => {
@@ -82,17 +84,20 @@
   });
 
   async function loadAdded(arr: Instance[]) {
+    let failed = 0;
     const lists = await Promise.all(
       arr.map(async (i) => {
         const type = i.type as 'sonarr' | 'radarr';
         try {
           return { instance: i.id, items: libraryItems(type, await request<never[]>('GET', libraryUrls(type, i.id).items)) };
         } catch {
+          failed++;
           return { instance: i.id, items: [] };
         }
       }),
     );
     added = newest(lists, slots.length);
+    addedLoad = addedStatus(arr.length, failed);
   }
 
   $effect(() => {
@@ -198,8 +203,8 @@
 
 <div class="page">
   <Backdrop src={added[0] ? coverUrl(added[0].instance, added[0].id, 'fanart-1280.jpg') : ''}>
-    <p class="eyebrow">{added[0] ? 'Latest addition' : 'Just added'}</p>
-    <h2>{added[0]?.title ?? 'Nothing yet'}</h2>
+    <p class="eyebrow">{head.eyebrow}</p>
+    <h2>{head.title}</h2>
   </Backdrop>
 
   <section>

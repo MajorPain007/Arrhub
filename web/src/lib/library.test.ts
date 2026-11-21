@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterItems, libraryItems, libraryUrls, newest, noFilter, sortItems, statuses, type LibItem } from './library.ts';
+import { addedStatus, filterItems, latestHead, libraryItems, libraryUrls, newest, noFilter, sortItems, statuses, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', ...o,
@@ -102,4 +102,18 @@ test('newest takes the latest additions over all libraries and keeps where each 
   assert.deepEqual(got.map((i) => [i.instance, i.id, i.title]), [['radarr', 7, 'New'], ['sonarr', 2, 'Mid'], ['sonarr', 1, 'Old']]);
   assert.deepEqual(newest([], 5), []);
   assert.equal(newest([{ instance: 'x', items: a }], 1).length, 1);
+});
+
+test('the header shows the latest title, else a loading, error or empty text', () => {
+  assert.deepEqual(latestHead('ready', 'Show'), { eyebrow: 'Latest addition', title: 'Show' });
+  assert.equal(latestHead('loading').title, 'Loading…');
+  assert.equal(latestHead('unreachable').title, 'The libraries could not be loaded');
+  assert.equal(latestHead('ready').title, 'Nothing yet');
+});
+
+test('the libraries count as unreachable only when every instance failed', () => {
+  assert.equal(addedStatus(2, 2), 'unreachable');
+  assert.equal(addedStatus(2, 1), 'ready');
+  assert.equal(addedStatus(0, 0), 'ready');
+  assert.equal(addedStatus(2, 0), 'ready');
 });
