@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedStatus, filterItems, latestHead, libraryItems, libraryUrls, newest, noFilter, sortItems, statuses, type LibItem } from './library.ts';
+import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, libraryItems, libraryUrls, newest, noFilter, sortItems, statuses, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', ...o,
@@ -116,4 +116,123 @@ test('the libraries count as unreachable only when every instance failed', () =>
   assert.equal(addedStatus(2, 1), 'ready');
   assert.equal(addedStatus(0, 0), 'ready');
   assert.equal(addedStatus(2, 0), 'ready');
+});
+
+const edit = (type: 'sonarr' | 'radarr', ids: number[], change: BulkChange) => bulkEditCall(type, 'i1', ids, change);
+const idKey = (type: 'sonarr' | 'radarr') => (type === 'sonarr' ? 'seriesIds' : 'movieIds');
+const editPath = (type: 'sonarr' | 'radarr') => `/api/i/i1/api/v3/${type === 'sonarr' ? 'series' : 'movie'}/editor`;
+
+for (const type of ['sonarr', 'radarr'] as const) {
+  const k = idKey(type);
+  const exclusionKey = type === 'sonarr' ? 'addImportListExclusion' : 'addImportExclusion';
+
+  test(`${type}: bulk edit is one PUT on the editor path with the ids`, () => {
+    assert.deepEqual(edit(type, [1, 2, 3], { monitored: true }), { method: 'PUT', path: editPath(type), body: { [k]: [1, 2, 3], monitored: true } });
+  });
+
+  test(`${type}: monitored false stays in the body`, () => {
+    assert.deepEqual(edit(type, [4], { monitored: false }).body, { [k]: [4], monitored: false });
+  });
+
+  test(`${type}: a profile becomes qualityProfileId`, () => {
+    assert.deepEqual(edit(type, [1], { profile: 7 }).body, { [k]: [1], qualityProfileId: 7 });
+  });
+
+  test(`${type}: profile 0 counts as not set`, () => {
+    assert.deepEqual(edit(type, [1], { profile: 0 }).body, { [k]: [1] });
+  });
+
+  test(`${type}: a root folder sends the path and moveFiles false by default`, () => {
+    assert.deepEqual(edit(type, [1], { rootFolder: '/tv' }).body, { [k]: [1], rootFolderPath: '/tv', moveFiles: false });
+  });
+
+  test(`${type}: a root folder with moveFiles true and false is explicit`, () => {
+    assert.deepEqual(edit(type, [1], { rootFolder: '/tv', moveFiles: true }).body, { [k]: [1], rootFolderPath: '/tv', moveFiles: true });
+    assert.deepEqual(edit(type, [1], { rootFolder: '/tv', moveFiles: false }).body, { [k]: [1], rootFolderPath: '/tv', moveFiles: false });
+  });
+
+  test(`${type}: moveFiles without a root folder is dropped`, () => {
+    assert.deepEqual(edit(type, [1], { moveFiles: true }).body, { [k]: [1] });
+    assert.deepEqual(edit(type, [1], { rootFolder: '', moveFiles: true, monitored: true }).body, { [k]: [1], monitored: true });
+  });
+
+  test(`${type}: tags send the ids and the apply mode`, () => {
+    for (const mode of ['add', 'remove', 'replace'] as const) {
+      assert.deepEqual(edit(type, [1], { tags: { mode, ids: [2, 5] } }).body, { [k]: [1], tags: [2, 5], applyTags: mode });
+    }
+  });
+
+  test(`${type}: replacing tags with an empty list clears them`, () => {
+    assert.deepEqual(edit(type, [1], { tags: { mode: 'replace', ids: [] } }).body, { [k]: [1], tags: [], applyTags: 'replace' });
+  });
+
+  test(`${type}: all fields together land in one body`, () => {
+    assert.deepEqual(
+      edit(type, [3, 1], { monitored: false, profile: 2, rootFolder: '/m', moveFiles: true, tags: { mode: 'add', ids: [9] } }).body,
+      { [k]: [3, 1], monitored: false, qualityProfileId: 2, rootFolderPath: '/m', moveFiles: true, tags: [9], applyTags: 'add' },
+    );
+  });
+
+  test(`${type}: pairs of fields combine`, () => {
+    assert.deepEqual(edit(type, [1], { monitored: true, profile: 4 }).body, { [k]: [1], monitored: true, qualityProfileId: 4 });
+    assert.deepEqual(edit(type, [1], { profile: 4, tags: { mode: 'remove', ids: [1] } }).body, { [k]: [1], qualityProfileId: 4, tags: [1], applyTags: 'remove' });
+    assert.deepEqual(edit(type, [1], { rootFolder: '/x', tags: { mode: 'add', ids: [1] } }).body, { [k]: [1], rootFolderPath: '/x', moveFiles: false, tags: [1], applyTags: 'add' });
+  });
+
+  test(`${type}: an empty change sends only the ids`, () => {
+    assert.deepEqual(edit(type, [1], {}).body, { [k]: [1] });
+  });
+
+  test(`${type}: ids pass through unchanged, also empty, unordered and duplicated`, () => {
+    assert.deepEqual(edit(type, [], { monitored: true }).body, { [k]: [], monitored: true });
+    assert.deepEqual(edit(type, [5, 1, 5, 3], { monitored: true }).body, { [k]: [5, 1, 5, 3], monitored: true });
+  });
+
+  test(`${type}: the body never carries deleteFiles or undefined keys`, () => {
+    const body = edit(type, [1], { monitored: true }).body as Record<string, unknown>;
+    assert.equal('deleteFiles' in body, false);
+    assert.deepEqual(Object.keys(edit(type, [1], { profile: 0, rootFolder: '' }).body as object), [k]);
+  });
+
+  test(`${type}: the instance id is URL-encoded`, () => {
+    const seg = type === 'sonarr' ? 'series' : 'movie';
+    assert.equal(bulkEditCall(type, 'a b/c', [1], {}).path, `/api/i/a%20b%2Fc/api/v3/${seg}/editor`);
+    assert.equal(bulkDeleteCall(type, 'a b/c', [1], false).path, `/api/i/a%20b%2Fc/api/v3/${seg}/editor`);
+  });
+
+  test(`${type}: bulk delete is a DELETE with ids and never deletes files`, () => {
+    assert.deepEqual(bulkDeleteCall(type, 'i1', [1, 2], false), { method: 'DELETE', path: editPath(type), body: { [k]: [1, 2], deleteFiles: false, [exclusionKey]: false } });
+    assert.deepEqual(bulkDeleteCall(type, 'i1', [1, 2], true).body, { [k]: [1, 2], deleteFiles: false, [exclusionKey]: true });
+  });
+
+  test(`${type}: bulk delete passes an empty or duplicated id list unchanged`, () => {
+    assert.deepEqual(bulkDeleteCall(type, 'i1', [], false).body, { [k]: [], deleteFiles: false, [exclusionKey]: false });
+    assert.deepEqual(bulkDeleteCall(type, 'i1', [2, 2, 1], true).body, { [k]: [2, 2, 1], deleteFiles: false, [exclusionKey]: true });
+  });
+}
+
+test('hasChange is true for a monitored flag, also false', () => {
+  assert.equal(hasChange({ monitored: true }), true);
+  assert.equal(hasChange({ monitored: false }), true);
+});
+
+test('hasChange is true for a profile above zero and a non-empty root folder', () => {
+  assert.equal(hasChange({ profile: 1 }), true);
+  assert.equal(hasChange({ rootFolder: '/tv' }), true);
+});
+
+test('hasChange needs tag ids, except when replacing', () => {
+  assert.equal(hasChange({ tags: { mode: 'add', ids: [1] } }), true);
+  assert.equal(hasChange({ tags: { mode: 'remove', ids: [1] } }), true);
+  assert.equal(hasChange({ tags: { mode: 'replace', ids: [] } }), true);
+  assert.equal(hasChange({ tags: { mode: 'add', ids: [] } }), false);
+  assert.equal(hasChange({ tags: { mode: 'remove', ids: [] } }), false);
+});
+
+test('hasChange is false when nothing would change', () => {
+  assert.equal(hasChange({}), false);
+  assert.equal(hasChange({ moveFiles: true }), false);
+  assert.equal(hasChange({ profile: 0 }), false);
+  assert.equal(hasChange({ rootFolder: '' }), false);
+  assert.equal(hasChange({ moveFiles: true, profile: 0, rootFolder: '', tags: { mode: 'add', ids: [] } }), false);
 });

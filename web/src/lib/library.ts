@@ -1,3 +1,4 @@
+import type { Call } from './activity.ts';
 import type { ArrType } from './wanted.ts';
 
 export type LibItem = {
@@ -103,3 +104,32 @@ export function latestHead(status: AddedStatus, latest?: string): { eyebrow: str
   const title = status === 'loading' ? 'Loading…' : status === 'unreachable' ? 'The libraries could not be loaded' : 'Nothing yet';
   return { eyebrow: 'Just added', title };
 }
+
+export type BulkChange = { monitored?: boolean; profile?: number; rootFolder?: string; moveFiles?: boolean; tags?: { mode: 'add' | 'remove' | 'replace'; ids: number[] } };
+
+const editorPath = (type: ArrType, instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3/${type === 'sonarr' ? 'series' : 'movie'}/editor`;
+
+const idsKey = (type: ArrType) => (type === 'sonarr' ? 'seriesIds' : 'movieIds');
+
+export function bulkEditCall(type: ArrType, instance: string, ids: number[], change: BulkChange): Call {
+  const body: Record<string, unknown> = { [idsKey(type)]: ids };
+  if (change.monitored !== undefined) body.monitored = change.monitored;
+  if (change.profile) body.qualityProfileId = change.profile;
+  if (change.rootFolder) {
+    body.rootFolderPath = change.rootFolder;
+    body.moveFiles = change.moveFiles ?? false;
+  }
+  if (change.tags) {
+    body.tags = change.tags.ids;
+    body.applyTags = change.tags.mode;
+  }
+  return { method: 'PUT', path: editorPath(type, instance), body };
+}
+
+export const bulkDeleteCall = (type: ArrType, instance: string, ids: number[], exclusion: boolean): Call => ({
+  method: 'DELETE',
+  path: editorPath(type, instance),
+  body: { [idsKey(type)]: ids, deleteFiles: false, [type === 'sonarr' ? 'addImportListExclusion' : 'addImportExclusion']: exclusion },
+});
+
+export const hasChange = (c: BulkChange): boolean => c.monitored !== undefined || !!c.profile || !!c.rootFolder || (!!c.tags && (c.tags.mode === 'replace' || c.tags.ids.length > 0));

@@ -1,13 +1,16 @@
 <script lang="ts">
+  import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { posterUrl, size } from '../lib/activity.ts';
+  import { addUrls, type Folder } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { filterItems, libraryItems, libraryUrls, noFilter, sortItems, statuses, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { bulkDeleteCall, bulkEditCall, filterItems, hasChange, libraryItems, libraryUrls, noFilter, sortItems, statuses, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
+  import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -24,12 +27,79 @@
   let direction = $state<'asc' | 'desc'>('asc');
   let view = $state<'table' | 'grid'>(stored());
 
+  let selected = $state<number[]>([]);
+  let editing = $state(false);
+  let deleting = $state(false);
+  let folders = $state<Folder[]>([]);
+  let foldersError = $state('');
+  let monitor = $state<'' | 'yes' | 'no'>('');
+  let profile = $state(0);
+  let rootFolder = $state('');
+  let moveFiles = $state(false);
+  let tagMode = $state<'' | 'add' | 'remove' | 'replace'>('');
+  let tagIds = $state<number[]>([]);
+  let exclusion = $state(false);
+
   let shown = $derived(sortItems(filterItems(items ?? [], filter), sortKey, direction));
   let profileName = $derived(new Map(profiles.map((p) => [p.id, p.name])));
   let tagName = $derived(new Map(tags.map((t) => [t.id, t.label])));
+  let allShown = $derived(shown.length > 0 && shown.every((i) => selected.includes(i.id)));
+  const count = (n: number) => `${n} ${n === 1 ? (type === 'sonarr' ? 'series' : 'movie') : noun}`;
   const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
   const href = (i: LibItem) => hrefFor({ page: 'instance', id: instance.id, item: i.id });
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
+
+  function toggle(id: number) {
+    selected = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+  }
+
+  function toggleAll() {
+    const ids = shown.map((i) => i.id);
+    selected = allShown ? selected.filter((x) => !ids.includes(x)) : [...new Set([...selected, ...ids])];
+  }
+
+  async function askEdit() {
+    monitor = '';
+    profile = 0;
+    rootFolder = '';
+    moveFiles = false;
+    tagMode = '';
+    tagIds = [];
+    foldersError = '';
+    editing = true;
+    try {
+      folders = await request<Folder[]>('GET', addUrls(type, instance.id).rootFolders);
+    } catch (e) {
+      foldersError = messageOf(e);
+    }
+  }
+
+  function toggleTag(id: number) {
+    tagIds = tagIds.includes(id) ? tagIds.filter((x) => x !== id) : [...tagIds, id];
+  }
+
+  async function apply() {
+    const change: BulkChange = {
+      monitored: monitor === '' ? undefined : monitor === 'yes',
+      profile,
+      rootFolder,
+      moveFiles,
+      tags: tagMode ? { mode: tagMode, ids: tagIds } : undefined,
+    };
+    if (!hasChange(change)) throw new Error('Choose at least one change');
+    const call = bulkEditCall(type, instance.id, selected, change);
+    await request(call.method, call.path, call.body);
+    toast(`${count(selected.length)} changed`);
+    await load();
+  }
+
+  async function removeSelected() {
+    const call = bulkDeleteCall(type, instance.id, selected, exclusion);
+    await request(call.method, call.path, call.body);
+    toast(`${count(selected.length)} removed`);
+    selected = [];
+    await load();
+  }
 
   function stored(): 'table' | 'grid' {
     try {
@@ -51,6 +121,7 @@
     try {
       const [raw, p, t] = await Promise.all([request<never[]>('GET', urls.items), request<Named[]>('GET', urls.profiles), request<Tag[]>('GET', urls.tags)]);
       items = libraryItems(type, raw);
+      selected = selected.filter((id) => items!.some((i) => i.id === id));
       profiles = p;
       tags = t;
       error = '';
@@ -102,6 +173,7 @@
         {#each tags as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
       </select>
       <label class="check"><input type="checkbox" bind:checked={filter.missing} />Missing only</label>
+      <label class="check"><input type="checkbox" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} />Select all shown</label>
       <span class="sort">
         <select class="input" aria-label="Sort by" bind:value={sortKey}>
           <option value="title">Sort: Title</option>
@@ -115,6 +187,15 @@
       </span>
     </div>
 
+    {#if selected.length}
+      <div class="bulk" role="group" aria-label="Selection">
+        <strong>{selected.length} selected</strong>
+        <button class="btn small" onclick={askEdit}><Icon name="edit" size={16} />Edit…</button>
+        <button class="btn small danger" onclick={() => ((exclusion = false), (deleting = true))}><Icon name="trash" size={16} />Delete…</button>
+        <button class="btn small" onclick={() => (selected = [])}>Clear</button>
+      </div>
+    {/if}
+
     {#if items.length === 0}
       <p class="dim">This instance has no {noun} yet</p>
     {:else if shown.length === 0}
@@ -122,21 +203,22 @@
     {:else if view === 'grid'}
       <div class="grid">
         {#each shown as i (i.id)}
-          <a class="card" href={href(i)}>
-            <Poster src={cover(i)} title={i.title} lift />
-            <span class="name">{i.title}</span>
+          <div class="card">
+            <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
+            <label class="name"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /><a class="title" href={href(i)}>{i.title}</a></label>
             <span class="dim small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
-          </a>
+          </div>
         {/each}
       </div>
     {:else}
       <table class="list">
         <thead>
-          <tr><th></th><th>Title</th><th>Year</th><th>Status</th><th>{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th>Size</th><th>Added</th></tr>
+          <tr><th class="sel"></th><th></th><th>Title</th><th>Year</th><th>Status</th><th>{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th>Size</th><th>Added</th></tr>
         </thead>
         <tbody>
           {#each shown as i (i.id)}
             <tr>
+              <td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>
               <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
               <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
               <td data-label="Year">{i.year || ''}</td>
@@ -153,6 +235,58 @@
     {/if}
   {/if}
 </div>
+
+<ConfirmDialog bind:open={editing} title="Edit {count(selected.length)}" label="Apply to {count(selected.length)}" onconfirm={apply}>
+  <label class="field">
+    <span>Monitored</span>
+    <select class="input" bind:value={monitor}>
+      <option value="">No change</option>
+      <option value="yes">Monitored</option>
+      <option value="no">Not monitored</option>
+    </select>
+  </label>
+  <label class="field">
+    <span>Quality profile</span>
+    <select class="input" bind:value={profile}>
+      <option value={0}>No change</option>
+      {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+    </select>
+  </label>
+  <label class="field">
+    <span>Root folder</span>
+    <select class="input" bind:value={rootFolder}>
+      <option value="">No change</option>
+      {#each folders as f (f.id)}<option value={f.path}>{f.path}</option>{/each}
+    </select>
+  </label>
+  {#if foldersError}<Notice>The root folders could not be loaded: {foldersError}</Notice>{/if}
+  {#if rootFolder}
+    <label class="check"><input type="checkbox" bind:checked={moveFiles} />Move the files to the new root folder</label>
+  {/if}
+  <label class="field">
+    <span>Tags</span>
+    <select class="input" bind:value={tagMode}>
+      <option value="">No change</option>
+      <option value="add">Add the chosen tags</option>
+      <option value="remove">Remove the chosen tags</option>
+      <option value="replace">Replace all tags with the chosen tags</option>
+    </select>
+  </label>
+  {#if tagMode}
+    <div class="field" role="group" aria-label="Tags">
+      {#each tags as t (t.id)}
+        <label class="check"><input type="checkbox" checked={tagIds.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
+      {:else}
+        <span class="dim">There are no tags yet</span>
+      {/each}
+    </div>
+  {/if}
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={deleting} title="Delete {count(selected.length)}?" label="Delete {count(selected.length)}" danger onconfirm={removeSelected}>
+  <p>{count(selected.length)} will be removed from {instance.name || instance.id}. Their files stay on the disk.</p>
+  <label class="check"><input type="checkbox" bind:checked={exclusion} />Add import list exclusion</label>
+</ConfirmDialog>
 
 <style>
   .page {
@@ -221,9 +355,50 @@
   }
 
   .name {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .name input,
+  .sel input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    accent-color: var(--acc);
+  }
+
+  .hit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap);
+    min-height: var(--tap);
+  }
+
+  .sel {
+    width: 36px;
+  }
+
+  .bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
   }
 
   .small {

@@ -1167,3 +1167,90 @@ func checkManualImport(t *testing.T, ic importCase, mode string) {
 		t.Errorf("%s: source exists is %v", mode, got)
 	}
 }
+
+func TestBulkEditAndDeleteChangeAllChosenTitlesInOneCallEach(t *testing.T) {
+	c := session(t)
+	pairs := [][2]testTitle{
+		{testTitles[0], {"sonarr", "series", "frasier", "tvdbId"}},
+		{testTitles[1], {"radarr", "movie", "metropolis 1927", "tmdbId"}},
+	}
+	for _, pair := range pairs {
+		tc := pair[0]
+		t.Run(tc.id, func(t *testing.T) {
+			idsKey := "seriesIds"
+			if tc.id == "radarr" {
+				idsKey = "movieIds"
+			}
+			first, _, _ := tc.add(t, c)
+			t.Cleanup(func() { tc.remove(t, c, first, false) })
+			second, _, _ := pair[1].add(t, c)
+			t.Cleanup(func() { tc.remove(t, c, second, false) })
+			ids := []int{first, second}
+
+			var tag struct{ ID int }
+			if a := fetch(t, c, http.MethodPost, tc.base()+"tag", map[string]any{"label": "arrhub-bulk-test"}, nil); a.status >= 300 || json.Unmarshal(a.body, &tag) != nil || tag.ID == 0 {
+				t.Fatalf("tag create answered %d %s", a.status, a.body)
+			}
+			t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%stag/%d", tc.base(), tag.ID), nil, nil) })
+
+			if a := fetch(t, c, http.MethodPut, tc.base()+tc.list+"/editor", map[string]any{idsKey: ids, "monitored": true, "tags": []int{tag.ID}, "applyTags": "replace"}, nil); a.status >= 300 {
+				t.Fatalf("editor update answered %d %s", a.status, a.body)
+			}
+			for _, id := range ids {
+				var got struct {
+					Monitored bool
+					Tags      []int
+				}
+				if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s%s/%d", tc.base(), tc.list, id), nil, nil); json.Unmarshal(a.body, &got) != nil || !got.Monitored || !slices.Equal(got.Tags, []int{tag.ID}) {
+					t.Errorf("%s %d after the bulk edit: %d %s", tc.id, id, a.status, a.body)
+				}
+			}
+
+			exclusions := func() []int {
+				var page struct{ Records []struct{ ID int } }
+				if a := fetch(t, c, http.MethodGet, tc.base()+"exclusions/paged?page=1&pageSize=100", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &page) != nil {
+					t.Fatalf("exclusions/paged answered %d %s", a.status, a.body)
+				}
+				var found []int
+				for _, r := range page.Records {
+					found = append(found, r.ID)
+				}
+				return found
+			}
+			var before []int
+			if tc.id == "radarr" {
+				before = exclusions()
+			}
+			body := map[string]any{idsKey: ids, "deleteFiles": false, "addImportListExclusion": false}
+			if tc.id == "radarr" {
+				body = map[string]any{idsKey: ids, "deleteFiles": false, "addImportExclusion": true}
+			}
+			if a := fetch(t, c, http.MethodDelete, tc.base()+tc.list+"/editor", body, nil); a.status >= 300 {
+				t.Fatalf("editor delete answered %d %s", a.status, a.body)
+			}
+			if tc.id == "radarr" {
+				var added []int
+				for i := 0; i < 20 && len(added) != len(ids); i++ {
+					added = added[:0]
+					for _, id := range exclusions() {
+						if !slices.Contains(before, id) {
+							added = append(added, id)
+						}
+					}
+					time.Sleep(250 * time.Millisecond)
+				}
+				for _, id := range added {
+					t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%sexclusions/%d", tc.base(), id), nil, nil) })
+				}
+				if len(added) != len(ids) {
+					t.Errorf("radarr bulk delete with the exclusion flag added %d exclusions, want %d", len(added), len(ids))
+				}
+			}
+			for _, id := range ids {
+				if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s%s/%d", tc.base(), tc.list, id), nil, nil); a.status != http.StatusNotFound {
+					t.Errorf("%s %d after the bulk delete answered %d", tc.id, id, a.status)
+				}
+			}
+		})
+	}
+}
