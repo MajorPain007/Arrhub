@@ -546,3 +546,36 @@ func TestCalendarAsksSonarrAndRadarrWithoutErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestWantedListsAndSearchCommandsReachTheApps(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ id, extra string }{{"sonarr", "&includeSeries=true"}, {"sonarr2", "&includeSeries=true"}, {"radarr", ""}} {
+		for _, kind := range []string{"missing", "cutoff"} {
+			a := fetch(t, c, http.MethodGet, arrhub+"/api/i/"+tc.id+"/api/v3/wanted/"+kind+"?page=1&pageSize=50&monitored=true"+tc.extra, nil, nil)
+			var page struct {
+				Page, PageSize, TotalRecords int
+				Records                      []any
+			}
+			if err := json.Unmarshal(a.body, &page); err != nil || a.status != http.StatusOK || page.Page != 1 || page.PageSize != 50 || page.Records == nil {
+				t.Errorf("%s wanted/%s answered %d %s", tc.id, kind, a.status, a.body)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		id   string
+		body map[string]any
+	}{
+		{"sonarr", map[string]any{"name": "MissingEpisodeSearch", "monitored": true}},
+		{"sonarr", map[string]any{"name": "CutoffUnmetEpisodeSearch", "monitored": true}},
+		{"sonarr", map[string]any{"name": "EpisodeSearch", "episodeIds": []int{}}},
+		{"radarr", map[string]any{"name": "MissingMoviesSearch"}},
+		{"radarr", map[string]any{"name": "CutoffUnmetMoviesSearch"}},
+		{"radarr", map[string]any{"name": "MoviesSearch", "movieIds": []int{}}},
+	} {
+		a := fetch(t, c, http.MethodPost, arrhub+"/api/i/"+tc.id+"/api/v3/command", tc.body, nil)
+		var cmd struct{ Name string }
+		if err := json.Unmarshal(a.body, &cmd); err != nil || a.status >= 300 || cmd.Name != tc.body["name"] {
+			t.Errorf("%s command %v answered %d %s", tc.id, tc.body["name"], a.status, a.body)
+		}
+	}
+}

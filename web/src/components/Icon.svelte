@@ -16,6 +16,7 @@
     pause: 'M9 5v14M15 5v14',
     play: 'M7 5l12 7-12 7z',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    search: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM16 16l5 5',
     gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6',
   } as const;
 

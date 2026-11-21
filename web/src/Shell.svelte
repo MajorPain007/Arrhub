@@ -8,6 +8,7 @@
   import Diagnostics from './pages/Diagnostics.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
+  import Wanted from './pages/Wanted.svelte';
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
@@ -53,7 +54,9 @@
       {#key hrefFor(route)}
       <div class="rise">
       {#if route.page === 'instance'}
-        {#if instance}
+        {#if instance && (instance.type === 'sonarr' || instance.type === 'radarr')}
+          <Wanted {instance} />
+        {:else if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
         {:else if instances}
           <Placeholder text="There is no instance with the ID {route.id}." />
