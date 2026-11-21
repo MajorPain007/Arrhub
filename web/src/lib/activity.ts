@@ -26,9 +26,49 @@ export type Downloader = { instance: string; paused: boolean; speed: number; spe
 
 export type Queue = { items: QueueItem[]; downloaders: Downloader[]; errors: { instance: string; error: string }[] };
 
+export type HistoryItem = {
+  key: string;
+  instance: string;
+  type: 'sonarr' | 'radarr' | 'sabnzbd';
+  event: string;
+  title: string;
+  release?: string;
+  episode?: string;
+  quality?: string;
+  time: string;
+  seriesId?: number;
+  movieId?: number;
+  historyId?: number;
+  nzoId?: string;
+  category?: string;
+  message?: string;
+};
+
+export type History = {
+  items: HistoryItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  truncated: boolean;
+  errors: { instance: string; error: string }[];
+};
+
+export const historyEvents = ['grabbed', 'imported', 'failed', 'deleted', 'renamed', 'completed', 'other'];
+
+export function historyUrl(page: number, instance: string, event: string): string {
+  const q = new URLSearchParams({ page: String(page) });
+  if (instance) q.set('instance', instance);
+  if (event) q.set('type', event);
+  return `/api/activity/history?${q}`;
+}
+
+export function historyPages(h: History): number {
+  return Math.max(1, Math.ceil(h.total / h.pageSize));
+}
+
 export const queueInterval = 4000;
 
-export function posterUrl(item: QueueItem): string {
+export function posterUrl(item: { instance: string; seriesId?: number; movieId?: number }): string {
   const id = item.seriesId || item.movieId;
   return id ? `/api/i/${encodeURIComponent(item.instance)}/MediaCover/${id}/poster-250.jpg` : '';
 }
@@ -66,6 +106,14 @@ export function sabPriority(instance: string, nzoId: string, priority: number): 
 
 export function sabDelete(instance: string, nzoId: string, deleteFiles: boolean): Call {
   return sabCall(instance, [['mode', 'queue'], ['name', 'delete'], ['value', nzoId], ['del_files', deleteFiles ? '1' : '0']]);
+}
+
+export function sabRetry(instance: string, nzoId: string): Call {
+  return sabCall(instance, [['mode', 'retry'], ['value', nzoId]]);
+}
+
+export function markFailed(instance: string, historyId: number): Call {
+  return { method: 'POST', path: `/api/i/${encodeURIComponent(instance)}/api/v3/history/failed/${historyId}` };
 }
 
 export function sabAll(instance: string, action: 'pause' | 'resume'): Call {

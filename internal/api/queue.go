@@ -146,29 +146,36 @@ func (a *api) queue(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) fetchQueue(ctx context.Context, f *fetched) {
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
-	defer cancel()
-	path, target := "api/v3/queue", any(&f.arr)
+	target := any(&f.arr)
+	path := "api/v3/queue"
 	if f.in.Type == "sabnzbd" {
 		path, target = "api", &f.sab
 	}
-	resp, err := a.proxy.Get(ctx, f.in, path, queueQueries[f.in.Type])
+	f.err = a.getJSON(ctx, f.in, path, queueQueries[f.in.Type], target, "queue")
+}
+
+func (a *api) getJSON(ctx context.Context, in config.Instance, path, query string, target any, what string) string {
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	resp, err := a.proxy.Get(ctx, in, path, query)
+	msg := ""
 	switch {
 	case err != nil:
-		f.err = fmt.Sprintf("%s unreachable: %s", f.in.Name, proxy.Explain(err))
+		msg = fmt.Sprintf("%s unreachable: %s", in.Name, proxy.Explain(err))
 	default:
 		defer func() { _ = resp.Body.Close() }()
 		if problem := statusProblem(resp); problem != "" {
-			f.err = f.in.Name + ": " + problem
+			msg = in.Name + ": " + problem
 		} else if json.NewDecoder(io.LimitReader(resp.Body, maxQueue)).Decode(target) != nil {
-			f.err = f.in.Name + ": the answer is not a queue, check the type and the URL including its base path"
+			msg = in.Name + ": the answer is not a " + what + ", check the type and the URL including its base path"
 		}
 	}
 	if err != nil {
-		a.log.Debug("queue fetch failed", "instance", f.in.ID, "error", f.err, "detail", err)
-	} else if f.err != "" {
-		a.log.Debug("queue fetch failed", "instance", f.in.ID, "error", f.err)
+		a.log.Debug(what+" fetch failed", "instance", in.ID, "error", msg, "detail", err)
+	} else if msg != "" {
+		a.log.Debug(what+" fetch failed", "instance", in.ID, "error", msg)
 	}
+	return msg
 }
 
 func merge(results []*fetched) any {

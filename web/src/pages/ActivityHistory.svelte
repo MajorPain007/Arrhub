@@ -1,0 +1,241 @@
+<script lang="ts">
+  import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Notice from '../components/Notice.svelte';
+  import Poster from '../components/Poster.svelte';
+  import Skeleton from '../components/Skeleton.svelte';
+  import { historyEvents, historyPages, historyUrl, markFailed, posterUrl, sabRetry, send, type Call, type History, type HistoryItem } from '../lib/activity.ts';
+  import { messageOf, request } from '../lib/api.ts';
+  import type { Instance } from '../lib/instances.ts';
+  import { toast } from '../lib/toast.svelte.ts';
+  import { when } from '../lib/tokens.ts';
+
+  let { instances }: { instances: Instance[] | null } = $props();
+  let history = $state<History | null>(null);
+  let error = $state('');
+  let actionError = $state('');
+  let busy = $state<Record<string, boolean>>({});
+  let page = $state(1);
+  let instance = $state('');
+  let event = $state('');
+  let failing = $state<HistoryItem | null>(null);
+  let failOpen = $state(false);
+
+  let sources = $derived((instances ?? []).filter((i) => ['sonarr', 'radarr', 'sabnzbd'].includes(i.type)));
+  let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
+  const name = (id: string) => names.get(id) ?? id;
+
+  let latest = 0;
+
+  async function load() {
+    const mine = ++latest;
+    try {
+      const fresh = await request<History>('GET', historyUrl(page, instance, event));
+      if (mine !== latest) return;
+      history = fresh;
+      error = '';
+    } catch (e) {
+      if (mine === latest) error = messageOf(e);
+    }
+  }
+
+  $effect(() => {
+    void [page, instance, event];
+    void load();
+  });
+
+  function filter(set: () => void) {
+    set();
+    page = 1;
+  }
+
+  async function act(item: HistoryItem, call: Call, done: string) {
+    busy[item.key] = true;
+    try {
+      await send(call);
+      actionError = '';
+      toast(done);
+    } catch (e) {
+      actionError = messageOf(e);
+    } finally {
+      await load();
+      delete busy[item.key];
+    }
+  }
+
+  async function markAsFailed() {
+    const item = failing!;
+    actionError = '';
+    await send(markFailed(item.instance, item.historyId!));
+    toast(`${item.title} marked as failed`);
+    await load();
+  }
+</script>
+
+<section>
+  <div class="filters">
+    <label class="field"><span>Instance</span>
+      <select class="input" value={instance} onchange={(e) => filter(() => (instance = e.currentTarget.value))}>
+        <option value="">All instances</option>
+        {#each sources as i (i.id)}<option value={i.id}>{i.name || i.id}</option>{/each}
+      </select>
+    </label>
+    <label class="field"><span>Event</span>
+      <select class="input" value={event} onchange={(e) => filter(() => (event = e.currentTarget.value))}>
+        <option value="">All events</option>
+        {#each historyEvents as ev (ev)}<option value={ev}>{ev}</option>{/each}
+      </select>
+    </label>
+    <button class="btn small" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
+  </div>
+
+  {#if error}
+    <Notice>The history could not be loaded: {error}</Notice>
+  {/if}
+  {#each history?.errors ?? [] as e (e.instance)}
+    <Notice>{e.error}</Notice>
+  {/each}
+  {#if actionError}
+    <Notice>{actionError}</Notice>
+  {/if}
+  {#if history?.truncated}
+    <p class="dim">Only the newest 500 events of each instance are read.</p>
+  {/if}
+
+  {#if history === null && !error}
+    <Skeleton rows={3} label="Loading the history…" />
+  {:else if history?.items.length === 0}
+    <p class="dim">Nothing in the history</p>
+  {/if}
+
+  <div class="list">
+    {#each history?.items ?? [] as item, i (item.key)}
+      <div class="row rise" style:--i={i}>
+        <Poster src={posterUrl(item)} title={item.title} width="40px" />
+        <div class="meta">
+          <span class="name">
+            <span class="badge">{name(item.instance)}</span>
+            <span class="badge" class:err={item.event === 'failed'} class:ok={item.event === 'imported' || item.event === 'completed'}>{item.event}</span>
+            {item.title}
+            {#if item.episode}<span class="dim">{item.episode}</span>{/if}
+          </span>
+          <span class="facts dim">
+            <span>{when(item.time)}</span>
+            {#if item.quality}<span>{item.quality}</span>{/if}
+            {#if item.category}<span>{item.category}</span>{/if}
+            {#if item.release}<span class="release">{item.release}</span>{/if}
+          </span>
+          {#if item.message}<span class="warning">{item.message}</span>{/if}
+        </div>
+        <div class="buttons">
+          {#if item.event === 'failed' && item.nzoId}
+            <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabRetry(item.instance, item.nzoId!), `${item.title} retried`)}>
+              <Icon name="refresh" size={16} />Retry
+            </button>
+          {:else if item.event === 'grabbed' && item.historyId}
+            <button class="btn small" disabled={busy[item.key]} onclick={() => { failing = item; failOpen = true; }}>Mark as failed</button>
+          {/if}
+        </div>
+      </div>
+    {/each}
+  </div>
+
+  {#if history && historyPages(history) > 1}
+    <div class="pager">
+      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>Previous</button>
+      <span class="dim">Page {history.page} of {historyPages(history)}</span>
+      <button class="btn small" disabled={page >= historyPages(history)} onclick={() => (page += 1)}>Next</button>
+    </div>
+  {/if}
+</section>
+
+<ConfirmDialog bind:open={failOpen} title="Mark {failing?.title} as failed?" label="Mark as failed" danger onconfirm={markAsFailed}>
+  <p>{name(failing?.instance ?? '')} treats the grab as failed, removes it from the download client and searches for another release.</p>
+</ConfirmDialog>
+
+<style>
+  section,
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s3);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+
+  .meta {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .name {
+    overflow-wrap: anywhere;
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    font-size: var(--fs-s);
+  }
+
+  .release {
+    overflow-wrap: anywhere;
+  }
+
+  .warning {
+    color: var(--warn);
+    font-size: var(--fs-s);
+    overflow-wrap: anywhere;
+  }
+
+  .buttons {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s3);
+  }
+
+  @media (max-width: 768px) {
+    .row {
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    .meta {
+      flex-basis: calc(100% - 40px - var(--s3));
+    }
+
+    .buttons {
+      width: 100%;
+      text-align: right;
+    }
+
+    .filters > .field {
+      flex: 1;
+    }
+  }
+</style>

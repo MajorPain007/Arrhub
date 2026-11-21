@@ -325,6 +325,7 @@ func TestOpenAPIResponseSchemasCoverAnswerFields(t *testing.T) {
 		{"diag", http.MethodGet, "/api/diag", "", e.admin, http.StatusOK, []string{"locks", "instances"}},
 		{"instances", http.MethodGet, "/api/instances", "", e.admin, http.StatusOK, nil},
 		{"queue", http.MethodGet, "/api/activity/queue", "", e.admin, http.StatusOK, []string{"items"}},
+		{"history", http.MethodGet, "/api/activity/history", "", e.admin, http.StatusOK, nil},
 		{"auth status", http.MethodGet, "/api/auth/status", "", e.admin, http.StatusOK, nil},
 		{"tokens list", http.MethodGet, "/api/tokens", "", e.admin, http.StatusOK, nil},
 		{"tokens create", http.MethodPost, "/api/tokens", string(createBody), e.admin, http.StatusCreated, nil},

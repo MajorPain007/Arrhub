@@ -6,6 +6,7 @@
   import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import ActivityHistory from './ActivityHistory.svelte';
   import {
     duration,
     limitText,
@@ -32,6 +33,7 @@
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instances }: { instances: Instance[] | null } = $props();
+  let tab = $state<'queue' | 'history'>('queue');
   let queue = $state<Queue | null>(null);
   let error = $state('');
   let actionError = $state('');
@@ -65,7 +67,9 @@
     }
   }
 
-  $effect(() => poll(load, queueInterval));
+  $effect(() => {
+    if (tab === 'queue') return poll(load, queueInterval);
+  });
 
   async function act(key: string, call: Call, done: string) {
     busy[key] = true;
@@ -136,8 +140,15 @@
     </div>
   </section>
 
+  <div class="tabs" role="tablist" aria-label="Activity">
+    <button class="tab" role="tab" aria-selected={tab === 'queue'} onclick={() => (tab = 'queue')}>Queue</button>
+    <button class="tab" role="tab" aria-selected={tab === 'history'} onclick={() => (tab = 'history')}>History</button>
+  </div>
+
+  {#if tab === 'history'}
+    <ActivityHistory {instances} />
+  {:else}
   <section>
-    <h2 class="title">Queue</h2>
     {#if error}
       <Notice>The queue could not be loaded: {error}</Notice>
     {/if}
@@ -228,6 +239,7 @@
       {/each}
     </div>
   </section>
+  {/if}
 </div>
 
 <ConfirmDialog bind:open={removeOpen} title="Remove {removing?.title}?" label="Remove" danger onconfirm={remove}>
@@ -268,6 +280,28 @@
     font-size: var(--fs-s);
     letter-spacing: 0.06em;
     text-transform: uppercase;
+  }
+
+  .tabs {
+    display: flex;
+    gap: var(--s2);
+    border-bottom: 1px solid var(--line2);
+  }
+
+  .tab {
+    min-height: var(--tap);
+    padding: 0 var(--s4);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--dim);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tab[aria-selected='true'] {
+    border-bottom-color: var(--acc);
+    color: var(--txt);
   }
 
   .title {

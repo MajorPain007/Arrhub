@@ -477,3 +477,47 @@ func TestArrQueueRemovalsReachTheInstance(t *testing.T) {
 		t.Errorf("bulk removal answered %d %s, want Sonarr's answer", bulk.status, bulk.body)
 	}
 }
+
+func TestHistoryAsksAllInstancesWithoutErrors(t *testing.T) {
+	c := session(t)
+	var h struct {
+		Items     []struct{ Instance, Event string }
+		Page      int
+		PageSize  int
+		Total     int
+		Truncated bool
+		Errors    []struct{ Instance, Error string }
+	}
+	a := fetch(t, c, http.MethodGet, arrhub+"/api/activity/history", nil, nil)
+	if err := json.Unmarshal(a.body, &h); err != nil || a.status != http.StatusOK {
+		t.Fatalf("history answered %d %s", a.status, a.body)
+	}
+	if len(h.Errors) != 0 || h.Items == nil || h.Page != 1 || h.PageSize != 50 || h.Total != len(h.Items) || h.Truncated {
+		t.Errorf("history = %+v, want page 1 of 50, no errors, not truncated", h)
+	}
+	if !strings.Contains(string(a.body), `"items":[`) || !strings.Contains(string(a.body), `"errors":[]`) {
+		t.Errorf("items and errors must be lists, got %s", a.body)
+	}
+	for _, q := range []string{"?instance=radarr&type=failed", "?instance=sabnzbd", "?page=2"} {
+		if r := fetch(t, c, http.MethodGet, arrhub+"/api/activity/history"+q, nil, nil); r.status != http.StatusOK || !strings.Contains(string(r.body), `"errors":[]`) {
+			t.Errorf("history%s answered %d %s", q, r.status, r.body)
+		}
+	}
+	for _, q := range []string{"?page=0", "?type=bogus", "?instance=nope", "?instance=prowlarr"} {
+		if r := fetch(t, c, http.MethodGet, arrhub+"/api/activity/history"+q, nil, nil); r.status != http.StatusBadRequest {
+			t.Errorf("history%s answered %d, want 400", q, r.status)
+		}
+	}
+}
+
+func TestHistoryActionsReachTheInstances(t *testing.T) {
+	c := session(t)
+	failed := fetch(t, c, http.MethodPost, arrhub+"/api/i/sonarr/api/v3/history/failed/999999", nil, nil)
+	if failed.status != http.StatusNotFound {
+		t.Errorf("marking an unknown grab as failed answered %d %s, want Sonarr's 404", failed.status, failed.body)
+	}
+	retry := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?output=json&mode=retry&value=SABnzbd_nzo_unknown", nil, nil)
+	if retry.status != http.StatusOK || !strings.Contains(string(retry.body), "item does not exist") {
+		t.Errorf("retry of an unknown job answered %d %s, want SABnzbd's JSON answer", retry.status, retry.body)
+	}
+}

@@ -849,6 +849,78 @@
           }
         }
       }
+    },
+    "/api/activity/history": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "Merged history",
+        "description": "Reads the newest 500 history events of every Sonarr and Radarr instance and of the SABnzbd history, in parallel, at most 10 s each, mixes them by time (newest first) and returns one page of 50. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
+        "x-arrhub-access": "read",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number from 1 to 500.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "instance",
+            "in": "query",
+            "required": false,
+            "description": "Only this instance (ID).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "description": "Only this event type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "grabbed",
+                "imported",
+                "failed",
+                "deleted",
+                "renamed",
+                "completed",
+                "other"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the merged history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1610,6 +1682,120 @@
           "error": {
             "type": "string",
             "description": "Reason in plain words, starting with the instance name, for example \"Sonarr unreachable: connection refused, check …\"."
+          }
+        }
+      },
+      "HistoryItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Unique for this item."
+          },
+          "instance": {
+            "type": "string",
+            "description": "ID of the instance."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sonarr",
+              "radarr",
+              "sabnzbd"
+            ]
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "grabbed",
+              "imported",
+              "failed",
+              "deleted",
+              "renamed",
+              "completed",
+              "other"
+            ],
+            "description": "Sonarr and Radarr event types sorted into these groups; completed and failed also come from the SABnzbd history."
+          },
+          "title": {
+            "type": "string",
+            "description": "Series or movie title, or the SABnzbd job name."
+          },
+          "release": {
+            "type": "string",
+            "description": "Release name of a Sonarr or Radarr event."
+          },
+          "episode": {
+            "type": "string",
+            "description": "Episode of a Sonarr event, for example S01E02."
+          },
+          "quality": {
+            "type": "string",
+            "description": "Quality name."
+          },
+          "time": {
+            "type": "string",
+            "description": "When it happened, RFC 3339 in UTC.",
+            "format": "date-time"
+          },
+          "seriesId": {
+            "type": "integer",
+            "description": "Sonarr series; poster at /api/i/{instance}/MediaCover/{seriesId}/poster-250.jpg."
+          },
+          "movieId": {
+            "type": "integer",
+            "description": "Radarr movie; poster at /api/i/{instance}/MediaCover/{movieId}/poster-250.jpg."
+          },
+          "historyId": {
+            "type": "integer",
+            "description": "History ID in Sonarr or Radarr, for POST /api/v3/history/failed/{id} through the proxy."
+          },
+          "nzoId": {
+            "type": "string",
+            "description": "SABnzbd job ID, for mode=retry through the proxy."
+          },
+          "category": {
+            "type": "string",
+            "description": "SABnzbd category."
+          },
+          "message": {
+            "type": "string",
+            "description": "Failure text of SABnzbd or the message of the app."
+          }
+        }
+      },
+      "History": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "description": "One page, newest first."
+          },
+          "page": {
+            "type": "integer",
+            "description": "The page that was asked for."
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Items per page, 50."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Items after the filters, within the newest 500 events of each instance."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True if an instance has more events than the 500 that were read."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueError"
+            },
+            "description": "Instances that could not be asked."
           }
         }
       }

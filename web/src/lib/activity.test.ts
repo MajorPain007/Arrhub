@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duration, limitText, posterUrl, rate, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type QueueItem } from './activity.ts';
+import { duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -83,4 +83,21 @@ test('sizes, rates and durations', () => {
   assert.equal(duration(45), '45 s');
   assert.equal(duration(125), '2 min');
   assert.equal(duration(3 * 3600 + 5 * 60), '3 h 5 min');
+});
+
+test('history url carries the page and only the filters that are set', () => {
+  assert.equal(historyUrl(1, '', ''), '/api/activity/history?page=1');
+  assert.equal(historyUrl(3, 'radarr-4k', 'failed'), '/api/activity/history?page=3&instance=radarr-4k&type=failed');
+});
+
+test('history pages round up and are at least one', () => {
+  const h = (total: number): History => ({ items: [], page: 1, pageSize: 50, total, truncated: false, errors: [] });
+  assert.equal(historyPages(h(0)), 1);
+  assert.equal(historyPages(h(50)), 1);
+  assert.equal(historyPages(h(51)), 2);
+});
+
+test('marking a grab as failed posts to the history of its instance, retrying asks SABnzbd with mode=retry', () => {
+  assert.deepEqual(markFailed('sonarr', 12), { method: 'POST', path: '/api/i/sonarr/api/v3/history/failed/12' });
+  assert.deepEqual(sabRetry('sab', 'n1'), { method: 'GET', path: `${sab}retry&value=n1` });
 });
