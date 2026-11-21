@@ -389,6 +389,14 @@ func TestQueueMergesASonarrRowWithItsSabDownload(t *testing.T) {
 		t.Fatalf("Sonarr did not take the SABnzbd client: %d %s", created.status, created.body)
 	}
 	t.Cleanup(func() {
+		for range 10 {
+			fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/command", map[string]string{"name": "RefreshMonitoredDownloads"}, auth)
+			var left struct{ TotalRecords int }
+			if json.Unmarshal(fetch(t, http.DefaultClient, http.MethodGet, sonarr.url+"/api/v3/queue", nil, auth).body, &left) == nil && left.TotalRecords == 0 {
+				break
+			}
+			time.Sleep(time.Second)
+		}
 		fetch(t, http.DefaultClient, http.MethodDelete, fmt.Sprintf("%s/api/v3/downloadclient/%d", sonarr.url, made.ID), nil, auth)
 	})
 	nzo := addSabDownload(t, "tv")
@@ -397,6 +405,13 @@ func TestQueueMergesASonarrRowWithItsSabDownload(t *testing.T) {
 		Sab            *struct{ Instance, NzoID string }
 	}
 	var rows []row
+	describe := func() string {
+		var parts []string
+		for _, r := range rows {
+			parts = append(parts, fmt.Sprintf("%s/%s sab=%s/%s", r.Type, r.Instance, r.Sab.Instance, r.Sab.NzoID))
+		}
+		return strings.Join(parts, ", ")
+	}
 	deadline := time.Now().Add(40 * time.Second)
 	for time.Now().Before(deadline) {
 		fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/command", map[string]string{"name": "RefreshMonitoredDownloads"}, auth)
@@ -416,7 +431,7 @@ func TestQueueMergesASonarrRowWithItsSabDownload(t *testing.T) {
 		time.Sleep(2 * time.Second)
 	}
 	if len(rows) != 1 || rows[0].Type != "sonarr" || rows[0].Instance != sonarr.id || rows[0].Sab.Instance != sab.id {
-		t.Errorf("rows for download %s = %+v, want one sonarr row with the SABnzbd part attached", nzo, rows)
+		t.Errorf("rows for download %s = [%s], want one sonarr row with the SABnzbd part attached", nzo, describe())
 	}
 }
 

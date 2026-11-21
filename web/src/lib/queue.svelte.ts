@@ -16,7 +16,7 @@ export async function reloadQueue() {
     live.queue = fresh;
     live.error = '';
   } catch (e) {
-    live.error = messageOf(e);
+    if (mine === latest) live.error = messageOf(e);
   }
 }
 
