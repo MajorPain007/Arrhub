@@ -1,0 +1,358 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import Backdrop from '../components/Backdrop.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Notice from '../components/Notice.svelte';
+  import Poster from '../components/Poster.svelte';
+  import Skeleton from '../components/Skeleton.svelte';
+  import { size } from '../lib/activity.ts';
+  import { messageOf, request } from '../lib/api.ts';
+  import {
+    awaitCommand,
+    commandStatusUrl,
+    coverUrl,
+    day,
+    detailUrls,
+    episodeStatus,
+    groupSeasons,
+    monitorEpisodes,
+    monitorItem,
+    monitorSeason,
+    refreshCommand,
+    searchCommand,
+    seasonLabel,
+    type DetailItem,
+    type Episode,
+    type Target,
+  } from '../lib/detail.ts';
+  import type { Instance } from '../lib/instances.ts';
+  import { libraryUrls, type Named, type Tag } from '../lib/library.ts';
+  import { hrefFor } from '../lib/router.ts';
+  import { toast } from '../lib/toast.svelte.ts';
+  import type { ArrType } from '../lib/wanted.ts';
+  import type { Call } from '../lib/activity.ts';
+
+  let { instance, id }: { instance: Instance; id: number } = $props();
+  let type = $derived(instance.type as ArrType);
+  let item = $state<DetailItem | null>(null);
+  let episodes = $state<Episode[]>([]);
+  let profiles = $state<Named[]>([]);
+  let tags = $state<Tag[]>([]);
+  let error = $state('');
+  let actionError = $state('');
+  let busy = $state(false);
+  let open = $state<number[]>([]);
+  let alive = true;
+
+  let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes) : []);
+  let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
+  let tagNames = $derived((item?.tags ?? []).map((t) => tags.find((x) => x.id === t)?.label ?? String(t)).join(', '));
+  let total = $derived(item?.statistics?.sizeOnDisk ?? item?.sizeOnDisk ?? 0);
+  const now = new Date();
+  let back = $derived(hrefFor({ page: 'instance', id: instance.id }));
+
+  onDestroy(() => (alive = false));
+
+  async function load() {
+    const urls = detailUrls(type, instance.id, id);
+    const lists = libraryUrls(type, instance.id);
+    try {
+      const [fresh, eps, p, t] = await Promise.all([
+        request<DetailItem>('GET', urls.item),
+        urls.episodes ? request<Episode[]>('GET', urls.episodes) : Promise.resolve([]),
+        request<Named[]>('GET', lists.profiles),
+        request<Tag[]>('GET', lists.tags),
+      ]);
+      if (!alive) return;
+      const first = !item;
+      item = fresh;
+      episodes = eps;
+      profiles = p;
+      tags = t;
+      error = '';
+      if (first && fresh.seasons?.length) open = [Math.max(...fresh.seasons.map((s) => s.seasonNumber))];
+    } catch (e) {
+      error = messageOf(e);
+    }
+  }
+
+  $effect(() => {
+    void load();
+  });
+
+  async function change(call: Call) {
+    busy = true;
+    try {
+      await request(call.method, call.path, call.body);
+      actionError = '';
+      await load();
+    } catch (e) {
+      actionError = `The change could not be saved: ${messageOf(e)}`;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function run(call: Call, label: string) {
+    actionError = '';
+    let started: { id: number };
+    try {
+      started = await request<{ id: number }>(call.method, call.path, call.body);
+    } catch (e) {
+      actionError = `${label} could not be started: ${messageOf(e)}`;
+      return;
+    }
+    toast(`${label} started`);
+    const end = await awaitCommand(
+      async () => {
+        if (!alive) throw new Error('page left');
+        return request('GET', commandStatusUrl(instance.id, started.id));
+      },
+      1500,
+      80,
+    );
+    if (!alive) return;
+    if (end.state === 'completed') {
+      toast(`${label} finished`);
+      await load();
+    } else if (end.state === 'failed') {
+      actionError = `${label} failed: ${end.message}`;
+    } else {
+      toast(`${label} is still running, see Activity`);
+    }
+  }
+
+  const search = (target: Target, label: string) => run(searchCommand(type, instance.id, id, target), label);
+
+  function toggle(n: number) {
+    open = open.includes(n) ? open.filter((x) => x !== n) : [...open, n];
+  }
+</script>
+
+<div class="page">
+  <a class="back" href={back}>← Library</a>
+
+  {#if error}
+    <Notice>The details could not be loaded: {error}</Notice>
+  {:else if !item}
+    <Skeleton rows={3} label="Loading…" />
+  {/if}
+  {#if actionError}
+    <Notice>{actionError}</Notice>
+  {/if}
+
+  {#if item}
+    <Backdrop src={coverUrl(instance.id, id, 'fanart-1280.jpg')} height="clamp(200px, 32vw, 280px)">
+      <div class="head">
+        <Poster src={coverUrl(instance.id, id, 'poster-500.jpg')} title={item.title} width="clamp(80px, 14vw, 130px)" />
+        <div class="titles">
+          <h2>{item.title} <span class="dim">{item.year || ''}</span></h2>
+          <span class="chips">
+            <span class="badge">{item.status}</span>
+            {#if item.network || item.studio}<span class="badge">{item.network ?? item.studio}</span>{/if}
+            {#if !item.monitored}<span class="badge">not monitored</span>{/if}
+          </span>
+        </div>
+      </div>
+    </Backdrop>
+
+    <div class="buttons">
+      <button class="btn small" disabled={busy} onclick={() => run(refreshCommand(type, instance.id, id), 'Refresh & scan')}><Icon name="refresh" size={16} />Refresh &amp; scan</button>
+      <button class="btn small" disabled={busy} onclick={() => search(type === 'sonarr' ? { kind: 'series' } : { kind: 'movie' }, 'Search')}><Icon name="search" size={16} />Search</button>
+      <button class="btn small" aria-pressed={item.monitored} disabled={busy} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}>
+        <Icon name={item.monitored ? 'check' : 'close'} size={16} />{item.monitored ? 'Monitored' : 'Not monitored'}
+      </button>
+    </div>
+
+    <dl class="facts">
+      <dt>Path</dt><dd>{item.path}</dd>
+      <dt>Profile</dt><dd>{profile}</dd>
+      <dt>Size</dt><dd>{total ? size(total) : '–'}</dd>
+      {#if tagNames}<dt>Tags</dt><dd>{tagNames}</dd>{/if}
+      {#if type === 'radarr'}
+        <dt>File</dt>
+        <dd>{item.hasFile && item.movieFile ? `${item.movieFile.quality?.quality?.name ?? 'File'} · ${size(item.movieFile.size ?? 0)} · ${item.movieFile.relativePath ?? ''}` : 'No file'}</dd>
+      {/if}
+    </dl>
+    {#if item.overview}<p class="overview">{item.overview}</p>{/if}
+
+    {#each groups as g (g.number)}
+      <section class="season">
+        <div class="season-head">
+          <button class="btn ghost toggle" aria-expanded={open.includes(g.number)} onclick={() => toggle(g.number)}>
+            <Icon name="chevron" size={16} />{seasonLabel(g.number)} <span class="dim">{g.summary}</span>
+          </button>
+          <span class="buttons">
+            <button class="btn small" aria-pressed={g.monitored} disabled={busy} aria-label="{g.monitored ? 'Unmonitor' : 'Monitor'} {seasonLabel(g.number)}" onclick={() => change(monitorSeason(instance.id, { ...item!, seasons: item!.seasons ?? [] }, g.number, !g.monitored))}>
+              <Icon name={g.monitored ? 'check' : 'close'} size={16} />{g.monitored ? 'Monitored' : 'Not monitored'}
+            </button>
+            <button class="btn small" disabled={busy} aria-label="Search {seasonLabel(g.number)}" onclick={() => search({ kind: 'season', season: g.number }, `Search of ${seasonLabel(g.number)}`)}><Icon name="search" size={16} />Search</button>
+          </span>
+        </div>
+        {#if open.includes(g.number)}
+          <div class="episodes">
+            {#each g.episodes as e (e.id)}
+              <div class="episode">
+                <button class="btn small ghost" aria-pressed={e.monitored} disabled={busy} aria-label="{e.monitored ? 'Unmonitor' : 'Monitor'} episode {e.episodeNumber}" onclick={() => change(monitorEpisodes(instance.id, [e.id], !e.monitored))}>
+                  <Icon name={e.monitored ? 'check' : 'close'} size={16} />
+                </button>
+                <span class="num dim">{e.episodeNumber}</span>
+                <span class="etitle">{e.title}</span>
+                <span class="dim date">{day(e.airDateUtc)}</span>
+                <span class="badge" class:err={episodeStatus(e, now) === 'Missing'}>{episodeStatus(e, now)}</span>
+                <button class="btn small ghost" disabled={busy} aria-label="Search episode {e.episodeNumber}" onclick={() => search({ kind: 'episode', id: e.id }, `Search of episode ${e.episodeNumber}`)}><Icon name="search" size={16} /></button>
+              </div>
+            {:else}
+              <p class="dim">No episodes</p>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {/each}
+  {/if}
+</div>
+
+<style>
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+    max-width: 1100px;
+  }
+
+  .back {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--s4);
+  }
+
+  .titles {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    min-width: 0;
+  }
+
+  .titles h2 {
+    margin: 0;
+    font-size: var(--fs-xxl);
+    overflow-wrap: anywhere;
+  }
+
+  .titles .dim,
+  .titles .badge {
+    color: var(--txt);
+  }
+
+  .titles .badge {
+    background: var(--shade);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--s1) var(--s4);
+    margin: 0;
+  }
+
+  .facts dt {
+    color: var(--dim);
+  }
+
+  .facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .overview {
+    margin: 0;
+    max-width: 80ch;
+  }
+
+  .season {
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+
+  .season-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    padding: var(--s1) var(--s3);
+  }
+
+  .toggle {
+    gap: var(--s2);
+  }
+
+  .toggle[aria-expanded='true'] :global(svg) {
+    transform: rotate(180deg);
+  }
+
+  .episodes {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--line2);
+  }
+
+  .episode {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s1) var(--s3);
+    border-bottom: 1px solid var(--line2);
+  }
+
+  .episode:last-child {
+    border-bottom: 0;
+  }
+
+  .num {
+    flex: none;
+    min-width: 2ch;
+    text-align: right;
+  }
+
+  .etitle {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .date {
+    flex: none;
+    font-size: var(--fs-s);
+  }
+
+  @media (max-width: 768px) {
+    .episode {
+      flex-wrap: wrap;
+    }
+
+    .etitle {
+      flex-basis: calc(100% - 140px);
+    }
+  }
+</style>

@@ -6,6 +6,7 @@
   import Activity from './pages/Activity.svelte';
   import Api from './pages/Api.svelte';
   import Calendar from './pages/Calendar.svelte';
+  import Detail from './pages/Detail.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
   import Instances from './pages/Instances.svelte';
   import Library from './pages/Library.svelte';
@@ -60,7 +61,7 @@
         {#if instance && (instance.type === 'sonarr' || instance.type === 'radarr')}
           <InstanceTabs {instance} view={route.view} />
           {#if route.item}
-            <Placeholder text="This section is not built yet." />
+            <Detail {instance} id={route.item} />
           {:else if route.view === 'wanted'}
             <Wanted {instance} />
           {:else}

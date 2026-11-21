@@ -671,3 +671,38 @@ func TestLibraryListsProfilesAndTagsThroughTheProxy(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandsCanBeFollowedAndMonitoringEndpointsAnswer(t *testing.T) {
+	c := session(t)
+	base := arrhub + "/api/i/sonarr/api/v3/"
+	a := fetch(t, c, http.MethodPost, base+"command", map[string]any{"name": "EpisodeSearch", "episodeIds": []int{}}, nil)
+	var cmd struct{ ID int }
+	if err := json.Unmarshal(a.body, &cmd); err != nil || a.status >= 300 || cmd.ID == 0 {
+		t.Fatalf("command answered %d %s", a.status, a.body)
+	}
+	final := ""
+	for i := 0; i < 20 && final == ""; i++ {
+		var st struct{ Status string }
+		a = fetch(t, c, http.MethodGet, fmt.Sprintf("%scommand/%d", base, cmd.ID), nil, nil)
+		if err := json.Unmarshal(a.body, &st); err != nil || a.status != http.StatusOK || st.Status == "" {
+			t.Fatalf("command status answered %d %s", a.status, a.body)
+		}
+		if st.Status == "completed" || st.Status == "failed" {
+			final = st.Status
+		} else {
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+	if final == "" {
+		t.Error("the command did not end within 10 seconds")
+	}
+	if a = fetch(t, c, http.MethodPut, base+"episode/monitor", map[string]any{"episodeIds": []int{}, "monitored": true}, nil); a.status >= 300 {
+		t.Errorf("episode/monitor answered %d %s", a.status, a.body)
+	}
+	if a = fetch(t, c, http.MethodGet, base+"episode?seriesId=999999&includeEpisodeFile=true", nil, nil); a.status != http.StatusOK || strings.TrimSpace(string(a.body)) != "[]" {
+		t.Errorf("episodes of an unknown series answered %d %s", a.status, a.body)
+	}
+	if a = fetch(t, c, http.MethodGet, base+"series/999999", nil, nil); a.status != http.StatusNotFound {
+		t.Errorf("unknown series answered %d", a.status)
+	}
+}

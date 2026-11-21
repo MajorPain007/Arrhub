@@ -28,7 +28,7 @@ export function wantedUrl(type: ArrType, instance: string, kind: Kind, page: num
   return `/api/i/${encodeURIComponent(instance)}/api/v3/wanted/${kind}?page=${page}&pageSize=${wantedPageSize}&monitored=true${series}`;
 }
 
-const command = (instance: string, body: unknown): Call => ({ method: 'POST', path: `/api/i/${encodeURIComponent(instance)}/api/v3/command`, body });
+export const command = (instance: string, body: unknown): Call => ({ method: 'POST', path: `/api/i/${encodeURIComponent(instance)}/api/v3/command`, body });
 
 export function searchSelected(type: ArrType, instance: string, ids: number[]): Call {
   return command(instance, type === 'sonarr' ? { name: 'EpisodeSearch', episodeIds: ids } : { name: 'MoviesSearch', movieIds: ids });
