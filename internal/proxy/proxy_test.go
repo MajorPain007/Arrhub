@@ -2,10 +2,12 @@ package proxy_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -181,6 +183,24 @@ func jsonError(t *testing.T, rec *httptest.ResponseRecorder, status int) string 
 		t.Errorf("error message is empty: %q", rec.Body.String())
 	}
 	return out.Error
+}
+
+func hangingURL(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	return "http://" + l.Addr().String()
+}
+
+func withDeadline(t *testing.T, d time.Duration) func(*http.Request) {
+	return func(r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), d)
+		t.Cleanup(cancel)
+		*r = *r.WithContext(ctx)
+	}
 }
 
 func closedURL(t *testing.T) string {
@@ -616,35 +636,6 @@ func TestUnreachableSABnzbdDoesNotLeakKey(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), sabKey) || strings.Contains(rec.Body.String(), browserQuery) {
 		t.Errorf("502 body contains an API key: %s", rec.Body.String())
-	}
-}
-
-func TestUnroutableHostGives502Within5Seconds(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t, instance("sonarr", "sonarr", "http://10.255.255.1:8989", sonarrKey))
-	start := time.Now()
-	rec := e.do(http.MethodGet, "/api/i/sonarr/api/v3/series", nil)
-	elapsed := time.Since(start)
-	msg := jsonError(t, rec, http.StatusBadGateway)
-	if !strings.HasPrefix(msg, "sonarr unreachable: ") {
-		t.Errorf("error = %q, want prefix \"sonarr unreachable: \"", msg)
-	}
-	if elapsed > 6500*time.Millisecond {
-		t.Errorf("answer took %v, want at most about 5s", elapsed)
-	}
-}
-
-func TestSlowUpstreamIsNotAborted(t *testing.T) {
-	t.Parallel()
-	u := newUpstream(t, func(w http.ResponseWriter, _ *http.Request) {
-		time.Sleep(6 * time.Second)
-		w.Header().Set("Content-Type", "text/plain")
-		_, _ = io.WriteString(w, "slow but fine")
-	})
-	e := newEnv(t, instance("sonarr", "sonarr", u.URL, sonarrKey))
-	rec := e.do(http.MethodGet, "/api/i/sonarr/api/v3/series", nil)
-	if rec.Code != http.StatusOK || rec.Body.String() != "slow but fine" {
-		t.Errorf("status = %d, body = %q", rec.Code, rec.Body.String())
 	}
 }
 

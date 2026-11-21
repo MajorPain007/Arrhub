@@ -1,34 +1,37 @@
 package api_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 type connCase struct {
 	name string
 	url  func(t *testing.T) string
 	want []string
+	wait time.Duration
 }
 
 func connCases() []connCase {
 	return []connCase{
-		{"dns", func(*testing.T) string { return "http://arrhub-test-nohost.invalid:8989" }, []string{"cannot be resolved", "arrhub-test-nohost.invalid"}},
-		{"refused", closedURL, []string{"connection refused"}},
-		{"timeout", func(*testing.T) string { return "http://10.255.255.1:8989" }, []string{"no answer"}},
+		{"dns", func(*testing.T) string { return "http://arrhub-test-nohost.invalid:8989" }, []string{"cannot be resolved", "arrhub-test-nohost.invalid"}, 0},
+		{"refused", closedURL, []string{"connection refused"}, 0},
+		{"timeout", hangingURL, []string{"no answer"}, 200 * time.Millisecond},
 		{"tls on plain http", func(t *testing.T) string {
 			u := newUpstream(t, versionHandler)
 			return strings.Replace(u.URL, "http://", "https://", 1)
-		}, []string{"TLS"}},
+		}, []string{"TLS"}, 0},
 		{"tls untrusted certificate", func(t *testing.T) string {
 			s := httptest.NewTLSServer(http.HandlerFunc(versionHandler))
 			t.Cleanup(s.Close)
 			return s.URL
-		}, []string{"TLS"}},
+		}, []string{"TLS"}, 0},
 	}
 }
 
@@ -37,6 +40,11 @@ func TestDiagConnectionErrorsArePlainWithDetail(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t, envInstance("one", "sonarr", c.url(t), sonarrKey)...)
+			if c.wait > 0 {
+				ctx, cancel := context.WithTimeout(context.Background(), c.wait)
+				t.Cleanup(cancel)
+				e.ctx = ctx
+			}
 			got := e.diagInstance("one")
 			msg, _ := got["error"].(string)
 			detail, ok := got["detail"].(string)

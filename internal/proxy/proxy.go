@@ -29,16 +29,18 @@ const (
 type Proxy struct {
 	cfg       *config.Config
 	log       *slog.Logger
+	dialer    *net.Dialer
 	transport *http.Transport
 }
 
 func New(cfg *config.Config, log *slog.Logger) *Proxy {
+	d := &net.Dialer{Timeout: connectTimeout, KeepAlive: 30 * time.Second}
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.Proxy = nil
-	t.DialContext = (&net.Dialer{Timeout: connectTimeout, KeepAlive: 30 * time.Second}).DialContext
+	t.DialContext = d.DialContext
 	t.TLSHandshakeTimeout = connectTimeout
 	t.ResponseHeaderTimeout = answerTimeout
-	return &Proxy{cfg: cfg, log: log, transport: t}
+	return &Proxy{cfg: cfg, log: log, dialer: d, transport: t}
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {

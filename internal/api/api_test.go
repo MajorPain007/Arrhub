@@ -2,9 +2,11 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -79,6 +81,16 @@ func unauthorizedHandler(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusUnauthorized)
 }
 
+func hangingURL(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	return "http://" + l.Addr().String()
+}
+
 func closedURL(t *testing.T) string {
 	t.Helper()
 	s := httptest.NewServer(http.NotFoundHandler())
@@ -94,6 +106,7 @@ type env struct {
 	h      http.Handler
 	logs   *bytes.Buffer
 	bodies []string
+	ctx    context.Context
 }
 
 func newEnv(t *testing.T, kv ...string) *env {
@@ -136,6 +149,9 @@ func (e *env) do(method, target, body string) *httptest.ResponseRecorder {
 		rd = strings.NewReader(body)
 	}
 	r := httptest.NewRequest(method, target, rd)
+	if e.ctx != nil {
+		r = r.WithContext(e.ctx)
+	}
 	if body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}

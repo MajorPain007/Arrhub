@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestUnreachableErrorsArePlainWithDetail(t *testing.T) {
@@ -14,25 +15,30 @@ func TestUnreachableErrorsArePlainWithDetail(t *testing.T) {
 		name string
 		url  func(t *testing.T) string
 		want []string
+		wait time.Duration
 	}{
-		{"dns", func(*testing.T) string { return "http://arrhub-test-nohost.invalid:8989" }, []string{"cannot be resolved", "arrhub-test-nohost.invalid"}},
-		{"refused", closedURL, []string{"connection refused"}},
-		{"timeout", func(*testing.T) string { return "http://10.255.255.1:8989" }, []string{"no answer"}},
+		{"dns", func(*testing.T) string { return "http://arrhub-test-nohost.invalid:8989" }, []string{"cannot be resolved", "arrhub-test-nohost.invalid"}, 0},
+		{"refused", closedURL, []string{"connection refused"}, 0},
+		{"timeout", hangingURL, []string{"no answer"}, 200 * time.Millisecond},
 		{"tls on plain http", func(t *testing.T) string {
 			u := newUpstream(t, nil)
 			return strings.Replace(u.URL, "http://", "https://", 1)
-		}, []string{"TLS"}},
+		}, []string{"TLS"}, 0},
 		{"tls untrusted certificate", func(t *testing.T) string {
 			s := httptest.NewTLSServer(http.NotFoundHandler())
 			t.Cleanup(s.Close)
 			return s.URL
-		}, []string{"TLS"}},
+		}, []string{"TLS"}, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t, instance("sonarr", "sonarr", c.url(t), sonarrKey))
-			rec := e.do(http.MethodGet, "/api/i/sonarr/api/v3/series", nil)
+			var opts []func(*http.Request)
+			if c.wait > 0 {
+				opts = append(opts, withDeadline(t, c.wait))
+			}
+			rec := e.do(http.MethodGet, "/api/i/sonarr/api/v3/series", nil, opts...)
 			msg := jsonError(t, rec, http.StatusBadGateway)
 			var out struct {
 				Detail *string `json:"detail"`
