@@ -49,3 +49,16 @@ func TestEmptyKeyIsKeptOnlyForTheSameHost(t *testing.T) {
 		}
 	}
 }
+
+func TestInvalidURLWithEmptyKeyNamesTheURL(t *testing.T) {
+	c := mustLoad(t, t.TempDir())
+	if err := c.Add(validInstance()); err != nil {
+		t.Fatal(err)
+	}
+	upd := validInstance()
+	upd.URL, upd.APIKey = "ftp://sonarr:8989", ""
+	err := c.Update(upd)
+	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "http or https URL") || strings.Contains(err.Error(), "API key") {
+		t.Errorf("Update = %v, want the URL message", err)
+	}
+}

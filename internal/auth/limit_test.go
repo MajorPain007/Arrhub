@@ -77,6 +77,9 @@ func TestSender(t *testing.T) {
 		{"real ip", "10.0.0.1:1", "", "203.0.113.8", "203.0.113.8"},
 		{"broken real ip", "10.0.0.1:1", "", "junk", "10.0.0.1"},
 		{"ipv6 zone", "[fe80::1%eth0]:1", "", "", "fe80::/64"},
+		{"mapped ipv4 hop", "10.0.0.1:1", "::ffff:203.0.113.9", "", "203.0.113.9"},
+		{"mapped ipv4 real ip", "10.0.0.1:1", "", "::ffff:203.0.113.8", "203.0.113.8"},
+		{"mapped ipv4 peer", "[::ffff:198.51.100.1]:1", "", "", "198.51.100.1"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := httptest.NewRequest("GET", "http://arrhub.local/", nil)
@@ -161,6 +164,57 @@ func TestLimiterPrunesToItsLowMark(t *testing.T) {
 		l.fail("192.0.2.1")
 		if len(l.addrs) != 9000 {
 			t.Errorf("%d addresses after pruning, want 9000", len(l.addrs))
+		}
+	})
+}
+
+func TestTokenFailuresFromManyAddressesLockNoOtherAddress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := New(cfg, slog.New(slog.DiscardHandler))
+		for i := range 2 * globalFailures {
+			a.tokens.fail(addr(i))
+		}
+		if w := a.tokens.wait("192.0.2.1"); w > 0 {
+			t.Errorf("fresh address waits %v after wrong tokens from many addresses, want no lock", w)
+		}
+		for _, l := range a.Locks() {
+			if l.IP == allAddresses {
+				t.Errorf("lock for all addresses: %+v", l)
+			}
+		}
+		for i := range 2 * globalFailures {
+			a.logins.fail(addr(i))
+		}
+		if a.logins.wait("192.0.2.1") <= 0 {
+			t.Error("logins have no emergency brake, the test proves nothing")
+		}
+	})
+}
+
+func TestLimiterPruneKeepsLockedAndDropsUnlocked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		now := time.Now()
+		locked := pruneTo - 1
+		for i := range maxTracked {
+			s := &strikes{last: now, failures: []time.Time{now}}
+			if i < locked {
+				s.lockedUntil = now.Add(lockTime)
+			}
+			l.addrs[addr(i)] = s
+		}
+		l.fail("192.0.2.1")
+		for i := range maxTracked {
+			if _, kept := l.addrs[addr(i)]; kept != (i < locked) {
+				t.Errorf("address %s (locked %v) kept = %v", addr(i), i < locked, kept)
+			}
+		}
+		if len(l.addrs) != locked+1 {
+			t.Errorf("%d addresses after pruning, want %d locked plus the new one", len(l.addrs), locked)
 		}
 	})
 }
