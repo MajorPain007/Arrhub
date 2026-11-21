@@ -18,6 +18,7 @@ test('instance routes carry the instance id', () => {
 
 test('instance sub pages are Wanted and the detail of one item', () => {
   assert.deepEqual(parseHash('#/instance/sonarr/wanted'), { page: 'instance', id: 'sonarr', view: 'wanted' });
+  assert.deepEqual(parseHash('#/instance/sonarr/add'), { page: 'instance', id: 'sonarr', view: 'add' });
   assert.deepEqual(parseHash('#/instance/sonarr/42'), { page: 'instance', id: 'sonarr', item: 42 });
   for (const h of ['#/instance/sonarr/0', '#/instance/sonarr/-1', '#/instance/sonarr/1.5', '#/instance/sonarr/wanted/1', '#/instance/sonarr/1/2', '#/instance/sonarr/Wanted', '#/instance/sonarr/99999999999999']) {
     assert.deepEqual(parseHash(h), { page: 'notfound' }, h);
@@ -31,7 +32,7 @@ test('unknown or malformed hashes give notfound', () => {
 });
 
 test('hrefFor and parseHash round-trip', () => {
-  const routes: Route[] = [{ page: 'activity' }, { page: 'calendar' }, { page: 'instances' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'instance', id: 'radarr_2' }, { page: 'instance', id: 'radarr_2', view: 'wanted' }, { page: 'instance', id: 'radarr_2', item: 7 }];
+  const routes: Route[] = [{ page: 'activity' }, { page: 'calendar' }, { page: 'instances' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'instance', id: 'radarr_2' }, { page: 'instance', id: 'radarr_2', view: 'wanted' }, { page: 'instance', id: 'radarr_2', view: 'add' }, { page: 'instance', id: 'radarr_2', item: 7 }];
   for (const r of routes) assert.deepEqual(parseHash(hrefFor(r)), r);
   assert.equal(hrefFor({ page: 'instance', id: 'sab' }), '#/instance/sab');
 });

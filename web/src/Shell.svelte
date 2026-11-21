@@ -4,6 +4,7 @@
   import Sidebar from './components/Sidebar.svelte';
   import Notice from './components/Notice.svelte';
   import Activity from './pages/Activity.svelte';
+  import Add from './pages/Add.svelte';
   import Api from './pages/Api.svelte';
   import Calendar from './pages/Calendar.svelte';
   import Detail from './pages/Detail.svelte';
@@ -62,6 +63,8 @@
           <InstanceTabs {instance} view={route.view} />
           {#if route.item}
             <Detail {instance} id={route.item} />
+          {:else if route.view === 'add'}
+            <Add {instance} />
           {:else if route.view === 'wanted'}
             <Wanted {instance} />
           {:else}
