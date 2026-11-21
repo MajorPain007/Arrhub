@@ -1,0 +1,85 @@
+import type { ArrType } from './wanted.ts';
+
+export type LibItem = {
+  id: number;
+  title: string;
+  year: number;
+  status: string;
+  monitored: boolean;
+  added: string;
+  size: number;
+  profileId: number;
+  tagIds: number[];
+  missing: boolean;
+  info: string;
+};
+
+export type Named = { id: number; name: string };
+export type Tag = { id: number; label: string };
+
+type RawItem = {
+  id: number;
+  title: string;
+  year: number;
+  status: string;
+  monitored: boolean;
+  added: string;
+  qualityProfileId: number;
+  tags: number[];
+  statistics?: { sizeOnDisk?: number; episodeCount?: number; episodeFileCount?: number; seasonCount?: number };
+  sizeOnDisk?: number;
+  hasFile?: boolean;
+  movieFile?: { quality?: { quality?: { name?: string } } };
+};
+
+export type Filter = { query: string; monitored: 'all' | 'yes' | 'no'; missing: boolean; status: string; profile: number; tag: number };
+export type SortKey = 'title' | 'added' | 'year' | 'size';
+
+export const noFilter: Filter = { query: '', monitored: 'all', missing: false, status: '', profile: 0, tag: 0 };
+
+export function libraryUrls(type: ArrType, instance: string) {
+  const base = `/api/i/${encodeURIComponent(instance)}/api/v3`;
+  return { items: `${base}/${type === 'sonarr' ? 'series' : 'movie'}`, profiles: `${base}/qualityprofile`, tags: `${base}/tag` };
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
+  return raw.map((r) => {
+    const base = { id: r.id, title: r.title, year: r.year, status: r.status, monitored: r.monitored, added: r.added, profileId: r.qualityProfileId, tagIds: r.tags };
+    if (type === 'radarr') {
+      return { ...base, size: r.sizeOnDisk ?? 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? 'File') : 'Missing' };
+    }
+    const s = r.statistics ?? {};
+    const have = s.episodeFileCount ?? 0;
+    const all = s.episodeCount ?? 0;
+    return { ...base, size: s.sizeOnDisk ?? 0, missing: have < all, info: `${plural(s.seasonCount ?? 0, 'season')} · ${have}/${all} episodes` };
+  });
+}
+
+export function filterItems(items: LibItem[], f: Filter): LibItem[] {
+  const q = f.query.trim().toLowerCase();
+  return items.filter(
+    (i) =>
+      (!q || i.title.toLowerCase().includes(q)) &&
+      (f.monitored === 'all' || i.monitored === (f.monitored === 'yes')) &&
+      (!f.missing || i.missing) &&
+      (!f.status || i.status === f.status) &&
+      (!f.profile || i.profileId === f.profile) &&
+      (!f.tag || i.tagIds.includes(f.tag)),
+  );
+}
+
+export function sortItems(items: LibItem[], key: SortKey, direction: 'asc' | 'desc'): LibItem[] {
+  const sign = direction === 'asc' ? 1 : -1;
+  const compare = (a: LibItem, b: LibItem) => {
+    if (key === 'title') return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+    if (key === 'added') return a.added < b.added ? -1 : a.added > b.added ? 1 : 0;
+    return a[key] - b[key];
+  };
+  return [...items].sort((a, b) => sign * compare(a, b) || a.id - b.id);
+}
+
+export function statuses(items: LibItem[]): string[] {
+  return [...new Set(items.map((i) => i.status))].sort();
+}

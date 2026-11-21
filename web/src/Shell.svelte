@@ -1,5 +1,6 @@
 <script lang="ts">
   import Header from './components/Header.svelte';
+  import InstanceTabs from './components/InstanceTabs.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Notice from './components/Notice.svelte';
   import Activity from './pages/Activity.svelte';
@@ -7,6 +8,7 @@
   import Calendar from './pages/Calendar.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
   import Instances from './pages/Instances.svelte';
+  import Library from './pages/Library.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
   import Wanted from './pages/Wanted.svelte';
@@ -56,7 +58,14 @@
       <div class="rise">
       {#if route.page === 'instance'}
         {#if instance && (instance.type === 'sonarr' || instance.type === 'radarr')}
-          <Wanted {instance} />
+          <InstanceTabs {instance} view={route.view} />
+          {#if route.item}
+            <Placeholder text="This section is not built yet." />
+          {:else if route.view === 'wanted'}
+            <Wanted {instance} />
+          {:else}
+            <Library {instance} />
+          {/if}
         {:else if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
         {:else if instances}

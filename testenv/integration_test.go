@@ -639,3 +639,35 @@ func TestWantedListsAndSearchCommandsReachTheApps(t *testing.T) {
 		}
 	}
 }
+
+func TestLibraryListsProfilesAndTagsThroughTheProxy(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ id, list string }{{"sonarr", "series"}, {"sonarr2", "series"}, {"radarr", "movie"}} {
+		base := arrhub + "/api/i/" + tc.id + "/api/v3/"
+		var items []struct{ ID int }
+		if a := fetch(t, c, http.MethodGet, base+tc.list, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &items) != nil {
+			t.Fatalf("%s %s answered %d %s", tc.id, tc.list, a.status, a.body)
+		}
+		var profiles []struct {
+			ID   int
+			Name string
+		}
+		if a := fetch(t, c, http.MethodGet, base+"qualityprofile", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &profiles) != nil || len(profiles) == 0 || profiles[0].Name == "" {
+			t.Errorf("%s qualityprofile answered %d %s", tc.id, a.status, a.body)
+		}
+		var tags []struct{ ID int }
+		if a := fetch(t, c, http.MethodGet, base+"tag", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &tags) != nil {
+			t.Errorf("%s tag answered %d %s", tc.id, a.status, a.body)
+		}
+		if len(items) == 0 {
+			continue
+		}
+		a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s/api/i/%s/MediaCover/%d/poster-250.jpg", arrhub, tc.id, items[0].ID), nil, nil)
+		if a.status != http.StatusOK && a.status != http.StatusNotFound {
+			t.Errorf("%s poster answered %d", tc.id, a.status)
+		}
+		if a.status == http.StatusOK && !strings.HasPrefix(a.contentType, "image/") {
+			t.Errorf("%s poster has type %q", tc.id, a.contentType)
+		}
+	}
+}

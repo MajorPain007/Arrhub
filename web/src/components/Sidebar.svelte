@@ -5,7 +5,7 @@
   import { hrefFor, type Route } from '../lib/router.ts';
 
   let { route, instances, error }: { route: Route; instances: Instance[] | null; error: string } = $props();
-  let current = $derived(hrefFor(route));
+  let current = $derived(hrefFor(route.page === 'instance' ? { page: 'instance', id: route.id } : route));
   let groups = $derived(groupByType(instances ?? []));
 </script>
 
