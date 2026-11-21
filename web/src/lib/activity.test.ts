@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type History, type QueueItem } from './activity.ts';
+import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -102,10 +102,35 @@ test('marking a grab as failed posts to the history of its instance, retrying as
   assert.deepEqual(sabRetry('sab', 'n1'), { method: 'GET', path: `${sab}retry&value=n1` });
 });
 
-test('badge text counts the rows and adds up the speed of all downloaders', () => {
+const running: QueueItem = { ...base, status: 'downloading' };
+
+test('badge text counts only running downloads and adds up the speed of all downloaders', () => {
   const dl = (speed: number) => ({ instance: 'sab', paused: false, speed, speedLimit: 0, speedLimitPercent: 0 });
   assert.equal(badgeText({ items: [], downloaders: [dl(0)], errors: [] }), '');
-  assert.equal(badgeText({ items: [base], downloaders: [dl(2 * 1024 * 1024)], errors: [] }), '1 download · 2.0 MB/s');
-  assert.equal(badgeText({ items: [base, base, base], downloaders: [dl(1024 * 1024), dl(1024 * 1024)], errors: [] }), '3 downloads · 2.0 MB/s');
-  assert.equal(badgeText({ items: [base], downloaders: [], errors: [] }), '1 download · 0 KB/s');
+  assert.equal(badgeText({ items: [running], downloaders: [dl(2 * 1024 * 1024)], errors: [] }), '1 download · 2.0 MB/s');
+  assert.equal(badgeText({ items: [running, running, running], downloaders: [dl(1024 * 1024), dl(1024 * 1024)], errors: [] }), '3 downloads · 2.0 MB/s');
+  assert.equal(badgeText({ items: [running], downloaders: [], errors: [] }), '1 download · 0 KB/s');
+});
+
+test('paused, queued, failed and finished rows are not running and the badge stays hidden without a running one', () => {
+  const sab = (status: string) => ({ ...running, sab: { instance: 'sab', nzoId: 'n', category: '', priority: 'Normal', status } });
+  assert.equal(isRunning(running), true);
+  assert.equal(isRunning(sab('Downloading')), true);
+  assert.equal(isRunning(sab('Paused')), false);
+  assert.equal(isRunning(sab('Queued')), false);
+  for (const status of ['paused', 'queued', 'failed', 'completed', 'warning', '']) assert.equal(isRunning({ ...base, status }), false, status);
+  const dl = { instance: 'sab', paused: false, speed: 0, speedLimit: 0, speedLimitPercent: 0 };
+  assert.equal(badgeText({ items: [sab('Paused'), { ...base, status: 'queued' }], downloaders: [dl], errors: [] }), '');
+  assert.equal(badgeText({ items: [sab('Paused'), running], downloaders: [dl], errors: [] }), '1 download · 0 KB/s');
+});
+
+test('an action error is tied to its row and goes when the row is gone', () => {
+  const rows = [{ ...base, key: 'a' }, { ...base, key: 'b' }];
+  assert.equal(errorRowKey(rows, 'b'), 'b');
+  assert.equal(errorRowKey(rows, 'all/sab'), '');
+  assert.equal(errorRowKey(undefined, 'b'), '');
+  assert.equal(errorOutdated(rows, 'b'), false);
+  assert.equal(errorOutdated([rows[0]], 'b'), true);
+  assert.equal(errorOutdated([], 'b'), true);
+  assert.equal(errorOutdated(rows, ''), false);
 });

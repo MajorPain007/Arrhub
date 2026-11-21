@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
@@ -14,6 +15,8 @@
     priorities,
     rate,
     removeArr,
+    errorOutdated,
+    errorRowKey,
     sabAll,
     sabDelete,
     sabItem,
@@ -35,6 +38,7 @@
   let queue = $derived(live.queue);
   let error = $derived(live.error);
   let actionError = $state('');
+  let errorKey = '';
   let busy = $state<Record<string, boolean>>({});
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
 
@@ -55,6 +59,13 @@
     if (tab === 'queue') return watchQueue();
   });
 
+  $effect(() => {
+    const items = live.queue?.items;
+    untrack(() => {
+      if (items && actionError && errorOutdated(items, errorKey)) actionError = '';
+    });
+  });
+
   async function act(key: string, call: Call, done: string) {
     busy[key] = true;
     try {
@@ -63,6 +74,7 @@
       toast(done);
     } catch (e) {
       actionError = messageOf(e);
+      errorKey = errorRowKey(queue?.items, key);
     } finally {
       await reloadQueue();
       delete busy[key];

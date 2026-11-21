@@ -154,8 +154,20 @@ export function limitText(d: Downloader): string {
   return d.speedLimitPercent > 0 && d.speedLimitPercent < 100 ? `${d.speedLimitPercent} % (${rate(d.speedLimit)})` : rate(d.speedLimit);
 }
 
+export function isRunning(item: QueueItem): boolean {
+  return (item.sab?.status ?? item.status).toLowerCase() === 'downloading';
+}
+
+export function errorRowKey(items: QueueItem[] | undefined, key: string): string {
+  return items?.some((i) => i.key === key) ? key : '';
+}
+
+export function errorOutdated(items: QueueItem[], errorKey: string): boolean {
+  return errorKey !== '' && !items.some((i) => i.key === errorKey);
+}
+
 export function badgeText(q: Queue): string {
-  const n = q.items.length;
+  const n = q.items.filter(isRunning).length;
   if (n === 0) return '';
   const speed = q.downloaders.reduce((sum, d) => sum + d.speed, 0);
   return `${n} ${n === 1 ? 'download' : 'downloads'} · ${rate(speed)}`;
