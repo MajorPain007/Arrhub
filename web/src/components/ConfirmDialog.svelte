@@ -32,7 +32,7 @@
   }
 </script>
 
-<Dialog bind:open {title}>
+<Dialog bind:open {title} {busy}>
   {@render children()}
   {#if error}<Notice>{error}</Notice>{/if}
   <div class="actions">

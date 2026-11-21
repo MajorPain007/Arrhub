@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { open = $bindable(false), title, children }: { open?: boolean; title: string; children: Snippet } = $props();
+  let { open = $bindable(false), title, busy = false, children }: { open?: boolean; title: string; busy?: boolean; children: Snippet } = $props();
   let dialog: HTMLDialogElement;
 
   $effect(() => {
@@ -10,7 +10,7 @@
   });
 </script>
 
-<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby="dialog-title">
+<dialog bind:this={dialog} oncancel={(e) => busy && e.preventDefault()} onclose={() => (busy ? dialog.showModal() : (open = false))} aria-labelledby="dialog-title">
   {#if open}
     <h2 id="dialog-title">{title}</h2>
     <div class="body">{@render children()}</div>
@@ -29,7 +29,7 @@
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--shade-strong);
   }
 
   h2 {

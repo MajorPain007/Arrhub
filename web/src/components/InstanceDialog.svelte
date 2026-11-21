@@ -59,7 +59,7 @@
   }
 </script>
 
-<Dialog bind:open title={stored ? `Edit ${stored.id}` : 'Add instance'}>
+<Dialog bind:open {busy} title={stored ? `Edit ${stored.id}` : 'Add instance'}>
   <form onsubmit={submit} novalidate>
     <div class="row">
       <label class="field"><span>Type</span>
@@ -87,7 +87,7 @@
       <Notice>Saved, but not reachable: {check.error}</Notice>
     {/if}
     <div class="actions">
-      <button type="button" class="btn" onclick={() => (open = false)}>{check ? 'Close' : 'Cancel'}</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{check ? 'Close' : 'Cancel'}</button>
       <button type="button" class="btn" disabled={busy} onclick={() => save(true)}>{busy ? 'Working…' : 'Save and test'}</button>
       <button class="btn primary" disabled={busy}>Save</button>
     </div>

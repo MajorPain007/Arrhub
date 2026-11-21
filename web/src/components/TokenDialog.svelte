@@ -48,7 +48,7 @@
   }
 </script>
 
-<Dialog bind:open title={token ? 'Token created' : 'Create API token'}>
+<Dialog bind:open {busy} title={token ? 'Token created' : 'Create API token'}>
   {#if token}
     <Notice kind="info">Copy the token now. arrhub shows it only this once and stores only its hash.</Notice>
     <div class="copy">
@@ -70,7 +70,7 @@
       </label>
       {#if error}<Notice>{error}</Notice>{/if}
       <div class="actions">
-        <button type="button" class="btn" onclick={() => (open = false)}>Cancel</button>
+        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
         <button class="btn primary" disabled={busy || !name}>{busy ? 'Working…' : 'Create token'}</button>
       </div>
     </form>

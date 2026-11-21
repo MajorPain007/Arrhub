@@ -35,7 +35,7 @@
   }
 </script>
 
-<Dialog bind:open title="Change password">
+<Dialog bind:open {busy} title="Change password">
   {#if done}
     <Notice kind="info">Password changed. All other sessions are logged out.</Notice>
     <div class="actions"><button class="btn primary" onclick={() => (open = false)}>Close</button></div>
@@ -46,7 +46,7 @@
       <label class="field"><span>Repeat new password</span><input class="input" type="password" bind:value={repeat} autocomplete="new-password" /></label>
       {#if error}<Notice>{error}</Notice>{/if}
       <div class="actions">
-        <button type="button" class="btn" onclick={() => (open = false)}>Cancel</button>
+        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
         <button class="btn primary" disabled={busy || !current}>Change password</button>
       </div>
     </form>

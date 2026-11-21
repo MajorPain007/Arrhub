@@ -108,7 +108,7 @@
       z-index: 10;
       display: block;
       border: 0;
-      background: rgba(0, 0, 0, 0.5);
+      background: var(--shade);
     }
   }
 </style>

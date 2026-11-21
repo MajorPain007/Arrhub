@@ -17,6 +17,8 @@
   --ok: #3fb950;
   --err: #f85149;
   --warn: #e3b341;
+  --shade: rgba(0, 0, 0, 0.5);
+  --shade-strong: rgba(0, 0, 0, 0.6);
   --radius: 6px;
   --side-width: 220px;
   --header: 52px;
