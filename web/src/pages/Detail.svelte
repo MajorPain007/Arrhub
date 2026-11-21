@@ -127,7 +127,7 @@
       profiles = p;
       tags = t;
       error = '';
-      if (files) void loadFiles();
+      if (filesOpen) void loadFiles();
       if (first && fresh.seasons?.length) open = [Math.max(...fresh.seasons.map((s) => s.seasonNumber))];
     } catch (e) {
       error = messageOf(e);
@@ -255,7 +255,7 @@
     try {
       await request(call.method, call.path);
     } catch (e) {
-      await loadFiles();
+      await load();
       throw e;
     }
     toast(`${fileToDelete!.name} was deleted`);
