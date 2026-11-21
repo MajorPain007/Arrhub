@@ -149,7 +149,13 @@ export function toggleAll(selected: Record<string, boolean>, items: QueueItem[],
   return next;
 }
 
-export type MoveFailure = { item: QueueItem; error: string };
+type MoveFailure = { item: QueueItem; error: string };
+
+export function moveProblem(loading: boolean, loadError: string, category: string): string {
+  if (loading) return 'The categories are still loading';
+  if (category) return '';
+  return loadError ? 'The categories could not be loaded, close this dialog and try again' : 'SABnzbd has no category to move to';
+}
 
 export async function moveAll(items: QueueItem[], category: string, run: (call: Call) => Promise<void> = send): Promise<MoveFailure[]> {
   const failed: MoveFailure[] = [];

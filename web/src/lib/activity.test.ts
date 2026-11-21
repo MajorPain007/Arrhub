@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -166,4 +166,12 @@ test('moving continues after a failure and names each download that failed', asy
   assert.equal(calls.length, 3);
   assert.deepEqual(failed.map((f) => [f.item.key, f.error]), [['b', 'no such job']]);
   assert.deepEqual(await moveAll([dl('a', 'sab')], 'movies', async () => {}), []);
+});
+
+test('moving explains why it cannot start yet', () => {
+  assert.equal(moveProblem(true, '', ''), 'The categories are still loading');
+  assert.match(moveProblem(false, 'HTTP 502', ''), /could not be loaded/);
+  assert.match(moveProblem(false, '', ''), /no category/);
+  assert.equal(moveProblem(false, '', 'tv'), '');
+  assert.equal(moveProblem(false, 'late error', 'tv'), '');
 });

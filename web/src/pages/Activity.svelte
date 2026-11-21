@@ -19,6 +19,7 @@
     errorOutdated,
     errorRowKey,
     moveAll,
+    moveProblem,
     sabCategories,
     selectedOf,
     toggleAll,
@@ -67,6 +68,7 @@
   let categories = $state<string[]>([]);
   let category = $state('');
   let categoryError = $state('');
+  let categoriesLoading = $state(false);
 
   const slots = [0, 1, 2, 3, 4];
   let added = $state<Added[]>([]);
@@ -159,6 +161,7 @@
     categories = [];
     category = '';
     categoryError = '';
+    categoriesLoading = true;
     moveOpen = true;
     try {
       const answer = await request<{ categories: string[] }>('GET', sabCategories(moving[0].sab!.instance).path);
@@ -167,11 +170,14 @@
       category = categories.find((c) => c !== moving[0].sab!.category) ?? categories[0] ?? '';
     } catch (e) {
       if (mine === latestCategories) categoryError = messageOf(e);
+    } finally {
+      if (mine === latestCategories) categoriesLoading = false;
     }
   }
 
   async function move() {
-    if (!category) throw new Error(categoryError || 'No category to move to');
+    const problem = moveProblem(categoriesLoading, categoryError, category);
+    if (problem) throw new Error(problem);
     const items = moving;
     const failed = await moveAll(items, category);
     for (const i of items) if (!failed.some((f) => f.item === i)) delete selected[i.key];
@@ -349,11 +355,16 @@
   {/if}
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={warnOpen} title="Downloads of Sonarr or Radarr" label="Continue" danger onconfirm={async () => openMove()}>
-  <p>These downloads belong to Sonarr or Radarr. After the move, Sonarr or Radarr usually does not import them any more:</p>
-  <ul>
-    {#each arrOwned(moving) as i (i.key)}<li>{i.title}</li>{/each}
-  </ul>
+<ConfirmDialog
+  bind:open={warnOpen}
+  title="Downloads of Sonarr or Radarr"
+  label="Continue"
+  danger
+  onconfirm={async () => {
+    void openMove();
+  }}
+>
+  <p>{arrOwned(moving).length === 1 ? '1 download came' : `${arrOwned(moving).length} downloads came`} from Sonarr or Radarr and may not be imported there after moving. Move anyway?</p>
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={moveOpen} title="Move to category" label="Move" onconfirm={move}>
@@ -536,12 +547,6 @@
     width: 18px;
     height: 18px;
     accent-color: var(--acc);
-  }
-
-  ul {
-    margin: var(--s2) 0 0;
-    padding-left: var(--s5);
-    overflow-wrap: anywhere;
   }
 
   .check input {
