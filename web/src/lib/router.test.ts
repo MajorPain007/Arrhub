@@ -7,7 +7,7 @@ test('empty hash opens Activity', () => {
 });
 
 test('fixed sections are recognised', () => {
-  for (const page of ['activity', 'calendar', 'settings', 'diagnostics', 'api'] as const) {
+  for (const page of ['activity', 'calendar', 'instances', 'settings', 'diagnostics', 'api'] as const) {
     assert.deepEqual(parseHash('#/' + page), { page });
   }
 });
@@ -23,7 +23,7 @@ test('unknown or malformed hashes give notfound', () => {
 });
 
 test('hrefFor and parseHash round-trip', () => {
-  const routes: Route[] = [{ page: 'activity' }, { page: 'calendar' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'instance', id: 'radarr_2' }];
+  const routes: Route[] = [{ page: 'activity' }, { page: 'calendar' }, { page: 'instances' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'instance', id: 'radarr_2' }];
   for (const r of routes) assert.deepEqual(parseHash(hrefFor(r)), r);
   assert.equal(hrefFor({ page: 'instance', id: 'sab' }), '#/instance/sab');
 });

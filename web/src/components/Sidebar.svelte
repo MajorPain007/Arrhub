@@ -9,9 +9,9 @@
   let groups = $derived(groupByType(instances ?? []));
 </script>
 
-{#snippet link(target: Route, label: string, icon: ComponentProps<typeof Icon>['name'])}
+{#snippet link(target: Route, label: string, icon: ComponentProps<typeof Icon>['name'], cls = '')}
   {@const href = hrefFor(target)}
-  <a {href} class:active={href === current} aria-current={href === current ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
+  <a {href} class={cls} class:active={href === current} aria-current={href === current ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
 {/snippet}
 
 <nav aria-label="Main">
@@ -19,6 +19,7 @@
   <div class="section">
     {@render link({ page: 'activity' }, 'Activity', 'activity')}
     {@render link({ page: 'calendar' }, 'Calendar', 'calendar')}
+    {@render link({ page: 'instances' }, 'Instances', 'server', 'phone')}
   </div>
   {#each groups as g (g.type)}
     <div class="section instances">
@@ -36,7 +37,7 @@
   <div class="section bottom">
     {@render link({ page: 'settings' }, 'Settings', 'settings')}
     {@render link({ page: 'diagnostics' }, 'Diagnostics', 'diagnostics')}
-    {@render link({ page: 'api' }, 'API', 'api')}
+    {@render link({ page: 'api' }, 'API', 'api', 'desk')}
   </div>
 </nav>
 
@@ -106,6 +107,10 @@
     white-space: nowrap;
   }
 
+  a.phone {
+    display: none;
+  }
+
   a:hover {
     background: var(--panel2);
     color: var(--txt);
@@ -161,6 +166,14 @@
     .section,
     .bottom {
       display: contents;
+    }
+
+    a.phone {
+      display: flex;
+    }
+
+    a.desk {
+      display: none;
     }
 
     a {

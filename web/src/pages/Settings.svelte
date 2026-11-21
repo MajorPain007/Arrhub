@@ -6,6 +6,7 @@
   import Notice from '../components/Notice.svelte';
   import TokenDialog from '../components/TokenDialog.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -134,7 +135,7 @@
     <h2>API tokens</h2>
     <button class="btn primary" onclick={() => (tokenOpen = true)}><Icon name="plus" size={16} />Create token</button>
   </div>
-  <p class="dim intro">For scripts, Home Assistant or n8n: send the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+  <p class="dim intro">For scripts, Home Assistant or n8n: send the header <code>Authorization: Bearer &lt;token&gt;</code>. See the <a href={hrefFor({ page: 'api' })}>API reference</a>.</p>
   {#if tokensError}
     <Notice>API tokens could not be loaded: {tokensError}</Notice>
   {:else if !tokens}
