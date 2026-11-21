@@ -155,7 +155,7 @@ func (a *api) fetchQueue(ctx context.Context, f *fetched) {
 }
 
 func (a *api) getJSON(ctx context.Context, in config.Instance, path, query string, target any, what string) string {
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	resp, err := a.proxy.Get(ctx, in, path, query)
 	msg := ""

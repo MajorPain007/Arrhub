@@ -21,6 +21,7 @@ import (
 
 const (
 	probeTimeout = 10 * time.Second
+	fetchTimeout = 4 * time.Second
 	maxStatus    = 1 << 20
 	proxyHint    = "Requests reach arrhub from %s, an address in a Docker network, and ARRHUB_TRUSTED_PROXIES is not set. If a reverse proxy forwards them, all clients share its address and one failure counter: set ARRHUB_TRUSTED_PROXIES to the proxy network, see Reverse proxy in the README."
 )

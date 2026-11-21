@@ -828,7 +828,7 @@
           "Activity"
         ],
         "summary": "Merged download queue",
-        "description": "Asks every Sonarr, Radarr and SABnzbd instance for its queue, in parallel, at most 10 s each, and returns one list. A Sonarr or Radarr entry and the SABnzbd entry with the same download ID (SABnzbd nzo_id) are one item; Sonarr entries of one download (a season pack) are one item with all episodes. arrhub asks the apps only when this endpoint is called; the web interface calls it every 4 s while the page is visible. An instance that cannot be asked appears in errors, the other items are still returned.",
+        "description": "Asks every Sonarr, Radarr and SABnzbd instance for its queue, in parallel, at most 4 s each, and returns one list. A Sonarr or Radarr entry and the SABnzbd entry with the same download ID (SABnzbd nzo_id) are one item; Sonarr entries of one download (a season pack) are one item with all episodes. arrhub asks the apps only when this endpoint is called; the web interface calls it every 4 s while the page is visible. An instance that cannot be asked appears in errors, the other items are still returned.",
         "x-arrhub-access": "read",
         "responses": {
           "200": {
@@ -856,7 +856,7 @@
           "Activity"
         ],
         "summary": "Merged history",
-        "description": "Reads the newest 500 history events of every Sonarr and Radarr instance and of the SABnzbd history, in parallel, at most 10 s each, mixes them by time (newest first) and returns one page of 50. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
+        "description": "Reads the newest 500 history events of every Sonarr and Radarr instance and of the SABnzbd history, in parallel, at most 4 s each, mixes them by time (newest first) and returns one page of 50. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
         "x-arrhub-access": "read",
         "parameters": [
           {
@@ -928,7 +928,7 @@
           "Activity"
         ],
         "summary": "Merged calendar",
-        "description": "Asks every Sonarr and Radarr instance for its calendar (unmonitored included) in the range, in parallel, at most 10 s each, and returns one list sorted by date. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
+        "description": "Asks every Sonarr and Radarr instance for its calendar (unmonitored included) in the range, in parallel, at most 4 s each, and returns one list sorted by date. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
         "x-arrhub-access": "read",
         "parameters": [
           {

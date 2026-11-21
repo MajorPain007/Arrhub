@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MajorPain007/arrhub/internal/config"
 )
@@ -397,5 +398,39 @@ func TestQueueEmptyQueuesGiveEmptyItems(t *testing.T) {
 		if got := strings.TrimSpace(string(raw[k])); got != "[]" {
 			t.Errorf("%s = %q, want []", k, got)
 		}
+	}
+}
+
+func TestActivityEndpointsGiveUpOnAHangingInstanceAfterAShortTimeout(t *testing.T) {
+	for _, path := range []string{
+		"/api/activity/queue",
+		"/api/activity/history",
+		"/api/calendar?" + calendarNovember,
+	} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			s := newQueueSetup(t)
+			addInstance(t, s.e, "hang", "sonarr", "Hanging Sonarr", hangingURL(t), sonarrKey)
+			start := time.Now()
+			rec := s.e.do(http.MethodGet, path, "")
+			elapsed := time.Since(start)
+			s.e.want(rec, http.StatusOK)
+			if elapsed > 6*time.Second {
+				t.Errorf("answer took %v, want a hanging instance to cost at most the 4 s timeout", elapsed)
+			}
+			var out struct {
+				Errors []queueError `json:"errors"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, e := range out.Errors {
+				found = found || e.Instance == "hang" && strings.HasPrefix(e.Error, "Hanging Sonarr unreachable")
+			}
+			if !found {
+				t.Errorf("errors = %+v, want one for the hanging instance", out.Errors)
+			}
+		})
 	}
 }
