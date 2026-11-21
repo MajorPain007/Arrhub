@@ -101,7 +101,9 @@ test('a lookup error while following ends the wait with its message', async () =
 
 test('deleting sends DELETE with both flags explicitly', () => {
   assert.deepEqual(deleteCall('sonarr', 'sonarr-4k', 7, false, false), { method: 'DELETE', path: '/api/i/sonarr-4k/api/v3/series/7?deleteFiles=false&addImportListExclusion=false' });
-  assert.deepEqual(deleteCall('radarr', 'radarr', 3, true, true), { method: 'DELETE', path: '/api/i/radarr/api/v3/movie/3?deleteFiles=true&addImportListExclusion=true' });
+  assert.deepEqual(deleteCall('radarr', 'radarr', 3, true, true), { method: 'DELETE', path: '/api/i/radarr/api/v3/movie/3?deleteFiles=true&addImportExclusion=true' });
+  assert.deepEqual(deleteCall('sonarr', 's', 1, true, true).path, '/api/i/s/api/v3/series/1?deleteFiles=true&addImportListExclusion=true');
+  assert.deepEqual(deleteCall('radarr', 'r', 1, false, false).path, '/api/i/r/api/v3/movie/1?deleteFiles=false&addImportExclusion=false');
 });
 
 const sonarrItem = { id: 7, title: 'X', year: 2020, status: 'continuing', monitored: true, path: '/tv/X', qualityProfileId: 4, tags: [1, 2], seriesType: 'anime', seasonFolder: false, seasons: [{ seasonNumber: 1, monitored: true }], extra: { a: 1 } };

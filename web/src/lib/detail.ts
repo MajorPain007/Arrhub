@@ -47,7 +47,8 @@ export function monitorItem(type: ArrType, instance: string, item: { id: number 
 }
 
 export function deleteCall(type: ArrType, instance: string, id: number, deleteFiles: boolean, exclusion: boolean): Call {
-  return { method: 'DELETE', path: `${base(instance)}/${type === 'sonarr' ? 'series' : 'movie'}/${id}?deleteFiles=${deleteFiles}&addImportListExclusion=${exclusion}` };
+  const [list, flag] = type === 'sonarr' ? ['series', 'addImportListExclusion'] : ['movie', 'addImportExclusion'];
+  return { method: 'DELETE', path: `${base(instance)}/${list}/${id}?deleteFiles=${deleteFiles}&${flag}=${exclusion}` };
 }
 
 export function monitorSeason(instance: string, series: { id: number; seasons: Season[] }, season: number, monitored: boolean): Call {
