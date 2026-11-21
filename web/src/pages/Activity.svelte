@@ -358,13 +358,13 @@
 <ConfirmDialog
   bind:open={warnOpen}
   title="Downloads of Sonarr or Radarr"
-  label="Continue"
+  label="Move"
   danger
   onconfirm={async () => {
     void openMove();
   }}
 >
-  <p>{arrOwned(moving).length === 1 ? '1 download came' : `${arrOwned(moving).length} downloads came`} from Sonarr or Radarr and may not be imported there after moving. Move anyway?</p>
+  <p>{arrOwned(moving).length === 1 ? '1 download came' : `${arrOwned(moving).length} downloads came`} from Sonarr or Radarr and may not be imported there after moving.</p>
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={moveOpen} title="Move to category" label="Move" onconfirm={move}>

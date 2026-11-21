@@ -170,7 +170,7 @@ test('moving continues after a failure and names each download that failed', asy
 
 test('moving explains why it cannot start yet', () => {
   assert.equal(moveProblem(true, '', ''), 'The categories are still loading');
-  assert.match(moveProblem(false, 'HTTP 502', ''), /could not be loaded/);
+  assert.equal(moveProblem(false, 'HTTP 502', ''), 'Close this dialog and try again');
   assert.match(moveProblem(false, '', ''), /no category/);
   assert.equal(moveProblem(false, '', 'tv'), '');
   assert.equal(moveProblem(false, 'late error', 'tv'), '');
