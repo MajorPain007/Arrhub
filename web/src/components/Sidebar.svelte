@@ -18,6 +18,7 @@
   <div class="brand">arr<span>hub</span></div>
   <div class="section">
     {@render link({ page: 'activity' }, 'Activity', 'activity')}
+    {@render link({ page: 'calendar' }, 'Calendar', 'calendar')}
   </div>
   {#each groups as g (g.type)}
     <div class="section instances">

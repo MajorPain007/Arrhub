@@ -521,3 +521,28 @@ func TestHistoryActionsReachTheInstances(t *testing.T) {
 		t.Errorf("retry of an unknown job answered %d %s, want SABnzbd's JSON answer", retry.status, retry.body)
 	}
 }
+
+func TestCalendarAsksSonarrAndRadarrWithoutErrors(t *testing.T) {
+	c := session(t)
+	a := fetch(t, c, http.MethodGet, arrhub+"/api/calendar?start=2026-10-26&end=2026-12-06", nil, nil)
+	var cal struct {
+		Items  []struct{ Instance, Kind, Status string }
+		Errors []struct{ Instance, Error string }
+	}
+	if err := json.Unmarshal(a.body, &cal); err != nil || a.status != http.StatusOK {
+		t.Fatalf("calendar answered %d %s", a.status, a.body)
+	}
+	if len(cal.Errors) != 0 || !strings.Contains(string(a.body), `"items":[`) || !strings.Contains(string(a.body), `"errors":[]`) {
+		t.Errorf("calendar = %s, want lists and no errors", a.body)
+	}
+	for _, it := range cal.Items {
+		if it.Instance == "sabnzbd" || it.Instance == "prowlarr" {
+			t.Errorf("%s has no calendar", it.Instance)
+		}
+	}
+	for _, q := range []string{"", "?start=2026-11-01", "?start=2026-11-30&end=2026-11-01", "?start=2026-01-01&end=2026-12-31", "?start=x&end=y"} {
+		if r := fetch(t, c, http.MethodGet, arrhub+"/api/calendar"+q, nil, nil); r.status != http.StatusBadRequest {
+			t.Errorf("calendar%s answered %d, want 400", q, r.status)
+		}
+	}
+}

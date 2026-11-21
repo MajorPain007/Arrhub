@@ -78,6 +78,7 @@ func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender fu
 	mux.HandleFunc("GET /api/diag", a.diag)
 	mux.HandleFunc("GET /api/activity/queue", a.queue)
 	mux.HandleFunc("GET /api/activity/history", a.history)
+	mux.HandleFunc("GET /api/calendar", a.calendar)
 	mux.HandleFunc("GET /api/openapi.json", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(openapi)

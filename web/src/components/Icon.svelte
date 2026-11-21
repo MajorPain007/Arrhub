@@ -15,6 +15,7 @@
     server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
     pause: 'M9 5v14M15 5v14',
     play: 'M7 5l12 7-12 7z',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
     gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6',
   } as const;
 

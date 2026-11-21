@@ -79,6 +79,9 @@ func TestOpenAPIAccessLevelsAndStatusCodes(t *testing.T) {
 				if strings.HasPrefix(op.path, "/api/i/") {
 					target = "/api/i/sonarr/api/v3/system/status"
 				}
+				if op.path == "/api/calendar" {
+					target += "?start=2026-11-01&end=2026-11-30"
+				}
 				rec := e.do(op.method, target, requestBody(t, e, op, up.URL), headers...)
 				if !slices.Contains(op.codes, rec.Code) {
 					t.Errorf("status %d is not described (described: %v), body %q", rec.Code, op.codes, rec.Body.String())

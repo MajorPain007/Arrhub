@@ -921,6 +921,59 @@
           }
         }
       }
+    },
+    "/api/calendar": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "Merged calendar",
+        "description": "Asks every Sonarr and Radarr instance for its calendar (unmonitored included) in the range, in parallel, at most 10 s each, and returns one list sorted by date. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
+        "x-arrhub-access": "read",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "description": "First day, YYYY-MM-DD.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "description": "Last day (included), YYYY-MM-DD, not before start and at most 100 days after it.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The merged calendar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calendar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1789,6 +1842,94 @@
           "truncated": {
             "type": "boolean",
             "description": "True if an instance has more events than the 500 that were read."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueError"
+            },
+            "description": "Instances that could not be asked."
+          }
+        }
+      },
+      "CalendarItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Unique for this item."
+          },
+          "instance": {
+            "type": "string",
+            "description": "ID of the Sonarr or Radarr instance."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sonarr",
+              "radarr"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "episode",
+              "cinema",
+              "digital",
+              "physical"
+            ],
+            "description": "episode for Sonarr; Radarr gives one item per release date: cinema, digital or physical."
+          },
+          "title": {
+            "type": "string",
+            "description": "Series or movie title."
+          },
+          "episode": {
+            "type": "string",
+            "description": "Episode of a Sonarr item, for example S01E02."
+          },
+          "episodeTitle": {
+            "type": "string",
+            "description": "Title of the episode."
+          },
+          "date": {
+            "type": "string",
+            "description": "Air or release date, RFC 3339 in UTC.",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "downloaded",
+              "missing",
+              "upcoming",
+              "unmonitored"
+            ],
+            "description": "downloaded: a file exists. Otherwise unmonitored, or upcoming if the date is in the future, or missing."
+          },
+          "seriesId": {
+            "type": "integer",
+            "description": "Sonarr series; poster at /api/i/{instance}/MediaCover/{seriesId}/poster-250.jpg."
+          },
+          "movieId": {
+            "type": "integer",
+            "description": "Radarr movie; poster at /api/i/{instance}/MediaCover/{movieId}/poster-250.jpg."
+          },
+          "id": {
+            "type": "integer",
+            "description": "Episode ID in Sonarr or movie ID in Radarr."
+          }
+        }
+      },
+      "Calendar": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarItem"
+            },
+            "description": "By date, oldest first."
           },
           "errors": {
             "type": "array",

@@ -4,7 +4,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd, Prowlarr and Seerr insta
 
 arrhub runs as a single small container. It keeps the API keys of your instances on the server side and talks to the instances on behalf of the browser, so the keys never reach the browser.
 
-Status: early development. The current version covers instance management, login, API tokens with API documentation, diagnostics and the merged download queue of all Sonarr, Radarr and SABnzbd instances on the Activity page (`GET /api/activity/queue`, refreshed every 4 s while the page is visible) and the merged history (`GET /api/activity/history`, newest 500 events of each instance mixed by time, 50 per page, filter by instance and event).
+Status: early development. The current version covers instance management, login, API tokens with API documentation, diagnostics and the merged download queue of all Sonarr, Radarr and SABnzbd instances on the Activity page (`GET /api/activity/queue`, refreshed every 4 s while the page is visible) and the merged history (`GET /api/activity/history`, newest 500 events of each instance mixed by time, 50 per page, filter by instance and event) and the merged calendar (`GET /api/calendar?start&end`, episodes and movie releases of all Sonarr and Radarr instances) on the Calendar page.
 
 ## Installation
 

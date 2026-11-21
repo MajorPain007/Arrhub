@@ -4,6 +4,7 @@
   import Notice from './components/Notice.svelte';
   import Activity from './pages/Activity.svelte';
   import Api from './pages/Api.svelte';
+  import Calendar from './pages/Calendar.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
@@ -69,6 +70,8 @@
         <Placeholder text="This page does not exist." />
       {:else if route.page === 'activity'}
         <Activity {instances} />
+      {:else if route.page === 'calendar'}
+        <Calendar {instances} />
       {:else}
         <Placeholder text="This section is not built yet." />
       {/if}
