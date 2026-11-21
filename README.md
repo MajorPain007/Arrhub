@@ -81,7 +81,7 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
 - The token is shown only once, right after creating it (in the dialog or in the answer to `POST /api/tokens`). arrhub stores only its SHA-256 hash in `arrhub.json`. A lost token cannot be shown again; revoke it and create a new one.
 - `full`: everything a logged-in user may do, except managing logins and tokens (`/api/auth/*`, `/api/tokens`), which answer 403.
 - `read`: only `GET` and `HEAD` on arrhub's own endpoints and on a fixed list of instance endpoints without secrets: Sonarr/Radarr `queue`, `history`, `calendar`, `wanted`, `series`, `movie`, `episode`, `episodefile`, `moviefile`, `system/status`, `health`, `diskspace`, `command`, `MediaCover`; Prowlarr `indexer`, `indexerstats`, `history`, `health`, `system/status`; SABnzbd `mode=queue`, `history`, `version`, `warnings`, `server_stats` (without `name`, which SABnzbd uses for actions); Seerr `request`, `issue`, `status`, `movie`, `tv`. Everything else answers 403 "read token". New instance endpoints stay blocked for read tokens until they are added to the list. `GET /api/diag` answers a read token without addresses and configuration, see [Diagnostics](#diagnostics).
-- A token is checked wherever it is sent, also on public paths such as `/healthz`, `/api/auth/status` and the web interface: a read token gets 403 there. Do not add a token to health checks.
+- A token is checked wherever it is sent, also on public paths such as `/healthz` and the web interface, where a wrong token answers 401. `/api/auth/*` (also `/api/auth/status`) answers 403 to every token. Do not add a token to health checks.
 - Requests with a token need no `X-Arrhub` header. A missing, wrong or revoked token answers 401. Wrong tokens are limited per client address, see [Failed logins and wrong tokens](#failed-logins-and-wrong-tokens). A valid token is never blocked.
 - "Last used" is kept in memory and written to `arrhub.json` with the next other change, so token requests cause no disk writes.
 
@@ -124,7 +124,7 @@ The page Diagnostics (`GET /api/diag`) asks every instance for its version. If a
 
 ## Health check
 
-`GET /healthz` answers 200 without login. An `Authorization: Bearer` header is checked on every path, also here and on the web interface: a wrong token answers 401 (429 when blocked) and a `read` token 403, so health checks should not send a token. The image runs `/arrhub healthcheck` as Docker health check, which calls `/healthz` on `127.0.0.1:$ARRHUB_PORT` and exits with 0 or 1.
+`GET /healthz` answers 200 without login. An `Authorization: Bearer` header is checked on every path, also here and on the web interface: a wrong token answers 401 (429 when blocked), so health checks should not send a token. The image runs `/arrhub healthcheck` as Docker health check, which calls `/healthz` on `127.0.0.1:$ARRHUB_PORT` and exits with 0 or 1.
 
 ## Security
 
