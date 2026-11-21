@@ -139,7 +139,7 @@ The page Diagnostics (`GET /api/diag`) asks every instance for its version. If a
 
 ## Building from source
 
-Requirements: Node.js 22.18 or newer, Go 1.27.1 or newer.
+Requirements: Node.js 22.18 or newer, Go 1.27.4 or newer.
 
 ```bash
 cd web && npm ci && npm run build && cd ..
