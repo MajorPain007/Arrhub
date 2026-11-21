@@ -53,7 +53,7 @@
       border-bottom: 0;
       border-left: 0;
       border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-      animation: sheet 0.15s ease-out;
+      animation: sheet var(--dur-fast) var(--ease);
     }
 
     h2 {

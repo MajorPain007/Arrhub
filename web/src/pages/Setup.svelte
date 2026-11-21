@@ -42,7 +42,7 @@
 
 <style>
   .hint {
-    margin: 0 0 12px;
-    font-size: 13px;
+    margin: 0 0 var(--s3);
+    font-size: var(--fs-m);
   }
 </style>

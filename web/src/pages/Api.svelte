@@ -56,7 +56,7 @@
       <div class="bar"><h2>{g.name}</h2></div>
       <p class="dim">{g.description}</p>
       {#each g.operations as op (op.method + op.path)}
-        <details class="op">
+        <details class="op lift">
           <summary>
             <span class="method {op.method}">{op.method.toUpperCase()}</span>
             <code class="path">{op.path}</code>
@@ -116,7 +116,7 @@
   <section>
     <div class="bar"><h2>Types</h2></div>
     {#each schemas as s (s.name)}
-      <details class="op">
+      <details class="op lift">
         <summary><code class="path">{s.name}</code></summary>
         <div class="detail">{@render fieldTable(s.fields)}</div>
       </details>
@@ -162,7 +162,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 10px;
-    min-height: 40px;
+    min-height: var(--tap);
     padding: 6px 10px;
     cursor: pointer;
   }

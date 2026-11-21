@@ -1,6 +1,5 @@
 <script lang="ts">
   const paths = {
-    menu: 'M3 6h18M3 12h18M3 18h18',
     close: 'M6 6l12 12M18 6L6 18',
     check: 'M5 12.5l4.5 4.5L19 7.5',
     plus: 'M12 5v14M5 12h14',
@@ -9,10 +8,10 @@
     edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
     trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
     activity: 'M3 12h4l3-8 4 16 3-8h4',
-    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
     settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6',
     diagnostics: 'M3 12h3l2-5 4 10 2-5h7',
     api: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+    film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4',
     server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
   } as const;
 

@@ -17,6 +17,11 @@
   --ok: #3fb950;
   --err: #f85149;
   --warn: #e3b341;
+  --hero-a: #16314f;
+  --hero-b: #0d1a2b;
+  --poster-a: #2a3442;
+  --poster-b: #1b222c;
+  --track: #2a2a2a;
   --shade: rgba(0, 0, 0, 0.5);
   --shade-strong: rgba(0, 0, 0, 0.6);
   --s1: 4px;
@@ -31,6 +36,12 @@
   --fs: 14px;
   --fs-l: 16px;
   --fs-xl: 18px;
+  --fs-xxl: 24px;
+  --dur-fast: 200ms;
+  --dur: 280ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --stagger: 45ms;
+  --bottom-nav: 56px;
   --tap: 34px;
   --tap-small: 28px;
   --side-width: 220px;
@@ -92,6 +103,10 @@ h3 {
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
 
 .btn:hover {
@@ -262,6 +277,39 @@ a:focus-visible {
   color: var(--err);
 }
 
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.rise,
+.list tbody tr {
+  animation: rise var(--dur) var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+.list tbody tr:nth-child(2) { --i: 1; }
+.list tbody tr:nth-child(3) { --i: 2; }
+.list tbody tr:nth-child(4) { --i: 3; }
+.list tbody tr:nth-child(5) { --i: 4; }
+.list tbody tr:nth-child(6) { --i: 5; }
+.list tbody tr:nth-child(n + 7) { --i: 6; }
+
+.lift {
+  transition:
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.lift:hover {
+  border-color: var(--line3);
+  box-shadow: 0 10px 24px var(--shade);
+  transform: translateY(-3px);
+}
+
 @media (max-width: 768px), (pointer: coarse) {
   :root {
     --tap: 44px;
@@ -314,6 +362,7 @@ a:focus-visible {
   .list td a {
     display: inline-flex;
     align-items: center;
+    min-width: var(--tap);
     min-height: var(--tap);
   }
 
@@ -324,9 +373,10 @@ a:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

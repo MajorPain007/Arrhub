@@ -51,12 +51,16 @@
     background: var(--panel2);
     box-shadow: 0 8px 24px var(--shade);
     pointer-events: auto;
-    animation: enter 0.15s ease-out;
+    animation: enter var(--dur-fast) var(--ease);
   }
 
   .dismiss {
     min-width: var(--tap);
     padding: 0;
+  }
+
+  :global(body:has(dialog:modal)) .dismiss {
+    display: none;
   }
 
   .toast span {
