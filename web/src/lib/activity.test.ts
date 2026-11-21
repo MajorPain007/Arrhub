@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type History, type QueueItem } from './activity.ts';
+import { badgeText, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -100,4 +100,12 @@ test('history pages round up and are at least one', () => {
 test('marking a grab as failed posts to the history of its instance, retrying asks SABnzbd with mode=retry', () => {
   assert.deepEqual(markFailed('sonarr', 12), { method: 'POST', path: '/api/i/sonarr/api/v3/history/failed/12' });
   assert.deepEqual(sabRetry('sab', 'n1'), { method: 'GET', path: `${sab}retry&value=n1` });
+});
+
+test('badge text counts the rows and adds up the speed of all downloaders', () => {
+  const dl = (speed: number) => ({ instance: 'sab', paused: false, speed, speedLimit: 0, speedLimitPercent: 0 });
+  assert.equal(badgeText({ items: [], downloaders: [dl(0)], errors: [] }), '');
+  assert.equal(badgeText({ items: [base], downloaders: [dl(2 * 1024 * 1024)], errors: [] }), '1 download · 2.0 MB/s');
+  assert.equal(badgeText({ items: [base, base, base], downloaders: [dl(1024 * 1024), dl(1024 * 1024)], errors: [] }), '3 downloads · 2.0 MB/s');
+  assert.equal(badgeText({ items: [base], downloaders: [], errors: [] }), '1 download · 0 KB/s');
 });

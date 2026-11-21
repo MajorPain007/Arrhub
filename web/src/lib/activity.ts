@@ -153,3 +153,10 @@ export function limitText(d: Downloader): string {
   if (!d.speedLimit) return 'No limit';
   return d.speedLimitPercent > 0 && d.speedLimitPercent < 100 ? `${d.speedLimitPercent} % (${rate(d.speedLimit)})` : rate(d.speedLimit);
 }
+
+export function badgeText(q: Queue): string {
+  const n = q.items.length;
+  if (n === 0) return '';
+  const speed = q.downloaders.reduce((sum, d) => sum + d.speed, 0);
+  return `${n} ${n === 1 ? 'download' : 'downloads'} · ${rate(speed)}`;
+}

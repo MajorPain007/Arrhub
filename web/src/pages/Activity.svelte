@@ -12,7 +12,6 @@
     limitText,
     posterUrl,
     priorities,
-    queueInterval,
     rate,
     removeArr,
     sabAll,
@@ -24,18 +23,17 @@
     size,
     type Call,
     type Downloader,
-    type Queue,
     type QueueItem,
   } from '../lib/activity.ts';
-  import { messageOf, request } from '../lib/api.ts';
+  import { messageOf } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { poll } from '../lib/poll.ts';
+  import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instances }: { instances: Instance[] | null } = $props();
   let tab = $state<'queue' | 'history'>('queue');
-  let queue = $state<Queue | null>(null);
-  let error = $state('');
+  let queue = $derived(live.queue);
+  let error = $derived(live.error);
   let actionError = $state('');
   let busy = $state<Record<string, boolean>>({});
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
@@ -53,22 +51,8 @@
   const slots = [0, 1, 2, 3, 4];
   const name = (id: string) => names.get(id) ?? id;
 
-  let latest = 0;
-
-  async function load() {
-    const mine = ++latest;
-    try {
-      const fresh = await request<Queue>('GET', '/api/activity/queue');
-      if (mine !== latest) return;
-      queue = fresh;
-      error = '';
-    } catch (e) {
-      error = messageOf(e);
-    }
-  }
-
   $effect(() => {
-    if (tab === 'queue') return poll(load, queueInterval);
+    if (tab === 'queue') return watchQueue();
   });
 
   async function act(key: string, call: Call, done: string) {
@@ -80,7 +64,7 @@
     } catch (e) {
       actionError = messageOf(e);
     } finally {
-      await load();
+      await reloadQueue();
       delete busy[key];
     }
   }
@@ -106,7 +90,7 @@
     actionError = '';
     await send(item.queueIds?.length ? removeArr(item, fromClient, blocklist) : sabDelete(item.sab!.instance, item.sab!.nzoId, deleteFiles));
     toast(`${item.title} removed`);
-    await load();
+    await reloadQueue();
   }
 
   function askLimit(d: Downloader) {
@@ -121,7 +105,7 @@
     actionError = '';
     await send(sabSpeedLimit(d.instance, Math.max(0, Math.round(limitValue || 0)), limitUnit));
     toast(`Speed limit of ${name(d.instance)} set`);
-    await load();
+    await reloadQueue();
   }
 </script>
 

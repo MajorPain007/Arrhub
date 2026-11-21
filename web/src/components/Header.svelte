@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ActivityBadge from './ActivityBadge.svelte';
   import Icon from './Icon.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
   import type { AuthStatus } from '../lib/auth.ts';
@@ -13,6 +14,7 @@
 
 <header>
   <h1>{title}</h1>
+  <ActivityBadge />
   {#if status.mode === 'local' && status.username}
     <div class="user">
       <button class="btn ghost" aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}>{status.username}<Icon name="chevron" size={16} /></button>

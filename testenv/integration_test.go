@@ -316,7 +316,7 @@ func TestUnknownHostNameIsRejected(t *testing.T) {
 	}
 }
 
-func addSabDownload(t *testing.T) string {
+func addSabDownload(t *testing.T, category string) string {
 	t.Helper()
 	sab := instances[len(instances)-1]
 	nzb := `<?xml version="1.0" encoding="UTF-8"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="t" date="1" subject="arrhub-queue-test.bin (1/1)"><groups><group>alt.binaries.test</group></groups><segments><segment bytes="1000" number="1">arrhub-queue-test@example.invalid</segment></segments></file></nzb>`
@@ -325,7 +325,7 @@ func addSabDownload(t *testing.T) string {
 	fw, _ := mw.CreateFormFile("name", "arrhub-queue-test.nzb")
 	_, _ = io.WriteString(fw, nzb)
 	_ = mw.Close()
-	resp, err := http.Post(sab.url+"/api?mode=addfile&output=json&priority=-2&apikey="+sab.key, mw.FormDataContentType(), &form)
+	resp, err := http.Post(sab.url+"/api?mode=addfile&output=json&priority=-2&cat="+category+"&apikey="+sab.key, mw.FormDataContentType(), &form)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func addSabDownload(t *testing.T) string {
 
 func TestQueueListsSabDownloadsAndAllInstances(t *testing.T) {
 	sab := instances[len(instances)-1]
-	nzo := addSabDownload(t)
+	nzo := addSabDownload(t, "*")
 	type row struct {
 		Instance, Type string
 		Sab            struct{ NzoID string }
@@ -375,6 +375,51 @@ func TestQueueListsSabDownloadsAndAllInstances(t *testing.T) {
 	}
 }
 
+func TestQueueMergesASonarrRowWithItsSabDownload(t *testing.T) {
+	c := session(t)
+	sonarr, sab := instances[0], instances[len(instances)-1]
+	auth := http.Header{"X-Api-Key": {sonarr.key}}
+	client := map[string]any{
+		"enable": true, "name": "arrhub-test-sab", "implementation": "Sabnzbd", "configContract": "SabnzbdSettings", "protocol": "usenet", "priority": 1,
+		"fields": []map[string]any{{"name": "host", "value": "sabnzbd"}, {"name": "port", "value": 8080}, {"name": "apiKey", "value": sab.key}, {"name": "tvCategory", "value": "tv"}},
+	}
+	created := fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/downloadclient", client, auth)
+	var made struct{ ID int }
+	if err := json.Unmarshal(created.body, &made); err != nil || created.status != http.StatusCreated {
+		t.Fatalf("Sonarr did not take the SABnzbd client: %d %s", created.status, created.body)
+	}
+	t.Cleanup(func() {
+		fetch(t, http.DefaultClient, http.MethodDelete, fmt.Sprintf("%s/api/v3/downloadclient/%d", sonarr.url, made.ID), nil, auth)
+	})
+	nzo := addSabDownload(t, "tv")
+	type row struct {
+		Instance, Type string
+		Sab            *struct{ Instance, NzoID string }
+	}
+	var rows []row
+	deadline := time.Now().Add(40 * time.Second)
+	for time.Now().Before(deadline) {
+		fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/command", map[string]string{"name": "RefreshMonitoredDownloads"}, auth)
+		var q struct{ Items []row }
+		if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/activity/queue", nil, nil).body, &q); err != nil {
+			t.Fatal(err)
+		}
+		rows = nil
+		for _, r := range q.Items {
+			if r.Sab != nil && r.Sab.NzoID == nzo {
+				rows = append(rows, r)
+			}
+		}
+		if len(rows) == 1 && rows[0].Type == "sonarr" || len(rows) > 1 {
+			break
+		}
+		time.Sleep(2 * time.Second)
+	}
+	if len(rows) != 1 || rows[0].Type != "sonarr" || rows[0].Instance != sonarr.id || rows[0].Sab.Instance != sab.id {
+		t.Errorf("rows for download %s = %+v, want one sonarr row with the SABnzbd part attached", nzo, rows)
+	}
+}
+
 type sabState struct {
 	Items []struct {
 		Sab struct{ NzoID, Status, Priority string }
@@ -397,7 +442,7 @@ func sabState1(t *testing.T, c *http.Client) sabState {
 
 func TestSabActionsThroughTheProxyChangeTheQueue(t *testing.T) {
 	c := session(t)
-	nzo := addSabDownload(t)
+	nzo := addSabDownload(t, "*")
 	call := func(query string) {
 		t.Helper()
 		a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?output=json&"+query, nil, nil)
