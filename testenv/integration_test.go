@@ -861,3 +861,22 @@ func TestDeletingWithBothFlagsOffRemovesOnlyTheEntry(t *testing.T) {
 		}
 	}
 }
+
+func TestLookupMarksTitlesThatAreAlreadyInTheLibrary(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ id, list, idField, prefix string }{{"sonarr", "series", "tvdbId", "tvdb"}, {"radarr", "movie", "tmdbId", "tmdb"}} {
+		base := arrhub + "/api/i/" + tc.id + "/api/v3/"
+		var library []map[string]any
+		if a := fetch(t, c, http.MethodGet, base+tc.list, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &library) != nil || len(library) == 0 {
+			t.Fatalf("%s %s answered %d %s", tc.id, tc.list, a.status, a.body)
+		}
+		var found []map[string]any
+		term := fmt.Sprintf("%s:%.0f", tc.prefix, library[0][tc.idField])
+		if a := fetch(t, c, http.MethodGet, base+tc.list+"/lookup?term="+term, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil || len(found) == 0 {
+			t.Fatalf("%s lookup %s answered %d %s", tc.id, term, a.status, a.body)
+		}
+		if found[0]["id"] != library[0]["id"] {
+			t.Errorf("%s: lookup %s says id %v, the library has %v", tc.id, term, found[0]["id"], library[0]["id"])
+		}
+	}
+}
