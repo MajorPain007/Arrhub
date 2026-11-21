@@ -33,9 +33,10 @@ const (
 )
 
 type Auth struct {
-	cfg  *config.Config
-	log  *slog.Logger
-	csrf *http.CrossOriginProtection
+	cfg       *config.Config
+	log       *slog.Logger
+	csrf      *http.CrossOriginProtection
+	setupCode string
 
 	mu       sync.Mutex
 	sessions map[string]time.Time
@@ -49,6 +50,10 @@ func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{
 		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{},
 		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
+	}
+	if cfg.Auth().PasswordHash == "" {
+		a.setupCode = rand.Text()
+		log.Warn("no password set; enter this setup code on the setup page of arrhub", "code", a.setupCode)
 	}
 	a.csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		respond.Error(w, http.StatusForbidden, "cross-origin request rejected")
@@ -126,8 +131,17 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if !respond.Decode(w, r, &req) {
+		return
+	}
+	if a.cfg.Auth().PasswordHash != "" {
+		alreadySet(w)
+		return
+	}
+	code := strings.ToUpper(strings.TrimSpace(req.Code))
+	if !a.check(w, r, func() bool { return subtle.ConstantTimeCompare([]byte(code), []byte(a.setupCode)) == 1 }, http.StatusForbidden, "setup code is wrong; arrhub writes it to its log on every start without a password, show it with: docker logs arrhub") {
 		return
 	}
 	if n := utf8.RuneCountInString(req.Username); n < 1 || n > maxUsername {
@@ -135,10 +149,6 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.checkNewPassword(w, req.Password) {
-		return
-	}
-	if a.cfg.Auth().PasswordHash != "" {
-		alreadySet(w)
 		return
 	}
 	hash, ok := a.hash(w, req.Password)
@@ -159,7 +169,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 }
 
 func alreadySet(w http.ResponseWriter) {
-	respond.Error(w, http.StatusConflict, "a password is already set; log in, or start arrhub once with ARRHUB_RESET_PASSWORD=1 to reset it")
+	respond.Error(w, http.StatusConflict, "a password is already set; log in, or set ARRHUB_RESET_PASSWORD to a new value and restart arrhub to reset it")
 }
 
 func (a *Auth) setInitial(username, hash string) (bool, error) {

@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"log/slog"
@@ -35,7 +36,8 @@ func newProxyEnv(t *testing.T, mode string) *proxyEnv {
 		t.Fatalf("Load: %v", err)
 	}
 	hits := &atomic.Int32{}
-	a := auth.New(cfg, slog.New(slog.DiscardHandler))
+	logs := &bytes.Buffer{}
+	a := auth.New(cfg, slog.New(slog.NewTextHandler(logs, nil)))
 	mux := http.NewServeMux()
 	mux.Handle("/api/auth/", a.Handler())
 	mux.HandleFunc("/api/instances", ok200)
@@ -44,7 +46,7 @@ func newProxyEnv(t *testing.T, mode string) *proxyEnv {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("/", ok200)
-	e := &env{t: t, dir: dir, cfg: cfg, h: a.Middleware(mux), logs: nil}
+	e := &env{t: t, dir: dir, cfg: cfg, h: a.Middleware(mux), logs: logs}
 	p := &proxyEnv{env: e, hits: hits}
 	switch mode {
 	case config.ModeNone:

@@ -571,7 +571,7 @@
           "Login"
         ],
         "summary": "Create the login",
-        "description": "Only possible while no password is set. Sets the session cookie.",
+        "description": "Only possible while no password is set. Needs the setup code that arrhub writes to its log on every start without a password (`docker logs arrhub`). Wrong codes count as failed logins. Sets the session cookie.",
         "x-arrhub-access": "public",
         "security": [],
         "requestBody": {
@@ -579,7 +579,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Credentials"
+                "$ref": "#/components/schemas/Setup"
               }
             }
           }
@@ -592,7 +592,14 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "Setup code missing or wrong, header X-Arrhub missing, or request from another origin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
             "description": "A password is already set.",
@@ -603,6 +610,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
           }
         }
       }
@@ -1277,6 +1287,33 @@
         "example": {
           "username": "admin",
           "password": "<password>"
+        }
+      },
+      "Setup": {
+        "type": "object",
+        "required": [
+          "username",
+          "password",
+          "code"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "1 to 64 characters."
+          },
+          "password": {
+            "type": "string",
+            "description": "At least 10 characters."
+          },
+          "code": {
+            "type": "string",
+            "description": "Setup code from the arrhub log. Case and surrounding spaces are ignored."
+          }
+        },
+        "example": {
+          "username": "admin",
+          "password": "<password>",
+          "code": "<setup code>"
         }
       },
       "PasswordChange": {

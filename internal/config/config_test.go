@@ -86,8 +86,8 @@ func TestDefaults(t *testing.T) {
 	if c.LogLevel != slog.LevelInfo {
 		t.Errorf("LogLevel = %v", c.LogLevel)
 	}
-	if c.ResetPassword {
-		t.Error("ResetPassword should default to false")
+	if c.ResetPassword != "" {
+		t.Errorf("ResetPassword = %q, want empty", c.ResetPassword)
 	}
 	if got := c.Path(); got != filepath.Join(dir, "arrhub.json") {
 		t.Errorf("Path = %q", got)
@@ -169,40 +169,6 @@ func TestLogLevel(t *testing.T) {
 			}
 			if c.LogLevel != tt.want {
 				t.Errorf("LogLevel = %v, want %v", c.LogLevel, tt.want)
-			}
-		})
-	}
-}
-
-func TestResetPassword(t *testing.T) {
-	tests := []struct {
-		name    string
-		env     []string
-		want    bool
-		wantErr bool
-	}{
-		{"unset", nil, false, false},
-		{"one", []string{"ARRHUB_RESET_PASSWORD=1"}, true, false},
-		{"true", []string{"ARRHUB_RESET_PASSWORD=true"}, true, false},
-		{"maybe", []string{"ARRHUB_RESET_PASSWORD=maybe"}, false, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			c, err := config.Load(envFor(t.TempDir(), tt.env...))
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("expected error")
-				}
-				if !strings.Contains(err.Error(), "ARRHUB_RESET_PASSWORD") {
-					t.Errorf("error does not name variable: %v", err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if c.ResetPassword != tt.want {
-				t.Errorf("ResetPassword = %v, want %v", c.ResetPassword, tt.want)
 			}
 		})
 	}

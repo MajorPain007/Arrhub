@@ -2,6 +2,8 @@ package config
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,13 +81,14 @@ type file struct {
 	Instances []Instance `json:"instances"`
 	Auth      Auth       `json:"auth,omitzero"`
 	Tokens    []Token    `json:"tokens,omitempty"`
+	ResetHash string     `json:"resetHash,omitempty"`
 }
 
 type Config struct {
 	Port           int
 	Dir            string
 	LogLevel       slog.Level
-	ResetPassword  bool
+	ResetPassword  string
 	TrustedProxies []netip.Prefix
 	Notices        []string
 
@@ -119,7 +122,7 @@ func Load(environ []string) (*Config, error) {
 			c.Notices = append(c.Notices, fmt.Sprintf("instance %q in %s is ignored because ARRHUB_%s_* defines the same ID", in.ID, FileName, strings.ToUpper(in.ID)))
 		}
 	}
-	if c.ResetPassword {
+	if c.ResetPassword != "" {
 		if err := c.resetPassword(); err != nil {
 			return nil, err
 		}
@@ -145,12 +148,10 @@ func (c *Config) loadSettings(env map[string]string) error {
 		}
 		c.LogLevel = l
 	}
-	if v, ok := env["ARRHUB_RESET_PASSWORD"]; ok {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return fmt.Errorf("ARRHUB_RESET_PASSWORD=%q is not valid, use 1 to reset the password or remove the variable", v)
+	if v := env["ARRHUB_RESET_PASSWORD"]; v != "" {
+		if on, err := strconv.ParseBool(v); err != nil || on {
+			c.ResetPassword = v
 		}
-		c.ResetPassword = b
 	}
 	if v := strings.TrimSpace(env["ARRHUB_TRUSTED_PROXIES"]); v != "" {
 		for _, s := range strings.Split(v, ",") {
@@ -326,14 +327,18 @@ func readFile(dir string) (file, error) {
 }
 
 func (c *Config) resetPassword() error {
-	if c.file.Auth.PasswordHash != "" || c.file.Auth.Username != "" {
-		f := c.file
-		f.Auth.Username, f.Auth.PasswordHash = "", ""
-		if err := c.save(f); err != nil {
-			return err
-		}
+	sum := sha256.Sum256([]byte(c.ResetPassword))
+	h := hex.EncodeToString(sum[:])
+	if c.file.ResetHash == h {
+		c.Notices = append(c.Notices, "ARRHUB_RESET_PASSWORD is still set, but its value was already used for a reset, so the password was kept; remove the variable, or change its value to reset the password again")
+		return nil
 	}
-	c.Notices = append(c.Notices, "password deleted because ARRHUB_RESET_PASSWORD is set; set a new one in the web interface and remove the variable, otherwise the password is deleted on every start")
+	f := c.file
+	f.Auth.Username, f.Auth.PasswordHash, f.ResetHash = "", "", h
+	if err := c.save(f); err != nil {
+		return err
+	}
+	c.Notices = append(c.Notices, "password deleted because ARRHUB_RESET_PASSWORD has a new value; set a new one in the web interface with the setup code from this log, then remove the variable (the same value does not reset again)")
 	return nil
 }
 

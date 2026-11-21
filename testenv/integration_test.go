@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -87,10 +88,15 @@ func session(t *testing.T) *http.Client {
 	var status struct{ SetupRequired bool }
 	_ = json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/auth/status", nil, nil).body, &status)
 	step := "/api/auth/login"
+	body := map[string]string{"username": user, "password": password}
 	if status.SetupRequired {
 		step = "/api/auth/setup"
+		body["code"] = os.Getenv("ARRHUB_SETUP_CODE")
+		if body["code"] == "" {
+			t.Fatal("arrhub has no login yet: set ARRHUB_SETUP_CODE to the setup code from the arrhub log, see testenv/README.md")
+		}
 	}
-	if a := fetch(t, c, http.MethodPost, arrhub+step, map[string]string{"username": user, "password": password}, nil); a.status != http.StatusNoContent {
+	if a := fetch(t, c, http.MethodPost, arrhub+step, body, nil); a.status != http.StatusNoContent {
 		t.Fatalf("%s answered %d %s; the arrhub volume holds another login, recreate it as described in testenv/README.md", step, a.status, a.body)
 	}
 	return c

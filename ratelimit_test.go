@@ -56,7 +56,7 @@ func newRLEnv(t *testing.T, proxies string, setup bool) *rlEnv {
 func (e *rlEnv) setup() {
 	t := e.t
 	t.Helper()
-	rec := e.at(adminAddr, http.MethodPost, "/api/auth/setup", `{"username":"admin","password":"`+tokenPassword+`"}`, "X-Arrhub", "1")
+	rec := e.at(adminAddr, http.MethodPost, "/api/auth/setup", setupBody(t, e.logs), "X-Arrhub", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("setup = %d, want 204 (body %q)", rec.Code, rec.Body.String())
 	}
@@ -601,14 +601,13 @@ func TestRateLimitTrustedProxyAppliesToLogin(t *testing.T) {
 
 func TestRateLimitEmergencyBrakeBlocksAllLogins(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		e := newRLEnv(t, "", false)
+		e := newRLEnv(t, "", true)
 		for i := range 50 {
 			rec := e.failLogin(fmt.Sprintf("198.51.100.%d:1", i+1))
 			if rec.Code != http.StatusUnauthorized {
 				t.Fatalf("failure %d = %d, want 401", i+1, rec.Code)
 			}
 		}
-		e.setup()
 		rec := e.failLogin("203.0.113.77:1")
 		if got := retryAfter(t, rec); got != "300" {
 			t.Errorf("Retry-After = %s, want 300", got)
@@ -771,11 +770,10 @@ func TestRateLimitDiagListsLocksAndDropsExpired(t *testing.T) {
 }
 
 func TestRateLimitDiagShowsEmergencyBrake(t *testing.T) {
-	e := newRLEnv(t, "", false)
+	e := newRLEnv(t, "", true)
 	for i := range 50 {
 		e.failLogin(fmt.Sprintf("198.51.100.%d:1", i+1))
 	}
-	e.setup()
 	e.failLogin("203.0.113.77:1")
 	_, locks := e.diag()
 	found := false

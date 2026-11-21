@@ -260,14 +260,3 @@ func TestResetPasswordFalseClearsNothing(t *testing.T) {
 		t.Errorf("unexpected notice: %v", n)
 	}
 }
-
-func TestResetPasswordWithoutCredentialsDoesNotWrite(t *testing.T) {
-	dir := t.TempDir()
-	c := mustLoad(t, dir, "ARRHUB_RESET_PASSWORD=1")
-	if got := entries(t, dir); len(got) != 0 {
-		t.Errorf("directory entries = %v, want none", got)
-	}
-	if n := resetNotices(c); len(n) != 1 {
-		t.Errorf("notices = %v", c.Notices)
-	}
-}

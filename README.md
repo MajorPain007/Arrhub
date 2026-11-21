@@ -29,7 +29,13 @@ mkdir config && chown 99:100 config
 docker compose up -d
 ```
 
-Open arrhub in the browser. On the first visit it asks you to create a user name and a password (at least 10 characters).
+Open arrhub in the browser. On the first visit it asks you to create a user name and a password (at least 10 characters), together with the setup code from the container log:
+
+```bash
+docker logs arrhub 2>&1 | grep "setup code"
+```
+
+On Unraid the log is also under Docker → arrhub → Logs. arrhub writes a new code to the log (level `WARN`, so not with `ARRHUB_LOG_LEVEL=error`) on every start without a password, so nobody else who reaches the page first can create the login. Wrong codes count as failed logins.
 
 Notes:
 
@@ -48,7 +54,7 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_PORT` | `9797` | HTTP port inside the container |
 | `ARRHUB_CONFIG_DIR` | `/config` | Folder for `arrhub.json` |
 | `ARRHUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
-| `ARRHUB_RESET_PASSWORD` | – | `1` deletes the password on start, see [Password reset](#password-reset) |
+| `ARRHUB_RESET_PASSWORD` | – | A new value deletes the password on the next start, see [Password reset](#password-reset) |
 | `ARRHUB_TRUSTED_PROXIES` | – | Comma-separated IP addresses or CIDR networks of reverse proxies whose `X-Forwarded-For` and `X-Real-IP` headers arrhub trusts, e.g. `172.18.0.0/16`, see [Reverse proxy](#reverse-proxy) |
 | `ARRHUB_<ID>_TYPE` | – | Instance type: `sonarr`, `radarr`, `sabnzbd`, `prowlarr` or `seerr` |
 | `ARRHUB_<ID>_URL` | – | Base URL of the instance, e.g. `http://sonarr:8989` or `http://host:8989/sonarr` |
@@ -97,9 +103,11 @@ The page API in the web interface lists all endpoints with parameters, answers, 
 
 ## Password reset
 
-1. Set `ARRHUB_RESET_PASSWORD=1` and restart the container. The log confirms that the password was deleted.
-2. Open arrhub and set a new user name and password.
-3. Remove the variable and restart again. As long as it is set, the password is deleted on every start.
+1. Set `ARRHUB_RESET_PASSWORD` to a random string, for example the output of `openssl rand -hex 8`, and restart the container. The log confirms that the password was deleted and shows a new setup code.
+2. Open arrhub and set a new user name and password with the setup code.
+3. Remove the variable.
+
+arrhub stores a SHA-256 hash of the value in `arrhub.json` and resets only when the value differs from the one of the last reset. A variable left in place therefore does not delete the password again on the next restart (for example after an update by Watchtower); the log and the diagnostics page show a warning until it is removed. To reset again later, use a new value. A fixed value like `1` works only once per `arrhub.json`, which is why a random string is better. `0` and `false` do nothing. Existing API tokens stay valid after a reset; revoke them in Settings if needed.
 
 ## Diagnostics
 

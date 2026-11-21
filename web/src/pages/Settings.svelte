@@ -164,9 +164,9 @@
   {#if local}
     <Notice>Without login everyone who can reach arrhub controls all instances, their downloads and settings. Only do this if arrhub is protected otherwise, for example by a reverse proxy with its own login.</Notice>
   {:else if status.setupRequired}
-    <p>You will create a username and password next.</p>
+    <p>You will create a username and password next, with the setup code from the arrhub log (<code>docker logs arrhub</code>).</p>
   {:else}
-    <p>Username and password will be required again. Forgot the password? Start arrhub once with <code>ARRHUB_RESET_PASSWORD=1</code>.</p>
+    <p>Username and password will be required again. Forgot the password? Set <code>ARRHUB_RESET_PASSWORD</code> to a new random value and restart arrhub.</p>
   {/if}
 </ConfirmDialog>
 
