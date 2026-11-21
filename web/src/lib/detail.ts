@@ -112,6 +112,9 @@ export type DetailItem = {
   tags: number[];
   runtime?: number;
   seasons?: Season[];
+  seriesType?: string;
+  seasonFolder?: boolean;
+  minimumAvailability?: string;
   statistics?: { sizeOnDisk?: number };
   sizeOnDisk?: number;
   hasFile?: boolean;
@@ -122,4 +125,64 @@ const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export function day(iso: string | undefined): string {
   return iso ? dayFormat.format(new Date(iso)) : '';
+}
+
+export type EditForm = { monitored: boolean; profile: number; path: string; tags: number[]; seriesType: string; seasonFolder: boolean; availability: string };
+
+export function editForm(type: ArrType, item: DetailItem): EditForm {
+  return {
+    monitored: item.monitored,
+    profile: item.qualityProfileId,
+    path: item.path,
+    tags: [...item.tags],
+    seriesType: type === 'sonarr' ? (item.seriesType ?? 'standard') : 'standard',
+    seasonFolder: type === 'sonarr' ? (item.seasonFolder ?? true) : true,
+    availability: type === 'radarr' ? (item.minimumAvailability ?? 'announced') : 'announced',
+  };
+}
+
+export const pathChanged = (item: { path: string }, form: EditForm) => form.path.trim() !== item.path;
+
+export function editCall(type: ArrType, instance: string, item: DetailItem, form: EditForm, moveFiles: boolean): Call {
+  const chosen = { ...item, monitored: form.monitored, qualityProfileId: form.profile, path: form.path.trim(), tags: form.tags };
+  const body = type === 'sonarr' ? { ...chosen, seriesType: form.seriesType, seasonFolder: form.seasonFolder } : { ...chosen, minimumAvailability: form.availability };
+  return { method: 'PUT', path: `${base(instance)}/${type === 'sonarr' ? 'series' : 'movie'}/${item.id}?moveFiles=${moveFiles}`, body };
+}
+
+export type HistoryRecord = {
+  id: number;
+  date: string;
+  eventType: string;
+  sourceTitle: string;
+  quality?: { quality?: { name?: string } };
+  episode?: { seasonNumber: number; episodeNumber: number };
+};
+export type HistoryRow = { id: number; date: string; event: string; title: string; detail: string };
+
+const eventLabels: Record<string, string> = {
+  grabbed: 'Grabbed',
+  downloadFolderImported: 'Imported',
+  downloadFailed: 'Failed',
+  episodeFileDeleted: 'File deleted',
+  movieFileDeleted: 'File deleted',
+  episodeFileRenamed: 'Renamed',
+  movieFileRenamed: 'Renamed',
+};
+
+export function historyUrl(type: ArrType, instance: string, id: number): string {
+  return type === 'sonarr' ? `${base(instance)}/history/series?seriesId=${id}&includeEpisode=true` : `${base(instance)}/history/movie?movieId=${id}`;
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+export function historyRows(raw: HistoryRecord[]): HistoryRow[] {
+  return raw
+    .map((r) => ({
+      id: r.id,
+      date: r.date,
+      event: eventLabels[r.eventType] ?? r.eventType,
+      title: r.sourceTitle,
+      detail: [r.episode && `S${two(r.episode.seasonNumber)}E${two(r.episode.episodeNumber)}`, r.quality?.quality?.name].filter(Boolean).join(' · '),
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }

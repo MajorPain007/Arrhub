@@ -880,3 +880,43 @@ func TestLookupMarksTitlesThatAreAlreadyInTheLibrary(t *testing.T) {
 		}
 	}
 }
+
+func TestEditingATitleSavesTheWholeObjectAndTheHistoryAnswers(t *testing.T) {
+	c := session(t)
+	for _, tc := range testTitles {
+		id, path, _ := tc.add(t, c)
+		t.Cleanup(func() { tc.remove(t, c, id, true) })
+		url := fmt.Sprintf("%s%s/%d", tc.base(), tc.list, id)
+		var item map[string]any
+		if a := fetch(t, c, http.MethodGet, url, nil, nil); json.Unmarshal(a.body, &item) != nil || a.status != http.StatusOK {
+			t.Fatalf("%s get answered %d %s", tc.id, a.status, a.body)
+		}
+		item["monitored"] = true
+		if tc.id == "sonarr" {
+			item["seriesType"] = "anime"
+		} else {
+			item["minimumAvailability"] = "released"
+		}
+		if a := fetch(t, c, http.MethodPut, url+"?moveFiles=false", item, nil); a.status >= 300 {
+			t.Fatalf("%s put answered %d %s", tc.id, a.status, a.body)
+		}
+		var saved map[string]any
+		if a := fetch(t, c, http.MethodGet, url, nil, nil); json.Unmarshal(a.body, &saved) != nil {
+			t.Fatalf("%s get answered %d %s", tc.id, a.status, a.body)
+		}
+		if saved["monitored"] != true || saved["path"] != path {
+			t.Errorf("%s: after the edit monitored=%v path=%v, want true and %s", tc.id, saved["monitored"], saved["path"], path)
+		}
+		if tc.id == "sonarr" && saved["seriesType"] != "anime" || tc.id == "radarr" && saved["minimumAvailability"] != "released" {
+			t.Errorf("%s: the type-specific field was not saved: %v", tc.id, saved)
+		}
+		history := "history/movie?movieId=%d"
+		if tc.id == "sonarr" {
+			history = "history/series?seriesId=%d&includeEpisode=true"
+		}
+		var rows []map[string]any
+		if a := fetch(t, c, http.MethodGet, tc.base()+fmt.Sprintf(history, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &rows) != nil {
+			t.Errorf("%s history answered %d %s", tc.id, a.status, a.body)
+		}
+	}
+}

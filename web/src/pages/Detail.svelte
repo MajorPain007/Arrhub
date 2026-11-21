@@ -15,19 +15,28 @@
     day,
     deleteCall,
     detailUrls,
+    editCall,
+    editForm,
     episodeStatus,
     groupSeasons,
+    historyRows,
+    historyUrl,
     monitorEpisodes,
     monitorItem,
     monitorSeason,
+    pathChanged,
     refreshCommand,
     searchCommand,
     seasonLabel,
     type DetailItem,
+    type EditForm,
     type Episode,
+    type HistoryRecord,
+    type HistoryRow,
     type Target,
   } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { availabilities, seriesTypes } from '../lib/add.ts';
   import { libraryUrls, type Named, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -48,6 +57,12 @@
   let deleting = $state(false);
   let deleteFiles = $state(false);
   let exclusion = $state(false);
+  let editing = $state(false);
+  let form = $state<EditForm>(editForm('sonarr', { id: 0, title: '', year: 0, status: '', monitored: true, path: '', qualityProfileId: 0, tags: [] }));
+  let moveFiles = $state(false);
+  let history = $state<HistoryRow[] | null>(null);
+  let historyError = $state('');
+  let historyOpen = $state(false);
 
   let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes) : []);
   let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
@@ -142,6 +157,40 @@
     location.hash = back;
   }
 
+  function askEdit() {
+    form = editForm(type, item!);
+    moveFiles = false;
+    editing = true;
+  }
+
+  async function save() {
+    const call = editCall(type, instance.id, item!, form, pathChanged(item!, form) && moveFiles);
+    await request(call.method, call.path, call.body);
+    toast(`${item!.title} was saved`);
+    await load();
+    if (history) await loadHistory();
+  }
+
+  function toggleTag(tag: number) {
+    form.tags = form.tags.includes(tag) ? form.tags.filter((t) => t !== tag) : [...form.tags, tag];
+  }
+
+  async function loadHistory() {
+    try {
+      const rows = historyRows(await request<HistoryRecord[]>('GET', historyUrl(type, instance.id, id)));
+      if (!alive) return;
+      history = rows;
+      historyError = '';
+    } catch (e) {
+      historyError = messageOf(e);
+    }
+  }
+
+  function toggleHistory() {
+    historyOpen = !historyOpen;
+    if (historyOpen && !history) void loadHistory();
+  }
+
   function toggle(n: number) {
     open = open.includes(n) ? open.filter((x) => x !== n) : [...open, n];
   }
@@ -180,6 +229,7 @@
       <button class="btn small" aria-pressed={item.monitored} disabled={busy} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}>
         <Icon name={item.monitored ? 'check' : 'close'} size={16} />{item.monitored ? 'Monitored' : 'Not monitored'}
       </button>
+      <button class="btn small" disabled={busy} onclick={askEdit}><Icon name="edit" size={16} />Edit</button>
       <button class="btn small danger" disabled={busy} onclick={askDelete}><Icon name="trash" size={16} />Delete</button>
     </div>
 
@@ -228,8 +278,74 @@
         {/if}
       </section>
     {/each}
+
+    <section class="season">
+      <div class="season-head">
+        <button class="btn ghost toggle" aria-expanded={historyOpen} onclick={toggleHistory}><Icon name="chevron" size={16} />History</button>
+      </div>
+      {#if historyOpen}
+        <div class="episodes">
+          {#if historyError}
+            <Notice>The history could not be loaded: {historyError}</Notice>
+          {:else if !history}
+            <Skeleton rows={2} label="Loading…" />
+          {:else}
+            {#each history as h (h.id)}
+              <div class="episode">
+                <span class="badge" class:err={h.event === 'Failed'}>{h.event}</span>
+                <span class="etitle">{h.title}{#if h.detail} <span class="dim">{h.detail}</span>{/if}</span>
+                <span class="dim date">{day(h.date)}</span>
+              </div>
+            {:else}
+              <p class="dim pad">No history</p>
+            {/each}
+          {/if}
+        </div>
+      {/if}
+    </section>
   {/if}
 </div>
+
+<ConfirmDialog bind:open={editing} title="Edit {item?.title ?? ''}" label="Save" onconfirm={save}>
+  <label class="check"><input type="checkbox" bind:checked={form.monitored} />Monitored</label>
+  <label class="field">
+    <span>Quality profile</span>
+    <select class="input" bind:value={form.profile}>
+      {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+    </select>
+  </label>
+  <label class="field">
+    <span>Path</span>
+    <input class="input" bind:value={form.path} />
+  </label>
+  {#if item && pathChanged(item, form)}
+    <label class="check"><input type="checkbox" bind:checked={moveFiles} />Move files to the new path</label>
+  {/if}
+  {#if type === 'sonarr'}
+    <label class="field">
+      <span>Series type</span>
+      <select class="input" bind:value={form.seriesType}>
+        {#each seriesTypes as s (s)}<option value={s}>{s}</option>{/each}
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />Season folders</label>
+  {:else}
+    <label class="field">
+      <span>Minimum availability</span>
+      <select class="input" bind:value={form.availability}>
+        {#each availabilities as a (a)}<option value={a}>{a}</option>{/each}
+      </select>
+    </label>
+  {/if}
+  {#if tags.length}
+    <div class="field" role="group" aria-label="Tags">
+      <span>Tags</span>
+      {#each tags as t (t.id)}
+        <label class="check"><input type="checkbox" checked={form.tags.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
+      {/each}
+    </div>
+  {/if}
+</ConfirmDialog>
 
 <ConfirmDialog bind:open={deleting} title="Delete {item?.title ?? ''}?" label={deleteFiles ? 'Delete with files' : 'Delete'} danger onconfirm={remove}>
   <p>
@@ -304,6 +420,10 @@
     width: 18px;
     height: 18px;
     accent-color: var(--acc);
+  }
+
+  .pad {
+    padding: var(--s2) var(--s3);
   }
 
   .buttons {

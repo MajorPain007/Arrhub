@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, detailUrls, episodeStatus, groupSeasons, monitorEpisodes, monitorItem, monitorSeason, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
+import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, detailUrls, editCall, editForm, episodeStatus, groupSeasons, historyRows, historyUrl, monitorEpisodes, monitorItem, monitorSeason, pathChanged, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
 
 test('search commands carry the ids the apps expect', () => {
   const cmd = (body: unknown) => ({ method: 'POST', path: '/api/i/s/api/v3/command', body });
@@ -102,4 +102,116 @@ test('a lookup error while following ends the wait with its message', async () =
 test('deleting sends DELETE with both flags explicitly', () => {
   assert.deepEqual(deleteCall('sonarr', 'sonarr-4k', 7, false, false), { method: 'DELETE', path: '/api/i/sonarr-4k/api/v3/series/7?deleteFiles=false&addImportListExclusion=false' });
   assert.deepEqual(deleteCall('radarr', 'radarr', 3, true, true), { method: 'DELETE', path: '/api/i/radarr/api/v3/movie/3?deleteFiles=true&addImportListExclusion=true' });
+});
+
+const sonarrItem = { id: 7, title: 'X', year: 2020, status: 'continuing', monitored: true, path: '/tv/X', qualityProfileId: 4, tags: [1, 2], seriesType: 'anime', seasonFolder: false, seasons: [{ seasonNumber: 1, monitored: true }], extra: { a: 1 } };
+const radarrItem = { id: 5, title: 'M', year: 2021, status: 'released', monitored: false, path: '/movies/M', qualityProfileId: 6, tags: [3], minimumAvailability: 'inCinemas', extra: 'keep' };
+
+test('the edit form is filled from a Sonarr series', () => {
+  assert.deepEqual(editForm('sonarr', sonarrItem), { monitored: true, profile: 4, path: '/tv/X', tags: [1, 2], seriesType: 'anime', seasonFolder: false, availability: 'announced' });
+});
+
+test('the edit form is filled from a Radarr movie', () => {
+  assert.deepEqual(editForm('radarr', radarrItem), { monitored: false, profile: 6, path: '/movies/M', tags: [3], seriesType: 'standard', seasonFolder: true, availability: 'inCinemas' });
+});
+
+test('the edit form copies the tags instead of sharing the array', () => {
+  const form = editForm('sonarr', sonarrItem);
+  form.tags.push(9);
+  assert.deepEqual(sonarrItem.tags, [1, 2]);
+});
+
+test('a different path counts as a path change', () => {
+  assert.equal(pathChanged(sonarrItem, { ...editForm('sonarr', sonarrItem), path: '/tv/Y' }), true);
+});
+
+test('the unchanged path is no path change', () => {
+  assert.equal(pathChanged(sonarrItem, editForm('sonarr', sonarrItem)), false);
+});
+
+test('spaces around the path are no path change', () => {
+  assert.equal(pathChanged(sonarrItem, { ...editForm('sonarr', sonarrItem), path: '  /tv/X \t' }), false);
+});
+
+test('saving a series puts the whole object with moveFiles in the url', () => {
+  const form = { ...editForm('sonarr', sonarrItem), monitored: false, profile: 9, path: ' /tv/Y ', tags: [5], seriesType: 'daily', seasonFolder: true };
+  const call = editCall('sonarr', 's', sonarrItem, form, true);
+  assert.equal(call.method, 'PUT');
+  assert.equal(call.path, '/api/i/s/api/v3/series/7?moveFiles=true');
+  assert.deepEqual(call.body, { ...sonarrItem, monitored: false, qualityProfileId: 9, path: '/tv/Y', tags: [5], seriesType: 'daily', seasonFolder: true });
+});
+
+test('saving a movie puts the whole object with moveFiles in the url', () => {
+  const form = { ...editForm('radarr', radarrItem), monitored: true, profile: 8, path: '/movies/N', tags: [], availability: 'released' };
+  const call = editCall('radarr', 'r', radarrItem, form, false);
+  assert.equal(call.method, 'PUT');
+  assert.equal(call.path, '/api/i/r/api/v3/movie/5?moveFiles=false');
+  assert.deepEqual(call.body, { ...radarrItem, monitored: true, qualityProfileId: 8, path: '/movies/N', tags: [], minimumAvailability: 'released' });
+});
+
+test('moveFiles is explicit for both values', () => {
+  const form = editForm('sonarr', sonarrItem);
+  assert.ok(editCall('sonarr', 's', sonarrItem, form, true).path.endsWith('?moveFiles=true'));
+  assert.ok(editCall('sonarr', 's', sonarrItem, form, false).path.endsWith('?moveFiles=false'));
+});
+
+test('saving does not change the input object and keeps unknown fields', () => {
+  const before = structuredClone(sonarrItem);
+  const form = { ...editForm('sonarr', sonarrItem), path: '/tv/Z', tags: [7] };
+  const call = editCall('sonarr', 's', sonarrItem, form, true);
+  assert.deepEqual(sonarrItem, before);
+  assert.deepEqual((call.body as typeof sonarrItem).extra, { a: 1 });
+  assert.notEqual(call.body, sonarrItem);
+});
+
+test('a Sonarr body gets no minimumAvailability and a Radarr body no seriesType or seasonFolder', () => {
+  const sBody = editCall('sonarr', 's', sonarrItem, editForm('sonarr', sonarrItem), false).body as Record<string, unknown>;
+  assert.equal('minimumAvailability' in sBody, false);
+  const rBody = editCall('radarr', 'r', radarrItem, editForm('radarr', radarrItem), false).body as Record<string, unknown>;
+  assert.equal('seriesType' in rBody, false);
+  assert.equal('seasonFolder' in rBody, false);
+});
+
+test('history urls ask for the series with episodes or the movie', () => {
+  assert.equal(historyUrl('sonarr', 'sonarr-4k', 7), '/api/i/sonarr-4k/api/v3/history/series?seriesId=7&includeEpisode=true');
+  assert.equal(historyUrl('radarr', 'radarr', 5), '/api/i/radarr/api/v3/history/movie?movieId=5');
+});
+
+test('an empty history gives no rows', () => {
+  assert.deepEqual(historyRows([]), []);
+});
+
+test('history rows are sorted newest first with readable labels', () => {
+  const rows = historyRows([
+    { id: 1, date: '2026-01-01T10:00:00Z', eventType: 'grabbed', sourceTitle: 'A' },
+    { id: 2, date: '2026-03-01T10:00:00Z', eventType: 'downloadFolderImported', sourceTitle: 'B' },
+    { id: 3, date: '2026-02-01T10:00:00Z', eventType: 'downloadFailed', sourceTitle: 'C' },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.id, r.event, r.title]), [[2, 'Imported', 'B'], [3, 'Failed', 'C'], [1, 'Grabbed', 'A']]);
+});
+
+test('file deleted and renamed events share one label per kind and unknown types stay raw', () => {
+  const rec = (id: number, eventType: string) => ({ id, date: '2026-01-01T00:00:00Z', eventType, sourceTitle: 't' });
+  const events = historyRows([rec(1, 'episodeFileDeleted'), rec(2, 'movieFileDeleted'), rec(3, 'episodeFileRenamed'), rec(4, 'movieFileRenamed'), rec(5, 'seriesFolderImported')]).map((r) => r.event);
+  assert.deepEqual(events, ['File deleted', 'File deleted', 'Renamed', 'Renamed', 'seriesFolderImported']);
+});
+
+test('the detail shows the padded episode and the quality joined by a dot', () => {
+  const [row] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', quality: { quality: { name: 'WEBDL-1080p' } }, episode: { seasonNumber: 1, episodeNumber: 2, title: 'Pilot' } }]);
+  assert.equal(row.detail, 'S01E02 · WEBDL-1080p');
+});
+
+test('the detail has only the parts that exist', () => {
+  const [episodeOnly] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', episode: { seasonNumber: 12, episodeNumber: 103 } }]);
+  assert.equal(episodeOnly.detail, 'S12E103');
+  const [qualityOnly] = historyRows([{ id: 2, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', quality: { quality: { name: 'Bluray-720p' } } }]);
+  assert.equal(qualityOnly.detail, 'Bluray-720p');
+  const [none] = historyRows([{ id: 3, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T' }]);
+  assert.equal(none.detail, '');
+});
+
+test('rows with the same date keep their original order', () => {
+  const date = '2026-01-01T00:00:00Z';
+  const rows = historyRows([1, 2, 3].map((id) => ({ id, date, eventType: 'grabbed', sourceTitle: 't' })));
+  assert.deepEqual(rows.map((r) => r.id), [1, 2, 3]);
 });
