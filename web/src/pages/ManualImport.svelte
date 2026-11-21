@@ -137,12 +137,12 @@
       <p class="dim">No importable files found</p>
     {:else}
       <table class="list">
-        <thead><tr><th></th><th>File</th><th>{noun === 'series' ? 'Series' : 'Movie'}</th>{#if type === 'sonarr'}<th>Episode</th>{/if}<th>Quality</th><th>Language</th><th>Rejections</th></tr></thead>
+        <thead><tr><th></th><th>File</th><th>{noun === 'series' ? 'Series' : 'Movie'}</th>{#if type === 'sonarr'}<th>Episode</th>{/if}<th>Quality</th><th>Language</th></tr></thead>
         <tbody>
           {#each rows as r, i (r.path)}
             <tr>
               <td class="end"><input type="checkbox" aria-label="Import {r.name}" disabled={!canImport(type, r)} bind:checked={r.selected} /></td>
-              <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({size(r.size)})</span></div></td>
+              <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({size(r.size)})</span>{#each r.rejections as why (why)}<span class="why">{why}</span>{/each}</div></td>
               <td data-label={noun === 'series' ? 'Series' : 'Movie'}>
                 <select class="input" aria-label="{noun === 'series' ? 'Series' : 'Movie'} for {r.name}" value={r.itemId} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
                   <option value={0}>Choose…</option>
@@ -159,7 +159,6 @@
               {/if}
               <td data-label="Quality"><span class="badge">{r.qualityName}</span></td>
               <td data-label="Language">{r.language}</td>
-              <td data-label="Rejections"><div class="wrap">{#each r.rejections as why (why)}<span class="why">{why}</span>{/each}</div></td>
             </tr>
           {/each}
         </tbody>
@@ -216,12 +215,17 @@
   }
 
   @media (min-width: 769px) {
+    .list th,
+    .list td {
+      padding-inline: var(--s2);
+    }
+
     .wrap {
       min-width: 140px;
     }
 
     td select {
-      width: 130px;
+      width: 160px;
     }
   }
 
