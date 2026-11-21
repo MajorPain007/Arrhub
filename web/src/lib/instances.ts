@@ -15,6 +15,7 @@ export type InstanceCheck = {
   version: string;
   responseMs: number;
   error: string;
+  detail: string;
 };
 
 export type Lock = { ip: string; kind: 'login' | 'token'; seconds: number };

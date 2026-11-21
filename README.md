@@ -100,6 +100,10 @@ The page API in the web interface lists all endpoints with parameters, answers, 
 2. Open arrhub and set a new user name and password.
 3. Remove the variable and restart again. As long as it is set, the password is deleted on every start.
 
+## Diagnostics
+
+The page Diagnostics (`GET /api/diag`) asks every instance for its version. If an instance does not answer correctly, it shows the reason in plain words with a hint what to check, for example a host name that cannot be resolved, a refused connection, no answer in time, a TLS problem, a rejected API key, an unknown address (wrong URL base) or an answer without a version (wrong type). The technical cause is under "Details" and in the log. Requests through arrhub to an unreachable instance answer 502 with the same reason in `error` and the technical cause in `detail`.
+
 ## Health check
 
 `GET /healthz` answers 200 without login. The image runs `/arrhub healthcheck` as Docker health check, which calls `/healthz` on `127.0.0.1:$ARRHUB_PORT` and exits with 0 or 1.

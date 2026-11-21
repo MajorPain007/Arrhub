@@ -50,7 +50,12 @@
               <td data-label="Status">{#if i.reachable}<span class="badge ok">reachable</span>{:else}<span class="badge err">error</span>{/if}</td>
               <td data-label="Version">{i.version || '–'}</td>
               <td data-label="Response">{i.responseMs} ms</td>
-              <td data-label="Error" class:err={i.error}>{i.error || '–'}</td>
+              <td data-label="Error" class:err={i.error}>
+                <div>
+                  {i.error || '–'}
+                  {#if i.detail}<details><summary>Details</summary><code>{i.detail}</code></details>{/if}
+                </div>
+              </td>
             </tr>
           {/each}
         </tbody>
@@ -102,6 +107,19 @@
 
   .err {
     color: var(--err);
+  }
+
+  details {
+    color: var(--dim);
+    font-size: 13px;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+
+  code {
+    overflow-wrap: anywhere;
   }
 
   .stale {

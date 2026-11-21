@@ -572,7 +572,7 @@ func TestDiagTopLevelFields(t *testing.T) {
 			keys = append(keys, k)
 		}
 		slices.Sort(keys)
-		if want := []string{"error", "id", "name", "reachable", "responseMs", "type", "version"}; !slices.Equal(keys, want) {
+		if want := []string{"detail", "error", "id", "name", "reachable", "responseMs", "type", "version"}; !slices.Equal(keys, want) {
 			t.Errorf("fields = %v, want %v", keys, want)
 		}
 	}

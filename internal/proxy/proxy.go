@@ -2,7 +2,9 @@ package proxy
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -10,6 +12,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/MajorPain007/arrhub/internal/config"
@@ -78,7 +81,8 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 				respond.Error(w, http.StatusRequestEntityTooLarge, "request body is larger than 10 MB")
 				return
 			}
-			respond.Error(w, http.StatusBadGateway, id+" unreachable: "+err.Error())
+			p.log.Warn("instance unreachable", "instance", id, "error", err)
+			respond.JSON(w, http.StatusBadGateway, map[string]string{"error": id + " unreachable: " + Explain(err), "detail": err.Error()})
 		},
 	}
 	rp.ServeHTTP(w, r)
@@ -91,6 +95,27 @@ func (p *Proxy) Get(ctx context.Context, in config.Instance, rest, query string)
 	}
 	aim(req, in, rest)
 	return p.transport.RoundTrip(req)
+}
+
+func Explain(err error) string {
+	var timeout interface{ Timeout() bool }
+	if dns, ok := errors.AsType[*net.DNSError](err); ok && !dns.IsTimeout {
+		return fmt.Sprintf("host name %s cannot be resolved, check the host in the URL and that arrhub and the app share a network", dns.Name)
+	}
+	_, header := errors.AsType[tls.RecordHeaderError](err)
+	_, cert := errors.AsType[*tls.CertificateVerificationError](err)
+	_, alert := errors.AsType[tls.AlertError](err)
+	switch {
+	case header || cert || alert:
+		return "TLS connection failed, check http or https in the URL and the certificate of the app"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "connection refused, check the port in the URL and that the app is running"
+	case errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH):
+		return "host is not reachable, check the host in the URL and the network"
+	case errors.As(err, &timeout) && timeout.Timeout():
+		return "no answer in time, check host and port in the URL and any firewall in between"
+	}
+	return "connection failed, check the URL"
 }
 
 func aim(out *http.Request, in config.Instance, rest string) {

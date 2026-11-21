@@ -912,7 +912,7 @@
         "content": {
           "application/json": {
             "schema": {
-              "$ref": "#/components/schemas/Error"
+              "$ref": "#/components/schemas/ProxyError"
             }
           }
         }
@@ -1120,7 +1120,11 @@
           },
           "error": {
             "type": "string",
-            "description": "Reason if not reachable, empty otherwise."
+            "description": "Reason in plain words with a hint what to check, empty if reachable."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Technical cause: the raw connection error or the HTTP status of the app, empty if reachable."
           }
         }
       },
@@ -1312,6 +1316,27 @@
               "ok"
             ]
           }
+        }
+      },
+      "ProxyError": {
+        "type": "object",
+        "required": [
+          "error",
+          "detail"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "<id> unreachable: reason in plain words with a hint what to check."
+          },
+          "detail": {
+            "type": "string",
+            "description": "The raw connection error."
+          }
+        },
+        "example": {
+          "error": "sonarr unreachable: connection refused, check the port in the URL and that the app is running",
+          "detail": "dial tcp 172.18.0.5:8989: connect: connection refused"
         }
       }
     }

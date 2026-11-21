@@ -58,6 +58,7 @@ type instanceDiag struct {
 	Version    string `json:"version"`
 	ResponseMs int64  `json:"responseMs"`
 	Error      string `json:"error"`
+	Detail     string `json:"detail"`
 }
 
 func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, log *slog.Logger, version string) http.Handler {
@@ -156,25 +157,28 @@ func (a *api) probe(ctx context.Context, in config.Instance) instanceDiag {
 	resp, err := a.proxy.Get(ctx, in, req.path, req.query)
 	d.ResponseMs = time.Since(start).Milliseconds()
 	if err != nil {
-		d.Error = err.Error()
+		d.Error, d.Detail = proxy.Explain(err), err.Error()
 	} else {
 		defer func() { _ = resp.Body.Close() }()
 		var body struct {
 			Version string `json:"version"`
 		}
+		d.Detail = "HTTP " + resp.Status
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-			d.Error = "HTTP " + resp.Status + ", check the API key"
+			d.Error = "the app rejected the API key, check the API key"
+		case resp.StatusCode == http.StatusNotFound:
+			d.Error = "the app does not know this address, check the URL base (for example /sonarr) and the type"
 		case resp.StatusCode != http.StatusOK:
-			d.Error = "HTTP " + resp.Status
+			d.Error = "the app answered HTTP " + resp.Status + ", check its log"
 		case json.NewDecoder(io.LimitReader(resp.Body, maxStatus)).Decode(&body) != nil || body.Version == "":
-			d.Error = "answer contains no version, check the URL and the type"
+			d.Error, d.Detail = "the answer contains no version, check the type and the URL including its base path", d.Detail+", Content-Type "+resp.Header.Get("Content-Type")
 		default:
-			d.Reachable, d.Version = true, body.Version
+			d.Reachable, d.Version, d.Detail = true, body.Version, ""
 		}
 	}
 	if !d.Reachable {
-		a.log.Warn("instance check failed", "instance", in.ID, "error", d.Error)
+		a.log.Warn("instance check failed", "instance", in.ID, "error", d.Error, "detail", d.Detail)
 	}
 	return d
 }
