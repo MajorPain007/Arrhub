@@ -64,9 +64,10 @@
   }
 
   async function switchMode() {
-    await request('PUT', '/api/auth/mode', { mode: local ? 'none' : 'local' });
+    const enable = !local;
+    await request('PUT', '/api/auth/mode', { mode: enable ? 'local' : 'none' });
     await onstatus();
-    toast(local ? 'Login disabled' : 'Login enabled');
+    toast(enable ? 'Login enabled' : 'Login disabled');
   }
 
   async function saved() {
