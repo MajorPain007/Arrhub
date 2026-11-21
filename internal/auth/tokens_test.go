@@ -50,6 +50,7 @@ func TestTokenCreateValidation(t *testing.T) {
 		t.Errorf("%d tokens stored, want 2", n)
 	}
 	p.want(p.do(http.MethodPost, "/api/tokens", fields{"name": "x", "scope": "read"}), http.StatusUnauthorized)
+	p.want(p.do(http.MethodPost, "/api/tokens", fields{"name": "x", "scope": "read"}, withCookie(p.cookie), without("X-Arrhub")), http.StatusForbidden)
 	p.want(p.do(http.MethodGet, "/api/tokens", nil), http.StatusUnauthorized)
 }
 
@@ -145,6 +146,24 @@ func TestTokenReadScopeAllowList(t *testing.T) {
 		{http.MethodGet, "/api/i/sab/api?mode=queue"},
 		{http.MethodGet, "/api/i/sab/api?mode=server_stats&output=json"},
 		{http.MethodGet, "/api/i/seerr/api/v1/movie/603"},
+	}
+	for _, rest := range []string{
+		"api/v3/queue", "api/v3/history", "api/v3/calendar", "api/v3/wanted/missing", "api/v3/series", "api/v3/movie",
+		"api/v3/episode", "api/v3/episodefile/3", "api/v3/moviefile", "api/v3/system/status", "api/v3/health",
+		"api/v3/diskspace", "api/v3/command/7", "MediaCover/2/fanart.jpg",
+	} {
+		for _, id := range []string{"sonarr", "radarr"} {
+			allowed = append(allowed, struct{ method, path string }{http.MethodGet, "/api/i/" + id + "/" + rest})
+		}
+	}
+	for _, rest := range []string{"indexer", "indexerstats", "history", "health", "system/status"} {
+		allowed = append(allowed, struct{ method, path string }{http.MethodGet, "/api/i/prowlarr/api/v1/" + rest})
+	}
+	for _, rest := range []string{"request", "issue/4", "status", "movie", "tv/1399"} {
+		allowed = append(allowed, struct{ method, path string }{http.MethodGet, "/api/i/seerr/api/v1/" + rest})
+	}
+	for _, mode := range []string{"queue", "history", "version", "warnings", "server_stats"} {
+		allowed = append(allowed, struct{ method, path string }{http.MethodGet, "/api/i/sab/api?output=json&mode=" + mode})
 	}
 	for _, c := range allowed {
 		code, body, reached := p.withToken(c.method, c.path, read)
