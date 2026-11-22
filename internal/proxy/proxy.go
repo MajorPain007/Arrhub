@@ -74,13 +74,13 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-	hide := in.Type != "sabnzbd" && r.Method == http.MethodPost && testsProvider(rest)
+	writes := in.Type != "sabnzbd" && (r.Method == http.MethodPost || r.Method == http.MethodPut)
 	rp := &httputil.ReverseProxy{
 		Transport: p.transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			aim(pr.Out, in, rest)
-			if hide {
+			if writes {
 				pr.Out.Header.Del("Accept-Encoding")
 			}
 		},
@@ -91,7 +91,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 					delete(resp.Header, k)
 				}
 			}
-			if hide {
+			if writes && (resp.StatusCode >= 400 || testsProvider(rest)) {
 				return p.hideSecrets(resp)
 			}
 			return nil
@@ -109,12 +109,12 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 }
 
 var (
-	secretParam = regexp.MustCompile(`(?i)((?:api_?key|apitoken|token|passkey|password|pass|secret)=)[^&\s"'\\\]]+`)
-	userinfo    = regexp.MustCompile(`(://[^/\s:@"]+:)[^/\s@"]+@`)
+	secretParam = regexp.MustCompile(`(?i)((?:api_?key|apitoken|auth_?key|rss_?key|passkey|key|token|password|pass|secret|cookie|sid|auth)=)[^&\s"'\\\]]+`)
+	userinfo    = regexp.MustCompile(`://[^/\s"]*@`)
 )
 
 func testsProvider(rest string) bool {
-	parts := strings.Split(strings.Trim(path.Clean("/"+rest), "/"), "/")
+	parts := strings.Split(strings.ToLower(strings.Trim(path.Clean("/"+rest), "/")), "/")
 	n := len(parts)
 	last := parts[n-1]
 	return n >= 4 && parts[0] == "api" && (last == "test" || last == "testall" || parts[n-2] == "action")
@@ -129,7 +129,7 @@ func (p *Proxy) hideSecrets(resp *http.Response) error {
 		return err
 	}
 	body = secretParam.ReplaceAll(body, []byte("${1}(hidden)"))
-	body = userinfo.ReplaceAll(body, []byte("${1}(hidden)@"))
+	body = userinfo.ReplaceAll(body, []byte("://(hidden)@"))
 	for _, in := range p.cfg.Instances() {
 		if in.APIKey != "" {
 			body = bytes.ReplaceAll(body, []byte(in.APIKey), []byte("(hidden)"))
