@@ -887,14 +887,12 @@ func TestRadarrSingleDeleteWithExclusionFlagAddsTheExclusion(t *testing.T) {
 		for _, r := range page.Records {
 			if r.TmdbID == tmdb {
 				found = append(found, r.ID)
+				t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%sexclusions/%d", tc.base(), r.ID), nil, nil) })
 			}
 		}
 		if len(found) == 0 {
 			time.Sleep(250 * time.Millisecond)
 		}
-	}
-	for _, ex := range found {
-		t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%sexclusions/%d", tc.base(), ex), nil, nil) })
 	}
 	if len(found) != 1 {
 		t.Errorf("radarr: a single delete with addImportExclusion=true left %d exclusions for tmdb %d, want 1", len(found), tmdb)
