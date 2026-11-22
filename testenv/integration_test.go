@@ -1494,3 +1494,493 @@ func TestHostConfigSavedWithThePlaceholderKeepsTheKey(t *testing.T) {
 		})
 	}
 }
+
+const testPrefix = "arrhubtest-"
+
+func appBase(app string) string { return arrhub + "/api/i/" + app + "/api/v3/" }
+
+func send(t *testing.T, c *http.Client, method, url string, body any) []byte {
+	t.Helper()
+	a := fetch(t, c, method, url, body, nil)
+	if a.status < 200 || a.status > 299 {
+		t.Fatalf("%s %s answered %d %s", method, url, a.status, a.body)
+	}
+	return a.body
+}
+
+func sendMap(t *testing.T, c *http.Client, method, url string, body any) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(send(t, c, method, url, body), &m); err != nil {
+		t.Fatalf("%s %s: %v", method, url, err)
+	}
+	return m
+}
+
+func listOf(t *testing.T, c *http.Client, url string) []map[string]any {
+	t.Helper()
+	var l []map[string]any
+	if err := json.Unmarshal(send(t, c, http.MethodGet, url, nil), &l); err != nil {
+		t.Fatalf("GET %s: %v", url, err)
+	}
+	return l
+}
+
+func numberID(m map[string]any) int { return int(m["id"].(float64)) }
+
+func itemKey(item map[string]any) int {
+	if q, ok := item["quality"].(map[string]any); ok {
+		return int(q["id"].(float64))
+	}
+	return numberID(item)
+}
+
+func sweepTestData(t *testing.T, c *http.Client) {
+	t.Helper()
+	for _, app := range []string{"sonarr", "radarr"} {
+		base := appBase(app)
+		del := func(area string, id any) {
+			fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%v", base, area, id), nil, nil)
+		}
+		for _, p := range listOf(t, c, base+"qualityprofile") {
+			if strings.HasPrefix(p["name"].(string), testPrefix) {
+				del("qualityprofile", numberID(p))
+			}
+		}
+		for _, f := range listOf(t, c, base+"customformat") {
+			if strings.HasPrefix(f["name"].(string), testPrefix) {
+				del("customformat", numberID(f))
+			}
+		}
+		var tagIDs []int
+		for _, tag := range listOf(t, c, base+"tag") {
+			if strings.HasPrefix(tag["label"].(string), testPrefix) {
+				tagIDs = append(tagIDs, numberID(tag))
+			}
+		}
+		for _, d := range listOf(t, c, base+"delayprofile") {
+			for _, id := range d["tags"].([]any) {
+				if slices.Contains(tagIDs, int(id.(float64))) {
+					del("delayprofile", numberID(d))
+				}
+			}
+		}
+		for _, id := range tagIDs {
+			del("tag", id)
+		}
+	}
+	base := appBase("sonarr")
+	for _, p := range listOf(t, c, base+"releaseprofile") {
+		if strings.HasPrefix(p["name"].(string), testPrefix) {
+			fetch(t, c, http.MethodDelete, fmt.Sprintf("%sreleaseprofile/%d", base, numberID(p)), nil, nil)
+		}
+	}
+	for _, m := range listOf(t, c, base+"remotepathmapping") {
+		if strings.HasPrefix(m["host"].(string), "arrhubtest") {
+			fetch(t, c, http.MethodDelete, fmt.Sprintf("%sremotepathmapping/%d", base, numberID(m)), nil, nil)
+		}
+	}
+	for _, e := range listOf(t, c, base+"importlistexclusion") {
+		if e["title"] == "arrhubtest" {
+			fetch(t, c, http.MethodDelete, fmt.Sprintf("%simportlistexclusion/%d", base, numberID(e)), nil, nil)
+		}
+	}
+	for _, e := range listOf(t, c, appBase("radarr")+"exclusions") {
+		if e["movieTitle"] == "arrhubtest" {
+			fetch(t, c, http.MethodDelete, fmt.Sprintf("%sexclusions/%d", appBase("radarr"), numberID(e)), nil, nil)
+		}
+	}
+}
+
+func createTestFormat(t *testing.T, c *http.Client, app, name string) (map[string]any, string) {
+	t.Helper()
+	base := appBase(app)
+	var schema []map[string]any
+	for _, s := range listOf(t, c, base+"customformat/schema") {
+		if s["implementation"] == "ReleaseTitleSpecification" {
+			schema = append(schema, s)
+		}
+	}
+	if len(schema) != 1 {
+		t.Fatalf("%s custom format schema has no ReleaseTitleSpecification", app)
+	}
+	spec := schema[0]
+	delete(spec, "presets")
+	spec["name"] = testPrefix + "title"
+	setField(t, spec, "value", "arrhubtest")
+	cf := sendMap(t, c, http.MethodPost, base+"customformat", map[string]any{
+		"name":                            name,
+		"includeCustomFormatWhenRenaming": false,
+		"specifications":                  []any{spec},
+	})
+	url := fmt.Sprintf("%scustomformat/%d", base, numberID(cf))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, url, nil, nil) })
+	return cf, url
+}
+
+func checkQualityProfileLifecycle(t *testing.T, app string) {
+	c := session(t)
+	sweepTestData(t, c)
+	base := appBase(app)
+	name := fmt.Sprintf("%s%d", testPrefix, time.Now().UnixNano())
+	cf, _ := createTestFormat(t, c, app, name)
+	cfID := numberID(cf)
+
+	profile := sendMap(t, c, http.MethodGet, base+"qualityprofile/schema", nil)
+	profile["name"] = name
+	profile["upgradeAllowed"] = true
+	profile["cutoffFormatScore"] = 100
+	items := profile["items"].([]any)
+	var singles []int
+	for i, it := range items {
+		m := it.(map[string]any)
+		m["allowed"] = false
+		if q, ok := m["quality"].(map[string]any); ok && q["id"].(float64) != 0 {
+			singles = append(singles, i)
+		}
+	}
+	if len(singles) < 3 {
+		t.Fatalf("%s quality profile schema has fewer than three single qualities", app)
+	}
+	a, b, third := singles[0], singles[1], singles[2]
+	items[a].(map[string]any)["allowed"] = true
+	items[b].(map[string]any)["allowed"] = true
+	profile["cutoff"] = itemKey(items[b].(map[string]any))
+	scored := false
+	for _, f := range profile["formatItems"].([]any) {
+		if fm := f.(map[string]any); int(fm["format"].(float64)) == cfID {
+			fm["score"] = 25
+			scored = true
+		}
+	}
+	if !scored {
+		t.Fatalf("%s quality profile schema has no format item for the custom format %d", app, cfID)
+	}
+
+	created := sendMap(t, c, http.MethodPost, base+"qualityprofile", profile)
+	url := fmt.Sprintf("%squalityprofile/%d", base, numberID(created))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, url, nil, nil) })
+
+	shape := func(p map[string]any) (order []int, allowed []bool, score float64) {
+		for _, it := range p["items"].([]any) {
+			m := it.(map[string]any)
+			order = append(order, itemKey(m))
+			allowed = append(allowed, m["allowed"].(bool))
+		}
+		for _, f := range p["formatItems"].([]any) {
+			if fm := f.(map[string]any); int(fm["format"].(float64)) == cfID {
+				score = fm["score"].(float64)
+			}
+		}
+		return
+	}
+
+	stored := sendMap(t, c, http.MethodGet, url, nil)
+	order, allowed, score := shape(stored)
+	wantOrder, wantAllowed := slices.Clone(order), slices.Clone(allowed)
+	if score != 25 || stored["cutoff"].(float64) != float64(itemKey(items[b].(map[string]any))) || !allowed[a] || !allowed[b] || allowed[third] {
+		t.Fatalf("%s stored profile has score %v cutoff %v allowed %v", app, score, stored["cutoff"], allowed)
+	}
+
+	storedItems := stored["items"].([]any)
+	storedItems[a], storedItems[b] = storedItems[b], storedItems[a]
+	wantOrder[a], wantOrder[b] = wantOrder[b], wantOrder[a]
+	wantAllowed[a], wantAllowed[b] = wantAllowed[b], wantAllowed[a]
+	storedItems[third].(map[string]any)["allowed"] = true
+	wantAllowed[third] = true
+	wantCutoff := itemKey(storedItems[a].(map[string]any))
+	stored["cutoff"] = wantCutoff
+	for _, f := range stored["formatItems"].([]any) {
+		if fm := f.(map[string]any); int(fm["format"].(float64)) == cfID {
+			fm["score"] = -30
+		}
+	}
+	send(t, c, http.MethodPut, url, stored)
+
+	again := sendMap(t, c, http.MethodGet, url, nil)
+	order, allowed, score = shape(again)
+	if !slices.Equal(order, wantOrder) {
+		t.Errorf("%s order after edit = %v, want %v", app, order, wantOrder)
+	}
+	if !slices.Equal(allowed, wantAllowed) {
+		t.Errorf("%s allowed after edit = %v, want %v", app, allowed, wantAllowed)
+	}
+	if int(again["cutoff"].(float64)) != wantCutoff {
+		t.Errorf("%s cutoff after edit = %v, want %d", app, again["cutoff"], wantCutoff)
+	}
+	if score != -30 {
+		t.Errorf("%s score after edit = %v, want -30", app, score)
+	}
+	if again["name"] != name || again["upgradeAllowed"] != true {
+		t.Errorf("%s name or upgradeAllowed changed: %v %v", app, again["name"], again["upgradeAllowed"])
+	}
+}
+
+func TestSonarrQualityProfileOrderAllowedCutoffAndScoreAreSavedThroughTheProxy(t *testing.T) {
+	checkQualityProfileLifecycle(t, "sonarr")
+}
+
+func TestRadarrQualityProfileOrderAllowedCutoffAndScoreAreSavedThroughTheProxy(t *testing.T) {
+	checkQualityProfileLifecycle(t, "radarr")
+}
+
+func TestCustomFormatIsReadBackAndCanBeCreatedAgainFromItsExportedFields(t *testing.T) {
+	c := session(t)
+	sweepTestData(t, c)
+	for _, app := range []string{"sonarr", "radarr"} {
+		t.Run(app, func(t *testing.T) {
+			base := appBase(app)
+			name := fmt.Sprintf("%s%d", testPrefix, time.Now().UnixNano())
+			cf, url := createTestFormat(t, c, app, name)
+			got := sendMap(t, c, http.MethodGet, url, nil)
+			specs := got["specifications"].([]any)
+			if got["name"] != name || len(specs) != 1 {
+				t.Fatalf("custom format came back as %v", got)
+			}
+			spec := specs[0].(map[string]any)
+			exported := map[string]any{}
+			for _, f := range spec["fields"].([]any) {
+				field := f.(map[string]any)
+				exported[field["name"].(string)] = field["value"]
+			}
+			if exported["value"] != "arrhubtest" || spec["implementation"] != "ReleaseTitleSpecification" {
+				t.Fatalf("exported fields = %v, implementation %v", exported, spec["implementation"])
+			}
+
+			var fresh map[string]any
+			for _, s := range listOf(t, c, base+"customformat/schema") {
+				if s["implementation"] == spec["implementation"] {
+					fresh = s
+				}
+			}
+			delete(fresh, "presets")
+			fresh["name"] = spec["name"]
+			fresh["negate"] = spec["negate"]
+			fresh["required"] = spec["required"]
+			for k, v := range exported {
+				setField(t, fresh, k, v)
+			}
+			imported := sendMap(t, c, http.MethodPost, base+"customformat", map[string]any{
+				"name":                            name + "-import",
+				"includeCustomFormatWhenRenaming": cf["includeCustomFormatWhenRenaming"],
+				"specifications":                  []any{fresh},
+			})
+			importedURL := fmt.Sprintf("%scustomformat/%d", base, numberID(imported))
+			t.Cleanup(func() { fetch(t, c, http.MethodDelete, importedURL, nil, nil) })
+			back := sendMap(t, c, http.MethodGet, importedURL, nil)
+			value := fieldValue(back["specifications"].([]any)[0].(map[string]any), "value")
+			if value != "arrhubtest" {
+				t.Errorf("imported format has value %v, want arrhubtest", value)
+			}
+		})
+	}
+}
+
+func TestSonarrTagDelayProfileAndReleaseProfileAreCreatedFoundEditedAndDeletedThroughTheProxy(t *testing.T) {
+	c := session(t)
+	sweepTestData(t, c)
+	base := appBase("sonarr")
+
+	tag := sendMap(t, c, http.MethodPost, base+"tag", map[string]any{"label": testPrefix + "tag"})
+	tagURL := fmt.Sprintf("%stag/%d", base, numberID(tag))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, tagURL, nil, nil) })
+	if got := sendMap(t, c, http.MethodGet, tagURL, nil); got["label"] != testPrefix+"tag" {
+		t.Fatalf("tag came back as %v", got)
+	}
+
+	delay := sendMap(t, c, http.MethodPost, base+"delayprofile", map[string]any{
+		"enableUsenet": true, "enableTorrent": true, "preferredProtocol": "usenet",
+		"usenetDelay": 5, "torrentDelay": 0, "bypassIfHighestQuality": false,
+		"bypassIfAboveCustomFormatScore": false, "minimumCustomFormatScore": 0,
+		"tags": []any{tag["id"]},
+	})
+	delayURL := fmt.Sprintf("%sdelayprofile/%d", base, numberID(delay))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, delayURL, nil, nil) })
+	found := false
+	for _, d := range listOf(t, c, base+"delayprofile") {
+		if numberID(d) == numberID(delay) {
+			found = slices.Equal(d["tags"].([]any), []any{tag["id"]})
+		}
+	}
+	if !found {
+		t.Fatal("delay profile with the test tag is not in the list")
+	}
+	delay["usenetDelay"] = 9
+	send(t, c, http.MethodPut, delayURL, delay)
+	if got := sendMap(t, c, http.MethodGet, delayURL, nil); got["usenetDelay"].(float64) != 9 {
+		t.Errorf("usenetDelay after edit = %v, want 9", got["usenetDelay"])
+	}
+	send(t, c, http.MethodDelete, delayURL, nil)
+	if a := fetch(t, c, http.MethodGet, delayURL, nil, nil); a.status != http.StatusNotFound {
+		t.Errorf("deleted delay profile answered %d, want 404", a.status)
+	}
+
+	release := sendMap(t, c, http.MethodPost, base+"releaseprofile", map[string]any{
+		"name": testPrefix + "release", "enabled": true, "required": []any{"arrhubword"},
+		"ignored": []any{}, "indexerId": 0, "tags": []any{},
+	})
+	releaseURL := fmt.Sprintf("%sreleaseprofile/%d", base, numberID(release))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, releaseURL, nil, nil) })
+	if got := sendMap(t, c, http.MethodGet, releaseURL, nil); !slices.Equal(got["required"].([]any), []any{"arrhubword"}) {
+		t.Fatalf("release profile came back as %v", got)
+	}
+	release["required"] = []any{"arrhubword", "second"}
+	release["enabled"] = false
+	send(t, c, http.MethodPut, releaseURL, release)
+	got := sendMap(t, c, http.MethodGet, releaseURL, nil)
+	if !slices.Equal(got["required"].([]any), []any{"arrhubword", "second"}) || got["enabled"] != false {
+		t.Errorf("release profile after edit = %v", got)
+	}
+	send(t, c, http.MethodDelete, releaseURL, nil)
+	if a := fetch(t, c, http.MethodGet, releaseURL, nil, nil); a.status != http.StatusNotFound {
+		t.Errorf("deleted release profile answered %d, want 404", a.status)
+	}
+
+	send(t, c, http.MethodDelete, tagURL, nil)
+	for _, tg := range listOf(t, c, base+"tag") {
+		if tg["label"] == testPrefix+"tag" {
+			t.Error("deleted tag is still listed")
+		}
+	}
+}
+
+func TestSonarrRemotePathMappingAndImportListExclusionAreCreatedFoundEditedAndDeletedThroughTheProxy(t *testing.T) {
+	c := session(t)
+	sweepTestData(t, c)
+	base := appBase("sonarr")
+
+	mapping := sendMap(t, c, http.MethodPost, base+"remotepathmapping", map[string]any{"host": "arrhubtest", "remotePath": "/r/", "localPath": "/tmp/media/"})
+	mappingURL := fmt.Sprintf("%sremotepathmapping/%d", base, numberID(mapping))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, mappingURL, nil, nil) })
+	if got := sendMap(t, c, http.MethodGet, mappingURL, nil); got["host"] != "arrhubtest" || got["remotePath"] != "/r/" || got["localPath"] != "/tmp/media/" {
+		t.Fatalf("remote path mapping came back as %v", got)
+	}
+	mapping["remotePath"] = "/r2/"
+	send(t, c, http.MethodPut, mappingURL, mapping)
+	if got := sendMap(t, c, http.MethodGet, mappingURL, nil); got["remotePath"] != "/r2/" {
+		t.Errorf("remotePath after edit = %v, want /r2/", got["remotePath"])
+	}
+	listed := false
+	for _, m := range listOf(t, c, base+"remotepathmapping") {
+		listed = listed || numberID(m) == numberID(mapping)
+	}
+	if !listed {
+		t.Error("remote path mapping is not in the list")
+	}
+	send(t, c, http.MethodDelete, mappingURL, nil)
+	if a := fetch(t, c, http.MethodGet, mappingURL, nil, nil); a.status != http.StatusNotFound {
+		t.Errorf("deleted remote path mapping answered %d, want 404", a.status)
+	}
+
+	exclusion := sendMap(t, c, http.MethodPost, base+"importlistexclusion", map[string]any{"tvdbId": 1, "title": "arrhubtest"})
+	exclusionURL := fmt.Sprintf("%simportlistexclusion/%d", base, numberID(exclusion))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, exclusionURL, nil, nil) })
+	listed = false
+	for _, e := range listOf(t, c, base+"importlistexclusion") {
+		listed = listed || numberID(e) == numberID(exclusion) && e["tvdbId"].(float64) == 1 && e["title"] == "arrhubtest"
+	}
+	if !listed {
+		t.Error("import list exclusion is not in the list")
+	}
+	exclusion["title"] = "arrhubtest"
+	exclusion["tvdbId"] = 2
+	send(t, c, http.MethodPut, exclusionURL, exclusion)
+	if got := sendMap(t, c, http.MethodGet, exclusionURL, nil); got["tvdbId"].(float64) != 2 {
+		t.Errorf("tvdbId after edit = %v, want 2", got["tvdbId"])
+	}
+	send(t, c, http.MethodDelete, exclusionURL, nil)
+	if a := fetch(t, c, http.MethodGet, exclusionURL, nil, nil); a.status != http.StatusNotFound {
+		t.Errorf("deleted exclusion answered %d, want 404", a.status)
+	}
+}
+
+func TestRadarrExclusionIsCreatedFoundEditedAndDeletedThroughTheProxy(t *testing.T) {
+	c := session(t)
+	sweepTestData(t, c)
+	base := appBase("radarr")
+
+	exclusion := sendMap(t, c, http.MethodPost, base+"exclusions", map[string]any{"tmdbId": 1, "movieTitle": "arrhubtest", "movieYear": 2000})
+	url := fmt.Sprintf("%sexclusions/%d", base, numberID(exclusion))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, url, nil, nil) })
+	if got := sendMap(t, c, http.MethodGet, url, nil); got["tmdbId"].(float64) != 1 || got["movieTitle"] != "arrhubtest" {
+		t.Fatalf("exclusion came back as %v", got)
+	}
+	listed := false
+	for _, e := range listOf(t, c, base+"exclusions") {
+		listed = listed || numberID(e) == numberID(exclusion)
+	}
+	if !listed {
+		t.Error("exclusion is not in the list")
+	}
+	exclusion["movieYear"] = 2001
+	send(t, c, http.MethodPut, url, exclusion)
+	if got := sendMap(t, c, http.MethodGet, url, nil); got["movieYear"].(float64) != 2001 {
+		t.Errorf("movieYear after edit = %v, want 2001", got["movieYear"])
+	}
+	send(t, c, http.MethodDelete, url, nil)
+	if a := fetch(t, c, http.MethodGet, url, nil, nil); a.status != http.StatusNotFound {
+		t.Errorf("deleted exclusion answered %d, want 404", a.status)
+	}
+}
+
+func namingExamples(t *testing.T, c *http.Client, app string, naming map[string]any, withID bool) map[string]any {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, appBase(app)+"config/naming/examples", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := req.URL.Query()
+	for k, v := range naming {
+		if k != "id" || withID {
+			q.Set(k, fmt.Sprint(v))
+		}
+	}
+	req.URL.RawQuery = q.Encode()
+	return sendMap(t, c, http.MethodGet, req.URL.String(), nil)
+}
+
+func TestNamingExamplesChangeWithTheFormatInTheQueryWhenTheIdIsSent(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ app, rename, format, value, example string }{
+		{"sonarr", "renameEpisodes", "standardEpisodeFormat", "{Series Title} S{season:00}E{episode:00}", "singleEpisodeExample"},
+		{"radarr", "renameMovies", "standardMovieFormat", "{Movie Title}", "movieExample"},
+	} {
+		t.Run(tc.app, func(t *testing.T) {
+			naming := sendMap(t, c, http.MethodGet, appBase(tc.app)+"config/naming", nil)
+			naming[tc.rename] = true
+			before := namingExamples(t, c, tc.app, naming, true)
+			text, _ := before[tc.example].(string)
+			if text == "" {
+				t.Fatalf("examples answered %v, want a text for %s", before, tc.example)
+			}
+			naming[tc.format] = tc.value
+			after := namingExamples(t, c, tc.app, naming, true)
+			changed, _ := after[tc.example].(string)
+			if changed == "" || changed == text {
+				t.Errorf("%s stays %q after the format became %s, got %q", tc.example, text, tc.value, changed)
+			}
+			stored := sendMap(t, c, http.MethodGet, appBase(tc.app)+"config/naming", nil)
+			if stored[tc.format] == tc.value {
+				t.Errorf("the stored naming changed its %s to %v", tc.format, stored[tc.format])
+			}
+		})
+	}
+}
+
+func TestNamingExamplesIgnoreTheQueryWhenTheIdIsLeftOut(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ app, rename, format, value, example string }{
+		{"sonarr", "renameEpisodes", "standardEpisodeFormat", "{Series Title}", "singleEpisodeExample"},
+		{"radarr", "renameMovies", "standardMovieFormat", "{Movie Title}", "movieExample"},
+	} {
+		t.Run(tc.app, func(t *testing.T) {
+			naming := sendMap(t, c, http.MethodGet, appBase(tc.app)+"config/naming", nil)
+			stored := namingExamples(t, c, tc.app, naming, false)
+			naming[tc.rename] = true
+			naming[tc.format] = tc.value
+			if got := namingExamples(t, c, tc.app, naming, false); got[tc.example] != stored[tc.example] {
+				t.Errorf("%s without id = %v, want the example of the stored naming %v", tc.example, got[tc.example], stored[tc.example])
+			}
+		})
+	}
+}

@@ -1,21 +1,37 @@
 <script lang="ts">
+  import CustomFormats from '../components/CustomFormats.svelte';
   import ProviderArea from '../components/ProviderArea.svelte';
+  import QualityDefinitions from '../components/QualityDefinitions.svelte';
+  import QualityProfiles from '../components/QualityProfiles.svelte';
+  import RecordArea from '../components/RecordArea.svelte';
   import type { Instance } from '../lib/instances.ts';
-  import { areas, type Area } from '../lib/providers.ts';
+  import type { Area } from '../lib/providers.ts';
   import { hrefFor } from '../lib/router.ts';
+  import { sectionsFor } from '../lib/settings.ts';
 
-  let { instance, area = 'indexer' }: { instance: Instance; area?: Area } = $props();
-  let section = $derived(areas.find((a) => a.key === area) ?? areas[0]);
+  let { instance, area = 'qualityprofile' }: { instance: Instance; area?: string } = $props();
+  let list = $derived(sectionsFor(instance.type));
+  let section = $derived(list.find((a) => a.key === area) ?? list[0]);
 </script>
 
 <nav class="sections" aria-label="Settings sections">
-  {#each areas as a (a.key)}
+  {#each list as a (a.key)}
     <a class="chip" href={hrefFor({ page: 'instance', id: instance.id, view: 'settings', area: a.key })} aria-current={a.key === section.key ? 'page' : undefined}>{a.label}</a>
   {/each}
 </nav>
 
 {#key section.key}
-  <ProviderArea {instance} area={section.key} label={section.label} />
+  {#if section.kind === 'provider'}
+    <ProviderArea {instance} area={section.key as Area} label={section.label} />
+  {:else if section.kind === 'records'}
+    <RecordArea {instance} section={section.key} label={section.label} />
+  {:else if section.kind === 'qualityprofile'}
+    <QualityProfiles {instance} />
+  {:else if section.kind === 'qualitydefinition'}
+    <QualityDefinitions {instance} />
+  {:else}
+    <CustomFormats {instance} />
+  {/if}
 {/key}
 
 <style>

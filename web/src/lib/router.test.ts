@@ -74,3 +74,9 @@ test('the settings of an instance open on a section, unknown sections do not exi
   assert.deepEqual(parseHash('#/instance/sonarr/wanted/indexer'), { page: 'notfound' });
   assert.equal(hrefFor({ page: 'instance', id: 'sonarr', view: 'settings', area: 'notification' }), '#/instance/sonarr/settings/notification');
 });
+
+test('every settings section of the apps has a route', () => {
+  for (const key of ['qualityprofile', 'customformat']) {
+    assert.deepEqual(parseHash(`#/instance/radarr/settings/${key}`), { page: 'instance', id: 'radarr', view: 'settings', area: key });
+  }
+});

@@ -1,8 +1,8 @@
-import { areas, type Area } from './providers.ts';
+import { sections as settingsSections } from './settings.ts';
 
 export type Section = 'activity' | 'calendar' | 'instances' | 'settings' | 'diagnostics' | 'api';
 
-export type Route = { page: Section } | { page: 'instance'; id: string; view?: 'wanted' | 'add' | 'import' | 'settings'; area?: Area; item?: number; term?: string } | { page: 'notfound' };
+export type Route = { page: Section } | { page: 'instance'; id: string; view?: 'wanted' | 'add' | 'import' | 'settings'; area?: string; item?: number; term?: string } | { page: 'notfound' };
 
 const sections: Section[] = ['activity', 'calendar', 'instances', 'settings', 'diagnostics', 'api'];
 const instanceID = /^[a-z0-9_-]{1,32}$/;
@@ -16,7 +16,7 @@ export function parseHash(hash: string): Route {
   const page = sections.find((s) => s === parts[0]);
   if (page && parts.length === 1) return { page };
   if (parts[0] === 'instance' && parts.length === 4 && parts[2] === 'settings' && instanceID.test(parts[1])) {
-    const area = areas.find((a) => a.key === parts[3]);
+    const area = settingsSections.find((a) => a.key === parts[3]);
     if (area) return { page: 'instance', id: parts[1], view: 'settings', area: area.key };
   }
   if (parts[0] === 'instance' && parts.length >= 2 && parts.length <= 3 && instanceID.test(parts[1])) {

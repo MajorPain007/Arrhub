@@ -1,0 +1,200 @@
+<script lang="ts">
+  import ConfirmDialog from './ConfirmDialog.svelte';
+  import Dialog from './Dialog.svelte';
+  import Notice from './Notice.svelte';
+  import Skeleton from './Skeleton.svelte';
+  import { ApiError, messageOf, request } from '../lib/api.ts';
+  import type { Instance } from '../lib/instances.ts';
+  import { draftOfRecord, recordDef, toRecord, usageOf } from '../lib/records.ts';
+  import { failuresFor, type Failure } from '../lib/schema.ts';
+  import { toast } from '../lib/toast.svelte.ts';
+
+  type Rec = Record<string, unknown>;
+
+  let { instance, section, label }: { instance: Instance; section: string; label: string } = $props();
+  let def = $derived(recordDef(section, instance.type));
+  let base = $derived(`/api/i/${instance.id}/api/v3`);
+
+  let items = $state<Rec[] | null>(null);
+  let tags = $state<{ id: number; label: string }[]>([]);
+  let used = $state<Record<number, number>>({});
+  let error = $state('');
+
+  let open = $state(false);
+  let current = $state<Rec>({});
+  let draft = $state<Rec>({});
+  let failures = $state<Failure[]>([]);
+  let message = $state('');
+  let busy = $state(false);
+  let removing = $state<Rec | null>(null);
+  let removeOpen = $state(false);
+
+  async function load() {
+    if (!def) return;
+    try {
+      const list = await request<Rec[]>('GET', `${base}/${def.path}`);
+      if (def.fields.some((f) => f.kind === 'tags') || def.usage) tags = await request<{ id: number; label: string }[]>('GET', `${base}/tag`);
+      if (def.usage) {
+        const detail = await request<Rec[]>('GET', `${base}/${def.usage}`);
+        used = Object.fromEntries(detail.map((d) => [d.id as number, usageOf(d)]));
+      }
+      items = list;
+      error = '';
+    } catch (e) {
+      error = messageOf(e);
+    }
+  }
+
+  load();
+
+  function edit(r: Rec) {
+    if (!def) return;
+    current = r;
+    draft = draftOfRecord(def, r);
+    failures = [];
+    message = '';
+    open = true;
+  }
+
+  async function save() {
+    if (!def) return;
+    busy = true;
+    try {
+      const body = toRecord(def, current, $state.snapshot(draft));
+      if (current.id) await request('PUT', `${base}/${def.path}/${current.id}`, body);
+      else await request('POST', `${base}/${def.path}`, body);
+      open = false;
+      toast(`${label} saved`);
+      await load();
+    } catch (e) {
+      failures = e instanceof ApiError ? (e.failures as Failure[]) : [];
+      message = failures.length ? '' : messageOf(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function remove() {
+    if (!def || !removing) return;
+    await request('DELETE', `${base}/${def.path}/${removing.id}`);
+    toast(`${def.title(removing) || 'Entry'} deleted`);
+    await load();
+  }
+
+  function toggleTag(id: number, on: boolean) {
+    const list = draft.tags as number[];
+    draft.tags = on ? [...list, id] : list.filter((t) => t !== id);
+  }
+
+  let general = $derived(def ? failures.filter((f) => !def!.fields.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())) : []);
+</script>
+
+{#if def}
+  <div class="bar">
+    <h2>{label}</h2>
+    <button class="btn primary" onclick={() => edit(def.fresh())}>Add</button>
+  </div>
+
+  {#if error}
+    <Notice>{label} could not be loaded: {error}</Notice>
+  {:else if !items}
+    <Skeleton rows={3} label="Loading {label}…" />
+  {:else if items.length === 0}
+    <p class="dim">Nothing set up yet.</p>
+  {:else}
+    <table class="list">
+      <thead><tr><th>Name</th><th>Details</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+      <tbody>
+        {#each items as r (r.id)}
+          <tr>
+            <td data-label="Name">{def.title(r)}</td>
+            <td data-label="Details">
+              {def.summary(r)}
+              {#if def.usage}{used[r.id as number] ? `Used ${used[r.id as number]} times` : 'Not used'}{/if}
+              {#each (r.tags as number[] | undefined) ?? [] as t (t)}<span class="badge">{tags.find((x) => x.id === t)?.label ?? t}</span>{/each}
+            </td>
+            <td class="end">
+              {#if def.editable}<button class="btn small" onclick={() => edit(r)}>Edit</button>{/if}
+              {#if !def.protect?.(r)}<button class="btn small danger" onclick={() => ((removing = r), (removeOpen = true))}>Delete</button>{/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+
+  <Dialog bind:open title={current.id ? `Edit ${def.title(current)}` : `Add to ${label}`} busy={open}>
+    <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
+      {#each def.fields as f (f.key)}
+        {@const errs = failuresFor(failures, f.key)}
+        <div class="field" class:invalid={errs.length > 0}>
+          {#if f.kind === 'checkbox'}
+            <label class="check"><input type="checkbox" checked={draft[f.key] === true} onchange={(e) => (draft[f.key] = e.currentTarget.checked)} /> {f.label}</label>
+          {:else if f.kind === 'tags'}
+            <span>{f.label}</span>
+            <div class="choices" role="group" aria-label={f.label}>
+              {#each tags as t (t.id)}
+                <label class="check"><input type="checkbox" checked={(draft.tags as number[]).includes(t.id)} onchange={(e) => toggleTag(t.id, e.currentTarget.checked)} /> {t.label}</label>
+              {:else}
+                <small class="dim">No tags yet.</small>
+              {/each}
+            </div>
+          {:else}
+            <label for="rec-{f.key}">{f.label}</label>
+            {#if f.kind === 'list'}
+              <textarea id="rec-{f.key}" class="input" rows="4" bind:value={draft[f.key] as string}></textarea>
+            {:else if f.kind === 'select'}
+              <select id="rec-{f.key}" class="input" bind:value={draft[f.key]}>
+                {#each f.options ?? [] as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
+              </select>
+            {:else}
+              <input id="rec-{f.key}" class="input" type={f.kind === 'number' ? 'number' : 'text'} bind:value={draft[f.key] as string} autocapitalize="none" spellcheck="false" />
+            {/if}
+          {/if}
+          {#if f.help}<small class="dim">{f.help}</small>{/if}
+          {#each errs as x, i (i)}<small class="error">{x.errorMessage}</small>{/each}
+        </div>
+      {/each}
+      {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
+      {#if message}<Notice>{message}</Notice>{/if}
+      <div class="actions">
+        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
+        <button class="btn primary" disabled={busy}>Save</button>
+      </div>
+    </form>
+  </Dialog>
+
+  <ConfirmDialog bind:open={removeOpen} title="Delete {removing ? def.title(removing) : ''}?" label="Delete" danger onconfirm={remove}>
+    <p>{section === 'rootfolder' ? 'The folder is only removed from the app, its files stay.' : `It is removed from ${instance.name || instance.id}.`}</p>
+  </ConfirmDialog>
+{:else}
+  <Notice>{label} does not exist for this app.</Notice>
+{/if}
+
+<style>
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0 var(--s3);
+  }
+
+  .invalid .input {
+    border-color: var(--err);
+  }
+
+  .error {
+    color: var(--err);
+  }
+
+  .badge {
+    margin-left: var(--s1);
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+</style>
