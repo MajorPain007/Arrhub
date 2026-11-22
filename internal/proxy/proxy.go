@@ -1,16 +1,20 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"path"
+	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -70,16 +74,25 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	hide := in.Type != "sabnzbd" && r.Method == http.MethodPost && testsProvider(rest)
 	rp := &httputil.ReverseProxy{
 		Transport: p.transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
-		Rewrite:   func(pr *httputil.ProxyRequest) { aim(pr.Out, in, rest) },
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			aim(pr.Out, in, rest)
+			if hide {
+				pr.Out.Header.Del("Accept-Encoding")
+			}
+		},
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Header.Del("Set-Cookie")
 			for k := range resp.Header {
 				if strings.HasPrefix(k, "Access-Control-") {
 					delete(resp.Header, k)
 				}
+			}
+			if hide {
+				return p.hideSecrets(resp)
 			}
 			return nil
 		},
@@ -93,6 +106,39 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		},
 	}
 	rp.ServeHTTP(w, r)
+}
+
+var (
+	secretParam = regexp.MustCompile(`(?i)((?:api_?key|apitoken|token|passkey|password|pass|secret)=)[^&\s"'\\\]]+`)
+	userinfo    = regexp.MustCompile(`(://[^/\s:@"]+:)[^/\s@"]+@`)
+)
+
+func testsProvider(rest string) bool {
+	parts := strings.Split(strings.Trim(path.Clean("/"+rest), "/"), "/")
+	n := len(parts)
+	last := parts[n-1]
+	return n >= 4 && parts[0] == "api" && (last == "test" || last == "testall" || parts[n-2] == "action")
+}
+
+func (p *Proxy) hideSecrets(resp *http.Response) error {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if cerr := resp.Body.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	body = secretParam.ReplaceAll(body, []byte("${1}(hidden)"))
+	body = userinfo.ReplaceAll(body, []byte("${1}(hidden)@"))
+	for _, in := range p.cfg.Instances() {
+		if in.APIKey != "" {
+			body = bytes.ReplaceAll(body, []byte(in.APIKey), []byte("(hidden)"))
+		}
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	resp.ContentLength = int64(len(body))
+	resp.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	return nil
 }
 
 func (p *Proxy) Get(ctx context.Context, in config.Instance, rest, query string) (*http.Response, error) {
