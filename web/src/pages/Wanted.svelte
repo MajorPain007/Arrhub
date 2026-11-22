@@ -184,13 +184,6 @@
     margin-left: auto;
   }
 
-  .check {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-height: var(--tap);
-  }
-
   input[type='checkbox'] {
     flex: none;
     width: 18px;

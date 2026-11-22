@@ -691,19 +691,6 @@
     gap: var(--s2);
   }
 
-  .check {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-height: var(--tap);
-  }
-
-  .check input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--acc);
-  }
-
   .path {
     overflow-wrap: anywhere;
     color: var(--dim);

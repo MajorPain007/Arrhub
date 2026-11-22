@@ -330,19 +330,6 @@
     gap: var(--s1);
   }
 
-  .check {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-height: var(--tap);
-  }
-
-  .check input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--acc);
-  }
-
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));

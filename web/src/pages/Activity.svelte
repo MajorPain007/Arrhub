@@ -527,13 +527,6 @@
     padding: 0 var(--s2);
   }
 
-  .check {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-height: var(--tap);
-  }
-
   .pick {
     display: flex;
     flex: none;
@@ -544,12 +537,6 @@
   }
 
   .pick input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--acc);
-  }
-
-  .check input {
     width: 18px;
     height: 18px;
     accent-color: var(--acc);
