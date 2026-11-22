@@ -17,14 +17,23 @@ import (
 
 func diagNotices(t *testing.T, rejected func() []string) []string {
 	t.Helper()
-	cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir()})
+	return diagNoticesFrom(t, "", rejected)
+}
+
+func diagNoticesFrom(t *testing.T, remote string, rejected func() []string, kv ...string) []string {
+	t.Helper()
+	cfg, err := config.Load(append([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir()}, kv...))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	log := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
 	h := api.New(cfg, proxy.New(cfg, log), func() []auth.Lock { return nil }, func(*http.Request) string { return "" }, rejected, log, "test")
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://10.0.0.1/api/diag", nil))
+	req := httptest.NewRequest(http.MethodGet, "http://10.0.0.1/api/diag", nil)
+	if remote != "" {
+		req.RemoteAddr = remote
+	}
+	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body %q", rec.Code, rec.Body.String())
 	}
@@ -62,5 +71,40 @@ func TestDiagNoRejectedHostsNoNotice(t *testing.T) {
 				t.Errorf("unexpected notice %q", s)
 			}
 		}
+	}
+}
+
+func proxyHintIn(notices []string) bool {
+	for _, s := range notices {
+		if strings.Contains(s, "ARRHUB_TRUSTED_PROXIES") {
+			return true
+		}
+	}
+	return false
+}
+
+func TestDiagNamesADockerNetworkSenderWithoutTrustedProxies(t *testing.T) {
+	notices := diagNoticesFrom(t, "172.18.0.5:4000", func() []string { return nil })
+	if !proxyHintIn(notices) {
+		t.Fatalf("notices = %v, want the hint about ARRHUB_TRUSTED_PROXIES", notices)
+	}
+	for _, s := range notices {
+		if strings.Contains(s, "ARRHUB_TRUSTED_PROXIES") && !strings.Contains(s, "172.18.0.5") {
+			t.Errorf("notice %q does not name the sender", s)
+		}
+	}
+}
+
+func TestDiagStaysQuietAboutDockerNetworksWithTrustedProxies(t *testing.T) {
+	notices := diagNoticesFrom(t, "172.18.0.5:4000", func() []string { return nil }, "ARRHUB_TRUSTED_PROXIES=172.18.0.0/16")
+	if proxyHintIn(notices) {
+		t.Errorf("notices = %v, want no hint when trusted proxies are set", notices)
+	}
+}
+
+func TestDiagStaysQuietForSendersOutsideDockerNetworks(t *testing.T) {
+	notices := diagNoticesFrom(t, "192.168.1.20:4000", func() []string { return nil })
+	if proxyHintIn(notices) {
+		t.Errorf("notices = %v, want no hint for a sender outside the Docker networks", notices)
 	}
 }

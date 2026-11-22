@@ -410,6 +410,15 @@ func TestHistoryWithoutSourcesHasEmptyArraysNotNull(t *testing.T) {
 	}
 }
 
+func TestHistoryAcceptsTheFirstAndTheLastPageNumber(t *testing.T) {
+	s := newHistorySetup(t)
+	for _, page := range []int{1, 500} {
+		if got := getHistory(t, s.e, fmt.Sprintf("page=%d", page)); got.Page != page {
+			t.Errorf("page=%d answered page %d", page, got.Page)
+		}
+	}
+}
+
 func TestHistoryRejectsInvalidParameters(t *testing.T) {
 	s := newHistorySetup(t)
 	for _, q := range []string{

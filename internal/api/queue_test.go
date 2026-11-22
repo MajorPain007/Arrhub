@@ -434,3 +434,47 @@ func TestActivityEndpointsGiveUpOnAHangingInstanceAfterAShortTimeout(t *testing.
 		})
 	}
 }
+
+func fetchFailureLogs(e *env) []string {
+	var out []string
+	for _, l := range strings.Split(e.logs.String(), "\n") {
+		if strings.Contains(l, "queue fetch failed") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func TestQueueLogsTheRawErrorOfAnUnreachableInstance(t *testing.T) {
+	e := newEnv(t)
+	addInstance(t, e, "dead", "sonarr", "Dead Sonarr", closedURL(t), sonarrKey)
+	getQueue(t, e)
+	lines := fetchFailureLogs(e)
+	if len(lines) != 1 || !strings.Contains(lines[0], "instance=dead") || !strings.Contains(lines[0], "detail=") || !strings.Contains(lines[0], "Dead Sonarr unreachable") {
+		t.Errorf("log lines = %q, want one with the instance, the message and the raw error as detail", lines)
+	}
+}
+
+func TestQueueLogsAnAnswerProblemWithoutADetail(t *testing.T) {
+	e := newEnv(t)
+	denied := newUpstream(t, unauthorizedHandler)
+	addInstance(t, e, "locked", "radarr", "Locked Radarr", denied.URL, radarrKey)
+	getQueue(t, e)
+	lines := fetchFailureLogs(e)
+	if len(lines) != 1 || !strings.Contains(lines[0], "instance=locked") || !strings.Contains(lines[0], "Locked Radarr:") {
+		t.Fatalf("log lines = %q, want one naming the instance and the problem", lines)
+	}
+	if strings.Contains(lines[0], "detail=") {
+		t.Errorf("log line %q has a detail although the instance answered", lines[0])
+	}
+}
+
+func TestQueueLogsNothingWhenAllInstancesAnswer(t *testing.T) {
+	e := newEnv(t)
+	tv := newUpstream(t, jsonHandler(sonarrTVQueue))
+	addInstance(t, e, "tv", "sonarr", "TV", tv.URL, sonarrKey)
+	getQueue(t, e)
+	if lines := fetchFailureLogs(e); len(lines) != 0 {
+		t.Errorf("log lines = %q, want none", lines)
+	}
+}
