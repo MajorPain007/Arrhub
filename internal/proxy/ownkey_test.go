@@ -105,13 +105,12 @@ func TestHostConfigWriteKeepsStoredKey(t *testing.T) {
 	for _, body := range []string{
 		`{"apiKey":"(hidden)","port":8989,"urlBase":"/x"}`,
 		`{"ApiKey":"(hidden)","port":8989,"urlBase":"/x"}`,
-		`{"apiKey":"newkeynewkeynewkeynewkeynewkey12","APIKEY":"x","port":8989,"urlBase":"/x"}`,
 		`{"port":8989,"urlBase":"/x"}`,
 	} {
 		for _, p := range []string{"api/v3/config/host/1", "API/v3/Config/Host", "api/v1/config/host"} {
 			t.Run(p+" "+body, func(t *testing.T) {
 				u := newUpstream(t, func(w http.ResponseWriter, r *http.Request) {
-					_, _ = w.Write([]byte(`{"apiKey":"` + sonarrKey + `"}`))
+					_, _ = w.Write([]byte(`{"apiKey":"` + sonarrKey + `","port":8989,"urlBase":"/x"}`))
 				})
 				e := newEnv(t, instance("x", "sonarr", u.URL, sonarrKey))
 				rec := e.do(http.MethodPut, "/api/i/x/"+p, strings.NewReader(body))

@@ -1495,6 +1495,82 @@ func TestHostConfigSavedWithThePlaceholderKeepsTheKey(t *testing.T) {
 	}
 }
 
+func TestHostConfigSecretsAndLockedFields(t *testing.T) {
+	c := session(t)
+	for _, in := range instances {
+		if in.id != "sonarr" && in.id != "radarr" && in.id != "prowlarr" {
+			continue
+		}
+		t.Run(in.id, func(t *testing.T) {
+			version := "v3"
+			if in.id == "prowlarr" {
+				version = "v1"
+			}
+			direct := in.url + "/api/" + version + "/config/host"
+			viaProxy := arrhub + "/api/i/" + in.id + "/api/" + version + "/config/host"
+			header := http.Header{"X-Api-Key": {in.key}}
+			read := func() (map[string]any, answer) {
+				a := fetch(t, http.DefaultClient, http.MethodGet, direct, nil, header)
+				var m map[string]any
+				if err := json.Unmarshal(a.body, &m); err != nil {
+					t.Fatalf("GET %s answered %d %s", direct, a.status, a.body)
+				}
+				return m, a
+			}
+			before, raw := read()
+			t.Cleanup(func() {
+				a := fetch(t, http.DefaultClient, http.MethodPut, fmt.Sprintf("%s/%v", direct, before["id"]), before, header)
+				if a.status < 200 || a.status > 299 {
+					t.Errorf("restoring config/host answered %d %s", a.status, a.body)
+				}
+				after, _ := read()
+				b1, _ := json.Marshal(before)
+				b2, _ := json.Marshal(after)
+				if !bytes.Equal(b1, b2) {
+					t.Errorf("config/host differs after the test: before %s, after %s (first read %s)", b1, b2, raw.body)
+				}
+			})
+			const certSecret, proxySecret = "itest-cert-secret", "itest-proxy-secret"
+			seeded := map[string]any{}
+			for k, v := range before {
+				seeded[k] = v
+			}
+			seeded["sslCertPassword"] = certSecret
+			seeded["proxyPassword"] = proxySecret
+			if a := fetch(t, http.DefaultClient, http.MethodPut, fmt.Sprintf("%s/%v", direct, before["id"]), seeded, header); a.status < 200 || a.status > 299 {
+				t.Fatalf("seeding config/host answered %d %s", a.status, a.body)
+			}
+			var host map[string]any
+			a := fetch(t, c, http.MethodGet, viaProxy, nil, nil)
+			if json.Unmarshal(a.body, &host) != nil || host["sslCertPassword"] != "(hidden)" || host["proxyPassword"] != "(hidden)" {
+				t.Fatalf("config/host answered %d %s, want both secrets (hidden)", a.status, a.body)
+			}
+			if bytes.Contains(a.body, []byte(certSecret)) || bytes.Contains(a.body, []byte(proxySecret)) {
+				t.Errorf("GET config/host leaks a secret: %s", a.body)
+			}
+			put := fetch(t, c, http.MethodPut, fmt.Sprintf("%s/%v", viaProxy, host["id"]), host, nil)
+			if put.status != http.StatusAccepted && put.status != http.StatusOK {
+				t.Fatalf("saving config/host answered %d %s", put.status, put.body)
+			}
+			if bytes.Contains(put.body, []byte(certSecret)) || bytes.Contains(put.body, []byte(proxySecret)) {
+				t.Errorf("PUT config/host leaks a secret: %s", put.body)
+			}
+			now, _ := read()
+			if now["sslCertPassword"] != certSecret || now["proxyPassword"] != proxySecret {
+				t.Errorf("app holds sslCertPassword %v and proxyPassword %v after saving the placeholders, want the test values", now["sslCertPassword"], now["proxyPassword"])
+			}
+			host["port"] = host["port"].(float64) + 1
+			if a := fetch(t, c, http.MethodPut, fmt.Sprintf("%s/%v", viaProxy, host["id"]), host, nil); a.status != http.StatusForbidden {
+				t.Errorf("changing the port answered %d %s, want 403", a.status, a.body)
+			}
+			now, _ = read()
+			if now["port"] != before["port"] {
+				t.Errorf("port of the app = %v, want %v", now["port"], before["port"])
+			}
+		})
+	}
+}
+
 const testPrefix = "arrhubtest-"
 
 func appBase(app string) string { return arrhub + "/api/i/" + app + "/api/v3/" }

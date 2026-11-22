@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -15,7 +16,9 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"path"
+	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -78,12 +81,13 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	writes := in.Type != "sabnzbd" && (strings.EqualFold(r.Method, http.MethodPost) || strings.EqualFold(r.Method, http.MethodPut))
 	own := carriesKey(in.Type, rest)
+	host := in.Type != "sabnzbd" && hostConfig.MatchString(lower(rest))
 	status, msg := 0, ""
 	switch {
 	case in.Type == "sabnzbd":
 		status, msg = sabChangesKey(r)
-	case writes && hostConfig.MatchString(lower(rest)):
-		status, msg = keepKey(r, in.APIKey)
+	case writes && host:
+		status, msg = p.guardHost(r, in, rest)
 	case writes && command.MatchString(lower(rest)):
 		status, msg = resetsKey(r)
 	}
@@ -113,7 +117,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 			}
 			params := writes && (resp.StatusCode >= 400 || testsProvider(rest))
 			if params || own {
-				return p.hideSecrets(resp, params)
+				return p.hideSecrets(resp, params, host)
 			}
 			return nil
 		},
@@ -134,7 +138,18 @@ var (
 	userinfo    = regexp.MustCompile(`://[^/\s"]*@`)
 	keyValue    = regexp.MustCompile(`(?i)((?:api|nzb)_?key\W{1,5})[0-9a-f]{16,}`)
 	hostConfig  = regexp.MustCompile(`(^|/)config/host(/|$)`)
+	hostSecret  = regexp.MustCompile(`(?i)("(?:password|proxypassword|sslcertpassword|oidcclientsecret)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
 	command     = regexp.MustCompile(`(^|/)command$`)
+)
+
+var (
+	lockedHost = map[string]bool{
+		"bindaddress": true, "port": true, "sslport": true, "enablessl": true, "sslcertpath": true, "sslkeypath": true,
+		"sslcertpassword": true, "authenticationmethod": true, "authenticationrequired": true, "username": true,
+		"password": true, "passwordconfirmation": true, "apikey": true, "urlbase": true, "trustednetworks": true,
+		"allowedhosts": true, "updatescriptpath": true, "trustcgnatipaddresses": true,
+	}
+	secretHost = map[string]bool{"apikey": true, "password": true, "sslcertpassword": true, "oidcclientsecret": true}
 )
 
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
@@ -168,30 +183,107 @@ func object(r *http.Request, what string) (map[string]json.RawMessage, int, stri
 	if status != 0 {
 		return nil, status, msg
 	}
-	var fields map[string]json.RawMessage
-	dec := json.NewDecoder(bytes.NewReader(body))
-	if dec.Decode(&fields) != nil || fields == nil || dec.More() {
+	fields, ok := oneObject(body)
+	if !ok {
 		return nil, http.StatusBadRequest, what + " needs one JSON object"
 	}
 	return fields, 0, ""
 }
 
-func keepKey(r *http.Request, key string) (int, string) {
-	fields, status, msg := object(r, "config/host")
+func oneObject(body []byte) (map[string]json.RawMessage, bool) {
+	var fields map[string]json.RawMessage
+	dec := json.NewDecoder(bytes.NewReader(body))
+	if dec.Decode(&fields) != nil || fields == nil || dec.More() {
+		return nil, false
+	}
+	return fields, true
+}
+
+func hostLocked(key string) bool {
+	k := strings.ToLower(key)
+	return lockedHost[k] || strings.HasPrefix(k, "oidc")
+}
+
+func (p *Proxy) guardHost(r *http.Request, in config.Instance, rest string) (int, string) {
+	sent, status, msg := object(r, "config/host")
 	if status != 0 {
 		return status, msg
 	}
-	for k := range fields {
-		if strings.EqualFold(k, "apikey") {
-			delete(fields, k)
+	current, problem := p.currentHost(r.Context(), in, rest)
+	if problem != "" {
+		p.log.Warn("host config not saved", "instance", in.ID, "reason", problem)
+		return http.StatusBadGateway, "the current host config of " + in.ID + " cannot be read, so nothing was saved: " + problem
+	}
+	names := map[string]string{}
+	for k := range current {
+		names[strings.ToLower(k)] = k
+	}
+	out := map[string]json.RawMessage{}
+	var refused []string
+	for k, v := range sent {
+		lk := strings.ToLower(k)
+		ck, known := names[lk]
+		switch {
+		case hostLocked(k):
+			if !keepsHostValue(lk, v, current[ck], known) {
+				refused = append(refused, cmp.Or(ck, k))
+			}
+		case lk == "proxypassword" && known && placeholder(v):
+			out[k] = current[ck]
+		default:
+			out[k] = v
 		}
 	}
-	fields["apiKey"], _ = json.Marshal(key)
-	body, _ := json.Marshal(fields)
+	if len(refused) > 0 {
+		slices.Sort(refused)
+		return http.StatusForbidden, strings.Join(slices.Compact(refused), ", ") + " cannot be changed through arrhub: change it in the app itself"
+	}
+	for k, v := range current {
+		if hostLocked(k) {
+			out[k] = v
+		}
+	}
+	body, _ := json.Marshal(out)
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = int64(len(body))
 	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	return 0, ""
+}
+
+func (p *Proxy) currentHost(ctx context.Context, in config.Instance, rest string) (map[string]json.RawMessage, string) {
+	l := lower(rest)
+	at := hostConfig.FindStringIndex(l)
+	resp, err := p.Get(ctx, in, strings.TrimSuffix(l[:at[1]], "/"), "")
+	if err != nil {
+		return nil, Explain(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return nil, Explain(err)
+	}
+	if resp.StatusCode/100 != 2 {
+		return nil, "the app answered " + resp.Status
+	}
+	current, ok := oneObject(body)
+	if !ok {
+		return nil, "the app did not answer with one JSON object"
+	}
+	return current, ""
+}
+
+func keepsHostValue(key string, sent, current json.RawMessage, known bool) bool {
+	if secretHost[key] {
+		var s, c string
+		return json.Unmarshal(sent, &s) == nil && (s == "(hidden)" || s == "********" || s == "" && known && json.Unmarshal(current, &c) == nil && c == "")
+	}
+	var a, b any
+	return known && json.Unmarshal(sent, &a) == nil && json.Unmarshal(current, &b) == nil && reflect.DeepEqual(a, b)
+}
+
+func placeholder(v json.RawMessage) bool {
+	var s string
+	return json.Unmarshal(v, &s) == nil && (s == "(hidden)" || s == "********")
 }
 
 func resetsKey(r *http.Request) (int, string) {
@@ -261,7 +353,7 @@ func testsProvider(rest string) bool {
 	return n >= 4 && parts[0] == "api" && (last == "test" || last == "testall" || parts[n-2] == "action")
 }
 
-func (p *Proxy) hideSecrets(resp *http.Response, params bool) error {
+func (p *Proxy) hideSecrets(resp *http.Response, params, host bool) error {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if cerr := resp.Body.Close(); err == nil {
 		err = cerr
@@ -272,6 +364,9 @@ func (p *Proxy) hideSecrets(resp *http.Response, params bool) error {
 	if params {
 		body = secretParam.ReplaceAll(body, []byte("${1}(hidden)"))
 		body = userinfo.ReplaceAll(body, []byte("://(hidden)@"))
+	}
+	if host {
+		body = hostSecret.ReplaceAll(body, []byte(`${1}"(hidden)"`))
 	}
 	body = keyValue.ReplaceAll(body, []byte("${1}(hidden)"))
 	for _, in := range p.cfg.Instances() {
