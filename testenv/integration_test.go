@@ -2381,3 +2381,54 @@ func TestBackupZipIsDownloadedThroughTheProxyForSessionAndFullTokenOnly(t *testi
 		})
 	}
 }
+
+func TestSavingWithAWarningNeedsForceSaveAndThenWorksThroughTheProxy(t *testing.T) {
+	c := session(t)
+	base := arrhub + "/api/i/sonarr/api/v3/downloadclient"
+	var schemas []map[string]any
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, base+"/schema", nil, nil).body, &schemas); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(schemas, func(s map[string]any) bool { return s["implementation"] == "Sabnzbd" })
+	if i < 0 {
+		t.Fatal("schema has no Sabnzbd")
+	}
+	sab := schemas[i]
+	sab["name"] = fmt.Sprintf("arrhub warning %d", time.Now().UnixNano())
+	sab["enable"] = true
+	setField(t, sab, "host", "sabnzbd")
+	setField(t, sab, "apiKey", instances[4].key)
+	setField(t, sab, "tvCategory", "")
+
+	a := fetch(t, c, http.MethodPost, base, sab, nil)
+	var failures []map[string]any
+	if a.status != http.StatusBadRequest || json.Unmarshal(a.body, &failures) != nil || len(failures) == 0 {
+		t.Fatalf("save without force answered %d %s, want 400 with failures", a.status, a.body)
+	}
+	for _, f := range failures {
+		if f["isWarning"] != true {
+			t.Fatalf("failure %v is not a warning, the case needs warnings only", f)
+		}
+	}
+
+	a = fetch(t, c, http.MethodPost, base+"?forceSave=true", sab, nil)
+	var saved map[string]any
+	if a.status != http.StatusCreated || json.Unmarshal(a.body, &saved) != nil {
+		t.Fatalf("save with forceSave answered %d %s", a.status, a.body)
+	}
+	id := int(saved["id"].(float64))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%s/%d", base, id), nil, nil) })
+	var stored map[string]any
+	_ = json.Unmarshal(fetch(t, c, http.MethodGet, fmt.Sprintf("%s/%d", base, id), nil, nil).body, &stored)
+	if stored["name"] != sab["name"] {
+		t.Errorf("stored name = %v, want %v", stored["name"], sab["name"])
+	}
+
+	stored["name"] = sab["name"].(string) + " edited"
+	if a := fetch(t, c, http.MethodPut, fmt.Sprintf("%s/%d", base, id), stored, nil); a.status != http.StatusBadRequest {
+		t.Errorf("edit without force answered %d %s, want 400 for the warning", a.status, a.body)
+	}
+	if a := fetch(t, c, http.MethodPut, fmt.Sprintf("%s/%d?forceSave=true", base, id), stored, nil); a.status != http.StatusAccepted && a.status != http.StatusOK {
+		t.Errorf("edit with forceSave answered %d %s", a.status, a.body)
+	}
+}
