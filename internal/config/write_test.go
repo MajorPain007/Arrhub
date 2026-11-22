@@ -4,7 +4,7 @@ package config_test
 
 import (
 	"os"
-	"os/signal"
+	"os/exec"
 	"strings"
 	"syscall"
 	"testing"
@@ -12,7 +12,17 @@ import (
 	"github.com/MajorPain007/arrhub/internal/config"
 )
 
+const childEnv = "ARRHUB_TEST_FSIZE_CHILD"
+
 func TestAddReportsAFailedWriteOfTheConfigFile(t *testing.T) {
+	if os.Getenv(childEnv) == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestAddReportsAFailedWriteOfTheConfigFile$", "-test.count=1")
+		cmd.Env = append(os.Environ(), childEnv+"=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("child process failed: %v\n%s", err, out)
+		}
+		return
+	}
 	dir := t.TempDir()
 	c := mustLoad(t, dir)
 
@@ -20,8 +30,6 @@ func TestAddReportsAFailedWriteOfTheConfigFile(t *testing.T) {
 	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &old); err != nil {
 		t.Skipf("no file size limit available: %v", err)
 	}
-	signal.Ignore(syscall.SIGXFSZ)
-	t.Cleanup(func() { signal.Reset(syscall.SIGXFSZ) })
 	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 1, Max: old.Max}); err != nil {
 		t.Skipf("cannot lower the file size limit: %v", err)
 	}
