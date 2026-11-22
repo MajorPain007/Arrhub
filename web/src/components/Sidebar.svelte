@@ -1,17 +1,23 @@
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
+  import { health, watchHealth } from '../lib/health.svelte.ts';
+  import { healthLabel, healthTitle } from '../lib/health.ts';
   import { groupByType, type Instance } from '../lib/instances.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
 
   let { route, instances, error }: { route: Route; instances: Instance[] | null; error: string } = $props();
   let current = $derived(hrefFor(route.page === 'instance' ? { page: 'instance', id: route.id } : route));
   let groups = $derived(groupByType(instances ?? []));
+
+  $effect(() => watchHealth($state.snapshot(instances ?? [])));
 </script>
 
-{#snippet link(target: Route, label: string, icon: ComponentProps<typeof Icon>['name'], cls = '')}
+{#snippet link(target: Route, label: string, icon: ComponentProps<typeof Icon>['name'], cls = '', counts?: { errors: number; warnings: number })}
+  {@const badge = counts && healthLabel(counts) ? { text: healthLabel(counts), title: healthTitle(counts) } : null}
+  {@const bad = (counts?.errors ?? 0) > 0}
   {@const href = hrefFor(target)}
-  <a {href} class={cls} class:active={href === current} aria-current={href === current ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
+  <a {href} class={cls} class:active={href === current} aria-current={href === current ? 'page' : undefined}><Icon name={icon} /><span>{label}</span>{#if badge}<b class="health" class:bad={bad} title={badge.title} aria-label={badge.title}>{badge.text}</b>{/if}</a>
 {/snippet}
 
 <nav aria-label="Main">
@@ -25,7 +31,7 @@
     <div class="section instances">
       <h3>{g.label}</h3>
       {#each g.instances as i (i.id)}
-        {@render link({ page: 'instance', id: i.id }, i.name || i.id, 'server')}
+        {@render link({ page: 'instance', id: i.id }, i.name || i.id, 'server', '', health[i.id])}
       {/each}
     </div>
   {/each}
@@ -120,6 +126,21 @@
     border-left-color: var(--acc);
     background: var(--hover);
     color: var(--acc);
+  }
+
+  .health {
+    margin-left: auto;
+    padding: 0 var(--s2);
+    border: 1px solid var(--warn);
+    border-radius: 999px;
+    color: var(--warn);
+    font-size: var(--fs-s);
+    font-weight: 600;
+  }
+
+  .health.bad {
+    border-color: var(--err);
+    color: var(--err);
   }
 
   .hint {

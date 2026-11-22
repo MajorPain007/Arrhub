@@ -1,11 +1,17 @@
 <script lang="ts">
+  import Backups from '../components/Backups.svelte';
+  import Blocklist from '../components/Blocklist.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import ConfigArea from '../components/ConfigArea.svelte';
   import CustomFormats from '../components/CustomFormats.svelte';
+  import LogView from '../components/LogView.svelte';
   import ProviderArea from '../components/ProviderArea.svelte';
   import QualityDefinitions from '../components/QualityDefinitions.svelte';
   import QualityProfiles from '../components/QualityProfiles.svelte';
   import RecordArea from '../components/RecordArea.svelte';
+  import SystemInfo from '../components/SystemInfo.svelte';
+  import Tasks from '../components/Tasks.svelte';
+  import Updates from '../components/Updates.svelte';
   import type { Instance } from '../lib/instances.ts';
   import type { Area } from '../lib/providers.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -43,6 +49,18 @@
     <QualityProfiles {instance} />
   {:else if section.kind === 'qualitydefinition'}
     <QualityDefinitions {instance} bind:dirty />
+  {:else if section.kind === 'system'}
+    <SystemInfo {instance} />
+  {:else if section.kind === 'tasks'}
+    <Tasks {instance} />
+  {:else if section.kind === 'logs'}
+    <LogView {instance} />
+  {:else if section.kind === 'backups'}
+    <Backups {instance} />
+  {:else if section.kind === 'updates'}
+    <Updates {instance} />
+  {:else if section.kind === 'blocklist'}
+    <Blocklist {instance} />
   {:else}
     <CustomFormats {instance} />
   {/if}

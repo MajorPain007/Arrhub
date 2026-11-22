@@ -2060,3 +2060,217 @@ func TestNamingExamplesIgnoreTheQueryWhenTheIdIsLeftOut(t *testing.T) {
 		})
 	}
 }
+
+func TestSystemEndpointsAnswerThroughTheProxy(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ app, name string }{{"sonarr", "Sonarr"}, {"radarr", "Radarr"}} {
+		t.Run(tc.app, func(t *testing.T) {
+			base := appBase(tc.app)
+			if status := sendMap(t, c, http.MethodGet, base+"system/status", nil); status["appName"] != tc.name {
+				t.Errorf("appName = %v, want %s", status["appName"], tc.name)
+			}
+			for _, path := range []string{"health", "diskspace", "system/task", "command", "update", "log/file"} {
+				if listOf(t, c, base+path) == nil {
+					t.Errorf("%s answered null, want a list", path)
+				}
+			}
+			for _, path := range []string{"blocklist?page=1&pageSize=50", "log?page=1&pageSize=5"} {
+				if page := sendMap(t, c, http.MethodGet, base+path, nil); page["records"] == nil {
+					t.Errorf("%s has no records: %v", path, page)
+				}
+			}
+			found := false
+			for _, task := range listOf(t, c, base+"system/task") {
+				if task["taskName"] == "RefreshMonitoredDownloads" {
+					found = task["interval"].(float64) > 0
+				}
+			}
+			if !found {
+				t.Error("tasks have no RefreshMonitoredDownloads with an interval")
+			}
+		})
+	}
+}
+
+func TestRunNowStartsATaskAndItEnds(t *testing.T) {
+	c := session(t)
+	for _, app := range []string{"sonarr", "radarr"} {
+		t.Run(app, func(t *testing.T) {
+			base := appBase(app)
+			a := fetch(t, c, http.MethodPost, base+"command", map[string]any{"name": "RefreshMonitoredDownloads"}, nil)
+			var started struct{ ID int }
+			if a.status != http.StatusCreated || json.Unmarshal(a.body, &started) != nil || started.ID == 0 {
+				t.Fatalf("run now answered %d %s, want 201 with an id", a.status, a.body)
+			}
+			for i := 0; i < 60; i++ {
+				for _, cmd := range listOf(t, c, base+"command") {
+					if numberID(cmd) != started.ID || cmd["status"] != "completed" {
+						continue
+					}
+					if cmd["result"] != "successful" {
+						t.Fatalf("command ended with result %v", cmd["result"])
+					}
+					return
+				}
+				time.Sleep(500 * time.Millisecond)
+			}
+			t.Fatalf("command %d did not complete within 30 seconds", started.ID)
+		})
+	}
+}
+
+func TestLogFilesAreListedAndReadThroughTheProxy(t *testing.T) {
+	c := session(t)
+	for _, app := range []string{"sonarr", "radarr"} {
+		t.Run(app, func(t *testing.T) {
+			base := appBase(app)
+			files := listOf(t, c, base+"log/file")
+			if len(files) == 0 {
+				t.Fatal("no log files listed")
+			}
+			for _, f := range files {
+				if name, _ := f["filename"].(string); name == "" {
+					t.Fatalf("log file without filename: %v", f)
+				}
+			}
+			a := fetch(t, c, http.MethodGet, base+"log/file/"+files[0]["filename"].(string), nil, nil)
+			if a.status != http.StatusOK || !strings.HasPrefix(a.contentType, "text/") || len(a.body) == 0 {
+				t.Fatalf("log file answered %d %q with %d bytes", a.status, a.contentType, len(a.body))
+			}
+			for _, name := range []string{"..%2Fconfig.xml", "../config.xml", "%2e%2e/config.xml"} {
+				if a := fetch(t, c, http.MethodGet, base+"log/file/"+name, nil, nil); a.status == http.StatusOK && strings.Contains(string(a.body), "<Config>") {
+					t.Errorf("%s returned the app configuration", name)
+				}
+			}
+		})
+	}
+}
+
+func TestBackupIsCreatedListedAndDeleted(t *testing.T) {
+	c := session(t)
+	for _, app := range []string{"sonarr", "radarr"} {
+		t.Run(app, func(t *testing.T) {
+			base := appBase(app)
+			known := map[int]bool{}
+			for _, b := range listOf(t, c, base+"system/backup") {
+				known[numberID(b)] = true
+			}
+			send(t, c, http.MethodPost, base+"command", map[string]any{"name": "Backup"})
+			var created map[string]any
+			for i := 0; i < 60 && created == nil; i++ {
+				for _, b := range listOf(t, c, base+"system/backup") {
+					if !known[numberID(b)] {
+						created = b
+					}
+				}
+				if created == nil {
+					time.Sleep(500 * time.Millisecond)
+				}
+			}
+			if created == nil {
+				t.Fatal("no new backup within 30 seconds")
+			}
+			url := fmt.Sprintf("%ssystem/backup/%d", base, numberID(created))
+			t.Cleanup(func() { fetch(t, c, http.MethodDelete, url, nil, nil) })
+			for _, key := range []string{"name", "type", "size", "time"} {
+				if created[key] == nil {
+					t.Errorf("backup has no %s: %v", key, created)
+				}
+			}
+			if created["type"] != "manual" {
+				t.Errorf("type = %v, want manual", created["type"])
+			}
+			send(t, c, http.MethodDelete, url, nil)
+			for _, b := range listOf(t, c, base+"system/backup") {
+				if numberID(b) == numberID(created) {
+					t.Error("deleted backup is still listed")
+				}
+			}
+		})
+	}
+}
+
+func TestImportListIsCreatedWithRootProfileMonitorAndTagsAndDeleted(t *testing.T) {
+	c := session(t)
+	sweepTestData(t, c)
+	type kind struct {
+		app, implementation string
+		link                string
+		first, second       map[string]any
+	}
+	for _, tc := range []kind{
+		{"sonarr", "CustomImport", "baseUrl",
+			map[string]any{"enableAutomaticAdd": false, "shouldMonitor": "future", "monitorNewItems": "none", "seriesType": "anime", "seasonFolder": true, "searchForMissingEpisodes": true},
+			map[string]any{"shouldMonitor": "none"}},
+		{"radarr", "RSSImport", "link",
+			map[string]any{"enabled": false, "enableAuto": false, "monitor": "none", "minimumAvailability": "released", "searchOnAdd": true},
+			map[string]any{"monitor": "movieAndCollection"}},
+	} {
+		t.Run(tc.app, func(t *testing.T) {
+			base := appBase(tc.app)
+			var schema map[string]any
+			for _, s := range listOf(t, c, base+"importlist/schema") {
+				if s["implementation"] == tc.implementation {
+					schema = s
+				}
+			}
+			if schema == nil {
+				t.Fatalf("schema has no %s", tc.implementation)
+			}
+			roots := listOf(t, c, base+"rootfolder")
+			profiles := listOf(t, c, base+"qualityprofile")
+			if len(roots) == 0 || len(profiles) == 0 {
+				t.Fatal("the instance has no root folder or quality profile")
+			}
+			tag := sendMap(t, c, http.MethodPost, base+"tag", map[string]any{"label": testPrefix + "list"})
+			tagURL := fmt.Sprintf("%stag/%d", base, numberID(tag))
+			t.Cleanup(func() { fetch(t, c, http.MethodDelete, tagURL, nil, nil) })
+
+			setField(t, schema, tc.link, "http://127.0.0.1:1/arrhubtest")
+			schema["name"] = testPrefix + "list"
+			schema["rootFolderPath"] = roots[0]["path"]
+			schema["qualityProfileId"] = profiles[len(profiles)-1]["id"]
+			schema["tags"] = []any{tag["id"]}
+			delete(schema, "presets")
+			for k, v := range tc.first {
+				schema[k] = v
+			}
+
+			saved := sendMap(t, c, http.MethodPost, base+"importlist", schema)
+			url := fmt.Sprintf("%simportlist/%d", base, numberID(saved))
+			t.Cleanup(func() { fetch(t, c, http.MethodDelete, url, nil, nil) })
+
+			got := sendMap(t, c, http.MethodGet, url, nil)
+			want := map[string]any{"rootFolderPath": roots[0]["path"], "qualityProfileId": profiles[len(profiles)-1]["id"], "tags": []any{tag["id"]}}
+			for k, v := range tc.first {
+				want[k] = v
+			}
+			for k, v := range want {
+				if fmt.Sprint(got[k]) != fmt.Sprint(v) {
+					t.Errorf("%s = %v, want %v", k, got[k], v)
+				}
+			}
+
+			for k, v := range tc.second {
+				got[k] = v
+			}
+			send(t, c, http.MethodPut, url, got)
+			again := sendMap(t, c, http.MethodGet, url, nil)
+			for k, v := range tc.second {
+				if again[k] != v {
+					t.Errorf("%s after edit = %v, want %v", k, again[k], v)
+				}
+			}
+
+			send(t, c, http.MethodDelete, url, nil)
+			for _, l := range listOf(t, c, base+"importlist") {
+				if numberID(l) == numberID(saved) {
+					t.Error("deleted import list is still listed")
+				}
+			}
+			if a := fetch(t, c, http.MethodGet, url, nil, nil); a.status != http.StatusNotFound {
+				t.Errorf("deleted import list answered %d, want 404", a.status)
+			}
+		})
+	}
+}
