@@ -62,7 +62,8 @@
   let editing = $state(false);
   let form = $state<EditForm>(editForm('sonarr', { id: 0, title: '', year: 0, status: '', monitored: true, path: '', qualityProfileId: 0, tags: [] }));
   let moveFiles = $state(false);
-  let history = $state<HistoryRow[] | null>(null);
+  let historyRecords = $state<HistoryRecord[] | null>(null);
+  let history = $derived(historyRecords && historyRows(historyRecords, episodes));
   let historyError = $state('');
   let historyOpen = $state(false);
   let files = $state<FileRow[] | null>(null);
@@ -215,9 +216,9 @@
 
   async function loadHistory() {
     try {
-      const rows = historyRows(await request<HistoryRecord[]>('GET', historyUrl(type, instance.id, id)));
+      const rows = await request<HistoryRecord[]>('GET', historyUrl(type, instance.id, id));
       if (!alive) return;
-      history = rows;
+      historyRecords = rows;
       historyError = '';
     } catch (e) {
       historyError = messageOf(e);

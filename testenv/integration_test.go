@@ -951,7 +951,7 @@ func TestEditingATitleSavesTheWholeObjectAndTheHistoryAnswers(t *testing.T) {
 		}
 		history := "history/movie?movieId=%d"
 		if tc.id == "sonarr" {
-			history = "history/series?seriesId=%d&includeEpisode=true"
+			history = "history/series?seriesId=%d"
 		}
 		var rows []map[string]any
 		if a := fetch(t, c, http.MethodGet, tc.base()+fmt.Sprintf(history, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &rows) != nil {

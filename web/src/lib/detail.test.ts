@@ -174,8 +174,8 @@ test('a Sonarr body gets no minimumAvailability and a Radarr body no seriesType 
   assert.equal('seasonFolder' in rBody, false);
 });
 
-test('history urls ask for the series with episodes or the movie', () => {
-  assert.equal(historyUrl('sonarr', 'sonarr-4k', 7), '/api/i/sonarr-4k/api/v3/history/series?seriesId=7&includeEpisode=true');
+test('history urls ask for the series or the movie', () => {
+  assert.equal(historyUrl('sonarr', 'sonarr-4k', 7), '/api/i/sonarr-4k/api/v3/history/series?seriesId=7');
   assert.equal(historyUrl('radarr', 'radarr', 5), '/api/i/radarr/api/v3/history/movie?movieId=5');
 });
 
@@ -194,17 +194,22 @@ test('history rows are sorted newest first with readable labels', () => {
 
 test('file deleted and renamed events share one label per kind and unknown types stay raw', () => {
   const rec = (id: number, eventType: string) => ({ id, date: '2026-01-01T00:00:00Z', eventType, sourceTitle: 't' });
-  const events = historyRows([rec(1, 'episodeFileDeleted'), rec(2, 'movieFileDeleted'), rec(3, 'episodeFileRenamed'), rec(4, 'movieFileRenamed'), rec(5, 'seriesFolderImported')]).map((r) => r.event);
-  assert.deepEqual(events, ['File deleted', 'File deleted', 'Renamed', 'Renamed', 'seriesFolderImported']);
+  const events = historyRows([rec(1, 'episodeFileDeleted'), rec(2, 'movieFileDeleted'), rec(3, 'episodeFileRenamed'), rec(4, 'movieFileRenamed'), rec(5, 'seriesFolderImported'), rec(6, 'movieFolderImported'), rec(7, 'downloadIgnored'), rec(8, 'somethingNew')]).map((r) => r.event);
+  assert.deepEqual(events, ['File deleted', 'File deleted', 'Renamed', 'Renamed', 'Folder imported', 'Folder imported', 'Ignored', 'somethingNew']);
 });
 
 test('the detail shows the padded episode and the quality joined by a dot', () => {
-  const [row] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', quality: { quality: { name: 'WEBDL-1080p' } }, episode: { seasonNumber: 1, episodeNumber: 2, title: 'Pilot' } }]);
+  const [row] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', quality: { quality: { name: 'WEBDL-1080p' } }, episodeId: 5 }], [{ id: 5, seasonNumber: 1, episodeNumber: 2, title: 'Pilot', hasFile: true, monitored: true }]);
   assert.equal(row.detail, 'S01E02 · WEBDL-1080p');
 });
 
+test('an episode id that is not among the loaded episodes gives no episode code', () => {
+  const [row] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', episodeId: 99 }], [{ id: 5, seasonNumber: 1, episodeNumber: 2, title: 'P', hasFile: true, monitored: true }]);
+  assert.equal(row.detail, '');
+});
+
 test('the detail has only the parts that exist', () => {
-  const [episodeOnly] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', episode: { seasonNumber: 12, episodeNumber: 103 } }]);
+  const [episodeOnly] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', episodeId: 9 }], [{ id: 9, seasonNumber: 12, episodeNumber: 103, title: 'X', hasFile: false, monitored: true }]);
   assert.equal(episodeOnly.detail, 'S12E103');
   const [qualityOnly] = historyRows([{ id: 2, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', quality: { quality: { name: 'Bluray-720p' } } }]);
   assert.equal(qualityOnly.detail, 'Bluray-720p');

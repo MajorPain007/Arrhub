@@ -156,7 +156,7 @@ export type HistoryRecord = {
   eventType: string;
   sourceTitle: string;
   quality?: { quality?: { name?: string } };
-  episode?: { seasonNumber: number; episodeNumber: number };
+  episodeId?: number;
 };
 export type HistoryRow = { id: number; date: string; event: string; title: string; detail: string };
 
@@ -167,23 +167,31 @@ const eventLabels: Record<string, string> = {
   episodeFileDeleted: 'File deleted',
   movieFileDeleted: 'File deleted',
   episodeFileRenamed: 'Renamed',
+  seriesFolderImported: 'Folder imported',
+  movieFolderImported: 'Folder imported',
+  downloadIgnored: 'Ignored',
   movieFileRenamed: 'Renamed',
 };
 
 export function historyUrl(type: ArrType, instance: string, id: number): string {
-  return type === 'sonarr' ? `${base(instance)}/history/series?seriesId=${id}&includeEpisode=true` : `${base(instance)}/history/movie?movieId=${id}`;
+  return type === 'sonarr' ? `${base(instance)}/history/series?seriesId=${id}` : `${base(instance)}/history/movie?movieId=${id}`;
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
+const episodeCode = (e: Episode) => `S${two(e.seasonNumber)}E${two(e.episodeNumber)}`;
 
-export function historyRows(raw: HistoryRecord[]): HistoryRow[] {
+export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): HistoryRow[] {
+  const byId = new Map(episodes.map((e) => [e.id, e]));
   return raw
-    .map((r) => ({
-      id: r.id,
-      date: r.date,
-      event: eventLabels[r.eventType] ?? r.eventType,
-      title: r.sourceTitle,
-      detail: [r.episode && `S${two(r.episode.seasonNumber)}E${two(r.episode.episodeNumber)}`, r.quality?.quality?.name].filter(Boolean).join(' · '),
-    }))
+    .map((r) => {
+      const episode = byId.get(r.episodeId ?? 0);
+      return {
+        id: r.id,
+        date: r.date,
+        event: eventLabels[r.eventType] ?? r.eventType,
+        title: r.sourceTitle,
+        detail: [episode && episodeCode(episode), r.quality?.quality?.name].filter(Boolean).join(' · '),
+      };
+    })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
