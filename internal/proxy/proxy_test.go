@@ -600,7 +600,7 @@ func TestRequestBodyLimit(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			u := newUpstream(t, nil)
 			e := newEnv(t, instance("sonarr", "sonarr", u.URL, sonarrKey))
-			rec := e.do(http.MethodPost, "/api/i/sonarr/api/v3/command", c.body(), withHeader("Content-Type", "application/octet-stream"))
+			rec := e.do(http.MethodPost, "/api/i/sonarr/api/v3/series", c.body(), withHeader("Content-Type", "application/octet-stream"))
 			if c.status == http.StatusOK {
 				if rec.Code != http.StatusOK {
 					t.Fatalf("status = %d, want 200 (body %q)", rec.Code, rec.Body.String())

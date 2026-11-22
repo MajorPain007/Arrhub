@@ -66,7 +66,7 @@ func TestOtherAnswersAreNotChanged(t *testing.T) {
 				_, _ = w.Write([]byte(`{"title":"key=value of a show"}`))
 			})
 			e := newEnv(t, instance("x", "sonarr", u.URL, sonarrKey))
-			rec := e.do(c.method, "/api/i/x/"+c.path, nil)
+			rec := e.do(c.method, "/api/i/x/"+c.path, strings.NewReader(`{"name":"RssSync"}`))
 			if got := rec.Body.String(); got != `{"title":"key=value of a show"}` {
 				t.Errorf("body = %q, want it unchanged", got)
 			}

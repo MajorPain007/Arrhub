@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -75,13 +76,20 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-	writes := in.Type != "sabnzbd" && (r.Method == http.MethodPost || r.Method == http.MethodPut)
+	writes := in.Type != "sabnzbd" && (strings.EqualFold(r.Method, http.MethodPost) || strings.EqualFold(r.Method, http.MethodPut))
 	own := carriesKey(in.Type, rest)
-	if writes && hostConfig.MatchString(lower(rest)) {
-		if status, msg := keepKey(r, in.APIKey); status != 0 {
-			respond.Error(w, status, msg)
-			return
-		}
+	status, msg := 0, ""
+	switch {
+	case in.Type == "sabnzbd":
+		status, msg = sabChangesKey(r)
+	case writes && hostConfig.MatchString(lower(rest)):
+		status, msg = keepKey(r, in.APIKey)
+	case writes && command.MatchString(lower(rest)):
+		status, msg = resetsKey(r)
+	}
+	if status != 0 {
+		respond.Error(w, status, msg)
+		return
 	}
 	rp := &httputil.ReverseProxy{
 		Transport: p.transport,
@@ -126,7 +134,10 @@ var (
 	userinfo    = regexp.MustCompile(`://[^/\s"]*@`)
 	keyValue    = regexp.MustCompile(`(?i)((?:api|nzb)_?key\W{1,5})[0-9a-f]{16,}`)
 	hostConfig  = regexp.MustCompile(`(^|/)config/host(/|$)`)
+	command     = regexp.MustCompile(`(^|/)command$`)
 )
+
+const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
 
 func carriesKey(typ, rest string) bool {
 	if typ == "sabnzbd" || typ == "prowlarr" {
@@ -140,15 +151,35 @@ func lower(rest string) string {
 	return strings.ToLower(path.Clean("/" + rest))
 }
 
-func keepKey(r *http.Request, key string) (int, string) {
-	var fields map[string]json.RawMessage
-	dec := json.NewDecoder(r.Body)
-	err := dec.Decode(&fields)
+func readBody(r *http.Request) ([]byte, int, string) {
+	body, err := io.ReadAll(r.Body)
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-		return http.StatusRequestEntityTooLarge, "request body is larger than 10 MB"
+		return nil, http.StatusRequestEntityTooLarge, "request body is larger than 10 MB"
 	}
-	if err != nil || fields == nil || dec.More() {
-		return http.StatusBadRequest, "config/host needs one JSON object"
+	if err != nil {
+		return nil, http.StatusBadRequest, "request body cannot be read: " + err.Error()
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	return body, 0, ""
+}
+
+func object(r *http.Request, what string) (map[string]json.RawMessage, int, string) {
+	body, status, msg := readBody(r)
+	if status != 0 {
+		return nil, status, msg
+	}
+	var fields map[string]json.RawMessage
+	dec := json.NewDecoder(bytes.NewReader(body))
+	if dec.Decode(&fields) != nil || fields == nil || dec.More() {
+		return nil, http.StatusBadRequest, what + " needs one JSON object"
+	}
+	return fields, 0, ""
+}
+
+func keepKey(r *http.Request, key string) (int, string) {
+	fields, status, msg := object(r, "config/host")
+	if status != 0 {
+		return status, msg
 	}
 	for k := range fields {
 		if strings.EqualFold(k, "apikey") {
@@ -160,6 +191,66 @@ func keepKey(r *http.Request, key string) (int, string) {
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = int64(len(body))
 	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	return 0, ""
+}
+
+func resetsKey(r *http.Request) (int, string) {
+	fields, status, msg := object(r, "command")
+	if status != 0 {
+		return status, msg
+	}
+	for k, v := range fields {
+		var name string
+		if strings.EqualFold(k, "name") && json.Unmarshal(v, &name) == nil && strings.Contains(letters(name), "resetapikey") {
+			return http.StatusForbidden, keyChange
+		}
+	}
+	return 0, ""
+}
+
+func letters(s string) string {
+	return strings.Map(func(c rune) rune {
+		if c >= 'a' && c <= 'z' {
+			return c
+		}
+		return -1
+	}, strings.ToLower(s))
+}
+
+func sabChangesKey(r *http.Request) (int, string) {
+	body, status, msg := readBody(r)
+	if status != 0 {
+		return status, msg
+	}
+	form := r.Clone(r.Context())
+	form.Method = http.MethodPost
+	form.URL.RawQuery = strings.ReplaceAll(r.URL.RawQuery, ";", "&")
+	types := r.Header.Values("Content-Type")
+	if len(types) > 1 {
+		return http.StatusBadRequest, "request has more than one Content-Type"
+	}
+	raw := strings.TrimSpace(strings.Join(types, ""))
+	if strings.HasPrefix(strings.ToLower(raw), "multipart") {
+		ct, params, err := mime.ParseMediaType(raw)
+		if err != nil || !strings.HasPrefix(ct, "multipart/") || params["boundary"] == "" {
+			return http.StatusBadRequest, "multipart request needs a content type like multipart/form-data; boundary=…"
+		}
+		form.Header.Set("Content-Type", mime.FormatMediaType("multipart/form-data", params))
+	} else {
+		body = bytes.ReplaceAll(body, []byte(";"), []byte("&"))
+	}
+	form.Body = io.NopCloser(bytes.NewReader(body))
+	if err := form.ParseMultipartForm(maxBody); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		return http.StatusBadRequest, "request body cannot be read as a form"
+	}
+	for k, values := range form.Form {
+		for _, v := range values {
+			v = strings.ToLower(strings.TrimSpace(v))
+			if strings.EqualFold(k, "name") && (v == "set_apikey" || v == "set_nzbkey") || strings.EqualFold(k, "keyword") && (v == "api_key" || v == "nzb_key") {
+				return http.StatusForbidden, keyChange
+			}
+		}
+	}
 	return 0, ""
 }
 

@@ -69,8 +69,6 @@ func TestOwnKeyIsHiddenInEveryProwlarrAndSabnzbdAnswer(t *testing.T) {
 		{"prowlarr", prowlarrKey, "1/api?t=search", `<rss><item><enclosure url="http://prowlarr:9696/1/download?apikey=` + otherKey + `&amp;file=a"/></item></rss>`},
 		{"sabnzbd", sabKey, "api?mode=get_config&output=json", `{"config":{"misc":{"api_key": "` + sabKey + `", "nzb_key": "` + otherKey + `","port":"8080"}}}`},
 		{"sabnzbd", sabKey, "api?mode=get_config&output=xml", `<config><misc><api_key>` + sabKey + `</api_key><nzb_key>` + otherKey + `</nzb_key></misc></config>`},
-		{"sabnzbd", sabKey, "api?mode=config&name=set_nzbkey&output=json", `{"nzbkey":"` + otherKey + `"}`},
-		{"sabnzbd", sabKey, "api?mode=config&name=set_apikey&output=json", `{"apikey":"` + otherKey + `"}`},
 		{"sabnzbd", sabKey, "api?mode=get_config&output=xml", `<NZB_KEY>` + strings.ToUpper(otherKey) + `</NZB_KEY>`},
 		{"sabnzbd", sabKey, "config/general/", `<input name="apikey" value="` + sabKey + `">`},
 	}
