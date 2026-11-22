@@ -32,7 +32,6 @@
     type EditForm,
     type Episode,
     type HistoryRecord,
-    type HistoryRow,
     type Target,
   } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
