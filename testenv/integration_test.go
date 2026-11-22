@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	arrhub   = "http://127.0.0.1:9797"
-	user     = "admin"
-	password = "arrhub-testenv"
+	arrhub    = "http://127.0.0.1:9797"
+	user      = "admin"
+	password  = "arrhub-testenv"
+	sabNzbKey = "66666666666666666666666666666666"
 )
 
 type instance struct {
@@ -1477,6 +1478,13 @@ func TestOwnKeysNeverReachTheBrowser(t *testing.T) {
 	a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?mode=get_config&section=misc&output=json", nil, nil)
 	if !bytes.Contains(a.body, []byte(`"api_key":"(hidden)"`)) || !bytes.Contains(a.body, []byte(`"nzb_key":"(hidden)"`)) {
 		t.Errorf("SABnzbd misc answered %d %s, want both keys hidden", a.status, a.body)
+	}
+	general := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config/general/", nil, nil)
+	if general.status != http.StatusOK || !bytes.Contains(general.body, []byte(`id="nzbkey"`)) {
+		t.Fatalf("SABnzbd config/general answered %d without the NZB key field", general.status)
+	}
+	if bytes.Contains(general.body, []byte(sabNzbKey)) {
+		t.Errorf("SABnzbd config/general shows the NZB key")
 	}
 }
 

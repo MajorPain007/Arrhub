@@ -158,6 +158,8 @@ var (
 	secretParam = regexp.MustCompile(`(?i)((?:api_?key|apitoken|auth_?key|rss_?key|passkey|key|token|password|pass|secret|cookie|sid|auth)=)[^&\s"'\\\]]+`)
 	userinfo    = regexp.MustCompile(`://[^/\s"]*@`)
 	keyValue    = regexp.MustCompile(`(?i)((?:api|nzb)_?key\W{1,5})[0-9a-f]{16,}`)
+	keyTag      = regexp.MustCompile(`(?i)<[^<>]*(?:(?:api|nzb)_?key|qrcode)[^<>]*>`)
+	hexRun      = regexp.MustCompile(`[0-9A-Fa-f]{16,}`)
 	hostConfig  = regexp.MustCompile(`(^|/)config/host(/|$)`)
 	hostSecret  = regexp.MustCompile(`(?i)("(?:password|proxypassword|sslcertpassword|oidcclientsecret)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
 	command     = regexp.MustCompile(`(^|/)command$`)
@@ -491,13 +493,13 @@ func hideURLs(b []byte) []byte {
 }
 
 func (p *Proxy) hideKeys(b []byte) []byte {
-	b = keyValue.ReplaceAll(b, []byte("${1}(hidden)"))
 	for _, in := range p.cfg.Instances() {
 		if in.APIKey != "" {
 			b = bytes.ReplaceAll(b, []byte(in.APIKey), []byte("(hidden)"))
 		}
 	}
-	return b
+	b = keyValue.ReplaceAll(b, []byte("${1}(hidden)"))
+	return keyTag.ReplaceAllFunc(b, func(tag []byte) []byte { return hexRun.ReplaceAll(tag, []byte("(hidden)")) })
 }
 
 func (p *Proxy) Scrub(b []byte) []byte {
