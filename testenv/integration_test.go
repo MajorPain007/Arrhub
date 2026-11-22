@@ -817,7 +817,7 @@ func (tc testTitle) add(t *testing.T, c *http.Client) (id int, path, root string
 	body["monitored"] = false
 	body["tags"] = []int{}
 	if tc.id == "sonarr" {
-		body["seasonFolder"], body["seriesType"] = false, "anime"
+		body["seasonFolder"], body["seriesType"] = true, "anime"
 		body["addOptions"] = map[string]any{"monitor": "none", "searchForMissingEpisodes": false, "searchForCutoffUnmetEpisodes": false}
 	} else {
 		body["minimumAvailability"] = "inCinemas"
@@ -867,11 +867,12 @@ func (tc testTitle) watchExclusions(t *testing.T, c *http.Client, key int, wait 
 		a := fetch(t, c, http.MethodGet, tc.base()+list, nil, nil)
 		if tc.id == "radarr" {
 			var page struct{ Records []map[string]any }
-			if json.Unmarshal(a.body, &page) == nil {
-				records = page.Records
+			if json.Unmarshal(a.body, &page) != nil && a.status == http.StatusOK {
+				t.Fatalf("%s %s answered a page that cannot be read: %s", tc.id, path, a.body)
 			}
-		} else {
-			_ = json.Unmarshal(a.body, &records)
+			records = page.Records
+		} else if json.Unmarshal(a.body, &records) != nil && a.status == http.StatusOK {
+			t.Fatalf("%s %s answered a list that cannot be read: %s", tc.id, path, a.body)
 		}
 		if a.status != http.StatusOK {
 			t.Fatalf("%s %s answered %d %s", tc.id, path, a.status, a.body)
@@ -912,7 +913,7 @@ func TestTitlesAreLookedUpAddedAndRemovedThroughTheProxy(t *testing.T) {
 		}
 		want := map[string]any{"qualityProfileId": float64(profiles[0].ID)}
 		if tc.id == "sonarr" {
-			want["seasonFolder"], want["seriesType"] = false, "anime"
+			want["seasonFolder"], want["seriesType"] = true, "anime"
 		} else {
 			want["minimumAvailability"] = "inCinemas"
 		}
