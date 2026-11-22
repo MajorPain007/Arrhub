@@ -2274,3 +2274,110 @@ func TestImportListIsCreatedWithRootProfileMonitorAndTagsAndDeleted(t *testing.T
 		})
 	}
 }
+
+type download struct {
+	status int
+	header http.Header
+	length int64
+	body   []byte
+	url    string
+}
+
+func downloadFile(t *testing.T, c *http.Client, url string, header http.Header) download {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range header {
+		req.Header[k] = v
+	}
+	req.Header.Set("X-Arrhub", "1")
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("GET %s: %v", url, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return download{resp.StatusCode, resp.Header, resp.ContentLength, b, resp.Request.URL.String()}
+}
+
+func createAPIToken(t *testing.T, c *http.Client, scope string) string {
+	t.Helper()
+	var tok struct{ ID, Token string }
+	a := fetch(t, c, http.MethodPost, arrhub+"/api/tokens", map[string]string{"name": testPrefix + "backup-" + scope, "scope": scope}, nil)
+	if err := json.Unmarshal(a.body, &tok); a.status != http.StatusCreated || err != nil || tok.Token == "" {
+		t.Fatalf("creating a %s token answered %d %s", scope, a.status, a.body)
+	}
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, arrhub+"/api/tokens/"+tok.ID, nil, nil) })
+	return tok.Token
+}
+
+func TestBackupZipIsDownloadedThroughTheProxyForSessionAndFullTokenOnly(t *testing.T) {
+	c := session(t)
+	plain := &http.Client{Timeout: 60 * time.Second}
+	for _, app := range []struct{ id, api string }{{"sonarr", "v3"}, {"radarr", "v3"}, {"prowlarr", "v1"}} {
+		t.Run(app.id, func(t *testing.T) {
+			api := arrhub + "/api/i/" + app.id + "/api/" + app.api + "/"
+			known := map[int]bool{}
+			for _, b := range listOf(t, c, api+"system/backup") {
+				known[numberID(b)] = true
+			}
+			send(t, c, http.MethodPost, api+"command", map[string]any{"name": "Backup"})
+			var created map[string]any
+			for i := 0; i < 60 && created == nil; i++ {
+				for _, b := range listOf(t, c, api+"system/backup") {
+					if !known[numberID(b)] {
+						created = b
+					}
+				}
+				if created == nil {
+					time.Sleep(500 * time.Millisecond)
+				}
+			}
+			if created == nil {
+				t.Fatal("no new backup within 30 seconds")
+			}
+			entry := fmt.Sprintf("%ssystem/backup/%d", api, numberID(created))
+			t.Cleanup(func() { fetch(t, c, http.MethodDelete, entry, nil, nil) })
+			name, _ := created["name"].(string)
+			kind, _ := created["type"].(string)
+			if name == "" || kind == "" {
+				t.Fatalf("backup entry has no name or type: %v", created)
+			}
+			url := arrhub + "/api/i/" + app.id + "/backup/" + kind + "/" + name
+
+			got := downloadFile(t, c, url, nil)
+			if got.status != http.StatusOK {
+				t.Fatalf("download answered %d %.200s", got.status, got.body)
+			}
+			if !bytes.HasPrefix(got.body, []byte("PK")) {
+				t.Errorf("body starts with %q, want a ZIP (PK)", got.body[:min(4, len(got.body))])
+			}
+			if want := `attachment; filename="` + name + `"`; got.header.Get("Content-Disposition") != want {
+				t.Errorf("Content-Disposition = %q, want %q", got.header.Get("Content-Disposition"), want)
+			}
+			if got.length != int64(len(got.body)) {
+				t.Errorf("Content-Length = %d, body has %d bytes", got.length, len(got.body))
+			}
+			for _, key := range []string{"apikey", "11111111111111111111111111111111", "33333333333333333333333333333333", "44444444444444444444444444444444"} {
+				if strings.Contains(strings.ToLower(got.url), key) {
+					t.Errorf("request URL %s carries %q", got.url, key)
+				}
+			}
+
+			read := http.Header{"Authorization": {"Bearer " + createAPIToken(t, c, "read")}}
+			if a := downloadFile(t, plain, url, read); a.status != http.StatusForbidden || bytes.HasPrefix(a.body, []byte("PK")) {
+				t.Errorf("read token answered %d %.100s, want 403", a.status, a.body)
+			}
+			full := http.Header{"Authorization": {"Bearer " + createAPIToken(t, c, "full")}}
+			a := downloadFile(t, plain, url, full)
+			if a.status != http.StatusOK || !bytes.Equal(a.body, got.body) {
+				t.Errorf("full token answered %d with %d bytes, want 200 with the same %d bytes", a.status, len(a.body), len(got.body))
+			}
+		})
+	}
+}

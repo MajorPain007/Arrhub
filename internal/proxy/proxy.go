@@ -80,7 +80,8 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	writes := in.Type != "sabnzbd" && (strings.EqualFold(r.Method, http.MethodPost) || strings.EqualFold(r.Method, http.MethodPut))
-	own := carriesKey(in.Type, rest)
+	backup := backupName(in.Type, r.Method, rest)
+	own := backup == "" && carriesKey(in.Type, rest)
 	host := in.Type != "sabnzbd" && hostConfig.MatchString(lower(rest))
 	status, msg := 0, ""
 	switch {
@@ -115,6 +116,9 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 					delete(resp.Header, k)
 				}
 			}
+			if backup != "" && resp.StatusCode == http.StatusOK {
+				resp.Header.Set("Content-Disposition", `attachment; filename="`+backup+`"`)
+			}
 			params := writes && (resp.StatusCode >= 400 || testsProvider(rest))
 			if params || own {
 				return p.hideSecrets(resp, params, host)
@@ -140,6 +144,7 @@ var (
 	hostConfig  = regexp.MustCompile(`(^|/)config/host(/|$)`)
 	hostSecret  = regexp.MustCompile(`(?i)("(?:password|proxypassword|sslcertpassword|oidcclientsecret)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
 	command     = regexp.MustCompile(`(^|/)command$`)
+	backupFile  = regexp.MustCompile(`(?i)^/backup/(?:manual|scheduled|update)/([A-Za-z0-9._-]+)$`)
 )
 
 var (
@@ -160,6 +165,17 @@ func carriesKey(typ, rest string) bool {
 	}
 	p := lower(rest)
 	return hostConfig.MatchString(p) || path.Base(p) == "initialize.json"
+}
+
+func backupName(typ, method, rest string) string {
+	if typ == "sabnzbd" || !strings.EqualFold(method, http.MethodGet) && !strings.EqualFold(method, http.MethodHead) {
+		return ""
+	}
+	m := backupFile.FindStringSubmatch(path.Clean("/" + rest))
+	if m == nil {
+		return ""
+	}
+	return m[1]
 }
 
 func lower(rest string) string {
