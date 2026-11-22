@@ -1362,3 +1362,88 @@ func TestBulkEditAndDeleteChangeAllChosenTitlesInOneCallEach(t *testing.T) {
 		})
 	}
 }
+
+func setField(t *testing.T, provider map[string]any, name string, value any) {
+	t.Helper()
+	for _, f := range provider["fields"].([]any) {
+		if field := f.(map[string]any); field["name"] == name {
+			field["value"] = value
+			return
+		}
+	}
+	t.Fatalf("provider has no field %s", name)
+}
+
+func fieldValue(provider map[string]any, name string) any {
+	for _, f := range provider["fields"].([]any) {
+		if field := f.(map[string]any); field["name"] == name {
+			return field["value"]
+		}
+	}
+	return nil
+}
+
+func TestDownloadClientIsTestedAddedAndEditedThroughTheProxy(t *testing.T) {
+	c := session(t)
+	base := arrhub + "/api/i/sonarr/api/v3/downloadclient"
+	sabKey := instances[4].key
+	var schemas []map[string]any
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, base+"/schema", nil, nil).body, &schemas); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(schemas, func(s map[string]any) bool { return s["implementation"] == "Sabnzbd" })
+	if i < 0 {
+		t.Fatal("schema has no Sabnzbd")
+	}
+	sab := schemas[i]
+	sab["name"] = fmt.Sprintf("arrhub test %d", time.Now().UnixNano())
+	sab["enable"] = false
+	setField(t, sab, "host", "")
+	setField(t, sab, "apiKey", sabKey)
+
+	a := fetch(t, c, http.MethodPost, base+"/test", sab, nil)
+	if a.status != http.StatusBadRequest || !strings.Contains(string(a.body), `"propertyName": "Host"`) && !strings.Contains(string(a.body), `"propertyName":"Host"`) {
+		t.Fatalf("test with an empty host answered %d %s, want 400 with a failure for Host", a.status, a.body)
+	}
+
+	setField(t, sab, "host", "sabnzbd")
+	if a := fetch(t, c, http.MethodPost, base+"/test", sab, nil); a.status != http.StatusOK {
+		t.Fatalf("test answered %d %s", a.status, a.body)
+	}
+
+	a = fetch(t, c, http.MethodPost, base, sab, nil)
+	var saved map[string]any
+	if a.status != http.StatusCreated || json.Unmarshal(a.body, &saved) != nil {
+		t.Fatalf("save answered %d %s", a.status, a.body)
+	}
+	id := int(saved["id"].(float64))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%s/%d", base, id), nil, nil) })
+
+	var stored map[string]any
+	_ = json.Unmarshal(fetch(t, c, http.MethodGet, fmt.Sprintf("%s/%d", base, id), nil, nil).body, &stored)
+	if v := fieldValue(stored, "apiKey"); v != "********" {
+		t.Fatalf("stored API key comes back as %v, want the mask", v)
+	}
+
+	setField(t, stored, "urlBase", "nope")
+	for _, call := range []struct{ method, url string }{{http.MethodPost, base + "/test"}, {http.MethodPost, arrhub + "/api/i/sonarr/API/V3/DOWNLOADCLIENT/TEST"}} {
+		a = fetch(t, c, call.method, call.url, stored, nil)
+		if a.status != http.StatusBadRequest || strings.Contains(string(a.body), sabKey) || !strings.Contains(string(a.body), "apikey=(hidden)") {
+			t.Fatalf("%s %s with the masked key and a wrong URL base answered %d %s, want 400 without the stored key", call.method, call.url, a.status, a.body)
+		}
+	}
+
+	setField(t, stored, "urlBase", "")
+	stored["name"] = stored["name"].(string) + " edited"
+	if a := fetch(t, c, http.MethodPut, fmt.Sprintf("%s/%d", base, id), stored, nil); a.status != http.StatusAccepted && a.status != http.StatusOK {
+		t.Fatalf("edit answered %d %s", a.status, a.body)
+	}
+	var again map[string]any
+	_ = json.Unmarshal(fetch(t, c, http.MethodGet, fmt.Sprintf("%s/%d", base, id), nil, nil).body, &again)
+	if again["name"] != stored["name"] {
+		t.Errorf("name after edit = %v, want %v", again["name"], stored["name"])
+	}
+	if a := fetch(t, c, http.MethodPost, base+"/test", again, nil); a.status != http.StatusOK {
+		t.Errorf("test with the masked key after edit answered %d %s, the app must keep the stored key", a.status, a.body)
+	}
+}

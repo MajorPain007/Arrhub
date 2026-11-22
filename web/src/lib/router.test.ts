@@ -66,3 +66,11 @@ test('hrefFor encodes the add term and round-trips', () => {
   }
   assert.equal(hrefFor({ page: 'instance', id: 'sonarr', view: 'add' }), '#/instance/sonarr/add');
 });
+
+test('the settings of an instance open on a section, unknown sections do not exist', () => {
+  assert.deepEqual(parseHash('#/instance/sonarr/settings'), { page: 'instance', id: 'sonarr', view: 'settings' });
+  assert.deepEqual(parseHash('#/instance/sonarr/settings/downloadclient'), { page: 'instance', id: 'sonarr', view: 'settings', area: 'downloadclient' });
+  assert.deepEqual(parseHash('#/instance/sonarr/settings/nope'), { page: 'notfound' });
+  assert.deepEqual(parseHash('#/instance/sonarr/wanted/indexer'), { page: 'notfound' });
+  assert.equal(hrefFor({ page: 'instance', id: 'sonarr', view: 'settings', area: 'notification' }), '#/instance/sonarr/settings/notification');
+});

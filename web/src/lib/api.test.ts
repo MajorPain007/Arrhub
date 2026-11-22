@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, errorMessage, messageOf, onUnauthorized, request } from './api.ts';
+import { ApiError, errorMessage, failuresOf, messageOf, onUnauthorized, request } from './api.ts';
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[] = [];
@@ -158,4 +158,13 @@ test('a network error with an unaborted signal is still an ApiError with status 
     assert.match(e.message, /arrhub is not reachable/);
     return true;
   });
+});
+
+test('an array answer of the app is kept as failures for the form, anything else gives none', () => {
+  const body = '[{"propertyName":"Host","errorMessage":"must not be empty","isWarning":false}]';
+  assert.deepEqual(failuresOf('application/json', body), [{ propertyName: 'Host', errorMessage: 'must not be empty', isWarning: false }]);
+  assert.deepEqual(failuresOf('application/json', '{"error":"x"}'), []);
+  assert.deepEqual(failuresOf('application/json', 'not json'), []);
+  assert.deepEqual(failuresOf('text/plain', body), []);
+  assert.deepEqual(failuresOf(null, body), []);
 });

@@ -2,7 +2,7 @@
   import type { Instance } from '../lib/instances.ts';
   import { hrefFor } from '../lib/router.ts';
 
-  let { instance, view }: { instance: Instance; view?: 'wanted' | 'add' | 'import' } = $props();
+  let { instance, view }: { instance: Instance; view?: 'wanted' | 'add' | 'import' | 'settings' } = $props();
 </script>
 
 <nav class="tabs" aria-label="{instance.name || instance.id} sections">
@@ -10,6 +10,7 @@
   <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'wanted' })} aria-current={view === 'wanted' ? 'page' : undefined}>Wanted</a>
   <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'add' })} aria-current={view === 'add' ? 'page' : undefined}>Add</a>
   <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'import' })} aria-current={view === 'import' ? 'page' : undefined}>Import</a>
+  <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'settings' })} aria-current={view === 'settings' ? 'page' : undefined}>Settings</a>
 </nav>
 
 <style>

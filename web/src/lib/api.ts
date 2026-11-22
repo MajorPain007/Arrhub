@@ -2,11 +2,13 @@ const maxMessage = 200;
 
 export class ApiError extends Error {
   status: number;
+  failures: unknown[];
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, failures: unknown[] = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.failures = failures;
   }
 }
 
@@ -49,6 +51,16 @@ export function errorMessage(status: number, statusText: string, contentType: st
   return fallback;
 }
 
+export function failuresOf(contentType: string | null, body: string): unknown[] {
+  if (!contentType?.includes('json')) return [];
+  try {
+    const json = JSON.parse(body);
+    return Array.isArray(json) ? json : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function request<T = void>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { 'X-Arrhub': '1' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -62,7 +74,8 @@ export async function request<T = void>(method: string, path: string, body?: unk
   const type = res.headers.get('Content-Type');
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/')) unauthorized();
-    throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, await res.text()));
+    const body = await res.text();
+    throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, body), failuresOf(type, body));
   }
   if (res.status === 204) return undefined as T;
   return (type?.includes('json') ? res.json() : res.text()) as Promise<T>;

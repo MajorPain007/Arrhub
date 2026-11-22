@@ -13,6 +13,7 @@
   import Library from './pages/Library.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
+  import ArrSettings from './pages/ArrSettings.svelte';
   import ManualImport from './pages/ManualImport.svelte';
   import Wanted from './pages/Wanted.svelte';
   import { messageOf, request } from './lib/api.ts';
@@ -68,6 +69,8 @@
             <Add {instance} term={route.term} />
           {:else if route.view === 'import'}
             <ManualImport {instance} />
+          {:else if route.view === 'settings'}
+            <ArrSettings {instance} area={route.area} />
           {:else if route.view === 'wanted'}
             <Wanted {instance} />
           {:else}

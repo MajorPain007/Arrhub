@@ -102,13 +102,6 @@
     font-size: var(--fs-m);
   }
 
-  .check {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    min-height: var(--tap);
-  }
-
   .choices {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
