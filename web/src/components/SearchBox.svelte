@@ -6,24 +6,26 @@
   import type { Instance } from '../lib/instances.ts';
   import { loadLists, type SearchList } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
-  import { addTargets, libraryCache, moveActive, searchHits, slashFocuses } from '../lib/search.ts';
+  import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from '../lib/search.ts';
 
   let { instances }: { instances: Instance[] | null } = $props();
   let term = $state('');
   let open = $state(false);
   let active = $state(-1);
-  let lists = $state<SearchList[] | null>(null);
+  let loaded = $state<{ lists: SearchList[]; failed: number } | null>(null);
   let failure = $state('');
   let input: HTMLInputElement | undefined = $state();
   let root: HTMLElement | undefined = $state();
 
   const cachedLists = libraryCache(async () => {
-    const loaded = await loadLists(instances ?? [], (url) => request<never[]>('GET', url));
-    if (loaded.failed && loaded.failed === loaded.lists.length) throw new Error('no instance answered');
-    return loaded.lists;
+    const loadedLists = await loadLists(instances ?? [], (url) => request<never[]>('GET', url));
+    if (loadedLists.failed && loadedLists.failed === loadedLists.lists.length) throw new Error('no instance answered');
+    return loadedLists;
   }, 60_000);
 
+  let lists = $derived(loaded?.lists ?? null);
   let hits = $derived(lists ? searchHits(lists, term) : []);
+  let note = $derived(loaded ? partialNote(loaded.failed, loaded.lists.length) : '');
   let targets = $derived(addTargets(instances ?? [], term));
   let showing = $derived(open && term.trim() !== '');
   const optionId = (n: number) => `search-hit-${n}`;
@@ -32,12 +34,16 @@
   async function focused() {
     if (!instances) return;
     try {
-      lists = await cachedLists();
+      loaded = await cachedLists();
       failure = '';
     } catch {
       failure = 'The libraries could not be loaded';
     }
   }
+
+  $effect(() => {
+    if (open && instances && loaded === null && !failure) void focused();
+  });
 
   function close() {
     open = false;
@@ -50,7 +56,7 @@
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       active = moveActive(active, e.key, hits.length);
-    } else if (e.key === 'Enter' && hits.length) {
+    } else if (e.key === 'Enter' && showing && hits.length) {
       e.preventDefault();
       location.hash = href(hits[active < 0 ? 0 : active]);
       close();
@@ -95,6 +101,7 @@
         {:else if lists === null}
           <p class="dim note">Loading…</p>
         {:else if hits.length}
+          {#if note}<p class="dim note">{note}</p>{/if}
           {#each hits as h, n (h.instance + '/' + h.id)}
             <a class="hit" id={optionId(n)} class:active={n === active} role="option" aria-selected={n === active} href={href(h)} onclick={close}>
               <Poster src={posterUrl({ instance: h.instance, seriesId: h.id })} title={h.title} width="32px" />
@@ -104,6 +111,7 @@
             </a>
           {/each}
         {:else}
+          {#if note}<p class="dim note">{note}</p>{/if}
           <p class="dim note">No title matches “{term.trim()}”</p>
           <p class="note">Add new “{term.trim()}” to</p>
           {#each targets as t (t.instance)}

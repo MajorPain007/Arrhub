@@ -47,3 +47,8 @@ export function libraryCache<T>(load: () => Promise<T>, ttlMs: number, now: () =
     return value;
   };
 }
+
+export function partialNote(failed: number, total: number): string {
+  if (failed === 0) return '';
+  return `${failed} of ${total} ${total === 1 ? 'library' : 'libraries'} did not answer, results may be incomplete`;
+}

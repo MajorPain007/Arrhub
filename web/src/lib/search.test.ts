@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addTargets, libraryCache, moveActive, searchHits, slashFocuses } from './search.ts';
-import type { SearchList } from './library.ts';
-import type { LibItem } from './library.ts';
+import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from './search.ts';
+import type { LibItem, SearchList } from './library.ts';
 
 const item = (id: number, title: string, year = 2000): LibItem => ({ id, title, year, status: 'ended', monitored: true, added: '', size: 0, profileId: 1, tagIds: [], missing: false, info: '' });
 
@@ -157,4 +156,10 @@ test('libraryCache passes errors on and does not remember them', async () => {
   assert.equal(await get(), 2);
   assert.equal(await get(), 2);
   assert.equal(n, 2);
+});
+
+test('partialNote stays quiet when every library answered and counts the missing ones otherwise', () => {
+  assert.equal(partialNote(0, 3), '');
+  assert.equal(partialNote(1, 3), '1 of 3 libraries did not answer, results may be incomplete');
+  assert.equal(partialNote(1, 1), '1 of 1 library did not answer, results may be incomplete');
 });
