@@ -7,7 +7,7 @@
 
   type Def = { id: number; title: string; minSize: number | string | null; preferredSize: number | string | null; maxSize: number | string | null };
 
-  let { instance }: { instance: Instance } = $props();
+  let { instance, dirty = $bindable(false) }: { instance: Instance; dirty?: boolean } = $props();
   let base = $derived(`/api/i/${instance.id}/api/v3/qualitydefinition`);
 
   let items = $state<Def[] | null>(null);
@@ -27,6 +27,10 @@
   }
 
   load();
+
+  $effect(() => {
+    dirty = items !== null && JSON.stringify(items) !== start;
+  });
 
   const number = (v: unknown) => (v === '' || v === null ? null : Number(v));
 
@@ -74,6 +78,6 @@
       </tbody>
     </table>
     {#if message}<Notice>{message}</Notice>{/if}
-    <div class="actions"><button class="btn primary" disabled={busy || JSON.stringify(items) === start}>{busy ? 'Saving…' : 'Save'}</button></div>
+    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button></div>
   </form>
 {/if}

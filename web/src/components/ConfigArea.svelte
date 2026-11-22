@@ -8,7 +8,7 @@
   import { failuresFor, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
-  let { instance, path, label }: { instance: Instance; path: string; label: string } = $props();
+  let { instance, path, label, dirty = $bindable(false) }: { instance: Instance; path: string; label: string; dirty?: boolean } = $props();
   let base = $derived(`/api/i/${instance.id}/api/v3`);
 
   let config = $state<Config | null>(null);
@@ -23,7 +23,9 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   let fields = $derived(config ? fieldsOf(config, instance.type) : []);
-  let dirty = $derived(config !== null && JSON.stringify(draft) !== start);
+  $effect(() => {
+    dirty = config !== null && JSON.stringify(draft) !== start;
+  });
   let general = $derived(failures.filter((f) => !fields.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())));
 
   async function load() {

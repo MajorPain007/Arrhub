@@ -28,6 +28,8 @@
   let busy = $state(false);
   let removing = $state<Rec | null>(null);
   let removeOpen = $state(false);
+  let start = '';
+  let discardOpen = $state(false);
 
   async function load() {
     if (!def) return;
@@ -53,7 +55,13 @@
     draft = draftOfRecord(def, r);
     failures = [];
     message = '';
+    start = JSON.stringify(draft);
     open = true;
+  }
+
+  function cancel() {
+    if (JSON.stringify($state.snapshot(draft)) !== start) discardOpen = true;
+    else open = false;
   }
 
   async function save() {
@@ -158,11 +166,15 @@
       {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
-        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
+        <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
         <button class="btn primary" disabled={busy}>Save</button>
       </div>
     </form>
   </Dialog>
+
+  <ConfirmDialog bind:open={discardOpen} title="Discard changes?" label="Discard" danger onconfirm={async () => void (open = false)}>
+    <p>The changes are not saved.</p>
+  </ConfirmDialog>
 
   <ConfirmDialog bind:open={removeOpen} title="Delete {removing ? def.title(removing) : ''}?" label="Delete" danger onconfirm={remove}>
     <p>{section === 'rootfolder' ? 'The folder is only removed from the app, its files stay.' : `It is removed from ${instance.name || instance.id}.`}</p>
