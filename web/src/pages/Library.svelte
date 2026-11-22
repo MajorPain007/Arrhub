@@ -59,12 +59,17 @@
   const href = (i: LibItem) => hrefFor({ page: 'instance', id: instance.id, item: i.id });
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
 
-  async function run(call: Call, done: string) {
+  let busy = $state(false);
+
+  async function run(call: Call, label: string, done: string) {
+    busy = true;
     try {
       await request(call.method, call.path, call.body);
       toast(done);
     } catch (e) {
-      toast(messageOf(e));
+      toast(`${label} could not be started: ${messageOf(e)}`);
+    } finally {
+      busy = false;
     }
   }
 
@@ -250,8 +255,8 @@
 <div class="page">
   <div class="toolbar" role="toolbar" aria-label="Library">
     <div class="group">
-      <button class="btn tool" title="Update all" onclick={() => run(updateAllCall(type, instance.id), 'Refresh started')}><Icon name="refresh" size={18} /><span class="label">Update all</span></button>
-      <button class="btn tool" title="RSS Sync" onclick={() => run(rssSyncCall(instance.id), 'RSS sync started')}><Icon name="rss" size={18} /><span class="label">RSS Sync</span></button>
+      <button class="btn tool" title="Update all" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} /><span class="label">Update all</span></button>
+      <button class="btn tool" title="RSS Sync" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} /><span class="label">RSS Sync</span></button>
       <button class="btn tool" title="Search all" onclick={() => (searchingAll = true)}><Icon name="search" size={18} /><span class="label">Search all</span></button>
       <button class="btn tool" class:primary={selecting} title="Select mode" aria-pressed={selecting} onclick={toggleSelecting}><Icon name="select" size={18} /><span class="label">Select mode</span></button>
     </div>
@@ -439,6 +444,7 @@
 
   .group {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
   }
