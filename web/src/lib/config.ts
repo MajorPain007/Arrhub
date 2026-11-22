@@ -1,6 +1,8 @@
+import { hostLocked } from './host.ts';
+
 export type Config = Record<string, unknown>;
 export type Option = { value: string | number; name: string };
-export type CfgField = { key: string; label: string; kind: 'text' | 'number' | 'checkbox' | 'select' | 'secret'; options?: Option[] };
+export type CfgField = { key: string; label: string; kind: 'text' | 'number' | 'checkbox' | 'select' | 'secret'; options?: Option[]; locked: boolean };
 
 const names = (...values: string[]): Option[] => values.map((v) => ({ value: v, name: v.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()) }));
 
@@ -40,16 +42,18 @@ export function labelOf(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function fieldsOf(config: Config, type: string): CfgField[] {
+export function fieldsOf(config: Config, type: string, lock: (key: string) => boolean = () => false): CfgField[] {
   return Object.keys(config)
     .filter((key) => key !== 'id')
     .map((key) => {
       const v = config[key];
       const options = optionsFor(key, type, v);
       const kind = secrets.has(key) ? 'secret' : options ? 'select' : typeof v === 'boolean' ? 'checkbox' : typeof v === 'number' ? 'number' : 'text';
-      return { key, label: labelOf(key), kind, options };
+      return { key, label: labelOf(key), kind, options, locked: lock(key) };
     });
 }
+
+export const hostFieldsOf = (config: Config, type: string): CfgField[] => fieldsOf(config, type, hostLocked);
 
 export function draftOfConfig(config: Config): Config {
   return Object.fromEntries(Object.entries(config).map(([k, v]) => [k, typeof v === 'boolean' ? v : (v ?? '')]));

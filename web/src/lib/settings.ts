@@ -17,6 +17,8 @@ export const sections: SettingsSection[] = [
   { key: 'remotepathmapping', label: 'Remote Paths', kind: 'records' },
   { key: 'exclusions', label: 'Exclusions', kind: 'records' },
   { key: 'tag', label: 'Tags', kind: 'records' },
+  { key: 'host', label: 'General', kind: 'config' },
+  { key: 'ui', label: 'UI', kind: 'config' },
 ];
 
 export const sectionsFor = (type: string): SettingsSection[] => sections.filter((s) => !s.only || s.only === type);

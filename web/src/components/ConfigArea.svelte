@@ -2,7 +2,8 @@
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
-  import { draftOfConfig, fieldsOf, toConfig, type Config } from '../lib/config.ts';
+  import { draftOfConfig, fieldsOf, hostFieldsOf, toConfig, type Config } from '../lib/config.ts';
+  import { hostPayload } from '../lib/host.ts';
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
   import { failuresFor, type Failure } from '../lib/schema.ts';
@@ -10,6 +11,7 @@
 
   let { instance, path, label, dirty = $bindable(false) }: { instance: Instance; path: string; label: string; dirty?: boolean } = $props();
   let base = $derived(`/api/i/${instance.id}/api/v3`);
+  let isHost = $derived(path === 'host');
 
   let config = $state<Config | null>(null);
   let draft = $state<Config>({});
@@ -22,10 +24,12 @@
   let exampleError = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  let fields = $derived(config ? fieldsOf(config, instance.type) : []);
+  let fields = $derived(config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type)) : []);
   $effect(() => {
     dirty = config !== null && JSON.stringify(draft) !== start;
   });
+  let editable = $derived(fields.filter((f) => !f.locked));
+  let locked = $derived(fields.filter((f) => f.locked));
   let general = $derived(failures.filter((f) => !fields.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())));
 
   async function load() {
@@ -65,7 +69,7 @@
     busy = true;
     try {
       const edited = toConfig(config, $state.snapshot(draft));
-      config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, edited);
+      config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, isHost ? hostPayload(config, edited) : edited);
       draft = draftOfConfig(config);
       start = JSON.stringify(draft);
       failures = [];
@@ -91,7 +95,7 @@
   <Skeleton rows={4} label="Loading {label}…" />
 {:else}
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
-    {#each fields as f (f.key)}
+    {#each editable as f (f.key)}
       {@const errs = failuresFor(failures, f.key)}
       <div class="field" class:invalid={errs.length > 0}>
         {#if f.kind === 'checkbox'}
@@ -128,6 +132,17 @@
         {#each Object.entries(examples).filter(([, v]) => hasText(v)) as [k, v] (k)}
           <dt>{k.replace(/Example$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()}</dt>
           <dd>{v}</dd>
+        {/each}
+      </dl>
+    {/if}
+
+    {#if locked.length}
+      <h3>Locked in arrhub</h3>
+      <p class="dim">Changing these could lock arrhub out of the app. Change them in the app itself.</p>
+      <dl class="examples">
+        {#each locked as f (f.key)}
+          <dt>{f.label}</dt>
+          <dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shown(config[f.key])}</dd>
         {/each}
       </dl>
     {/if}
