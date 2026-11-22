@@ -215,7 +215,7 @@
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save(false))} novalidate>
       <label class="field"><span>Name</span><input class="input" bind:value={editing.name} /></label>
-      {#each switches(editing) as s (s.key)}
+      {#each switches(editing).filter((s) => !listed.some((x) => x.key === s.key)) as s (s.key)}
         <label class="check"><input type="checkbox" checked={editing[s.key] === true} onchange={(e) => editing && (editing[s.key] = e.currentTarget.checked)} /> {s.label}</label>
       {/each}
       {#if typeof editing.priority === 'number'}

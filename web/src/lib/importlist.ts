@@ -92,7 +92,13 @@ function fallback(e: Extra): unknown {
 }
 
 export function draftExtras(p: Values, type: string): Values {
-  return Object.fromEntries(extraFields(type).map((e) => [e.key, p[e.key] ?? fallback(e)]));
+  return Object.fromEntries(
+    extraFields(type).map((e) => {
+      const v = p[e.key];
+      const known = v != null && (e.kind !== 'select' || e.options?.some((o) => o.value === v));
+      return [e.key, known ? v : fallback(e)];
+    }),
+  );
 }
 
 export function withExtras(p: Values, type: string, draft: Values): Values {

@@ -111,3 +111,9 @@ test('tags are offered only where the area has a tags array', () => {
   assert.equal(hasTags({ ...base, tags: 'x' }), false);
   assert.equal(hasTags({ ...base, tags: null }), false);
 });
+
+test('a select value the app sends but the list does not offer falls back to the first option', () => {
+  assert.equal(draftExtras({ shouldMonitor: 'unknown' }, 'sonarr').shouldMonitor, 'all');
+  assert.equal(draftExtras({ minimumAvailability: 'tba' }, 'radarr').minimumAvailability, 'announced');
+  assert.equal(draftExtras({ minimumAvailability: 'released' }, 'radarr').minimumAvailability, 'released');
+});
