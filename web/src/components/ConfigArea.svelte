@@ -30,7 +30,7 @@
   });
   let editable = $derived(fields.filter((f) => !f.locked));
   let locked = $derived(fields.filter((f) => f.locked));
-  let general = $derived(failures.filter((f) => !fields.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())));
+  let general = $derived(failures.filter((f) => !editable.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())));
 
   async function load() {
     try {

@@ -92,3 +92,11 @@ test('the inputs are not changed', () => {
   assert.deepEqual(o, original());
   assert.deepEqual(e, { ...original(), port: 5, logLevel: 'info' });
 });
+
+test('locking ignores the spelling of the key and covers the CGNAT trust switch', () => {
+  assert.equal(hostLocked('Port'), true);
+  assert.equal(hostLocked('APIKEY'), true);
+  assert.equal(hostLocked('OidcAuthority'), true);
+  assert.equal(hostLocked('trustCgnatIpAddresses'), true);
+  assert.deepEqual(hostPayload({ Port: 1, instanceName: 'a' }, { Port: 2, instanceName: 'b' }), { Port: 1, instanceName: 'b' });
+});

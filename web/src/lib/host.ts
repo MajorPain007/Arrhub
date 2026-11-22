@@ -1,24 +1,28 @@
 const locked = new Set([
-  'bindAddress',
+  'bindaddress',
   'port',
-  'sslPort',
-  'enableSsl',
-  'sslCertPath',
-  'sslKeyPath',
-  'sslCertPassword',
-  'authenticationMethod',
-  'authenticationRequired',
+  'sslport',
+  'enablessl',
+  'sslcertpath',
+  'sslkeypath',
+  'sslcertpassword',
+  'authenticationmethod',
+  'authenticationrequired',
   'username',
   'password',
-  'passwordConfirmation',
-  'apiKey',
-  'urlBase',
-  'trustedNetworks',
-  'allowedHosts',
-  'updateScriptPath',
+  'passwordconfirmation',
+  'apikey',
+  'urlbase',
+  'trustednetworks',
+  'allowedhosts',
+  'updatescriptpath',
+  'trustcgnatipaddresses',
 ]);
 
-export const hostLocked = (key: string): boolean => locked.has(key) || key.startsWith('oidc');
+export const hostLocked = (key: string): boolean => {
+  const k = key.toLowerCase();
+  return locked.has(k) || k.startsWith('oidc');
+};
 
 export function hostPayload(original: Record<string, unknown>, edited: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
