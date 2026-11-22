@@ -137,7 +137,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 				resp.Header.Set("Content-Disposition", `attachment; filename="`+backup+`"`)
 			}
 			params := writes && (resp.StatusCode >= 400 || testsProvider(rest))
-			if params || buffered {
+			if (params || buffered) && !media(resp.Header.Get("Content-Type")) {
 				return p.hideSecrets(resp, params, host, urls, grab, in.ID)
 			}
 			return nil
@@ -195,6 +195,11 @@ func carriesKey(typ, rest string) bool {
 
 func carriesURLs(typ, rest string) bool {
 	return (typ == "sonarr" || typ == "radarr" || typ == "prowlarr") && urlPath.MatchString(lower(rest))
+}
+
+func media(ctype string) bool {
+	t, _, _ := mime.ParseMediaType(ctype)
+	return strings.HasPrefix(t, "image/") || strings.HasPrefix(t, "audio/") || strings.HasPrefix(t, "video/")
 }
 
 func sabListing(form url.Values) bool {

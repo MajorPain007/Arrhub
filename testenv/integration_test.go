@@ -2561,3 +2561,30 @@ func TestCommandNamesOutsideASCIIAreRefusedBeforeTheApp(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaCoversReachReadTokensUnchanged(t *testing.T) {
+	c := session(t)
+	plain := &http.Client{Timeout: 30 * time.Second}
+	read := http.Header{"Authorization": {"Bearer " + createAPIToken(t, c, "read")}}
+	for _, app := range []struct{ id, list string }{{"sonarr", "series"}, {"radarr", "movie"}} {
+		items := listOf(t, c, arrhub+"/api/i/"+app.id+"/api/v3/"+app.list)
+		if len(items) == 0 {
+			t.Fatalf("%s has no titles", app.id)
+		}
+		compared := 0
+		for _, name := range []string{"poster.jpg", "fanart.jpg", "banner.jpg"} {
+			url := fmt.Sprintf("%s/api/i/%s/MediaCover/%d/%s", arrhub, app.id, numberID(items[0]), name)
+			s := fetch(t, c, http.MethodGet, url, nil, nil)
+			if s.status != http.StatusOK {
+				continue
+			}
+			compared++
+			if r := fetch(t, plain, http.MethodGet, url, nil, read); r.status != http.StatusOK || !bytes.Equal(r.body, s.body) {
+				t.Errorf("%s %s: read token got %d with %d bytes, session %d bytes", app.id, name, r.status, len(r.body), len(s.body))
+			}
+		}
+		if compared == 0 {
+			t.Errorf("%s: no media cover of %d answered", app.id, numberID(items[0]))
+		}
+	}
+}
