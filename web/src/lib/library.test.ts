@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, libraryItems, libraryUrls, loadLists, newest, noFilter, rssSyncCall, sortItems, sortOptions, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, newest, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
-  id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', ...o,
+  id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, ...o,
 });
 
 const list: LibItem[] = [
@@ -24,7 +24,7 @@ test('series become items with size, missing episodes and a summary', () => {
     { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', qualityProfileId: 3, tags: [7], statistics: { sizeOnDisk: 1234, episodeCount: 10, episodeFileCount: 8, seasonCount: 2 } },
     { id: 6, title: 'Done', year: 2011, status: 'ended', monitored: false, added: '', qualityProfileId: 3, tags: [], statistics: { sizeOnDisk: 0, episodeCount: 4, episodeFileCount: 4, seasonCount: 1 } },
   ]);
-  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '2 seasons · 8/10 episodes' });
+  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '2 seasons · 8/10 episodes', episodes: 10, files: 8 });
   assert.equal(b.missing, false);
   assert.equal(b.info, '1 season · 4/4 episodes');
 });
@@ -342,4 +342,81 @@ test('sort options list title, added, year and size in order', () => {
     { key: 'year', label: 'Year' },
     { key: 'size', label: 'Size' },
   ]);
+});
+
+test('series without statistics have no episodes and no files', () => {
+  const [a] = libraryItems('sonarr', [{ id: 1, title: 'X', year: 0, status: 'upcoming', monitored: true, added: '', qualityProfileId: 1, tags: [] }]);
+  assert.equal(a.episodes, 0);
+  assert.equal(a.files, 0);
+});
+
+test('movies have no episodes and one file only when present', () => {
+  const [a, b] = libraryItems('radarr', [
+    { id: 1, title: 'A', year: 2010, status: 'released', monitored: true, added: '', qualityProfileId: 4, tags: [], hasFile: true, sizeOnDisk: 9 },
+    { id: 2, title: 'B', year: 2010, status: 'released', monitored: true, added: '', qualityProfileId: 4, tags: [], hasFile: false },
+  ]);
+  assert.deepEqual([a.episodes, a.files, b.episodes, b.files], [0, 1, 0, 0]);
+});
+
+test('library stats add up titles, episodes, files and size', () => {
+  const l = [item({ id: 1, episodes: 10, files: 8, size: 100 }), item({ id: 2, episodes: 4, files: 4, size: 50 })];
+  assert.deepEqual(libraryStats(l), { titles: 2, episodes: 14, files: 12, size: 150 });
+  assert.deepEqual(libraryStats([]), { titles: 0, episodes: 0, files: 0, size: 0 });
+});
+
+test('stats text for series lists series, episodes, files and size', () => {
+  assert.equal(statsText('sonarr', { titles: 12, episodes: 340, files: 300, size: 21 * (1 << 30) }), '12 series · 340 episodes · 300 files · 21.0 GB');
+  assert.equal(statsText('sonarr', { titles: 1, episodes: 1, files: 1, size: 5 * (1 << 20) }), '1 series · 1 episode · 1 file · 5.0 MB');
+  assert.equal(statsText('sonarr', { titles: 0, episodes: 0, files: 0, size: 0 }), '0 series · 0 episodes · 0 files · 0 KB');
+});
+
+test('stats text for movies lists movies, files and size', () => {
+  assert.equal(statsText('radarr', { titles: 5, episodes: 0, files: 4, size: 3 * (1 << 30) }), '5 movies · 4 files · 3.0 GB');
+  assert.equal(statsText('radarr', { titles: 1, episodes: 0, files: 1, size: 1 << 30 }), '1 movie · 1 file · 1.0 GB');
+  assert.equal(statsText('radarr', { titles: 0, episodes: 0, files: 0, size: 0 }), '0 movies · 0 files · 0 KB');
+});
+
+test('letterOf takes the first letter in capitals without accents', () => {
+  assert.equal(letterOf('Breaking Bad'), 'B');
+  assert.equal(letterOf('abbott'), 'A');
+  assert.equal(letterOf('  Simpsons'), 'S');
+  assert.equal(letterOf('Ärzte'), 'A');
+  assert.equal(letterOf('élan'), 'E');
+});
+
+test('letterOf maps digits, punctuation and empty titles to #', () => {
+  assert.equal(letterOf('24'), '#');
+  assert.equal(letterOf('(500) Days'), '#');
+  assert.equal(letterOf("'Allo"), '#');
+  assert.equal(letterOf(''), '#');
+  assert.equal(letterOf('   '), '#');
+  assert.equal(letterOf('日本'), '#');
+});
+
+test('jump targets list # and A to Z and point at the first title of each letter', () => {
+  const l = [item({ id: 1, title: '24' }), item({ id: 2, title: 'Abbott' }), item({ id: 3, title: 'Ärzte' }), item({ id: 4, title: 'Breaking Bad' }), item({ id: 5, title: 'Zorro' })];
+  const t = jumpTargets(l);
+  assert.deepEqual(t.map((x) => x.letter), ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
+  assert.equal(t.length, 27);
+  const byLetter = Object.fromEntries(t.map((x) => [x.letter, x.id]));
+  assert.equal(byLetter['#'], 1);
+  assert.equal(byLetter.A, 2);
+  assert.equal(byLetter.B, 4);
+  assert.equal(byLetter.Z, 5);
+  assert.equal(byLetter.C, null);
+});
+
+test('jump targets keep the given order, so a descending list jumps to the first one seen', () => {
+  const l = [item({ id: 9, title: 'Zorro' }), item({ id: 5, title: 'Breaking Bad' }), item({ id: 3, title: 'Abbott' }), item({ id: 2, title: 'Ärzte' }), item({ id: 1, title: '24' })];
+  const byLetter = Object.fromEntries(jumpTargets(l).map((x) => [x.letter, x.id]));
+  assert.equal(byLetter.A, 3);
+  assert.equal(byLetter.B, 5);
+  assert.equal(byLetter['#'], 1);
+  assert.deepEqual(l.map((i) => i.id), [9, 5, 3, 2, 1]);
+});
+
+test('jump targets of an empty list are all null', () => {
+  const t = jumpTargets([]);
+  assert.equal(t.length, 27);
+  assert.ok(t.every((x) => x.id === null));
 });

@@ -1,4 +1,4 @@
-import type { Call } from './activity.ts';
+import { size, type Call } from './activity.ts';
 import { command, type ArrType } from './wanted.ts';
 
 export type LibItem = {
@@ -13,6 +13,8 @@ export type LibItem = {
   tagIds: number[];
   missing: boolean;
   info: string;
+  episodes: number;
+  files: number;
 };
 
 export type Named = { id: number; name: string };
@@ -60,12 +62,12 @@ export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
   return raw.map((r) => {
     const base = { id: r.id, title: r.title, year: r.year, status: r.status, monitored: r.monitored, added: r.added, profileId: r.qualityProfileId, tagIds: r.tags };
     if (type === 'radarr') {
-      return { ...base, size: r.sizeOnDisk ?? 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? 'File') : 'Missing' };
+      return { ...base, size: r.sizeOnDisk ?? 0, episodes: 0, files: r.hasFile ? 1 : 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? 'File') : 'Missing' };
     }
     const s = r.statistics ?? {};
     const have = s.episodeFileCount ?? 0;
     const all = s.episodeCount ?? 0;
-    return { ...base, size: s.sizeOnDisk ?? 0, missing: have < all, info: `${plural(s.seasonCount ?? 0, 'season')} · ${have}/${all} episodes` };
+    return { ...base, size: s.sizeOnDisk ?? 0, episodes: all, files: have, missing: have < all, info: `${plural(s.seasonCount ?? 0, 'season')} · ${have}/${all} episodes` };
   });
 }
 
@@ -91,6 +93,29 @@ export function sortItems(items: LibItem[], key: SortKey, direction: 'asc' | 'de
   };
   return [...items].sort((a, b) => sign * compare(a, b) || a.id - b.id);
 }
+
+export const libraryStats = (items: LibItem[]) => ({
+  titles: items.length,
+  episodes: items.reduce((n, i) => n + i.episodes, 0),
+  files: items.reduce((n, i) => n + i.files, 0),
+  size: items.reduce((n, i) => n + i.size, 0),
+});
+
+export function statsText(type: ArrType, s: ReturnType<typeof libraryStats>): string {
+  const files = plural(s.files, 'file');
+  if (type === 'radarr') return `${plural(s.titles, 'movie')} · ${files} · ${size(s.size)}`;
+  return `${s.titles} series · ${plural(s.episodes, 'episode')} · ${files} · ${size(s.size)}`;
+}
+
+export function letterOf(title: string): string {
+  const letter = title.trim().normalize('NFD').charAt(0).toUpperCase();
+  return letter >= 'A' && letter <= 'Z' ? letter : '#';
+}
+
+const letters = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+
+export const jumpTargets = (items: LibItem[]): { letter: string; id: number | null }[] =>
+  letters.map((letter) => ({ letter, id: items.find((i) => letterOf(i.title) === letter)?.id ?? null }));
 
 export function statuses(items: LibItem[]): string[] {
   return [...new Set(items.map((i) => i.status))].sort();

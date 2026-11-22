@@ -79,6 +79,7 @@ test('sizes, rates and durations', () => {
   assert.equal(size(512 * 1024), '512 KB');
   assert.equal(size(3 * 1024 * 1024), '3.0 MB');
   assert.equal(size(1.5 * 1024 * 1024 * 1024), '1.5 GB');
+  assert.equal(size(40 * 2 ** 40), '40.0 TB');
   assert.equal(rate(400 * 1024), '400 KB/s');
   assert.equal(duration(45), '45 s');
   assert.equal(duration(125), '2 min');

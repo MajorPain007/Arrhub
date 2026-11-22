@@ -9,7 +9,8 @@
   import { addUrls, type Folder } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { bulkDeleteCall, bulkEditCall, filterItems, hasChange, libraryItems, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { applyConditions, conditionsOf, filtersKey, parseFilters, removeFilter, sameConditions, saveFilter, type Conditions, type CustomFilter } from '../lib/filters.ts';
+  import { bulkDeleteCall, bulkEditCall, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
@@ -28,6 +29,11 @@
   let direction = $state<'asc' | 'desc'>('asc');
   let view = $state<'table' | 'grid'>(stored());
 
+  let saved = $state<CustomFilter[]>(readFilters());
+  let naming = $state(false);
+  let draftName = $state('');
+  let draftId = $state<string | undefined>();
+  let draft = $state<Conditions>(conditionsOf(noFilter));
   let selecting = $state(false);
   let searchingAll = $state(false);
   let selected = $state<number[]>([]);
@@ -44,6 +50,7 @@
   let exclusion = $state(false);
 
   let shown = $derived(sortItems(filterItems(items ?? [], filter), sortKey, direction));
+  let jumps = $derived(sortKey === 'title' ? jumpTargets(shown) : []);
   let profileName = $derived(new Map(profiles.map((p) => [p.id, p.name])));
   let tagName = $derived(new Map(tags.map((t) => [t.id, t.label])));
   let allShown = $derived(shown.length > 0 && shown.every((i) => selected.includes(i.id)));
@@ -65,6 +72,60 @@
     const call = searchAll(type, instance.id, 'missing');
     return request(call.method, call.path, call.body).then(() => toast('Search for missing started'));
   };
+
+  function readFilters(): CustomFilter[] {
+    try {
+      return parseFilters(localStorage.getItem(filtersKey(type)));
+    } catch {
+      return [];
+    }
+  }
+
+  function persist(list: CustomFilter[]) {
+    saved = list;
+    try {
+      localStorage.setItem(filtersKey(type), JSON.stringify(list));
+    } catch {}
+  }
+
+  function askFilter(f?: CustomFilter) {
+    draftId = f?.id;
+    draftName = f?.name ?? '';
+    draft = { ...(f?.conditions ?? conditionsOf(filter)) };
+    naming = true;
+  }
+
+  async function keepFilter() {
+    persist(saveFilter(saved, draftName, draft, draftId));
+    toast('Filter saved');
+  }
+
+  function dropFilter(f: CustomFilter) {
+    persist(removeFilter(saved, f.id));
+    toast(`Filter ${f.name} deleted`);
+  }
+
+  let edge = $state({ top: 0, right: 0, below: 0 });
+
+  function measure() {
+    const main = document.querySelector('main');
+    if (!main) return;
+    const r = main.getBoundingClientRect();
+    edge = { top: r.top, right: window.innerWidth - r.left - main.clientWidth + 4, below: window.innerHeight - r.bottom };
+  }
+
+  $effect(() => {
+    measure();
+    const main = document.querySelector('main');
+    if (!main) return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(main);
+    return () => watch.disconnect();
+  });
+
+  function jump(id: number | null) {
+    if (id) document.getElementById(`item-${id}`)?.scrollIntoView({ block: 'start' });
+  }
 
   function toggleSelecting() {
     selecting = !selecting;
@@ -157,6 +218,35 @@
   });
 </script>
 
+{#snippet conditionFields(c: Conditions)}
+  <select class="input" aria-label="Monitored" bind:value={c.monitored}>
+    <option value="all">Monitored: all</option>
+    <option value="yes">Monitored</option>
+    <option value="no">Not monitored</option>
+  </select>
+  <select class="input" aria-label="Status" bind:value={c.status}>
+    <option value="">Status: all</option>
+    {#each statuses(items ?? []) as s (s)}<option value={s}>{s}</option>{/each}
+  </select>
+  <select class="input" aria-label="Quality profile" bind:value={c.profile}>
+    <option value={0}>Profile: all</option>
+    {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+  </select>
+  <select class="input" aria-label="Tag" bind:value={c.tag}>
+    <option value={0}>Tag: all</option>
+    {#each tags as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+  </select>
+  <label class="check"><input type="checkbox" bind:checked={c.missing} />Missing only</label>
+{/snippet}
+
+<div class="frame" class:jumpable={jumps.length > 0}>
+{#if jumps.length}
+  <nav class="jumpcol" aria-label="Jump to letter" style:top="{edge.top}px" style:right="{edge.right}px" style:--below="{edge.below}px">
+    {#each jumps as j (j.letter)}
+      <button disabled={j.id === null} onclick={() => jump(j.id)}>{j.letter}</button>
+    {/each}
+  </nav>
+{/if}
 <div class="page">
   <div class="toolbar" role="toolbar" aria-label="Library">
     <div class="group">
@@ -180,24 +270,17 @@
       </Menu>
       <Menu label="Filter" icon="filter">
         {#if items}
-          <select class="input" aria-label="Monitored" bind:value={filter.monitored}>
-            <option value="all">Monitored: all</option>
-            <option value="yes">Monitored</option>
-            <option value="no">Not monitored</option>
-          </select>
-          <select class="input" aria-label="Status" bind:value={filter.status}>
-            <option value="">Status: all</option>
-            {#each statuses(items) as s (s)}<option value={s}>{s}</option>{/each}
-          </select>
-          <select class="input" aria-label="Quality profile" bind:value={filter.profile}>
-            <option value={0}>Profile: all</option>
-            {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-          </select>
-          <select class="input" aria-label="Tag" bind:value={filter.tag}>
-            <option value={0}>Tag: all</option>
-            {#each tags as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
-          </select>
-          <label class="check"><input type="checkbox" bind:checked={filter.missing} />Missing only</label>
+          {@render conditionFields(filter)}
+          <div class="saved" role="group" aria-label="Saved filters">
+            {#each saved as f (f.id)}
+              <div class="savedrow">
+                <button class="btn" class:primary={sameConditions(conditionsOf(filter), f.conditions)} aria-pressed={sameConditions(conditionsOf(filter), f.conditions)} onclick={() => (filter = applyConditions(filter, f.conditions))}>{f.name}</button>
+                <button class="btn tool" title="Edit {f.name}" aria-label="Edit {f.name}" onclick={() => askFilter(f)}><Icon name="edit" size={16} /></button>
+                <button class="btn tool" title="Delete {f.name}" aria-label="Delete {f.name}" onclick={() => dropFilter(f)}><Icon name="trash" size={16} /></button>
+              </div>
+            {/each}
+            <button class="btn" onclick={() => askFilter()}><Icon name="plus" size={16} />Save as custom filter…</button>
+          </div>
         {:else}
           <span class="dim">Loading…</span>
         {/if}
@@ -235,7 +318,7 @@
     {:else if view === 'grid'}
       <div class="grid">
         {#each shown as i (i.id)}
-          <div class="card">
+          <div class="card" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
@@ -252,7 +335,7 @@
         </thead>
         <tbody>
           {#each shown as i (i.id)}
-            <tr>
+            <tr id="item-{i.id}">
               {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
               <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
               <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
@@ -268,8 +351,18 @@
         </tbody>
       </table>
     {/if}
+    <p class="dim stats">{statsText(type, libraryStats(shown))}</p>
   {/if}
 </div>
+</div>
+
+<ConfirmDialog bind:open={naming} title={draftId ? 'Edit filter' : 'Save custom filter'} label="Save" onconfirm={keepFilter}>
+  <label class="field">
+    <span>Name</span>
+    <input class="input" bind:value={draftName} />
+  </label>
+  {@render conditionFields(draft)}
+</ConfirmDialog>
 
 <ConfirmDialog bind:open={searchingAll} title="Search all missing {noun}?" label="Search" onconfirm={searchAllMissing}>
   <p>{instance.name || instance.id} will search for every monitored {type === 'sonarr' ? 'episode' : 'movie'} that is missing. This can send many requests to your indexers.</p>
@@ -348,6 +441,70 @@
     display: flex;
     align-items: center;
     gap: var(--s2);
+  }
+
+  .jumpable {
+    padding-right: 20px;
+  }
+
+  .jumpcol {
+    position: fixed;
+    bottom: var(--below);
+    animation: unhide 0s var(--dur) backwards;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    width: 28px;
+  }
+
+  @keyframes unhide {
+    from {
+      visibility: hidden;
+    }
+  }
+
+  .jumpcol button {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--acc);
+    font: inherit;
+    font-size: var(--fs-s);
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .jumpcol button:disabled {
+    color: var(--dim);
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .jumpcol button:enabled:hover {
+    background: var(--hover);
+  }
+
+  .saved,
+  .savedrow {
+    display: flex;
+    gap: var(--s2);
+  }
+
+  .saved {
+    flex-direction: column;
+    padding-top: var(--s2);
+    border-top: 1px solid var(--line2);
+  }
+
+  .savedrow .btn:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stats {
+    margin: 0;
   }
 
   .group:last-child {
@@ -462,6 +619,10 @@
   }
 
   @media (max-width: 768px) {
+    .jumpcol {
+      bottom: calc(var(--below) + var(--bottom-nav) + var(--safe-bottom));
+    }
+
     .filters .input {
       flex: 1 1 130px;
     }
