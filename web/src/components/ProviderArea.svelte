@@ -5,8 +5,9 @@
   import SchemaForm from './SchemaForm.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
+  import { draftExtras, extraFields, missingExtras, withExtras } from '../lib/importlist.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { areaBase, deleteCall, isDisabled, saveCall, switches, testCall, type Area, type Provider } from '../lib/providers.ts';
+  import { areaBase, deleteCall, hasTags, isDisabled, saveCall, switches, testCall, type Area, type Provider } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -29,6 +30,10 @@
   let busy = $state(false);
   let discardOpen = $state(false);
   let forceOpen = $state(false);
+  let extras = $state<Record<string, unknown>>({});
+  let tags = $state<{ id: number; label: string }[]>([]);
+  let roots = $state<{ path: string }[]>([]);
+  let profiles = $state<{ id: number; name: string }[]>([]);
   let removing = $state<Provider | null>(null);
   let removeOpen = $state(false);
 
@@ -54,10 +59,36 @@
     }
   }
 
+  let listed = $derived(area === 'importlist' ? extraFields(instance.type) : []);
+
+  async function loadChoices(fresh: boolean) {
+    try {
+      if (hasTags(editing!)) tags = await request<{ id: number; label: string }[]>('GET', `/api/i/${instance.id}/api/v3/tag`);
+      if (listed.length) {
+        roots = await request<{ path: string }[]>('GET', `/api/i/${instance.id}/api/v3/rootfolder`);
+        profiles = await request<{ id: number; name: string }[]>('GET', `/api/i/${instance.id}/api/v3/qualityprofile`);
+        if (fresh) {
+          extras.rootFolderPath ||= roots[0]?.path ?? '';
+          extras.qualityProfileId ||= profiles[0]?.id ?? 0;
+          start = JSON.stringify(current());
+        }
+      }
+    } catch (e) {
+      message = `The choices for tags, root folder and profile could not be loaded: ${messageOf(e)}`;
+    }
+  }
+
+  function toggleTag(id: number, on: boolean) {
+    const list = (editing!.tags as number[]) ?? [];
+    editing!.tags = on ? [...list, id] : list.filter((t) => t !== id);
+  }
+
   function edit(p: Provider) {
     const copy = $state.snapshot(p) as Provider;
     if (!copy.id) copy.name = copy.implementationName;
     editing = copy;
+    extras = draftExtras(copy, instance.type);
+    if (!listed.length) extras = {};
     draft = draftOf(copy.fields);
     failures = [];
     message = '';
@@ -65,11 +96,13 @@
     start = JSON.stringify(current());
     pickOpen = false;
     editOpen = true;
+    void loadChoices(!copy.id);
   }
 
   function current(): Provider {
     const p = $state.snapshot(editing) as Provider;
-    return { ...p, fields: fieldsFrom(p.fields, $state.snapshot(draft)) };
+    const out = { ...p, fields: fieldsFrom(p.fields, $state.snapshot(draft)) };
+    return listed.length ? (withExtras(out, instance.type, $state.snapshot(extras)) as Provider) : out;
   }
 
   function show(e: unknown) {
@@ -94,6 +127,10 @@
   }
 
   async function save(force: boolean) {
+    if (listed.length && missingExtras(instance.type, extras).length) {
+      message = 'Choose a root folder and a quality profile.';
+      return;
+    }
     busy = true;
     passed = false;
     try {
@@ -184,6 +221,39 @@
       {#if typeof editing.priority === 'number'}
         <label class="field"><span>Priority</span><input class="input" type="number" min="1" max="50" bind:value={editing.priority} /></label>
       {/if}
+      {#if listed.length}
+        {#each listed as x (x.key)}
+          {#if x.kind === 'checkbox'}
+            <label class="check"><input type="checkbox" checked={extras[x.key] === true} onchange={(e) => (extras[x.key] = e.currentTarget.checked)} /> {x.label}</label>
+          {:else}
+            <label class="field">
+              <span>{x.label}</span>
+              <select class="input" bind:value={extras[x.key]}>
+                {#if x.kind === 'root'}
+                  {#each roots as r (r.path)}<option value={r.path}>{r.path}</option>{/each}
+                  {#if extras[x.key] && !roots.some((r) => r.path === extras[x.key])}<option value={extras[x.key]}>{extras[x.key]}</option>{/if}
+                {:else if x.kind === 'profile'}
+                  {#each profiles as q (q.id)}<option value={q.id}>{q.name}</option>{/each}
+                {:else}
+                  {#each x.options ?? [] as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
+                {/if}
+              </select>
+            </label>
+          {/if}
+        {/each}
+      {/if}
+      {#if hasTags(editing)}
+        <div class="field">
+          <span>Tags</span>
+          <div class="tags" role="group" aria-label="Tags">
+            {#each tags as t (t.id)}
+              <label class="check"><input type="checkbox" checked={((editing.tags as number[]) ?? []).includes(t.id)} onchange={(e) => toggleTag(t.id, e.currentTarget.checked)} /> {t.label}</label>
+            {:else}
+              <small class="dim">No tags yet.</small>
+            {/each}
+          </div>
+        </div>
+      {/if}
       {#key editing.implementation}
         <SchemaForm fields={editing.fields} {draft} {failures} original={instance.url} loadOptions={options} />
       {/key}
@@ -217,6 +287,12 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: var(--s2);
+  }
+
+  .tags {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0 var(--s3);
   }
 
   .sr {

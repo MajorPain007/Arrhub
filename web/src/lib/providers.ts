@@ -47,3 +47,7 @@ export function isDisabled(provider: Provider): boolean {
   const flags = Object.keys(provider).filter((k) => typeof provider[k] === 'boolean' && (k === 'enable' || /^enable[A-Z]/.test(k)));
   return flags.length > 0 && flags.every((k) => provider[k] === false);
 }
+
+export function hasTags(provider: Provider): boolean {
+  return Array.isArray(provider.tags);
+}
