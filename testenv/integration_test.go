@@ -1447,3 +1447,50 @@ func TestDownloadClientIsTestedAddedAndEditedThroughTheProxy(t *testing.T) {
 		t.Errorf("test with the masked key after edit answered %d %s, the app must keep the stored key", a.status, a.body)
 	}
 }
+
+func TestOwnKeysNeverReachTheBrowser(t *testing.T) {
+	c := session(t)
+	for _, in := range instances {
+		for _, p := range []string{"/initialize.json", "/api/v3/config/host", "/API/V1/Config/Host", "/api?mode=get_config&output=json", "/api?mode=get_config&output=xml"} {
+			a := fetch(t, c, http.MethodGet, arrhub+"/api/i/"+in.id+p, nil, http.Header{"Range": {"bytes=0-100"}})
+			if bytes.Contains(a.body, []byte(in.key)) {
+				t.Errorf("%s %s answered %d with the key of the instance", in.id, p, a.status)
+			}
+		}
+	}
+	a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?mode=get_config&section=misc&output=json", nil, nil)
+	if !bytes.Contains(a.body, []byte(`"api_key":"(hidden)"`)) || !bytes.Contains(a.body, []byte(`"nzb_key":"(hidden)"`)) {
+		t.Errorf("SABnzbd misc answered %d %s, want both keys hidden", a.status, a.body)
+	}
+}
+
+func TestHostConfigSavedWithThePlaceholderKeepsTheKey(t *testing.T) {
+	c := session(t)
+	for _, in := range instances[:4] {
+		t.Run(in.id, func(t *testing.T) {
+			version := "v3"
+			if in.id == "prowlarr" {
+				version = "v1"
+			}
+			url := arrhub + "/api/i/" + in.id + "/api/" + version + "/config/host"
+			var host map[string]any
+			if a := fetch(t, c, http.MethodGet, url, nil, nil); json.Unmarshal(a.body, &host) != nil || host["apiKey"] != "(hidden)" {
+				t.Fatalf("config/host answered %d %s, want apiKey (hidden)", a.status, a.body)
+			}
+			a := fetch(t, c, http.MethodPut, fmt.Sprintf("%s/%v", url, host["id"]), host, nil)
+			if a.status != http.StatusAccepted && a.status != http.StatusOK || bytes.Contains(a.body, []byte(in.key)) {
+				t.Fatalf("saving config/host answered %d %s", a.status, a.body)
+			}
+			req, _ := http.NewRequest(http.MethodGet, in.url+"/api/"+version+"/system/status", nil)
+			req.Header.Set("X-Api-Key", in.key)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("%s answers %d to its stored key after saving config/host", in.id, resp.StatusCode)
+			}
+		})
+	}
+}

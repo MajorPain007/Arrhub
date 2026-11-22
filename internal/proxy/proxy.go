@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -75,13 +76,24 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	writes := in.Type != "sabnzbd" && (r.Method == http.MethodPost || r.Method == http.MethodPut)
+	own := carriesKey(in.Type, rest)
+	if writes && hostConfig.MatchString(lower(rest)) {
+		if status, msg := keepKey(r, in.APIKey); status != 0 {
+			respond.Error(w, status, msg)
+			return
+		}
+	}
 	rp := &httputil.ReverseProxy{
 		Transport: p.transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			aim(pr.Out, in, rest)
-			if writes {
+			if writes || own {
 				pr.Out.Header.Del("Accept-Encoding")
+			}
+			if own {
+				pr.Out.Header.Del("Range")
+				pr.Out.Header.Del("If-Range")
 			}
 		},
 		ModifyResponse: func(resp *http.Response) error {
@@ -91,8 +103,9 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 					delete(resp.Header, k)
 				}
 			}
-			if writes && (resp.StatusCode >= 400 || testsProvider(rest)) {
-				return p.hideSecrets(resp)
+			params := writes && (resp.StatusCode >= 400 || testsProvider(rest))
+			if params || own {
+				return p.hideSecrets(resp, params)
 			}
 			return nil
 		},
@@ -111,7 +124,44 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 var (
 	secretParam = regexp.MustCompile(`(?i)((?:api_?key|apitoken|auth_?key|rss_?key|passkey|key|token|password|pass|secret|cookie|sid|auth)=)[^&\s"'\\\]]+`)
 	userinfo    = regexp.MustCompile(`://[^/\s"]*@`)
+	keyValue    = regexp.MustCompile(`(?i)((?:api|nzb)_?key\W{1,5})[0-9a-f]{16,}`)
+	hostConfig  = regexp.MustCompile(`(^|/)config/host(/|$)`)
 )
+
+func carriesKey(typ, rest string) bool {
+	if typ == "sabnzbd" || typ == "prowlarr" {
+		return true
+	}
+	p := lower(rest)
+	return hostConfig.MatchString(p) || path.Base(p) == "initialize.json"
+}
+
+func lower(rest string) string {
+	return strings.ToLower(path.Clean("/" + rest))
+}
+
+func keepKey(r *http.Request, key string) (int, string) {
+	var fields map[string]json.RawMessage
+	dec := json.NewDecoder(r.Body)
+	err := dec.Decode(&fields)
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		return http.StatusRequestEntityTooLarge, "request body is larger than 10 MB"
+	}
+	if err != nil || fields == nil || dec.More() {
+		return http.StatusBadRequest, "config/host needs one JSON object"
+	}
+	for k := range fields {
+		if strings.EqualFold(k, "apikey") {
+			delete(fields, k)
+		}
+	}
+	fields["apiKey"], _ = json.Marshal(key)
+	body, _ := json.Marshal(fields)
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	r.ContentLength = int64(len(body))
+	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	return 0, ""
+}
 
 func testsProvider(rest string) bool {
 	parts := strings.Split(strings.ToLower(strings.Trim(path.Clean("/"+rest), "/")), "/")
@@ -120,7 +170,7 @@ func testsProvider(rest string) bool {
 	return n >= 4 && parts[0] == "api" && (last == "test" || last == "testall" || parts[n-2] == "action")
 }
 
-func (p *Proxy) hideSecrets(resp *http.Response) error {
+func (p *Proxy) hideSecrets(resp *http.Response, params bool) error {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if cerr := resp.Body.Close(); err == nil {
 		err = cerr
@@ -128,8 +178,11 @@ func (p *Proxy) hideSecrets(resp *http.Response) error {
 	if err != nil {
 		return err
 	}
-	body = secretParam.ReplaceAll(body, []byte("${1}(hidden)"))
-	body = userinfo.ReplaceAll(body, []byte("://(hidden)@"))
+	if params {
+		body = secretParam.ReplaceAll(body, []byte("${1}(hidden)"))
+		body = userinfo.ReplaceAll(body, []byte("://(hidden)@"))
+	}
+	body = keyValue.ReplaceAll(body, []byte("${1}(hidden)"))
 	for _, in := range p.cfg.Instances() {
 		if in.APIKey != "" {
 			body = bytes.ReplaceAll(body, []byte(in.APIKey), []byte("(hidden)"))
