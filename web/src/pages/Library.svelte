@@ -1,18 +1,19 @@
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
+  import Menu from '../components/Menu.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { posterUrl, size } from '../lib/activity.ts';
+  import { posterUrl, size, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { bulkDeleteCall, bulkEditCall, filterItems, hasChange, libraryItems, libraryUrls, noFilter, sortItems, statuses, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { bulkDeleteCall, bulkEditCall, filterItems, hasChange, libraryItems, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
-  import type { ArrType } from '../lib/wanted.ts';
+  import { searchAll, type ArrType } from '../lib/wanted.ts';
 
   const viewKey = 'arrhub.library.view';
 
@@ -27,6 +28,8 @@
   let direction = $state<'asc' | 'desc'>('asc');
   let view = $state<'table' | 'grid'>(stored());
 
+  let selecting = $state(false);
+  let searchingAll = $state(false);
   let selected = $state<number[]>([]);
   let editing = $state(false);
   let deleting = $state(false);
@@ -48,6 +51,25 @@
   const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
   const href = (i: LibItem) => hrefFor({ page: 'instance', id: instance.id, item: i.id });
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
+
+  async function run(call: Call, done: string) {
+    try {
+      await request(call.method, call.path, call.body);
+      toast(done);
+    } catch (e) {
+      toast(messageOf(e));
+    }
+  }
+
+  const searchAllMissing = () => {
+    const call = searchAll(type, instance.id, 'missing');
+    return request(call.method, call.path, call.body).then(() => toast('Search for missing started'));
+  };
+
+  function toggleSelecting() {
+    selecting = !selecting;
+    selected = [];
+  }
 
   function toggle(id: number) {
     selected = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
@@ -136,12 +158,51 @@
 </script>
 
 <div class="page">
-  <div class="bar">
-    {#if items}<span class="dim">{shown.length} of {items.length} {noun}</span>{/if}
-    <span class="switch" role="group" aria-label="View">
-      <button class="btn small" class:primary={view === 'table'} aria-pressed={view === 'table'} onclick={() => show('table')}>Table</button>
-      <button class="btn small" class:primary={view === 'grid'} aria-pressed={view === 'grid'} onclick={() => show('grid')}>Posters</button>
-    </span>
+  <div class="toolbar" role="toolbar" aria-label="Library">
+    <div class="group">
+      <button class="btn tool" title="Update all" onclick={() => run(updateAllCall(type, instance.id), 'Refresh started')}><Icon name="refresh" size={18} /><span class="label">Update all</span></button>
+      <button class="btn tool" title="RSS Sync" onclick={() => run(rssSyncCall(instance.id), 'RSS sync started')}><Icon name="rss" size={18} /><span class="label">RSS Sync</span></button>
+      <button class="btn tool" title="Search all" onclick={() => (searchingAll = true)}><Icon name="search" size={18} /><span class="label">Search all</span></button>
+      <button class="btn tool" class:primary={selecting} title="Select mode" aria-pressed={selecting} onclick={toggleSelecting}><Icon name="select" size={18} /><span class="label">Select mode</span></button>
+    </div>
+    <div class="group">
+      <Menu label="View" icon="view">
+        <button class="btn" class:primary={view === 'table'} aria-pressed={view === 'table'} onclick={() => show('table')}>Table</button>
+        <button class="btn" class:primary={view === 'grid'} aria-pressed={view === 'grid'} onclick={() => show('grid')}>Posters</button>
+      </Menu>
+      <Menu label="Sort" icon="sort">
+        {#each sortOptions as o (o.key)}
+          <button class="btn" class:primary={sortKey === o.key} aria-pressed={sortKey === o.key} onclick={() => (sortKey = o.key)}>{o.label}</button>
+        {/each}
+        <button class="btn" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
+          <Icon name="chevron" size={16} />{direction === 'asc' ? 'Ascending' : 'Descending'}
+        </button>
+      </Menu>
+      <Menu label="Filter" icon="filter">
+        {#if items}
+          <select class="input" aria-label="Monitored" bind:value={filter.monitored}>
+            <option value="all">Monitored: all</option>
+            <option value="yes">Monitored</option>
+            <option value="no">Not monitored</option>
+          </select>
+          <select class="input" aria-label="Status" bind:value={filter.status}>
+            <option value="">Status: all</option>
+            {#each statuses(items) as s (s)}<option value={s}>{s}</option>{/each}
+          </select>
+          <select class="input" aria-label="Quality profile" bind:value={filter.profile}>
+            <option value={0}>Profile: all</option>
+            {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+          </select>
+          <select class="input" aria-label="Tag" bind:value={filter.tag}>
+            <option value={0}>Tag: all</option>
+            {#each tags as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+          </select>
+          <label class="check"><input type="checkbox" bind:checked={filter.missing} />Missing only</label>
+        {:else}
+          <span class="dim">Loading…</span>
+        {/if}
+      </Menu>
+    </div>
   </div>
 
   {#if error}
@@ -155,44 +216,15 @@
   {#if items}
     <div class="filters">
       <input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />
-      <select class="input" aria-label="Monitored" bind:value={filter.monitored}>
-        <option value="all">Monitored: all</option>
-        <option value="yes">Monitored</option>
-        <option value="no">Not monitored</option>
-      </select>
-      <select class="input" aria-label="Status" bind:value={filter.status}>
-        <option value="">Status: all</option>
-        {#each statuses(items) as s (s)}<option value={s}>{s}</option>{/each}
-      </select>
-      <select class="input" aria-label="Quality profile" bind:value={filter.profile}>
-        <option value={0}>Profile: all</option>
-        {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-      </select>
-      <select class="input" aria-label="Tag" bind:value={filter.tag}>
-        <option value={0}>Tag: all</option>
-        {#each tags as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
-      </select>
-      <label class="check"><input type="checkbox" bind:checked={filter.missing} />Missing only</label>
-      <label class="check"><input type="checkbox" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} />Select all shown</label>
-      <span class="sort">
-        <select class="input" aria-label="Sort by" bind:value={sortKey}>
-          <option value="title">Sort: Title</option>
-          <option value="added">Sort: Added</option>
-          <option value="year">Sort: Year</option>
-          <option value="size">Sort: Size</option>
-        </select>
-        <button class="btn small" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} title={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
-          <Icon name="chevron" size={16} />{direction === 'asc' ? 'Asc' : 'Desc'}
-        </button>
-      </span>
+      <span class="dim">{shown.length} of {items.length} {noun}</span>
     </div>
 
-    {#if selected.length}
+    {#if selecting}
       <div class="bulk" role="group" aria-label="Selection">
-        <strong>{selected.length} selected</strong>
-        <button class="btn small" onclick={askEdit}><Icon name="edit" size={16} />Edit…</button>
-        <button class="btn small danger" onclick={() => ((exclusion = false), (deleting = true))}><Icon name="trash" size={16} />Delete…</button>
-        <button class="btn small" onclick={() => (selected = [])}>Clear</button>
+        <label class="check"><input type="checkbox" aria-label="Select all shown" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{selected.length} selected</strong></label>
+        <button class="btn small" disabled={!selected.length} onclick={askEdit}><Icon name="edit" size={16} />Edit…</button>
+        <button class="btn small danger" disabled={!selected.length} onclick={() => ((exclusion = false), (deleting = true))}><Icon name="trash" size={16} />Delete…</button>
+        <button class="btn small" disabled={!selected.length} onclick={() => (selected = [])}>Clear</button>
       </div>
     {/if}
 
@@ -206,7 +238,7 @@
           <div class="card">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
-              <label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <a class="title" href={href(i)}>{i.title}</a>
             <span class="dim small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
@@ -216,12 +248,12 @@
     {:else}
       <table class="list">
         <thead>
-          <tr><th class="sel"></th><th></th><th>Title</th><th>Year</th><th>Status</th><th>{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th>Size</th><th>Added</th></tr>
+          <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th>Year</th><th>Status</th><th>{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th>Size</th><th>Added</th></tr>
         </thead>
         <tbody>
           {#each shown as i (i.id)}
             <tr>
-              <td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>
+              {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
               <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
               <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
               <td data-label="Year">{i.year || ''}</td>
@@ -238,6 +270,10 @@
     {/if}
   {/if}
 </div>
+
+<ConfirmDialog bind:open={searchingAll} title="Search all missing {noun}?" label="Search" onconfirm={searchAllMissing}>
+  <p>{instance.name || instance.id} will search for every monitored {type === 'sonarr' ? 'episode' : 'movie'} that is missing. This can send many requests to your indexers.</p>
+</ConfirmDialog>
 
 <ConfirmDialog bind:open={editing} title="Edit {count(selected.length)}" label="Apply to {count(selected.length)}" onconfirm={apply}>
   <label class="field">
@@ -299,13 +335,22 @@
     max-width: 1300px;
   }
 
-  .bar {
-    margin-bottom: 0;
+  .toolbar {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
   }
 
-  .switch {
+  .group {
     display: flex;
-    gap: var(--s1);
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .group:last-child {
     margin-left: auto;
   }
 
@@ -323,11 +368,6 @@
   .filters .search {
     flex: 1 1 200px;
     min-width: 160px;
-  }
-
-  .sort {
-    display: flex;
-    gap: var(--s1);
   }
 
   .grid {
@@ -424,11 +464,6 @@
   @media (max-width: 768px) {
     .filters .input {
       flex: 1 1 130px;
-    }
-
-    .switch {
-      width: 100%;
-      margin-left: 0;
     }
 
     .grid {

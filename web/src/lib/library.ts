@@ -1,5 +1,5 @@
 import type { Call } from './activity.ts';
-import type { ArrType } from './wanted.ts';
+import { command, type ArrType } from './wanted.ts';
 
 export type LibItem = {
   id: number;
@@ -35,6 +35,17 @@ type RawItem = {
 
 export type Filter = { query: string; monitored: 'all' | 'yes' | 'no'; missing: boolean; status: string; profile: number; tag: number };
 export type SortKey = 'title' | 'added' | 'year' | 'size';
+
+export const sortOptions: { key: SortKey; label: string }[] = [
+  { key: 'title', label: 'Title' },
+  { key: 'added', label: 'Added' },
+  { key: 'year', label: 'Year' },
+  { key: 'size', label: 'Size' },
+];
+
+export const updateAllCall = (type: ArrType, instance: string): Call => command(instance, { name: type === 'sonarr' ? 'RefreshSeries' : 'RefreshMovie' });
+
+export const rssSyncCall = (instance: string): Call => command(instance, { name: 'RssSync' });
 
 export const noFilter: Filter = { query: '', monitored: 'all', missing: false, status: '', profile: 0, tag: 0 };
 

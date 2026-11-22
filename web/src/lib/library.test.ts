@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, libraryItems, libraryUrls, loadLists, newest, noFilter, sortItems, statuses, type BulkChange, type LibItem } from './library.ts';
+import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, libraryItems, libraryUrls, loadLists, newest, noFilter, rssSyncCall, sortItems, sortOptions, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', ...o,
@@ -305,4 +305,41 @@ test('loadLists counts every failure', async () => {
   );
   assert.equal(r.failed, 2);
   assert.deepEqual(r.lists.map((l) => l.items), [[], []]);
+});
+
+test('update all refreshes every series', () => {
+  assert.deepEqual(updateAllCall('sonarr', 'sonarr'), { method: 'POST', path: '/api/i/sonarr/api/v3/command', body: { name: 'RefreshSeries' } });
+});
+
+test('update all refreshes every movie', () => {
+  assert.deepEqual(updateAllCall('radarr', 'radarr'), { method: 'POST', path: '/api/i/radarr/api/v3/command', body: { name: 'RefreshMovie' } });
+});
+
+test('update all sends no ids so that everything is refreshed', () => {
+  for (const type of ['sonarr', 'radarr'] as const) {
+    assert.deepEqual(Object.keys(updateAllCall(type, 'x').body as object), ['name']);
+  }
+});
+
+test('update all encodes the instance id', () => {
+  assert.equal(updateAllCall('sonarr', 'a b').path, '/api/i/a%20b/api/v3/command');
+  assert.equal(updateAllCall('radarr', 'a b').path, '/api/i/a%20b/api/v3/command');
+});
+
+test('rss sync posts the command to the instance', () => {
+  assert.deepEqual(rssSyncCall('sonarr'), { method: 'POST', path: '/api/i/sonarr/api/v3/command', body: { name: 'RssSync' } });
+  assert.deepEqual(Object.keys(rssSyncCall('radarr').body as object), ['name']);
+});
+
+test('rss sync encodes the instance id', () => {
+  assert.equal(rssSyncCall('a b').path, '/api/i/a%20b/api/v3/command');
+});
+
+test('sort options list title, added, year and size in order', () => {
+  assert.deepEqual(sortOptions, [
+    { key: 'title', label: 'Title' },
+    { key: 'added', label: 'Added' },
+    { key: 'year', label: 'Year' },
+    { key: 'size', label: 'Size' },
+  ]);
 });

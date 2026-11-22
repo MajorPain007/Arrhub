@@ -18,6 +18,11 @@
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
     search: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM16 16l5 5',
     folder: 'M3 6h6l2 2h10v11H3z',
+    sort: 'M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3',
+    filter: 'M4 5h16l-6 8v6l-4-2v-4z',
+    view: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    select: 'M4 4h16v16H4zM8 12l3 3 5-6',
+    rss: 'M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M6 19h.01',
     gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6',
   } as const;
 
