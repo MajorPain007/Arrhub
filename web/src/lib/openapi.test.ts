@@ -108,3 +108,19 @@ test('types list the component schemas with properties', () => {
   assert.ok(t.some((x) => x.name === 'Lock' && x.fields.some((f) => f.name === 'seconds')));
   assert.deepEqual(fields(spec, undefined), []);
 });
+
+test('every response component is used', () => {
+  const used = new Set(refs(spec.paths));
+  for (const name of Object.keys(spec.components.responses)) assert.ok(used.has(`#/components/responses/${name}`), `${name} is not used`);
+});
+
+test('proxy operations name the rejections and failures of arrhub', () => {
+  const proxy = groups(spec, origin).find((g) => g.name === 'Proxy');
+  assert.ok(proxy);
+  for (const op of proxy.operations) {
+    const answer = (status: string) => op.answers.find((a) => a.status === status)?.description ?? '';
+    assert.match(answer('400'), /before the instance/, `${op.method} ${op.path} 400`);
+    assert.match(answer('403'), /API key/, `${op.method} ${op.path} 403`);
+    assert.match(answer('502'), /current host settings/, `${op.method} ${op.path} 502`);
+  }
+});

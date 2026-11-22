@@ -12,7 +12,7 @@
     },
     {
       "name": "Proxy",
-      "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance; the answer of the instance comes back unchanged, except that arrhub removes Set-Cookie and the CORS headers (Access-Control-*). Without a token, every request needs the header X-Arrhub: 1 and is rejected with 403 if Sec-Fetch-Site is not same-origin; only images of the web interface below MediaCover/ of Sonarr and Radarr work without the header (GET or HEAD with Sec-Fetch-Site: same-origin and Sec-Fetch-Dest: image, or without Sec-Fetch-Site and with a Referer from arrhub itself, as browsers send over plain HTTP)."
+      "description": "Requests to an instance through arrhub. arrhub adds the API key of the instance and removes Set-Cookie and the CORS headers (Access-Control-*) from the answer. Answers can differ from the app in these points, each secret becomes \"(hidden)\": the stored keys of all instances and key values in the host settings (config/host) and initialize.json of Sonarr and Radarr and in every answer of Prowlarr and SABnzbd, also in HTML tags of SABnzbd pages (NZB key); password, proxyPassword, sslCertPassword and oidcClientSecret in config/host; secret parameters (names with key, pass, token, secret or auth, the Newznab r), user info and keys in URL paths in history and release of Sonarr and Radarr, history and release of Prowlarr, mode=history and mode=queue of SABnzbd and in every answer to a read token; secret parameters in answers to tests, actions and failed POST or PUT requests of Sonarr, Radarr and Prowlarr. Images, audio and video pass unchanged. Answers that are changed lose gzip and Range and are read up to 10 MB. Other secrets of the apps can still appear for a session, see Security in the README. Backup ZIPs (backup/manual|scheduled|update/<name>) pass unchanged with Content-Disposition: attachment and contain the API key of the app; read tokens cannot fetch them. Without a token, every request needs the header X-Arrhub: 1 and is rejected with 403 if Sec-Fetch-Site is not same-origin; only images of the web interface below MediaCover/ of Sonarr and Radarr work without the header (GET or HEAD with Sec-Fetch-Site: same-origin and Sec-Fetch-Dest: image, or without Sec-Fetch-Site and with a Referer from arrhub itself, as browsers send over plain HTTP)."
     },
     {
       "name": "Activity",
@@ -214,7 +214,7 @@
           "Proxy"
         ],
         "summary": "Read from an instance",
-        "description": "Sonarr, Radarr, Prowlarr and Seerr get the header X-Api-Key, SABnzbd gets apikey in the query (for example api?mode=queue&output=json). Read tokens may only use a fixed list of paths without secrets, see the README.",
+        "description": "Sonarr, Radarr, Prowlarr and Seerr get the header X-Api-Key, SABnzbd gets apikey in the query (for example api?mode=queue&output=json). Read tokens may only use a fixed list of paths, see the README; every answer to a read token has its secrets hidden.",
         "x-arrhub-access": "read",
         "parameters": [
           {
@@ -226,16 +226,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Answer of the instance: status, body and Content-Type unchanged."
+            "description": "Answer of the instance with its status and Content-Type; secrets in the body are \"(hidden)\" as described for the Proxy tag."
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "$ref": "#/components/responses/ProxyInvalid"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ProxyRejected"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -244,7 +244,7 @@
             "$ref": "#/components/responses/TooMany"
           },
           "502": {
-            "$ref": "#/components/responses/Unreachable"
+            "$ref": "#/components/responses/ProxyFailed"
           }
         }
       },
@@ -253,7 +253,7 @@
           "Proxy"
         ],
         "summary": "Send to an instance",
-        "description": "The body (at most 10 MB) is passed on unchanged.",
+        "description": "The body (at most 10 MB) is passed on, except: config/host of Sonarr, Radarr and Prowlarr is checked against the current settings of the app and sent with its locked fields and the stored secrets (proxyPassword as (hidden) keeps the stored one); command is checked for key changes and its name; a POST to release of Sonarr and Radarr with a guid shown as hidden in the last 30 minutes reaches the app with the original guid.",
         "x-arrhub-access": "full",
         "parameters": [
           {
@@ -277,16 +277,16 @@
         },
         "responses": {
           "200": {
-            "description": "Answer of the instance, unchanged."
+            "description": "Answer of the instance with its status and Content-Type; secrets in the body are \"(hidden)\" as described for the Proxy tag."
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "$ref": "#/components/responses/ProxyInvalid"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ProxyRejected"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -305,7 +305,7 @@
             "$ref": "#/components/responses/TooMany"
           },
           "502": {
-            "$ref": "#/components/responses/Unreachable"
+            "$ref": "#/components/responses/ProxyFailed"
           }
         }
       },
@@ -314,7 +314,7 @@
           "Proxy"
         ],
         "summary": "Change on an instance",
-        "description": "The body (at most 10 MB) is passed on unchanged.",
+        "description": "The body (at most 10 MB) is passed on, except: config/host of Sonarr, Radarr and Prowlarr is checked against the current settings of the app and sent with its locked fields and the stored secrets (proxyPassword as (hidden) keeps the stored one); command is checked for key changes and its name; a POST to release of Sonarr and Radarr with a guid shown as hidden in the last 30 minutes reaches the app with the original guid.",
         "x-arrhub-access": "full",
         "parameters": [
           {
@@ -335,16 +335,16 @@
         },
         "responses": {
           "200": {
-            "description": "Answer of the instance, unchanged."
+            "description": "Answer of the instance with its status and Content-Type; secrets in the body are \"(hidden)\" as described for the Proxy tag."
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "$ref": "#/components/responses/ProxyInvalid"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ProxyRejected"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -363,7 +363,7 @@
             "$ref": "#/components/responses/TooMany"
           },
           "502": {
-            "$ref": "#/components/responses/Unreachable"
+            "$ref": "#/components/responses/ProxyFailed"
           }
         }
       },
@@ -383,16 +383,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Answer of the instance, unchanged."
+            "description": "Answer of the instance with its status and Content-Type."
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "$ref": "#/components/responses/ProxyInvalid"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ProxyRejected"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -401,7 +401,7 @@
             "$ref": "#/components/responses/TooMany"
           },
           "502": {
-            "$ref": "#/components/responses/Unreachable"
+            "$ref": "#/components/responses/ProxyFailed"
           }
         }
       }
@@ -1084,12 +1084,32 @@
           }
         }
       },
-      "Unreachable": {
-        "description": "The instance did not answer (connect at most 5 s, answer at most 120 s).",
+      "ProxyInvalid": {
+        "description": "Rejected by arrhub before the instance: the path leaves the base URL of the instance; a POST or PUT to config/host or command, or to release of Sonarr or Radarr, has no single JSON object as body; a command name is no string or has characters other than the letters A-Z, digits, spaces, - and _; a request to SABnzbd has more than one Content-Type or a broken multipart type.",
         "content": {
           "application/json": {
             "schema": {
-              "$ref": "#/components/schemas/ProxyError"
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ProxyRejected": {
+        "description": "Rejected by arrhub before the instance: read token on a changing or not allowed request, header X-Arrhub missing or request from another origin; a change of an API key (command ResetApiKey of Sonarr, Radarr and Prowlarr, SABnzbd set_apikey, set_nzbkey or keyword api_key or nzb_key), change it in the app; or a change of a locked field in config/host (port, bind address, SSL, authentication, user name, password, API key, URL base, trusted networks, allowed hosts, update script, OIDC), the message names the fields.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ProxyFailed": {
+        "description": "The instance did not answer (connect at most 5 s, answer at most 120 s), with error and detail; or, for POST or PUT to config/host, arrhub could not read the current host settings first and sent nothing, with error only.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
             }
           }
         }
