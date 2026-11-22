@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeDecision } from '../lib/dialog.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
@@ -149,8 +150,9 @@
   }
 
   function cancel() {
-    if (JSON.stringify(current()) !== start) discardOpen = true;
-    else editOpen = false;
+    const d = closeDecision(busy, JSON.stringify(current()) !== start);
+    if (d === 'ask') discardOpen = true;
+    else if (d === 'close') editOpen = false;
   }
 
   async function remove() {
@@ -211,7 +213,7 @@
   <div class="actions"><button class="btn" onclick={() => (pickOpen = false)}>Cancel</button></div>
 </Dialog>
 
-<Dialog bind:open={editOpen} title={editing?.id ? `Edit ${editing.name}` : `Add ${editing?.implementationName ?? ''}`} busy={editOpen}>
+<Dialog bind:open={editOpen} title={editing?.id ? `Edit ${editing.name}` : `Add ${editing?.implementationName ?? ''}`} {busy} onrequestclose={cancel}>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save(false))} novalidate>
       <label class="field"><span>Name</span><input class="input" bind:value={editing.name} /></label>

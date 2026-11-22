@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeDecision } from '../lib/dialog.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
@@ -60,8 +61,9 @@
   }
 
   function cancel() {
-    if (JSON.stringify($state.snapshot(draft)) !== start) discardOpen = true;
-    else open = false;
+    const d = closeDecision(busy, JSON.stringify($state.snapshot(draft)) !== start);
+    if (d === 'ask') discardOpen = true;
+    else if (d === 'close') open = false;
   }
 
   async function save() {
@@ -131,7 +133,7 @@
     </table>
   {/if}
 
-  <Dialog bind:open title={current.id ? `Edit ${def.title(current)}` : `Add to ${label}`} busy={open}>
+  <Dialog bind:open title={current.id ? `Edit ${def.title(current)}` : `Add to ${label}`} {busy} onrequestclose={cancel}>
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
       {#each def.fields as f (f.key)}
         {@const errs = failuresFor(failures, f.key)}
