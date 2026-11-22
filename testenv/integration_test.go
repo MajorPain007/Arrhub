@@ -817,8 +817,10 @@ func (tc testTitle) add(t *testing.T, c *http.Client) (id int, path, root string
 	body["monitored"] = false
 	body["tags"] = []int{}
 	if tc.id == "sonarr" {
+		body["seasonFolder"], body["seriesType"] = false, "anime"
 		body["addOptions"] = map[string]any{"monitor": "none", "searchForMissingEpisodes": false, "searchForCutoffUnmetEpisodes": false}
 	} else {
+		body["minimumAvailability"] = "inCinemas"
 		body["addOptions"] = map[string]any{"monitor": "movieOnly", "searchForMovie": false}
 	}
 	a := fetch(t, c, http.MethodPost, tc.base()+tc.list, body, nil)
@@ -834,7 +836,59 @@ func (tc testTitle) add(t *testing.T, c *http.Client) (id int, path, root string
 
 func (tc testTitle) remove(t *testing.T, c *http.Client, id int, deleteFiles bool) answer {
 	t.Helper()
-	return fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%d?deleteFiles=%t&addImportListExclusion=false", tc.base(), tc.list, id, deleteFiles), nil, nil)
+	return tc.removeWithExclusion(t, c, id, deleteFiles, false)
+}
+
+func (tc testTitle) removeWithExclusion(t *testing.T, c *http.Client, id int, deleteFiles, exclusion bool) answer {
+	t.Helper()
+	flag := "addImportListExclusion"
+	if tc.id == "radarr" {
+		flag = "addImportExclusion"
+	}
+	return fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%d?deleteFiles=%t&%s=%t", tc.base(), tc.list, id, deleteFiles, flag, exclusion), nil, nil)
+}
+
+func (tc testTitle) key(t *testing.T, c *http.Client) int {
+	t.Helper()
+	return int(tc.lookup(t, c)[0][tc.idField].(float64))
+}
+
+func (tc testTitle) watchExclusions(t *testing.T, c *http.Client, key int, wait time.Duration, stopWhenFound bool) []int {
+	t.Helper()
+	list, path := "importlistexclusion", "importlistexclusion"
+	if tc.id == "radarr" {
+		list, path = "exclusions/paged?page=1&pageSize=100", "exclusions"
+	}
+	seen := map[int]bool{}
+	var ids []int
+	deadline := time.Now().Add(wait)
+	for {
+		var records []map[string]any
+		a := fetch(t, c, http.MethodGet, tc.base()+list, nil, nil)
+		if tc.id == "radarr" {
+			var page struct{ Records []map[string]any }
+			if json.Unmarshal(a.body, &page) == nil {
+				records = page.Records
+			}
+		} else {
+			_ = json.Unmarshal(a.body, &records)
+		}
+		if a.status != http.StatusOK {
+			t.Fatalf("%s %s answered %d %s", tc.id, path, a.status, a.body)
+		}
+		for _, r := range records {
+			id, _ := r["id"].(float64)
+			if got, _ := r[tc.idField].(float64); int(got) == key && !seen[int(id)] {
+				seen[int(id)] = true
+				ids = append(ids, int(id))
+				t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%d", tc.base(), path, int(id)), nil, nil) })
+			}
+		}
+		if (stopWhenFound && len(ids) > 0) || time.Now().After(deadline) {
+			return ids
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 }
 
 func TestTitlesAreLookedUpAddedAndRemovedThroughTheProxy(t *testing.T) {
@@ -845,15 +899,35 @@ func TestTitlesAreLookedUpAddedAndRemovedThroughTheProxy(t *testing.T) {
 		if !strings.HasPrefix(path, root+"/") {
 			t.Errorf("%s: path %q is not below the chosen root folder %q", tc.id, path, root)
 		}
-		if again := tc.lookup(t, c); int(again[0]["id"].(float64)) != id {
-			t.Errorf("%s: after adding, the lookup says id %v instead of %d", tc.id, again[0]["id"], id)
+		if again, ok := tc.lookup(t, c)[0]["id"].(float64); !ok || int(again) != id {
+			t.Errorf("%s: after adding, the lookup says id %v instead of %d", tc.id, again, id)
+		}
+		var profiles []struct{ ID int }
+		if a := fetch(t, c, http.MethodGet, tc.base()+"qualityprofile", nil, nil); json.Unmarshal(a.body, &profiles) != nil || len(profiles) == 0 {
+			t.Fatalf("%s qualityprofile answered %d %s", tc.id, a.status, a.body)
+		}
+		var stored map[string]any
+		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s%s/%d", tc.base(), tc.list, id), nil, nil); json.Unmarshal(a.body, &stored) != nil {
+			t.Fatalf("%s: reading the added title answered %d %s", tc.id, a.status, a.body)
+		}
+		want := map[string]any{"qualityProfileId": float64(profiles[0].ID)}
+		if tc.id == "sonarr" {
+			want["seasonFolder"], want["seriesType"] = false, "anime"
+		} else {
+			want["minimumAvailability"] = "inCinemas"
+		}
+		for field, v := range want {
+			if stored[field] != v {
+				t.Errorf("%s: the added title has %s %v, want %v", tc.id, field, stored[field], v)
+			}
 		}
 	}
 }
 
-func TestDeletingWithBothFlagsOffRemovesOnlyTheEntry(t *testing.T) {
+func TestDeletingWithTheExclusionFlagOffLeavesNoExclusionForTheTitle(t *testing.T) {
 	c := session(t)
 	for _, tc := range testTitles {
+		key := tc.key(t, c)
 		id, _, _ := tc.add(t, c)
 		deleted := false
 		t.Cleanup(func() {
@@ -861,23 +935,15 @@ func TestDeletingWithBothFlagsOffRemovesOnlyTheEntry(t *testing.T) {
 				tc.remove(t, c, id, true)
 			}
 		})
-		if a := tc.remove(t, c, id, false); a.status >= 300 {
+		if a := tc.removeWithExclusion(t, c, id, false, false); a.status >= 300 {
 			t.Fatalf("%s delete answered %d %s", tc.id, a.status, a.body)
 		}
 		deleted = true
 		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s%s/%d", tc.base(), tc.list, id), nil, nil); a.status != http.StatusNotFound {
 			t.Errorf("%s: the title still answers %d after the delete", tc.id, a.status)
 		}
-		exclusions := "importlistexclusion"
-		if tc.id == "radarr" {
-			exclusions = "exclusions"
-		}
-		var excluded []map[string]any
-		if a := fetch(t, c, http.MethodGet, tc.base()+exclusions, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &excluded) != nil {
-			t.Fatalf("%s %s answered %d %s", tc.id, exclusions, a.status, a.body)
-		}
-		if len(excluded) != 0 {
-			t.Errorf("%s: a delete with addImportListExclusion=false left %d exclusions", tc.id, len(excluded))
+		if found := tc.watchExclusions(t, c, key, 10*time.Second, false); len(found) != 0 {
+			t.Errorf("%s: a delete with the exclusion flag off created %d exclusions for %s %d", tc.id, len(found), tc.idField, key)
 		}
 	}
 }
@@ -885,7 +951,7 @@ func TestDeletingWithBothFlagsOffRemovesOnlyTheEntry(t *testing.T) {
 func TestRadarrSingleDeleteWithExclusionFlagAddsTheExclusion(t *testing.T) {
 	c := session(t)
 	tc := testTitles[1]
-	tmdb := int(tc.lookup(t, c)[0]["tmdbId"].(float64))
+	tmdb := tc.key(t, c)
 	id, _, _ := tc.add(t, c)
 	deleted := false
 	t.Cleanup(func() {
@@ -893,27 +959,11 @@ func TestRadarrSingleDeleteWithExclusionFlagAddsTheExclusion(t *testing.T) {
 			tc.remove(t, c, id, true)
 		}
 	})
-	if a := fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%d?deleteFiles=false&addImportExclusion=true", tc.base(), tc.list, id), nil, nil); a.status >= 300 {
+	if a := tc.removeWithExclusion(t, c, id, false, true); a.status >= 300 {
 		t.Fatalf("radarr delete answered %d %s", a.status, a.body)
 	}
 	deleted = true
-	var found []int
-	for i := 0; i < 40 && len(found) == 0; i++ {
-		var page struct{ Records []struct{ ID, TmdbID int } }
-		if a := fetch(t, c, http.MethodGet, tc.base()+"exclusions/paged?page=1&pageSize=100", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &page) != nil {
-			t.Fatalf("exclusions/paged answered %d %s", a.status, a.body)
-		}
-		for _, r := range page.Records {
-			if r.TmdbID == tmdb {
-				found = append(found, r.ID)
-				t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%sexclusions/%d", tc.base(), r.ID), nil, nil) })
-			}
-		}
-		if len(found) == 0 {
-			time.Sleep(250 * time.Millisecond)
-		}
-	}
-	if len(found) != 1 {
+	if found := tc.watchExclusions(t, c, tmdb, 10*time.Second, true); len(found) != 1 {
 		t.Errorf("radarr: a single delete with addImportExclusion=true left %d exclusions for tmdb %d, want 1", len(found), tmdb)
 	}
 }
