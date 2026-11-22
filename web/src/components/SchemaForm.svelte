@@ -1,0 +1,150 @@
+<script lang="ts">
+  import { failuresFor, isShown, kindOf, type Draft, type Failure, type Field, type SelectOption } from '../lib/schema.ts';
+
+  let {
+    fields,
+    draft,
+    failures = [],
+    original,
+    loadOptions,
+  }: { fields: Field[]; draft: Draft; failures?: Failure[]; original: string; loadOptions: (action: string) => Promise<SelectOption[]> } = $props();
+
+  let loaded = $state<Record<string, SelectOption[]>>({});
+  let loadErrors = $state<Record<string, string>>({});
+
+  $effect(() => {
+    for (const f of fields) {
+      const action = f.selectOptionsProviderAction;
+      if (!action || action in loaded) continue;
+      loaded[action] = [];
+      loadOptions(action).then(
+        (o) => (loaded[action] = o),
+        (e) => (loadErrors[action] = e instanceof Error ? e.message : String(e)),
+      );
+    }
+  });
+
+  function optionsFor(f: Field): SelectOption[] {
+    return f.selectOptionsProviderAction ? (loaded[f.selectOptionsProviderAction] ?? []) : (f.selectOptions ?? []);
+  }
+
+  function input(name: string) {
+    return (e: Event) => (draft[name] = (e.currentTarget as HTMLInputElement).value);
+  }
+
+  function toggle(name: string, value: number | string, on: boolean) {
+    const list = draft[name] as unknown[];
+    draft[name] = on ? [...list, value] : list.filter((v) => v !== value);
+  }
+
+  function pairs(name: string) {
+    return draft[name] as { key: string; value: string }[];
+  }
+</script>
+
+{#each fields.filter(isShown) as f (f.name)}
+  {@const kind = kindOf(f)}
+  {@const errs = failuresFor(failures, f.name)}
+  {@const id = `schema-${f.name}`}
+  <div class="field" class:invalid={errs.some((x) => !x.isWarning)}>
+    {#if kind === 'checkbox'}
+      <label class="check"><input {id} type="checkbox" checked={draft[f.name] === true} onchange={(e) => (draft[f.name] = e.currentTarget.checked)} /> {f.label ?? f.name}</label>
+    {:else if kind === 'multi'}
+      <span>{f.label ?? f.name}</span>
+      <div class="choices" role="group" aria-label={f.label ?? f.name}>
+        {#each optionsFor(f) as o (o.value)}
+          <label class="check"><input type="checkbox" checked={(draft[f.name] as unknown[]).includes(o.value)} onchange={(e) => toggle(f.name, o.value, e.currentTarget.checked)} /> {o.name}</label>
+        {:else}
+          <small class="dim">No choices.</small>
+        {/each}
+      </div>
+    {:else}
+      <label for={id}>{f.label ?? f.name}{f.unit ? ` (${f.unit})` : ''}</label>
+      {#if kind === 'text'}
+        <input {id} class="input" value={draft[f.name]} oninput={input(f.name)} placeholder={f.placeholder} autocapitalize="none" spellcheck="false" />
+      {:else if kind === 'secret'}
+        <input {id} class="input" type="password" value={draft[f.name]} oninput={input(f.name)} autocomplete="off" />
+      {:else if kind === 'number'}
+        <input {id} class="input" type="number" step={f.isFloat ? 'any' : '1'} value={draft[f.name]} oninput={input(f.name)} />
+      {:else if kind === 'textarea'}
+        <textarea {id} class="input" rows="4" value={draft[f.name] as string} oninput={input(f.name)}></textarea>
+      {:else if kind === 'select'}
+        <select {id} class="input" value={draft[f.name]} onchange={input(f.name)}>
+          {#if draft[f.name] === '' || !optionsFor(f).some((o) => String(o.value) === draft[f.name])}<option value={draft[f.name]}>{draft[f.name] === '' ? '–' : draft[f.name]}</option>{/if}
+          {#each optionsFor(f) as o (o.value)}<option value={String(o.value)}>{o.name}</option>{/each}
+        </select>
+      {:else if kind === 'tag'}
+        <input {id} class="input" value={draft[f.name]} oninput={input(f.name)} placeholder="Separate with commas" autocapitalize="none" spellcheck="false" />
+      {:else if kind === 'keyValue'}
+        {#each pairs(f.name) as p, i (i)}
+          <div class="pair">
+            <input class="input" aria-label="{f.label ?? f.name} key {i + 1}" placeholder="Key" bind:value={p.key} />
+            <input class="input" aria-label="{f.label ?? f.name} value {i + 1}" placeholder="Value" bind:value={p.value} />
+            <button type="button" class="btn small ghost" onclick={() => (draft[f.name] = pairs(f.name).filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        {/each}
+        <button type="button" class="btn small" onclick={() => (draft[f.name] = [...pairs(f.name), { key: '', value: '' }])}>Add row</button>
+      {:else}
+        <p class="unsupported">Not editable here. <a href={original} target="_blank" rel="noopener noreferrer">Change it in the app</a>.</p>
+      {/if}
+    {/if}
+    {#if f.selectOptionsProviderAction && loadErrors[f.selectOptionsProviderAction]}<small class="error">Choices could not be loaded: {loadErrors[f.selectOptionsProviderAction]}</small>{/if}
+    {#if f.helpText}<small class="dim">{f.helpText}</small>{/if}
+    {#if f.helpTextWarning}<small class="warn">{f.helpTextWarning}</small>{/if}
+    {#if f.helpLink}<small><a href={f.helpLink} target="_blank" rel="noopener noreferrer">More info</a></small>{/if}
+    {#each errs as x, i (i)}<small class={x.isWarning ? 'warn' : 'error'}>{x.errorMessage}</small>{/each}
+  </div>
+{/each}
+
+<style>
+  .field > label:not(.check) {
+    color: var(--dim);
+    font-size: var(--fs-m);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--tap);
+  }
+
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 0 var(--s3);
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: var(--s2);
+  }
+
+  .invalid .input {
+    border-color: var(--err);
+  }
+
+  small {
+    font-size: var(--fs-s);
+    overflow-wrap: anywhere;
+  }
+
+  .error {
+    color: var(--err);
+  }
+
+  .warn {
+    color: var(--warn);
+  }
+
+  .unsupported {
+    color: var(--dim);
+  }
+
+  @media (max-width: 480px) {
+    .pair {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
