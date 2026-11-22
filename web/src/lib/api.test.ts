@@ -27,6 +27,14 @@ test('errorMessage uses the message field of Sonarr and Radarr', () => {
   assert.equal(errorMessage(500, 'Internal Server Error', 'application/json', '{"message":"Download client unavailable"}'), 'Download client unavailable');
 });
 
+test('errorMessage lists the messages of the list form of Sonarr and Radarr with their field', () => {
+  const body = '[{"propertyName":"Path","errorMessage":"Path is already configured","severity":"error"},{"errorMessage":"Second problem"},{"propertyName":"X"}]';
+  assert.equal(errorMessage(400, 'Bad Request', 'application/json; charset=utf-8', body), 'Path: Path is already configured; Second problem');
+  assert.equal(errorMessage(400, 'Bad Request', 'application/json', '[{"errorMessage":"Only one"}]'), 'Only one');
+  assert.equal(errorMessage(400, 'Bad Request', 'application/json', '[]'), 'HTTP 400 Bad Request');
+  assert.equal(errorMessage(400, 'Bad Request', 'application/json', '[null,{"propertyName":"X"}]'), 'HTTP 400 Bad Request');
+});
+
 test('errorMessage uses plain text answers of the Go mux', () => {
   assert.equal(errorMessage(404, 'Not Found', 'text/plain; charset=utf-8', '404 page not found\n'), '404 page not found');
   assert.equal(errorMessage(405, 'Method Not Allowed', 'text/plain; charset=utf-8', 'Method Not Allowed\n'), 'Method Not Allowed');

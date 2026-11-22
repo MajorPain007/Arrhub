@@ -20,11 +20,24 @@ export function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+function appErrors(list: unknown[]): string {
+  return list
+    .map((e) => {
+      const { errorMessage: m, propertyName: field } = (e ?? {}) as { errorMessage?: unknown; propertyName?: unknown };
+      if (typeof m !== 'string' || !m) return '';
+      return typeof field === 'string' && field ? `${field}: ${m}` : m;
+    })
+    .filter(Boolean)
+    .join('; ')
+    .slice(0, maxMessage);
+}
+
 export function errorMessage(status: number, statusText: string, contentType: string | null, body: string): string {
   const fallback = `HTTP ${status} ${statusText}`.trim();
   if (contentType?.includes('json')) {
     try {
       const json = JSON.parse(body);
+      if (Array.isArray(json)) return appErrors(json) || fallback;
       const err = json?.error ?? json?.message;
       return typeof err === 'string' && err ? err : fallback;
     } catch {
