@@ -56,7 +56,7 @@ func newRLEnv(t *testing.T, proxies string, setup bool) *rlEnv {
 func (e *rlEnv) setup() {
 	t := e.t
 	t.Helper()
-	rec := e.at(adminAddr, http.MethodPost, "/api/auth/setup", setupBody(t, e.logs), "X-Arrhub", "1")
+	rec := e.at(adminAddr, http.MethodPost, "/api/auth/setup", setupBody, "X-Arrhub", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("setup = %d, want 204 (body %q)", rec.Code, rec.Body.String())
 	}

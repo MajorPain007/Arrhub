@@ -120,7 +120,7 @@ func (e *env) do(method, path string, body any, opts ...func(*http.Request)) *ht
 		rd = bytes.NewReader(b)
 		if f, ok := body.(fields); ok {
 			for k, v := range f {
-				if k != "mode" && k != "username" && k != "code" {
+				if k != "mode" && k != "username" {
 					e.remember(v)
 				}
 			}
@@ -160,7 +160,7 @@ func (e *env) get(path string, c *http.Cookie, opts ...func(*http.Request)) *htt
 
 func (e *env) setup(user, pass string, opts ...func(*http.Request)) *httptest.ResponseRecorder {
 	e.t.Helper()
-	return e.setupWithCode(user, pass, e.setupCode(), opts...)
+	return e.do(http.MethodPost, "/api/auth/setup", fields{"mode": "local", "username": user, "password": pass}, opts...)
 }
 
 func (e *env) login(user, pass string, opts ...func(*http.Request)) *httptest.ResponseRecorder {
@@ -268,11 +268,10 @@ func TestNoPasswordYetBlocksAPI(t *testing.T) {
 
 func TestSetupValidation(t *testing.T) {
 	e := newEnv(t)
-	code := e.setupCode()
 	for name, f := range map[string]fields{
-		"empty username": {"username": "", "password": password, "code": code},
-		"short password": {"username": "admin", "password": "ninechars", "code": code},
-		"empty password": {"username": "admin", "password": "", "code": code},
+		"empty username": {"mode": "local", "username": "", "password": password},
+		"short password": {"mode": "local", "username": "admin", "password": "ninechars"},
+		"empty password": {"mode": "local", "username": "admin", "password": ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e.t = t

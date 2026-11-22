@@ -87,8 +87,8 @@ func TestResetNewValueDeletesAndNotices(t *testing.T) {
 	if got.Username != "" || got.PasswordHash != "" {
 		t.Errorf("credentials not deleted: %+v", got)
 	}
-	if got.Mode != config.ModeNone {
-		t.Errorf("mode = %q, want it kept as none", got.Mode)
+	if got.Mode != config.ModeLocal {
+		t.Errorf("mode = %q, want it cleared so that the onboarding opens", got.Mode)
 	}
 	if _, ok := find(c, "sonarr"); !ok {
 		t.Error("instance lost by reset")

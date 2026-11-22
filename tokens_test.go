@@ -24,17 +24,9 @@ const (
 
 var (
 	tokenShape = regexp.MustCompile(`^ah_[A-Za-z0-9_-]{43}$`)
-	setupLine  = regexp.MustCompile(`setup code.* code=(\S+)`)
 )
 
-func setupBody(t *testing.T, logs *bytes.Buffer) string {
-	t.Helper()
-	m := setupLine.FindStringSubmatch(logs.String())
-	if m == nil {
-		t.Fatalf("no setup code in the log:\n%s", logs)
-	}
-	return `{"username":"admin","password":"` + tokenPassword + `","code":"` + m[1] + `"}`
-}
+const setupBody = `{"mode":"local","username":"admin","password":"` + tokenPassword + `"}`
 
 type tokenEnv struct {
 	*app
@@ -63,7 +55,7 @@ func newTokenEnv(t *testing.T, up *upstream, mode string) *tokenEnv {
 	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e := &tokenEnv{app: &app{t: t, h: routes(cfg, log, "test"), logs: logs}, dir: dir, admin: []string{"X-Arrhub", "1"}}
 	if mode == modeLocal {
-		rec := e.do(http.MethodPost, "/api/auth/setup", setupBody(t, logs), "X-Arrhub", "1")
+		rec := e.do(http.MethodPost, "/api/auth/setup", setupBody, "X-Arrhub", "1")
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("setup = %d, want 204 (body %q)", rec.Code, rec.Body.String())
 		}

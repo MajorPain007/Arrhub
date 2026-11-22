@@ -18,7 +18,7 @@ docker compose -f testenv/compose.yml down -v
 
 The Servarr apps take their key from `<APP>__AUTH__APIKEY`. SABnzbd gets a prepared `sabnzbd.ini` with the key before its first start; an existing `sabnzbd.ini` in the volume is kept. Keep the keys quoted in YAML, otherwise they become numbers.
 
-arrhub in this environment knows all instances by their container names and logs at `debug`. On the first visit it asks for a user name, a password and the setup code from its log (`docker logs arrhubtest-arrhub-1 2>&1 | grep "setup code"`).
+arrhub in this environment knows all instances by their container names and logs at `debug`. On a fresh volume it shows the setup for 30 minutes after its start; the integration test uses that to create the test login.
 
 ## Integration test
 
@@ -28,13 +28,9 @@ With the environment running:
 go test -tags integration -count=1 ./testenv/
 ```
 
-It compares answers through arrhub with direct answers of each instance, checks that query parameters survive and that keys sent by the browser are ignored, reads `/api/diag`, adds a short-lived instance at an unreachable address to see a 502 within 5 seconds, and sends wrong API tokens with changing `X-Forwarded-For` headers to see that they are blocked for this address while a valid token and the session keep working. On a fresh arrhub volume it creates the test login `admin` / `arrhub-testenv`, otherwise it logs in with it. Creating the login needs the setup code in `ARRHUB_SETUP_CODE`:
+It compares answers through arrhub with direct answers of each instance, checks that query parameters survive and that keys sent by the browser are ignored, reads `/api/diag`, adds a short-lived instance at an unreachable address to see a 502 within 5 seconds, and sends wrong API tokens with changing `X-Forwarded-For` headers to see that they are blocked for this address while a valid token and the session keep working. On a fresh arrhub volume it creates the test login `admin` / `arrhub-testenv` in the setup, otherwise it logs in with it. The setup is only open for 30 minutes after arrhub starts; if the test says the time is over, restart arrhub (`docker compose -f testenv/compose.yml restart arrhub`) and run it again.
 
-```bash
-ARRHUB_SETUP_CODE=$(docker logs arrhubtest-arrhub-1 2>&1 | grep "setup code" | tail -1 | sed 's/.*code=//') go test -tags integration -count=1 ./testenv/
-```
-
-If the volume holds another login, recreate arrhub:
+If the volume holds another login, or no login after the setup chose "Without login", recreate arrhub and run the test once to restore the test login:
 
 ```bash
 docker compose -f testenv/compose.yml rm -sf arrhub

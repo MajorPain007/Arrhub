@@ -90,6 +90,7 @@ type Config struct {
 	Dir            string
 	LogLevel       slog.Level
 	ResetPassword  string
+	AuthMode       string
 	TrustedProxies []netip.Prefix
 	Hosts          []string
 	Notices        []string
@@ -154,6 +155,12 @@ func (c *Config) loadSettings(env map[string]string) error {
 		if on, err := strconv.ParseBool(v); err != nil || on {
 			c.ResetPassword = v
 		}
+	}
+	if v := env["ARRHUB_AUTH_MODE"]; v != "" {
+		if v != ModeLocal && v != ModeNone {
+			return fmt.Errorf("ARRHUB_AUTH_MODE=%q is not valid, allowed: %s, %s; remove it to choose the mode in the web interface", v, ModeLocal, ModeNone)
+		}
+		c.AuthMode = v
 	}
 	if v := strings.TrimSpace(env["ARRHUB_HOSTS"]); v != "" {
 		for _, s := range strings.Split(v, ",") {
@@ -345,11 +352,11 @@ func (c *Config) resetPassword() error {
 		return nil
 	}
 	f := c.file
-	f.Auth.Username, f.Auth.PasswordHash, f.ResetHash = "", "", h
+	f.Auth, f.ResetHash = Auth{}, h
 	if err := c.save(f); err != nil {
 		return err
 	}
-	c.Notices = append(c.Notices, "password deleted because ARRHUB_RESET_PASSWORD has a new value; set a new one in the web interface with the setup code from this log, then remove the variable (the same value does not reset again)")
+	c.Notices = append(c.Notices, "login deleted because ARRHUB_RESET_PASSWORD has a new value; set it up again in the web interface within 30 minutes after this start, then remove the variable (the same value does not reset again)")
 	return nil
 }
 
@@ -357,6 +364,9 @@ func (c *Config) Auth() Auth {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a := c.file.Auth
+	if c.AuthMode != "" {
+		a.Mode = c.AuthMode
+	}
 	if a.Mode == "" {
 		a.Mode = ModeLocal
 	}
@@ -368,6 +378,9 @@ func (c *Config) SetAuth(a Auth) error {
 	defer c.mu.Unlock()
 	f := c.file
 	f.Auth = a
+	if c.AuthMode != "" {
+		f.Auth.Mode = c.file.Auth.Mode
+	}
 	return c.save(f)
 }
 

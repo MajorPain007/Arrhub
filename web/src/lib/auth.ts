@@ -1,9 +1,20 @@
+export type Mode = 'local' | 'none';
+
 export type AuthStatus = {
-  mode: 'local' | 'none';
+  mode: Mode;
+  modeLocked: boolean;
   setupRequired: boolean;
+  setupOpen: boolean;
+  setupModes?: Mode[];
   authenticated: boolean;
   username?: string;
 };
+
+export type SetupStep = 'choose' | Mode;
+
+export function firstStep(modes: Mode[]): SetupStep {
+  return modes.length === 1 ? modes[0] : 'choose';
+}
 
 export const minPassword = 10;
 export const maxUsername = 64;

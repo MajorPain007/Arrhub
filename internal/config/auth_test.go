@@ -187,8 +187,8 @@ func TestResetPasswordClearsCredentials(t *testing.T) {
 			if got.Username != "" || got.PasswordHash != "" {
 				t.Errorf("Auth() = %+v, want credentials cleared", got)
 			}
-			if got.Mode != config.ModeNone {
-				t.Errorf("Mode = %q, want none kept", got.Mode)
+			if got.Mode != config.ModeLocal {
+				t.Errorf("Mode = %q, want the mode cleared so that the onboarding opens", got.Mode)
 			}
 			if _, ok := find(c, "sonarr"); !ok {
 				t.Error("instance sonarr lost by reset")
@@ -200,7 +200,7 @@ func TestResetPasswordClearsCredentials(t *testing.T) {
 			if strings.Contains(string(b), authHash) || strings.Contains(string(b), "alice") {
 				t.Errorf("file still contains credentials: %s", b)
 			}
-			if raw := rawAuth(t, p); raw["mode"] != "none" {
+			if raw := rawAuth(t, p); raw["mode"] != nil {
 				t.Errorf("mode in file = %v", raw["mode"])
 			}
 		})

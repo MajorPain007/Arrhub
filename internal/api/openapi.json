@@ -574,8 +574,8 @@
         "tags": [
           "Login"
         ],
-        "summary": "Create the login",
-        "description": "Only possible while no password is set. Needs the setup code that arrhub writes to its log on every start without a password (`docker logs arrhub`). Wrong codes count as failed logins. Sets the session cookie.",
+        "summary": "Set up the login",
+        "description": "Only possible while no password is set, and only within 30 minutes after arrhub starts (restart the container to open the setup again). In mode none it stays possible later, to create a login. Requests after the 30 minutes count as failed logins. With mode local it creates the login and sets the session cookie; with mode none everyone who can reach arrhub has full access.",
         "x-arrhub-access": "public",
         "security": [],
         "requestBody": {
@@ -590,13 +590,13 @@
         },
         "responses": {
           "204": {
-            "description": "Login created and logged in."
+            "description": "Login created and logged in (local), or login turned off (none)."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
           "403": {
-            "description": "Setup code missing or wrong, header X-Arrhub missing, or request from another origin.",
+            "description": "The 30 minutes after the start are over, header X-Arrhub missing, or request from another origin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -739,7 +739,7 @@
           "Login"
         ],
         "summary": "Switch the login mode",
-        "description": "With none, everyone who can reach arrhub has full access.",
+        "description": "With none, everyone who can reach arrhub has full access. Switching to local needs an existing login (create it with /api/auth/setup).",
         "x-arrhub-access": "session",
         "security": [
           {
@@ -768,6 +768,16 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "ARRHUB_AUTH_MODE sets the mode, or local without an existing login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -1413,9 +1423,28 @@
               "none"
             ]
           },
+          "modeLocked": {
+            "type": "boolean",
+            "description": "true when ARRHUB_AUTH_MODE sets the login mode; it cannot be switched then."
+          },
           "setupRequired": {
             "type": "boolean",
             "description": "true while no password is set."
+          },
+          "setupOpen": {
+            "type": "boolean",
+            "description": "true while the setup is still possible: no password, the mode is not none and arrhub started less than 30 minutes ago."
+          },
+          "setupModes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "local",
+                "none"
+              ]
+            },
+            "description": "Modes the setup offers, only while setupRequired is true. Only the mode of ARRHUB_AUTH_MODE when it is set."
           },
           "authenticated": {
             "type": "boolean"
@@ -1450,28 +1479,30 @@
       "Setup": {
         "type": "object",
         "required": [
-          "username",
-          "password",
-          "code"
+          "mode"
         ],
         "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "none"
+            ],
+            "description": "local creates the login, none turns the login off. Must be one of setupModes from the status."
+          },
           "username": {
             "type": "string",
-            "description": "1 to 64 characters."
+            "description": "With mode local: 1 to 64 characters."
           },
           "password": {
             "type": "string",
-            "description": "At least 10 characters."
-          },
-          "code": {
-            "type": "string",
-            "description": "Setup code from the arrhub log. Case and surrounding spaces are ignored."
+            "description": "With mode local: at least 10 characters."
           }
         },
         "example": {
+          "mode": "local",
           "username": "admin",
-          "password": "<password>",
-          "code": "<setup code>"
+          "password": "<password>"
         }
       },
       "PasswordChange": {

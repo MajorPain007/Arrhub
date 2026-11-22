@@ -10,7 +10,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
-	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -106,21 +105,38 @@ func session(t *testing.T) *http.Client {
 	waitReady(t)
 	jar, _ := cookiejar.New(nil)
 	c := &http.Client{Jar: jar, Timeout: 30 * time.Second}
-	var status struct{ SetupRequired bool }
+	var status struct{ SetupRequired, SetupOpen bool }
 	_ = json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/auth/status", nil, nil).body, &status)
 	step := "/api/auth/login"
 	body := map[string]string{"username": user, "password": password}
 	if status.SetupRequired {
-		step = "/api/auth/setup"
-		body["code"] = os.Getenv("ARRHUB_SETUP_CODE")
-		if body["code"] == "" {
-			t.Fatal("arrhub has no login yet: set ARRHUB_SETUP_CODE to the setup code from the arrhub log, see testenv/README.md")
+		if !status.SetupOpen {
+			t.Fatal("arrhub has no login yet and its 30 minutes for the setup are over: restart arrhub, see testenv/README.md")
 		}
+		step = "/api/auth/setup"
+		body["mode"] = "local"
 	}
 	if a := fetch(t, c, http.MethodPost, arrhub+step, body, nil); a.status != http.StatusNoContent {
 		t.Fatalf("%s answered %d %s; the arrhub volume holds another login, recreate it as described in testenv/README.md", step, a.status, a.body)
 	}
 	return c
+}
+
+func TestSetupIsClosedOnceTheLoginExists(t *testing.T) {
+	c := session(t)
+	var status struct{ SetupRequired, SetupOpen bool }
+	_ = json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/auth/status", nil, nil).body, &status)
+	if status.SetupRequired || status.SetupOpen {
+		t.Errorf("status after the setup: %+v", status)
+	}
+	for _, body := range []map[string]string{{"mode": "local", "username": "mallory", "password": "another long password"}, {"mode": "none"}} {
+		if a := fetch(t, &http.Client{Timeout: 30 * time.Second}, http.MethodPost, arrhub+"/api/auth/setup", body, nil); a.status != http.StatusConflict {
+			t.Errorf("setup %s answered %d %s, want 409", body["mode"], a.status, a.body)
+		}
+	}
+	if a := fetch(t, c, http.MethodGet, arrhub+"/api/instances", nil, nil); a.status != http.StatusOK {
+		t.Errorf("session lost after rejected setups: %d", a.status)
+	}
 }
 
 func TestProxyAnswersLikeTheInstance(t *testing.T) {

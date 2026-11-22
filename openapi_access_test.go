@@ -120,7 +120,7 @@ func requestBody(t *testing.T, e *tokenEnv, op opDoc, upURL string) string {
 	case "POST /api/tokens":
 		return `{"name":"new","scope":"read"}`
 	case "POST /api/auth/setup":
-		return setupBody(t, e.logs)
+		return setupBody
 	case "POST /api/auth/login":
 		return `{"username":"admin","password":"` + tokenPassword + `"}`
 	case "POST /api/auth/password":

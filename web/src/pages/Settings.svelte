@@ -1,5 +1,7 @@
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import CreateLogin from '../components/CreateLogin.svelte';
+  import Dialog from '../components/Dialog.svelte';
   import InstanceDialog from '../components/InstanceDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -19,6 +21,7 @@
   let deleting = $state<Instance | null>(null);
   let deleteOpen = $state(false);
   let modeOpen = $state(false);
+  let createOpen = $state(false);
   let local = $derived(status.mode === 'local');
   let tokens = $state<ApiToken[] | null>(null);
   let tokensError = $state('');
@@ -71,6 +74,12 @@
     toast(enable ? 'Login enabled' : 'Login disabled');
   }
 
+  async function created() {
+    createOpen = false;
+    await onstatus();
+    toast('Login enabled');
+  }
+
   async function saved() {
     await onchange();
     toast('Instance saved');
@@ -117,8 +126,12 @@
 <section>
   <div class="bar">
     <h2>Login</h2>
-    {#if local}
+    {#if status.modeLocked}
+      <span class="dim">Set by ARRHUB_AUTH_MODE</span>
+    {:else if local}
       <button class="btn danger" onclick={() => (modeOpen = true)}>Disable login</button>
+    {:else if status.setupRequired}
+      <button class="btn primary" onclick={() => (createOpen = true)}>Enable login</button>
     {:else}
       <button class="btn primary" onclick={() => (modeOpen = true)}>Enable login</button>
     {/if}
@@ -175,12 +188,15 @@
 <ConfirmDialog bind:open={modeOpen} title={local ? 'Disable login?' : 'Enable login?'} label={local ? 'Disable login' : 'Enable login'} danger={local} onconfirm={switchMode}>
   {#if local}
     <Notice>Without login everyone who can reach arrhub controls all instances, their downloads and settings. Only do this if arrhub is protected otherwise, for example by a reverse proxy with its own login.</Notice>
-  {:else if status.setupRequired}
-    <p>You will create a username and password next, with the setup code from the arrhub log (<code>docker logs arrhub</code>).</p>
   {:else}
     <p>Username and password will be required again. Forgot the password? Set <code>ARRHUB_RESET_PASSWORD</code> to a new random value and restart arrhub.</p>
   {/if}
 </ConfirmDialog>
+
+<Dialog bind:open={createOpen} title="Enable login">
+  <p class="gap">Create the login. Afterwards username and password are required.</p>
+  <CreateLogin ondone={created} oncancel={() => (createOpen = false)} />
+</Dialog>
 
 <style>
   section {
@@ -194,6 +210,10 @@
 
   .warn {
     color: var(--warn);
+  }
+
+  .gap {
+    margin-bottom: var(--s3);
   }
 
   .intro {

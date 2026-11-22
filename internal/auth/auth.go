@@ -36,13 +36,15 @@ const (
 
 	maxRejectedHosts = 20
 	maxHostName      = 253
+
+	setupWindow = 30 * time.Minute
 )
 
 type Auth struct {
-	cfg       *config.Config
-	log       *slog.Logger
-	csrf      *http.CrossOriginProtection
-	setupCode string
+	cfg     *config.Config
+	log     *slog.Logger
+	csrf    *http.CrossOriginProtection
+	started time.Time
 
 	mu       sync.Mutex
 	sessions map[string]time.Time
@@ -55,12 +57,11 @@ type Auth struct {
 
 func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{
-		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), sessions: map[string]time.Time{}, rejected: map[string]bool{},
+		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), started: time.Now(), sessions: map[string]time.Time{}, rejected: map[string]bool{},
 		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
 	}
-	if cfg.Auth().PasswordHash == "" {
-		a.setupCode = rand.Text()
-		log.Warn("no password set; enter this setup code on the setup page of arrhub", "code", a.setupCode)
+	if cur := cfg.Auth(); cur.PasswordHash == "" && cur.Mode != config.ModeNone {
+		log.Warn("no login set up yet; open arrhub in the browser within 30 minutes to set it up, later restart the container first", "until", a.started.Add(setupWindow).Format(time.TimeOnly))
 	}
 	a.csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		respond.Error(w, http.StatusForbidden, "cross-origin request rejected")
@@ -129,11 +130,17 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 	cur := a.cfg.Auth()
 	s := struct {
-		Mode          string `json:"mode"`
-		SetupRequired bool   `json:"setupRequired"`
-		Authenticated bool   `json:"authenticated"`
-		Username      string `json:"username,omitempty"`
-	}{Mode: cur.Mode, SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
+		Mode          string   `json:"mode"`
+		ModeLocked    bool     `json:"modeLocked"`
+		SetupRequired bool     `json:"setupRequired"`
+		SetupOpen     bool     `json:"setupOpen"`
+		SetupModes    []string `json:"setupModes,omitempty"`
+		Authenticated bool     `json:"authenticated"`
+		Username      string   `json:"username,omitempty"`
+	}{Mode: cur.Mode, ModeLocked: a.cfg.AuthMode != "", SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
+	if s.SetupRequired {
+		s.SetupOpen, s.SetupModes = cur.Mode != config.ModeNone && a.setupOpen(), a.setupModes()
+	}
 	if _, ok := a.session(w, r); ok {
 		s.Authenticated, s.Username = true, cur.Username
 	}
@@ -142,19 +149,27 @@ func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 
 func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 	var req struct {
+		Mode     string `json:"mode"`
 		Username string `json:"username"`
 		Password string `json:"password"`
-		Code     string `json:"code"`
 	}
 	if !respond.Decode(w, r, &req) {
 		return
 	}
-	if a.cfg.Auth().PasswordHash != "" {
+	cur := a.cfg.Auth()
+	if cur.PasswordHash != "" {
 		alreadySet(w)
 		return
 	}
-	code := strings.ToUpper(strings.TrimSpace(req.Code))
-	if !a.check(w, r, func() bool { return subtle.ConstantTimeCompare([]byte(code), []byte(a.setupCode)) == 1 }, http.StatusForbidden, "setup code is wrong; arrhub writes it to its log on every start without a password, show it with: docker logs arrhub") {
+	if !a.check(w, r, func() bool { return cur.Mode == config.ModeNone || a.setupOpen() }, http.StatusForbidden, "arrhub can only be set up within 30 minutes after it starts. Restart the container to set up arrhub") {
+		return
+	}
+	if modes := a.setupModes(); !slices.Contains(modes, req.Mode) {
+		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("mode %q cannot be chosen, allowed: %s", req.Mode, strings.Join(modes, ", ")))
+		return
+	}
+	if req.Mode == config.ModeNone {
+		a.setupNone(w)
 		return
 	}
 	if n := utf8.RuneCountInString(req.Username); n < 1 || n > maxUsername {
@@ -168,7 +183,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	set, err := a.setInitial(req.Username, hash)
+	set, err := a.setInitial(config.Auth{Mode: config.ModeLocal, Username: req.Username, PasswordHash: hash})
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -185,15 +200,38 @@ func alreadySet(w http.ResponseWriter) {
 	respond.Error(w, http.StatusConflict, "a password is already set; log in, or set ARRHUB_RESET_PASSWORD to a new value and restart arrhub to reset it")
 }
 
-func (a *Auth) setInitial(username, hash string) (bool, error) {
+func (a *Auth) setupNone(w http.ResponseWriter) {
+	set, err := a.setInitial(config.Auth{Mode: config.ModeNone})
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	if !set {
+		alreadySet(w)
+		return
+	}
+	a.log.Warn("login disabled in the setup, everyone who can reach arrhub has full access")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) setupOpen() bool {
+	return time.Since(a.started) < setupWindow
+}
+
+func (a *Auth) setupModes() []string {
+	if a.cfg.AuthMode != "" {
+		return []string{a.cfg.AuthMode}
+	}
+	return []string{config.ModeLocal, config.ModeNone}
+}
+
+func (a *Auth) setInitial(next config.Auth) (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	cur := a.cfg.Auth()
-	if cur.PasswordHash != "" {
+	if a.cfg.Auth().PasswordHash != "" {
 		return false, nil
 	}
-	cur.Username, cur.PasswordHash = username, hash
-	return true, a.cfg.SetAuth(cur)
+	return true, a.cfg.SetAuth(next)
 }
 
 func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
@@ -273,9 +311,17 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("mode %q is unknown, allowed: %s, %s", req.Mode, config.ModeLocal, config.ModeNone))
 		return
 	}
+	if a.cfg.AuthMode != "" {
+		respond.Error(w, http.StatusConflict, fmt.Sprintf("the login mode is set by ARRHUB_AUTH_MODE=%s; change or remove the variable and restart arrhub", a.cfg.AuthMode))
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	cur := a.cfg.Auth()
+	if req.Mode == config.ModeLocal && cur.PasswordHash == "" {
+		respond.Error(w, http.StatusConflict, "no login exists yet; create it with POST /api/auth/setup (mode local, username, password)")
+		return
+	}
 	cur.Mode = req.Mode
 	if err := a.cfg.SetAuth(cur); err != nil {
 		a.fail(w, err)

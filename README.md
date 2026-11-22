@@ -29,13 +29,14 @@ mkdir config && chown 99:100 config
 docker compose up -d
 ```
 
-Open arrhub in the browser. On the first visit it asks you to create a user name and a password (at least 10 characters), together with the setup code from the container log:
+Open arrhub in the browser within 30 minutes after the container starts. On the first visit it asks how arrhub should be protected:
 
-```bash
-docker logs arrhub 2>&1 | grep "setup code"
-```
+- **With login**: enter a user name and a password (at least 10 characters, twice). You are logged in right away.
+- **Without login**: after a warning, everyone who can reach arrhub on your network can use it. Only choose this if arrhub is protected otherwise, for example by a reverse proxy with its own login. You can turn the login on later in Settings. Until then anyone who can reach arrhub can also turn it on with their own password and lock you out; `ARRHUB_RESET_PASSWORD` gets you back in.
 
-On Unraid the log is also under Docker → arrhub → Logs. arrhub writes a new code to the log (level `WARN`, so not with `ARRHUB_LOG_LEVEL=error`) on every start without a password, so nobody else who reaches the page first can create the login. Wrong codes count as failed logins.
+The setup is only possible within 30 minutes after the start, so nobody else on your network can set up a forgotten instance later. After that the page says "Restart the container to set up arrhub"; a restart opens the setup for another 30 minutes. Setup requests after the 30 minutes count as failed logins. The time lives in memory only and starts again with every start.
+
+To skip the choice, set `ARRHUB_AUTH_MODE`. With `none` there is no setup and no login. With `local` the setup only offers the login.
 
 Notes:
 
@@ -55,7 +56,8 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_PORT` | `9797` | HTTP port inside the container |
 | `ARRHUB_CONFIG_DIR` | `/config` | Folder for `arrhub.json` |
 | `ARRHUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
-| `ARRHUB_RESET_PASSWORD` | – | A new value deletes the password on the next start, see [Password reset](#password-reset) |
+| `ARRHUB_AUTH_MODE` | – | `local` (login) or `none` (no login). Fixes the login mode and wins over the choice in the web interface; without it, the setup asks, see [Installation](#installation) |
+| `ARRHUB_RESET_PASSWORD` | – | A new value deletes the login on the next start, see [Password reset](#password-reset) |
 | `ARRHUB_HOSTS` | – | Comma-separated host names under which arrhub is opened, e.g. `arrhub.example.com,tower.local`, without scheme and port. IP addresses and `localhost` always work, see [Host names](#host-names) |
 | `ARRHUB_TRUSTED_PROXIES` | – | Comma-separated IP addresses or CIDR networks of reverse proxies whose `X-Forwarded-For` and `X-Real-IP` headers arrhub trusts, e.g. `172.18.0.0/16`, see [Reverse proxy](#reverse-proxy) |
 | `ARRHUB_<ID>_TYPE` | – | Instance type: `sonarr`, `radarr`, `sabnzbd`, `prowlarr` or `seerr` |
@@ -112,8 +114,8 @@ The check protects against DNS rebinding: a web page on a foreign domain can let
 
 ## Password reset
 
-1. Set `ARRHUB_RESET_PASSWORD` to a random string, for example the output of `openssl rand -hex 8`, and restart the container. The log confirms that the password was deleted and shows a new setup code.
-2. Open arrhub and set a new user name and password with the setup code.
+1. Set `ARRHUB_RESET_PASSWORD` to a random string, for example the output of `openssl rand -hex 8`, and restart the container. The log confirms that the login was deleted.
+2. Open arrhub within 30 minutes and set it up again: with a new user name and password, or without login.
 3. Remove the variable.
 
 arrhub stores a SHA-256 hash of the value in `arrhub.json` and resets only when the value differs from the one of the last reset. A variable left in place therefore does not delete the password again on the next restart (for example after an update by Watchtower); the log and the diagnostics page show a warning until it is removed. To reset again later, use a new value. A fixed value like `1` works only once per `arrhub.json`, which is why a random string is better. `0` and `false` do nothing. Existing API tokens stay valid after a reset; revoke them in Settings if needed.

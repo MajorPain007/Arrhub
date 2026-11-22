@@ -1,48 +1,104 @@
 <script lang="ts">
   import AuthCard from '../components/AuthCard.svelte';
+  import CreateLogin from '../components/CreateLogin.svelte';
   import Notice from '../components/Notice.svelte';
-  import { messageOf, request } from '../lib/api.ts';
-  import { clampRunes, maxUsername, minPassword, newPasswordProblem } from '../lib/auth.ts';
+  import { ApiError, messageOf, request } from '../lib/api.ts';
+  import { firstStep, type AuthStatus, type Mode, type SetupStep } from '../lib/auth.ts';
 
-  let { ondone }: { ondone: () => void } = $props();
-  let username = $state('admin');
-  let password = $state('');
-  let repeat = $state('');
-  let code = $state('');
+  let { status, ondone }: { status: AuthStatus; ondone: () => void } = $props();
+  const choices: Record<Mode, { title: string; text: string }> = {
+    local: { title: 'With login', text: 'Username and password protect arrhub. Recommended.' },
+    none: { title: 'Without login', text: 'Everyone who can reach arrhub on your network can use it.' },
+  };
+  let modes = $derived<Mode[]>(status.setupModes ?? ['local']);
+  let chosen = $state<SetupStep | null>(null);
+  let step = $derived(chosen ?? firstStep(modes));
   let error = $state('');
   let busy = $state(false);
 
-  async function submit(e: SubmitEvent) {
-    e.preventDefault();
-    error = newPasswordProblem(password, repeat);
-    if (error) return;
+  function failed(e: unknown) {
+    if (e instanceof ApiError && e.status === 403) ondone();
+  }
+
+  async function withoutLogin() {
     busy = true;
+    error = '';
     try {
-      await request('POST', '/api/auth/setup', { username, password, code });
+      await request('POST', '/api/auth/setup', { mode: 'none' });
       ondone();
-    } catch (err) {
-      error = messageOf(err);
+    } catch (e) {
+      error = messageOf(e);
+      failed(e);
     } finally {
       busy = false;
     }
   }
 </script>
 
-<AuthCard title="Create the login for arrhub">
-  <form onsubmit={submit} novalidate>
-    <label class="field"><span>Username</span><input class="input" bind:value={username} oninput={() => (username = clampRunes(username, maxUsername))} autocomplete="username" required /></label>
-    <label class="field"><span>Password (at least {minPassword} characters)</span><input class="input" type="password" bind:value={password} autocomplete="new-password" required /></label>
-    <label class="field"><span>Repeat password</span><input class="input" type="password" bind:value={repeat} autocomplete="new-password" required /></label>
-    <label class="field"><span>Setup code</span><input class="input" bind:value={code} autocomplete="off" autocapitalize="characters" spellcheck="false" required /></label>
-    <p class="dim hint">arrhub writes the setup code to its log on every start without a password. Show it with <code>docker logs arrhub</code> or, on Unraid, under Docker → arrhub → Logs.</p>
+{#if !status.setupOpen}
+  <AuthCard title="Setup time is over">
+    <Notice kind="info">For safety, arrhub can only be set up within 30 minutes after it starts. Restart the container to set up arrhub.</Notice>
+    <p class="dim hint">On Unraid: Docker → arrhub → Restart. Otherwise <code>docker restart arrhub</code>. Then open this page again within 30 minutes.</p>
+  </AuthCard>
+{:else if step === 'choose'}
+  <AuthCard title="Welcome to arrhub">
+    <p class="hint">How should arrhub be protected?</p>
+    <div class="choices">
+      {#each modes as m (m)}
+        <button class="choice" onclick={() => (chosen = m)}><b>{choices[m].title}</b><span class="dim">{choices[m].text}</span></button>
+      {/each}
+    </div>
+    <p class="dim hint">This setup is open for 30 minutes after the container starts.</p>
+  </AuthCard>
+{:else if step === 'local'}
+  <AuthCard title="Create the login for arrhub">
+    {#if status.modeLocked}<p class="dim hint">ARRHUB_AUTH_MODE=local requires a login.</p>{/if}
+    <CreateLogin {ondone} onerror={failed} oncancel={modes.length > 1 ? () => (chosen = 'choose') : undefined} cancelLabel="Back" />
+  </AuthCard>
+{:else}
+  <AuthCard title="Use arrhub without login?">
+    <Notice>Without login everyone who can reach arrhub on your network controls all instances, their downloads and settings. Only choose this if arrhub is protected otherwise, for example by a reverse proxy with its own login.</Notice>
+    <p class="dim hint">You can turn the login on later in Settings.</p>
     {#if error}<Notice>{error}</Notice>{/if}
-    <div class="actions"><button class="btn primary" disabled={busy || !username || !code.trim()}>Create login</button></div>
-  </form>
-</AuthCard>
+    <div class="actions">
+      <button class="btn" disabled={busy} onclick={() => (chosen = 'choose')}>Back</button>
+      <button class="btn danger" disabled={busy} onclick={withoutLogin}>Use without login</button>
+    </div>
+  </AuthCard>
+{/if}
 
 <style>
   .hint {
-    margin: 0 0 var(--s3);
+    margin: var(--s3) 0;
     font-size: var(--fs-m);
+  }
+
+  .hint:first-child {
+    margin-top: 0;
+  }
+
+  .choices {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  .choice {
+    display: grid;
+    gap: var(--s1);
+    width: 100%;
+    padding: var(--s3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel2);
+    color: var(--txt);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .choice:hover,
+  .choice:focus-visible {
+    border-color: var(--acc);
+    background: var(--hover);
   }
 </style>

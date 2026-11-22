@@ -41,7 +41,7 @@
 {:else if !status}
   <div class="center"><Loading /></div>
 {:else if screenFor(status) === 'setup'}
-  <Setup ondone={refresh} />
+  <Setup {status} ondone={refresh} />
 {:else if screenFor(status) === 'login'}
   <Login ondone={refresh} />
 {:else}
