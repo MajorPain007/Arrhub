@@ -76,7 +76,7 @@ test('the settings of an instance open on a section, unknown sections do not exi
 });
 
 test('every settings section of the apps has a route', () => {
-  for (const key of ['qualityprofile', 'customformat']) {
+  for (const key of ['qualityprofile', 'customformat', 'naming', 'tag', 'exclusions']) {
     assert.deepEqual(parseHash(`#/instance/radarr/settings/${key}`), { page: 'instance', id: 'radarr', view: 'settings', area: key });
   }
 });

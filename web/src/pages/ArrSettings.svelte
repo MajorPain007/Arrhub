@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ConfigArea from '../components/ConfigArea.svelte';
   import CustomFormats from '../components/CustomFormats.svelte';
   import ProviderArea from '../components/ProviderArea.svelte';
   import QualityDefinitions from '../components/QualityDefinitions.svelte';
@@ -9,7 +10,7 @@
   import { hrefFor } from '../lib/router.ts';
   import { sectionsFor } from '../lib/settings.ts';
 
-  let { instance, area = 'qualityprofile' }: { instance: Instance; area?: string } = $props();
+  let { instance, area = 'mediamanagement' }: { instance: Instance; area?: string } = $props();
   let list = $derived(sectionsFor(instance.type));
   let section = $derived(list.find((a) => a.key === area) ?? list[0]);
 </script>
@@ -23,6 +24,8 @@
 {#key section.key}
   {#if section.kind === 'provider'}
     <ProviderArea {instance} area={section.key as Area} label={section.label} />
+  {:else if section.kind === 'config'}
+    <ConfigArea {instance} path={section.key} label={section.label} />
   {:else if section.kind === 'records'}
     <RecordArea {instance} section={section.key} label={section.label} />
   {:else if section.kind === 'qualityprofile'}

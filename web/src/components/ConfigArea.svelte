@@ -1,0 +1,177 @@
+<script lang="ts">
+  import Notice from './Notice.svelte';
+  import Skeleton from './Skeleton.svelte';
+  import { ApiError, messageOf, request } from '../lib/api.ts';
+  import { draftOfConfig, fieldsOf, toConfig, type Config } from '../lib/config.ts';
+  import type { Instance } from '../lib/instances.ts';
+  import { examplesPath } from '../lib/naming.ts';
+  import { failuresFor, type Failure } from '../lib/schema.ts';
+  import { toast } from '../lib/toast.svelte.ts';
+
+  let { instance, path, label }: { instance: Instance; path: string; label: string } = $props();
+  let base = $derived(`/api/i/${instance.id}/api/v3`);
+
+  let config = $state<Config | null>(null);
+  let draft = $state<Config>({});
+  let start = '';
+  let error = $state('');
+  let failures = $state<Failure[]>([]);
+  let message = $state('');
+  let busy = $state(false);
+  let examples = $state<Record<string, unknown>>({});
+  let exampleError = $state('');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  let fields = $derived(config ? fieldsOf(config, instance.type) : []);
+  let dirty = $derived(config !== null && JSON.stringify(draft) !== start);
+  let general = $derived(failures.filter((f) => !fields.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())));
+
+  async function load() {
+    try {
+      config = await request<Config>('GET', `${base}/config/${path}`);
+      draft = draftOfConfig(config);
+      start = JSON.stringify(draft);
+      error = '';
+      if (path === 'naming') await preview();
+    } catch (e) {
+      error = messageOf(e);
+    }
+  }
+
+  load();
+
+  async function preview() {
+    if (!config) return;
+    try {
+      examples = await request<Record<string, unknown>>('GET', examplesPath(base, toConfig(config, $state.snapshot(draft))));
+      exampleError = '';
+    } catch (e) {
+      exampleError = messageOf(e);
+    }
+  }
+
+  function changed() {
+    if (path !== 'naming') return;
+    clearTimeout(timer);
+    timer = setTimeout(preview, 500);
+  }
+
+  $effect(() => () => clearTimeout(timer));
+
+  async function save() {
+    if (!config) return;
+    busy = true;
+    try {
+      const edited = toConfig(config, $state.snapshot(draft));
+      config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, edited);
+      draft = draftOfConfig(config);
+      start = JSON.stringify(draft);
+      failures = [];
+      message = '';
+      toast(`${label} saved`);
+    } catch (e) {
+      failures = e instanceof ApiError ? (e.failures as Failure[]) : [];
+      message = failures.length ? '' : messageOf(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  const shown = (v: unknown) => (v === '' || v === null || v === undefined ? '–' : String(v));
+  const hasText = (v: unknown) => typeof v === 'string' && v !== '';
+</script>
+
+<div class="bar"><h2>{label}</h2></div>
+
+{#if error}
+  <Notice>{label} could not be loaded: {error}</Notice>
+{:else if !config}
+  <Skeleton rows={4} label="Loading {label}…" />
+{:else}
+  <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
+    {#each fields as f (f.key)}
+      {@const errs = failuresFor(failures, f.key)}
+      <div class="field" class:invalid={errs.length > 0}>
+        {#if f.kind === 'checkbox'}
+          <label class="check"><input type="checkbox" checked={draft[f.key] === true} onchange={(e) => ((draft[f.key] = e.currentTarget.checked), changed())} /> {f.label}</label>
+        {:else}
+          <label for="cfg-{f.key}">{f.label}</label>
+          {#if f.kind === 'select'}
+            <select id="cfg-{f.key}" class="input" bind:value={draft[f.key]} onchange={changed}>
+              {#if !f.options?.some((o) => o.value === draft[f.key])}<option value={draft[f.key]}>{shown(draft[f.key])}</option>{/if}
+              {#each f.options ?? [] as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
+            </select>
+          {:else}
+            <input
+              id="cfg-{f.key}"
+              class="input"
+              type={f.kind === 'number' ? 'number' : f.kind === 'secret' ? 'password' : 'text'}
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              bind:value={draft[f.key] as string}
+              oninput={changed}
+            />
+          {/if}
+        {/if}
+        {#each errs as x, i (i)}<small class="error">{x.errorMessage}</small>{/each}
+      </div>
+    {/each}
+
+    {#if path === 'naming'}
+      <h3>Examples</h3>
+      {#if Object.entries(draft).some(([k, v]) => k.startsWith('rename') && v === false)}<p class="dim">Renaming is off, so the examples show the original file name.</p>{/if}
+      {#if exampleError}<Notice>The examples could not be loaded: {exampleError}</Notice>{/if}
+      <dl class="examples" aria-live="polite">
+        {#each Object.entries(examples).filter(([, v]) => hasText(v)) as [k, v] (k)}
+          <dt>{k.replace(/Example$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()}</dt>
+          <dd>{v}</dd>
+        {/each}
+      </dl>
+    {/if}
+
+    {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
+    {#if message}<Notice>{message}</Notice>{/if}
+    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button></div>
+  </form>
+{/if}
+
+<style>
+  form {
+    max-width: 560px;
+  }
+
+  h3 {
+    margin: var(--s4) 0 var(--s2);
+    font-size: var(--fs-m);
+  }
+
+  .examples {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--s1) var(--s3);
+  }
+
+  dt {
+    color: var(--dim);
+    text-transform: capitalize;
+  }
+
+  dd {
+    overflow-wrap: anywhere;
+  }
+
+  .invalid .input {
+    border-color: var(--err);
+  }
+
+  .error {
+    color: var(--err);
+  }
+
+  @media (max-width: 480px) {
+    .examples {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

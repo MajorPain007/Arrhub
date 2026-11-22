@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { draftOfConfig, fieldsOf, toConfig } from './config.ts';
+import { draftOfRecord, recordDef, toRecord, usageOf } from './records.ts';
+
+const sonarr = { id: 1, renameEpisodes: false, colonReplacementFormat: 4, standardEpisodeFormat: '{Series Title}', minimumFreeSpaceWhenImporting: 100, fileDate: 'none', recycleBin: null, apiKey: 'x' };
+
+test('fields follow the type of the value, known choices become selects, keys are secret by name, the id is left out', () => {
+  const f = Object.fromEntries(fieldsOf(sonarr, 'sonarr').map((x) => [x.key, x.kind]));
+  assert.deepEqual(f, { renameEpisodes: 'checkbox', colonReplacementFormat: 'select', standardEpisodeFormat: 'text', minimumFreeSpaceWhenImporting: 'number', fileDate: 'select', recycleBin: 'text', apiKey: 'secret' });
+});
+
+test('the choices of the colon replacement differ between the apps and keep the type of the app', () => {
+  const s = fieldsOf({ colonReplacementFormat: 4 }, 'sonarr')[0].options!;
+  assert.equal(s[4].value, 4);
+  const r = fieldsOf({ colonReplacementFormat: 'smart' }, 'radarr')[0].options!;
+  assert.equal(r[4].value, 'smart');
+});
+
+test('edited values return in the type of the original and untouched keys stay as they are', () => {
+  const draft = draftOfConfig(sonarr);
+  draft.minimumFreeSpaceWhenImporting = '250';
+  draft.colonReplacementFormat = '2';
+  draft.renameEpisodes = true;
+  draft.recycleBin = '';
+  assert.deepEqual(toConfig(sonarr, draft), { ...sonarr, minimumFreeSpaceWhenImporting: 250, colonReplacementFormat: 2, renameEpisodes: true, recycleBin: '' });
+});
+
+test('an emptied number becomes null', () => {
+  assert.equal(toConfig({ a: 1 }, { a: '' }).a, null);
+});
+
+test('records: a list field becomes one entry per line, numbers and selects keep their type, other keys stay', () => {
+  const def = recordDef('releaseprofile', 'sonarr')!;
+  const rec = { id: 3, name: 'p', enabled: true, required: ['a', 'b'], ignored: [], tags: [2], indexerId: 0 };
+  const draft = draftOfRecord(def, rec);
+  assert.equal(draft.required, 'a\nb');
+  draft.required = ' x \n\ny ';
+  assert.deepEqual(toRecord(def, rec, draft), { ...rec, required: ['x', 'y'] });
+  assert.equal(recordDef('releaseprofile', 'radarr'), undefined);
+  assert.equal(recordDef('exclusions', 'radarr')!.path, 'exclusions');
+  assert.equal(recordDef('exclusions', 'sonarr')!.path, 'importlistexclusion');
+});
+
+test('tag usage counts all lists of the detail', () => {
+  assert.equal(usageOf({ id: 1, label: 'a', delayProfileIds: [1], seriesIds: [4, 5], notificationIds: [] }), 3);
+});
