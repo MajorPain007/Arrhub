@@ -47,6 +47,11 @@ test('errorMessage falls back to the status for HTML, empty or broken JSON answe
   assert.equal(errorMessage(500, 'Internal Server Error', 'application/json', '{"error":42}'), 'HTTP 500 Internal Server Error');
 });
 
+test('errorMessage shortens a very long list of messages', () => {
+  const body = JSON.stringify([{ errorMessage: 'y'.repeat(1000) }]);
+  assert.equal(errorMessage(400, 'Bad Request', 'application/json', body).length, 200);
+});
+
 test('errorMessage shortens very long text answers', () => {
   const msg = errorMessage(500, 'Internal Server Error', 'text/plain', 'x'.repeat(1000));
   assert.ok(msg.length <= 201, `length ${msg.length}`);
