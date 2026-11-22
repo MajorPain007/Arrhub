@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { saveFile } from '../lib/save.ts';
+  import { filterRows } from '../lib/logs.ts';
+  import { poll } from '../lib/poll.ts';
   import { apiBase, logFilePath, logPagePath, tailLines, whenText } from '../lib/system.ts';
 
   type LogFile = { id: number; filename: string; lastWriteTime: string };
@@ -15,7 +18,7 @@
   let { instance }: { instance: Instance } = $props();
   let base = $derived(apiBase(instance.id, instance.type));
 
-  let mode = $state<'files' | 'table'>('files');
+  let mode = $state<'files' | 'table'>('table');
   let files = $state<LogFile[] | null>(null);
   let name = $state('');
   let text = $state<{ text: string; dropped: number } | null>(null);
@@ -25,6 +28,9 @@
   let level = $state('');
   let error = $state('');
   let busy = $state(false);
+  let term = $state('');
+  let auto = $state(false);
+  let shown = $derived(filterRows(rows ?? [], term));
 
   async function loadFiles() {
     try {
@@ -75,6 +81,7 @@
   function show(next: 'files' | 'table') {
     mode = next;
     if (next === 'table' && !rows) void loadRows();
+    if (next === 'files' && !files) void loadFiles();
   }
 
   function go(to: number) {
@@ -82,7 +89,11 @@
     void loadRows();
   }
 
-  loadFiles();
+  $effect(() => {
+    if (mode !== 'table') return;
+    const on = auto;
+    return untrack(() => (on ? poll(loadRows, 5000) : void loadRows()));
+  });
 </script>
 
 <div class="bar">
@@ -129,6 +140,9 @@
       </select>
     </label>
     <div class="actions">
+      <input class="input" type="search" placeholder="Search this page" aria-label="Search this page" bind:value={term} />
+      <label class="check"><input type="checkbox" bind:checked={auto} /> Auto reload</label>
+      <button class="btn small" disabled={busy} onclick={loadRows}>Reload</button>
       <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>Newer</button>
       <span class="dim">Page {page} of {Math.max(1, Math.ceil(total / 50))}</span>
       <button class="btn small" disabled={busy || page * 50 >= total} onclick={() => go(page + 1)}>Older</button>
@@ -136,17 +150,17 @@
   </div>
   {#if !rows}
     {#if !error}<Skeleton rows={4} label="Loading the log…" />{/if}
-  {:else if rows.length === 0}
+  {:else if shown.length === 0}
     <p class="dim">No entries.</p>
   {:else}
     <table class="list">
-      <thead><tr><th>Time</th><th>Level</th><th>Logger</th><th>Message</th></tr></thead>
+      <thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
       <tbody>
-        {#each rows as r (r.id)}
+        {#each shown as r (r.id)}
           <tr>
             <td data-label="Time">{whenText(r.time)}</td>
             <td data-label="Level"><span class="badge" class:err={r.level === 'error' || r.level === 'fatal'}>{r.level}</span></td>
-            <td data-label="Logger">{r.logger}</td>
+            <td data-label="Source">{r.logger}</td>
             <td data-label="Message" class="msg">{r.message}</td>
           </tr>
         {/each}
@@ -177,6 +191,12 @@
     background: var(--panel2);
     font-size: var(--fs-s);
     white-space: pre;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
   }
 
   .msg {

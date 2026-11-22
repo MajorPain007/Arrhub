@@ -26,6 +26,7 @@
     {@render link({ page: 'activity' }, 'Activity', 'activity')}
     {@render link({ page: 'calendar' }, 'Calendar', 'calendar')}
     {@render link({ page: 'instances' }, 'Instances', 'server', 'phone')}
+    {@render link({ page: 'logs' }, 'Logs', 'logs', 'desk')}
   </div>
   {#each groups as g (g.type)}
     <div class="section instances">

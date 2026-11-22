@@ -7,7 +7,7 @@ test('empty hash opens Activity', () => {
 });
 
 test('fixed sections are recognised', () => {
-  for (const page of ['activity', 'calendar', 'instances', 'settings', 'diagnostics', 'api'] as const) {
+  for (const page of ['activity', 'calendar', 'instances', 'settings', 'diagnostics', 'api', 'logs'] as const) {
     assert.deepEqual(parseHash('#/' + page), { page });
   }
 });
@@ -33,7 +33,7 @@ test('unknown or malformed hashes give notfound', () => {
 });
 
 test('hrefFor and parseHash round-trip', () => {
-  const routes: Route[] = [{ page: 'activity' }, { page: 'calendar' }, { page: 'instances' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'instance', id: 'radarr_2' }, { page: 'instance', id: 'radarr_2', view: 'wanted' }, { page: 'instance', id: 'radarr_2', view: 'add' }, { page: 'instance', id: 'radarr_2', view: 'import' }, { page: 'instance', id: 'radarr_2', item: 7 }];
+  const routes: Route[] = [{ page: 'activity' }, { page: 'calendar' }, { page: 'instances' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'logs' }, { page: 'instance', id: 'radarr_2' }, { page: 'instance', id: 'radarr_2', view: 'wanted' }, { page: 'instance', id: 'radarr_2', view: 'add' }, { page: 'instance', id: 'radarr_2', view: 'import' }, { page: 'instance', id: 'radarr_2', item: 7 }];
   for (const r of routes) assert.deepEqual(parseHash(hrefFor(r)), r);
   assert.equal(hrefFor({ page: 'instance', id: 'sab' }), '#/instance/sab');
   assert.equal(hrefFor({ page: 'instance', id: 'sonarr', view: 'import' }), '#/instance/sonarr/import');
@@ -79,4 +79,10 @@ test('every settings section of the apps has a route', () => {
   for (const key of ['qualityprofile', 'customformat', 'naming', 'host', 'ui', 'tag', 'exclusions']) {
     assert.deepEqual(parseHash(`#/instance/radarr/settings/${key}`), { page: 'instance', id: 'radarr', view: 'settings', area: key });
   }
+});
+
+test('the logs page has a plain route and takes no path or query', () => {
+  assert.deepEqual(parseHash('#/logs'), { page: 'logs' });
+  assert.equal(hrefFor({ page: 'logs' }), '#/logs');
+  for (const h of ['#/logs/x', '#/logs?x=1']) assert.deepEqual(parseHash(h), { page: 'notfound' }, h);
 });

@@ -16,6 +16,7 @@
 {:else if instances.length === 0}
   <p class="dim">No instances yet. Add them under <a href={hrefFor({ page: 'settings' })}>Settings</a>.</p>
 {:else}
+  <p><a class="logs" href={hrefFor({ page: 'logs' })}><Icon name="logs" /><span>Logs of an instance</span></a></p>
   {#each groups as g (g.type)}
     <section>
       <h2>{g.label}</h2>
@@ -49,6 +50,10 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .logs {
+    max-width: 600px;
   }
 
   a {

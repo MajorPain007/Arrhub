@@ -23,6 +23,7 @@
     view: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
     select: 'M4 4h16v16H4zM8 12l3 3 5-6',
     rss: 'M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M6 19h.01',
+    logs: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5',
     gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6',
   } as const;
 

@@ -10,6 +10,7 @@
   import Detail from './pages/Detail.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
   import Instances from './pages/Instances.svelte';
+  import Logs from './pages/Logs.svelte';
   import Library from './pages/Library.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
@@ -26,7 +27,7 @@
   let instances = $state<Instance[] | null>(null);
   let error = $state('');
 
-  const titles = { activity: 'Activity', calendar: 'Calendar', instances: 'Instances', settings: 'Settings', diagnostics: 'Diagnostics', api: 'API', notfound: 'Page not found' };
+  const titles = { activity: 'Activity', calendar: 'Calendar', instances: 'Instances', logs: 'Logs', settings: 'Settings', diagnostics: 'Diagnostics', api: 'API', notfound: 'Page not found' };
   let instance = $derived.by(() => {
     const r = route;
     return r.page === 'instance' ? instances?.find((i) => i.id === r.id) : undefined;
@@ -85,6 +86,8 @@
         {/if}
       {:else if route.page === 'instances'}
         <Instances {instances} {error} />
+      {:else if route.page === 'logs'}
+        <Logs {instances} {error} />
       {:else if route.page === 'settings'}
         <Settings {status} {instances} {error} onchange={loadInstances} {onstatus} />
       {:else if route.page === 'diagnostics'}

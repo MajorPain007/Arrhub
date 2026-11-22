@@ -2432,3 +2432,53 @@ func TestSavingWithAWarningNeedsForceSaveAndThenWorksThroughTheProxy(t *testing.
 		t.Errorf("edit with forceSave answered %d %s", a.status, a.body)
 	}
 }
+
+func TestLogsOfTheAppsCarryNoKeysAfterAFailedConnectionTest(t *testing.T) {
+	c := session(t)
+	base := arrhub + "/api/i/sonarr/api/v3/downloadclient"
+	var schemas []map[string]any
+	if err := json.Unmarshal(fetch(t, c, http.MethodGet, base+"/schema", nil, nil).body, &schemas); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(schemas, func(s map[string]any) bool { return s["implementation"] == "Sabnzbd" })
+	if i < 0 {
+		t.Fatal("schema has no Sabnzbd")
+	}
+	sab := schemas[i]
+	sab["name"] = fmt.Sprintf("arrhub log probe %d", time.Now().UnixNano())
+	setField(t, sab, "host", "sabnzbd")
+	setField(t, sab, "urlBase", "nope")
+	setField(t, sab, "apiKey", instances[4].key)
+	if a := fetch(t, c, http.MethodPost, base+"/test", sab, nil); a.status != http.StatusBadRequest {
+		t.Fatalf("test with a wrong URL base answered %d %s, want 400", a.status, a.body)
+	}
+
+	leak := func(where string, body []byte) {
+		for _, in := range instances {
+			if strings.Contains(string(body), in.key) {
+				t.Errorf("%s contains the key of %s", where, in.id)
+			}
+		}
+	}
+	for _, app := range []struct{ id, api string }{{"sonarr", "v3"}, {"sonarr2", "v3"}, {"radarr", "v3"}, {"prowlarr", "v1"}} {
+		root := arrhub + "/api/i/" + app.id + "/api/" + app.api + "/log"
+		a := fetch(t, c, http.MethodGet, root+"?page=1&pageSize=1000&sortKey=time&sortDirection=descending", nil, nil)
+		if a.status != http.StatusOK {
+			t.Fatalf("%s log table answered %d", app.id, a.status)
+		}
+		leak(app.id+" log table", a.body)
+		for _, f := range listOf(t, c, root+"/file") {
+			name := f["filename"].(string)
+			a := fetch(t, c, http.MethodGet, root+"/file/"+name, nil, nil)
+			if a.status != http.StatusOK {
+				t.Fatalf("%s %s answered %d", app.id, name, a.status)
+			}
+			leak(app.id+" "+name, a.body)
+		}
+	}
+	a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?mode=warnings&output=json", nil, nil)
+	if a.status != http.StatusOK {
+		t.Fatalf("sabnzbd warnings answered %d", a.status)
+	}
+	leak("sabnzbd warnings", a.body)
+}
