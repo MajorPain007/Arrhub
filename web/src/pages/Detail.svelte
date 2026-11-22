@@ -127,7 +127,7 @@
       profiles = p;
       tags = t;
       error = '';
-      if (filesOpen) void loadFiles();
+      if (files || filesOpen) void loadFiles();
       if (first && fresh.seasons?.length) open = [Math.max(...fresh.seasons.map((s) => s.seasonNumber))];
     } catch (e) {
       error = messageOf(e);
