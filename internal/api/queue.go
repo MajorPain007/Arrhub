@@ -166,7 +166,7 @@ func (a *api) getJSON(ctx context.Context, in config.Instance, path, query strin
 		defer func() { _ = resp.Body.Close() }()
 		if problem := statusProblem(resp); problem != "" {
 			msg = in.Name + ": " + problem
-		} else if json.NewDecoder(io.LimitReader(resp.Body, maxQueue)).Decode(target) != nil {
+		} else if body, rerr := io.ReadAll(io.LimitReader(resp.Body, maxQueue)); rerr != nil || json.Unmarshal(a.proxy.Scrub(body), target) != nil {
 			msg = in.Name + ": the answer is not a " + what + ", check the type and the URL including its base path"
 		}
 	}

@@ -21,9 +21,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/MajorPain007/arrhub/internal/auth"
 	"github.com/MajorPain007/arrhub/internal/config"
 	"github.com/MajorPain007/arrhub/internal/respond"
 )
@@ -33,6 +35,8 @@ const (
 	maxBody        = 10 << 20
 	connectTimeout = 5 * time.Second
 	answerTimeout  = 120 * time.Second
+	guidLife       = 30 * time.Minute
+	maxGuids       = 10000
 )
 
 type Proxy struct {
@@ -40,6 +44,13 @@ type Proxy struct {
 	log       *slog.Logger
 	dialer    *net.Dialer
 	transport *http.Transport
+	mu        sync.Mutex
+	guids     map[string]guid
+}
+
+type guid struct {
+	original string
+	at       time.Time
 }
 
 func New(cfg *config.Config, log *slog.Logger) *Proxy {
@@ -49,7 +60,7 @@ func New(cfg *config.Config, log *slog.Logger) *Proxy {
 	t.DialContext = d.DialContext
 	t.TLSHandshakeTimeout = connectTimeout
 	t.ResponseHeaderTimeout = answerTimeout
-	return &Proxy{cfg: cfg, log: log, dialer: d, transport: t}
+	return &Proxy{cfg: cfg, log: log, dialer: d, transport: t, guids: map[string]guid{}}
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -83,28 +94,34 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	backup := backupName(in.Type, r.Method, rest)
 	own := backup == "" && carriesKey(in.Type, rest)
 	host := in.Type != "sabnzbd" && hostConfig.MatchString(lower(rest))
+	grab := (in.Type == "sonarr" || in.Type == "radarr") && grabPath.MatchString(lower(rest))
+	var form url.Values
 	status, msg := 0, ""
 	switch {
 	case in.Type == "sabnzbd":
-		status, msg = sabChangesKey(r)
+		form, status, msg = sabForm(r)
 	case writes && host:
 		status, msg = p.guardHost(r, in, rest)
 	case writes && command.MatchString(lower(rest)):
 		status, msg = resetsKey(r)
+	case writes && grab:
+		status, msg = p.restoreGUID(r, in.ID)
 	}
 	if status != 0 {
 		respond.Error(w, status, msg)
 		return
 	}
+	urls := auth.ReadOnly(r) || carriesURLs(in.Type, rest) || sabListing(form)
+	buffered := own || urls
 	rp := &httputil.ReverseProxy{
 		Transport: p.transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			aim(pr.Out, in, rest)
-			if writes || own {
+			if writes || buffered {
 				pr.Out.Header.Del("Accept-Encoding")
 			}
-			if own {
+			if buffered {
 				pr.Out.Header.Del("Range")
 				pr.Out.Header.Del("If-Range")
 			}
@@ -120,8 +137,8 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 				resp.Header.Set("Content-Disposition", `attachment; filename="`+backup+`"`)
 			}
 			params := writes && (resp.StatusCode >= 400 || testsProvider(rest))
-			if params || own {
-				return p.hideSecrets(resp, params, host)
+			if params || buffered {
+				return p.hideSecrets(resp, params, host, urls, grab, in.ID)
 			}
 			return nil
 		},
@@ -144,6 +161,11 @@ var (
 	hostConfig  = regexp.MustCompile(`(^|/)config/host(/|$)`)
 	hostSecret  = regexp.MustCompile(`(?i)("(?:password|proxypassword|sslcertpassword|oidcclientsecret)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
 	command     = regexp.MustCompile(`(^|/)command$`)
+	urlSecret   = regexp.MustCompile(`(?i)([?&;]|\\u0026)([a-z0-9_]*(?:key|pass|token|secret|auth)[a-z0-9_]*|r)=[^&;\s"'\\<>]+`)
+	keyInPath   = regexp.MustCompile(`(/api/)[0-9A-Za-z]{16,}/`)
+	urlPath     = regexp.MustCompile(`^/api/v[0-9]+/(history|release)(/|$)`)
+	grabPath    = regexp.MustCompile(`^/api/v[0-9]+/release$`)
+	guidField   = regexp.MustCompile(`(?i)"guid"\s*:\s*("(?:[^"\\]|\\.)*")`)
 	backupFile  = regexp.MustCompile(`(?i)^/backup/(?:manual|scheduled|update)/([A-Za-z0-9._-]+)$`)
 )
 
@@ -165,6 +187,16 @@ func carriesKey(typ, rest string) bool {
 	}
 	p := lower(rest)
 	return hostConfig.MatchString(p) || path.Base(p) == "initialize.json"
+}
+
+func carriesURLs(typ, rest string) bool {
+	return (typ == "sonarr" || typ == "radarr" || typ == "prowlarr") && urlPath.MatchString(lower(rest))
+}
+
+func sabListing(form url.Values) bool {
+	return slices.ContainsFunc(form["mode"], func(m string) bool {
+		return strings.EqualFold(m, "history") || strings.EqualFold(m, "queue")
+	})
 }
 
 func backupName(typ, method, rest string) string {
@@ -259,11 +291,53 @@ func (p *Proxy) guardHost(r *http.Request, in config.Instance, rest string) (int
 			out[k] = v
 		}
 	}
-	body, _ := json.Marshal(out)
+	setBody(r, out)
+	return 0, ""
+}
+
+func setBody(r *http.Request, fields map[string]json.RawMessage) {
+	body, _ := json.Marshal(fields)
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = int64(len(body))
 	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
+}
+
+func (p *Proxy) restoreGUID(r *http.Request, id string) (int, string) {
+	fields, status, msg := object(r, "release")
+	if status != 0 {
+		return status, msg
+	}
+	for k, v := range fields {
+		var shown string
+		if !strings.EqualFold(k, "guid") || json.Unmarshal(v, &shown) != nil {
+			continue
+		}
+		p.mu.Lock()
+		g, ok := p.guids[id+"\n"+shown]
+		p.mu.Unlock()
+		if ok && time.Since(g.at) < guidLife {
+			fields[k], _ = json.Marshal(g.original)
+			setBody(r, fields)
+		}
+	}
 	return 0, ""
+}
+
+func (p *Proxy) remember(id string, body []byte) {
+	now := time.Now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for k, g := range p.guids {
+		if now.Sub(g.at) >= guidLife {
+			delete(p.guids, k)
+		}
+	}
+	for _, m := range guidField.FindAllSubmatch(body, -1) {
+		var original, shown string
+		if len(p.guids) < maxGuids && json.Unmarshal(m[1], &original) == nil && json.Unmarshal(p.Scrub(m[1]), &shown) == nil && shown != original {
+			p.guids[id+"\n"+shown] = guid{original, now}
+		}
+	}
 }
 
 func (p *Proxy) currentHost(ctx context.Context, in config.Instance, rest string) (map[string]json.RawMessage, string) {
@@ -325,23 +399,23 @@ func letters(s string) string {
 	}, strings.ToLower(s))
 }
 
-func sabChangesKey(r *http.Request) (int, string) {
+func sabForm(r *http.Request) (url.Values, int, string) {
 	body, status, msg := readBody(r)
 	if status != 0 {
-		return status, msg
+		return nil, status, msg
 	}
 	form := r.Clone(r.Context())
 	form.Method = http.MethodPost
 	form.URL.RawQuery = strings.ReplaceAll(r.URL.RawQuery, ";", "&")
 	types := r.Header.Values("Content-Type")
 	if len(types) > 1 {
-		return http.StatusBadRequest, "request has more than one Content-Type"
+		return nil, http.StatusBadRequest, "request has more than one Content-Type"
 	}
 	raw := strings.TrimSpace(strings.Join(types, ""))
 	if strings.HasPrefix(strings.ToLower(raw), "multipart") {
 		ct, params, err := mime.ParseMediaType(raw)
 		if err != nil || !strings.HasPrefix(ct, "multipart/") || params["boundary"] == "" {
-			return http.StatusBadRequest, "multipart request needs a content type like multipart/form-data; boundary=…"
+			return nil, http.StatusBadRequest, "multipart request needs a content type like multipart/form-data; boundary=…"
 		}
 		form.Header.Set("Content-Type", mime.FormatMediaType("multipart/form-data", params))
 	} else {
@@ -349,17 +423,17 @@ func sabChangesKey(r *http.Request) (int, string) {
 	}
 	form.Body = io.NopCloser(bytes.NewReader(body))
 	if err := form.ParseMultipartForm(maxBody); err != nil && !errors.Is(err, http.ErrNotMultipart) {
-		return http.StatusBadRequest, "request body cannot be read as a form"
+		return nil, http.StatusBadRequest, "request body cannot be read as a form"
 	}
 	for k, values := range form.Form {
 		for _, v := range values {
 			v = strings.ToLower(strings.TrimSpace(v))
 			if strings.EqualFold(k, "name") && (v == "set_apikey" || v == "set_nzbkey") || strings.EqualFold(k, "keyword") && (v == "api_key" || v == "nzb_key") {
-				return http.StatusForbidden, keyChange
+				return nil, http.StatusForbidden, keyChange
 			}
 		}
 	}
-	return 0, ""
+	return form.Form, 0, ""
 }
 
 func testsProvider(rest string) bool {
@@ -369,7 +443,7 @@ func testsProvider(rest string) bool {
 	return n >= 4 && parts[0] == "api" && (last == "test" || last == "testall" || parts[n-2] == "action")
 }
 
-func (p *Proxy) hideSecrets(resp *http.Response, params, host bool) error {
+func (p *Proxy) hideSecrets(resp *http.Response, params, host, urls, grab bool, id string) error {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if cerr := resp.Body.Close(); err == nil {
 		err = cerr
@@ -384,16 +458,37 @@ func (p *Proxy) hideSecrets(resp *http.Response, params, host bool) error {
 	if host {
 		body = hostSecret.ReplaceAll(body, []byte(`${1}"(hidden)"`))
 	}
-	body = keyValue.ReplaceAll(body, []byte("${1}(hidden)"))
-	for _, in := range p.cfg.Instances() {
-		if in.APIKey != "" {
-			body = bytes.ReplaceAll(body, []byte(in.APIKey), []byte("(hidden)"))
-		}
+	if grab {
+		p.remember(id, body)
 	}
+	if urls {
+		body = hideURLs(body)
+	}
+	body = p.hideKeys(body)
 	resp.Body = io.NopCloser(bytes.NewReader(body))
 	resp.ContentLength = int64(len(body))
 	resp.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	return nil
+}
+
+func hideURLs(b []byte) []byte {
+	b = urlSecret.ReplaceAll(b, []byte("${1}${2}=(hidden)"))
+	b = keyInPath.ReplaceAll(b, []byte("${1}(hidden)/"))
+	return userinfo.ReplaceAll(b, []byte("://(hidden)@"))
+}
+
+func (p *Proxy) hideKeys(b []byte) []byte {
+	b = keyValue.ReplaceAll(b, []byte("${1}(hidden)"))
+	for _, in := range p.cfg.Instances() {
+		if in.APIKey != "" {
+			b = bytes.ReplaceAll(b, []byte(in.APIKey), []byte("(hidden)"))
+		}
+	}
+	return b
+}
+
+func (p *Proxy) Scrub(b []byte) []byte {
+	return p.hideKeys(hideURLs(b))
 }
 
 func (p *Proxy) Get(ctx context.Context, in config.Instance, rest, query string) (*http.Response, error) {

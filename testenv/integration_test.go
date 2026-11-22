@@ -2498,3 +2498,45 @@ func TestLogsOfTheAppsCarryNoKeysAfterAFailedConnectionTest(t *testing.T) {
 	}
 	leak("sabnzbd warnings", a.body)
 }
+
+func TestHistoryThroughTheProxyMatchesTheAppForSessionAndReadToken(t *testing.T) {
+	c := session(t)
+	plain := &http.Client{Timeout: 30 * time.Second}
+	read := http.Header{"Authorization": {"Bearer " + createAPIToken(t, c, "read")}}
+	for _, p := range []struct {
+		in   instance
+		path string
+	}{
+		{instances[0], "/api/v3/history?page=1&pageSize=7"},
+		{instances[2], "/api/v3/history?page=1&pageSize=7"},
+		{instances[3], "/api/v1/history?page=1&pageSize=7"},
+		{instances[4], "/api?mode=history&output=json&limit=7"},
+	} {
+		direct := p.in.url + p.path
+		if p.in.id == "sabnzbd" {
+			direct += "&apikey=" + p.in.key
+		}
+		want := fetch(t, http.DefaultClient, http.MethodGet, direct, nil, http.Header{"X-Api-Key": {p.in.key}})
+		var w any
+		if json.Unmarshal(want.body, &w) != nil {
+			t.Fatalf("%s%s directly answered %d %.200s", p.in.id, p.path, want.status, want.body)
+		}
+		for name, via := range map[string]struct {
+			c *http.Client
+			h http.Header
+		}{"session": {c, nil}, "read token": {plain, read}} {
+			a := fetch(t, via.c, http.MethodGet, arrhub+"/api/i/"+p.in.id+p.path, nil, via.h)
+			var g any
+			if a.status != http.StatusOK || json.Unmarshal(a.body, &g) != nil {
+				t.Errorf("%s %s%s answered %d %.200s", name, p.in.id, p.path, a.status, a.body)
+				continue
+			}
+			if fmt.Sprint(g) != fmt.Sprint(w) {
+				t.Errorf("%s %s%s differs from the direct answer", name, p.in.id, p.path)
+			}
+			if bytes.Contains(a.body, []byte(p.in.key)) {
+				t.Errorf("%s %s%s carries the key of the instance", name, p.in.id, p.path)
+			}
+		}
+	}
+}
