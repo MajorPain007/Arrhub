@@ -38,3 +38,31 @@ test('hrefFor and parseHash round-trip', () => {
   assert.equal(hrefFor({ page: 'instance', id: 'sab' }), '#/instance/sab');
   assert.equal(hrefFor({ page: 'instance', id: 'sonarr', view: 'import' }), '#/instance/sonarr/import');
 });
+
+test('add route carries the search term from ?q=', () => {
+  assert.deepEqual(parseHash('#/instance/sonarr/add?q=Foo%20Bar'), { page: 'instance', id: 'sonarr', view: 'add', term: 'Foo Bar' });
+  assert.deepEqual(parseHash('#/instance/radarr/add?q=%C3%84rzte'), { page: 'instance', id: 'radarr', view: 'add', term: 'Ärzte' });
+});
+
+test('add route without a term has no term property', () => {
+  for (const h of ['#/instance/sonarr/add', '#/instance/sonarr/add?q=']) {
+    const r = parseHash(h);
+    assert.deepEqual(r, { page: 'instance', id: 'sonarr', view: 'add' }, h);
+    assert.equal('term' in r, false, h);
+  }
+});
+
+test('?q= on other pages gives notfound', () => {
+  for (const h of ['#/instance/sonarr/wanted?q=x', '#/instance/sonarr?q=x', '#/instance/sonarr/7?q=x', '#/instance/sonarr/import?q=x', '#/activity?q=x']) {
+    assert.deepEqual(parseHash(h), { page: 'notfound' }, h);
+  }
+});
+
+test('hrefFor encodes the add term and round-trips', () => {
+  assert.equal(hrefFor({ page: 'instance', id: 'sonarr', view: 'add', term: 'Foo Bar' }), '#/instance/sonarr/add?q=Foo%20Bar');
+  for (const term of ['Foo Bar', 'a&b=c', 'x#y', 'Ärzte?', '50%']) {
+    const r: Route = { page: 'instance', id: 'radarr', view: 'add', term };
+    assert.deepEqual(parseHash(hrefFor(r)), r, term);
+  }
+  assert.equal(hrefFor({ page: 'instance', id: 'sonarr', view: 'add' }), '#/instance/sonarr/add');
+});

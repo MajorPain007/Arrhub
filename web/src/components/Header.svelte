@@ -2,10 +2,12 @@
   import ActivityBadge from './ActivityBadge.svelte';
   import Icon from './Icon.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
+  import SearchBox from './SearchBox.svelte';
   import type { AuthStatus } from '../lib/auth.ts';
+  import type { Instance } from '../lib/instances.ts';
   import { hrefFor } from '../lib/router.ts';
 
-  let { title, status, onlogout }: { title: string; status: AuthStatus; onlogout: () => void } = $props();
+  let { title, status, instances, onlogout }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void } = $props();
   let userOpen = $state(false);
   let passwordOpen = $state(false);
 </script>
@@ -14,6 +16,7 @@
 
 <header>
   <h1>{title}</h1>
+  <SearchBox {instances} />
   <ActivityBadge />
   {#if status.mode === 'local' && status.username}
     <div class="user">

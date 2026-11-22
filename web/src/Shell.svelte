@@ -55,7 +55,7 @@
 <div class="shell">
   <Sidebar {route} {instances} {error} />
   <div class="main">
-    <Header {title} {status} {onlogout} />
+    <Header {title} {status} {instances} {onlogout} />
     <main class="content">
       {#key hrefFor(route)}
       <div class="rise">
@@ -65,7 +65,7 @@
           {#if route.item}
             <Detail {instance} id={route.item} />
           {:else if route.view === 'add'}
-            <Add {instance} />
+            <Add {instance} term={route.term} />
           {:else if route.view === 'import'}
             <ManualImport {instance} />
           {:else if route.view === 'wanted'}

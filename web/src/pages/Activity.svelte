@@ -36,7 +36,7 @@
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { coverUrl } from '../lib/detail.ts';
-  import { addedStatus, latestHead, libraryItems, libraryUrls, newest, type Added, type AddedStatus } from '../lib/library.ts';
+  import { addedStatus, latestHead, loadLists, newest, type Added, type AddedStatus } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
@@ -86,18 +86,7 @@
   });
 
   async function loadAdded(arr: Instance[]) {
-    let failed = 0;
-    const lists = await Promise.all(
-      arr.map(async (i) => {
-        const type = i.type as 'sonarr' | 'radarr';
-        try {
-          return { instance: i.id, items: libraryItems(type, await request<never[]>('GET', libraryUrls(type, i.id).items)) };
-        } catch {
-          failed++;
-          return { instance: i.id, items: [] };
-        }
-      }),
-    );
+    const { lists, failed } = await loadLists(arr, (url) => request<never[]>('GET', url));
     added = newest(lists, slots.length);
     addedLoad = addedStatus(arr.length, failed);
   }

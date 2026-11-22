@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, libraryItems, libraryUrls, newest, noFilter, sortItems, statuses, type BulkChange, type LibItem } from './library.ts';
+import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, libraryItems, libraryUrls, loadLists, newest, noFilter, sortItems, statuses, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', ...o,
@@ -235,4 +235,74 @@ test('hasChange is false when nothing would change', () => {
   assert.equal(hasChange({ profile: 0 }), false);
   assert.equal(hasChange({ rootFolder: '' }), false);
   assert.equal(hasChange({ moveFiles: true, profile: 0, rootFolder: '', tags: { mode: 'add', ids: [] } }), false);
+});
+
+const rawSeries = (id: number, title: string) => ({ id, title, year: 2010, status: 'continuing', monitored: true, added: '', qualityProfileId: 1, tags: [] as number[], statistics: { sizeOnDisk: 1, episodeCount: 2, episodeFileCount: 2, seasonCount: 1 } });
+const rawMovie = (id: number, title: string) => ({ id, title, year: 2012, status: 'released', monitored: true, added: '', qualityProfileId: 1, tags: [] as number[], hasFile: true, sizeOnDisk: 5 });
+
+test('loadLists fetches the library of every Sonarr and Radarr instance in order', async () => {
+  const calls: string[] = [];
+  const data: Record<string, unknown[]> = {
+    '/api/i/sonarr/api/v3/series': [rawSeries(1, 'Show')],
+    '/api/i/radarr/api/v3/movie': [rawMovie(2, 'Film')],
+  };
+  const get = async (url: string) => {
+    calls.push(url);
+    return data[url] as never[];
+  };
+  const r = await loadLists(
+    [
+      { id: 'sonarr', type: 'sonarr', name: 'Sonarr' },
+      { id: 'sab', type: 'sabnzbd', name: 'SAB' },
+      { id: 'radarr', type: 'radarr', name: 'Radarr' },
+    ],
+    get,
+  );
+  assert.deepEqual(calls.sort(), ['/api/i/radarr/api/v3/movie', '/api/i/sonarr/api/v3/series']);
+  assert.equal(r.failed, 0);
+  assert.deepEqual(r.lists.map((l) => [l.instance, l.name, l.type]), [['sonarr', 'Sonarr', 'sonarr'], ['radarr', 'Radarr', 'radarr']]);
+  assert.deepEqual(r.lists[0].items, libraryItems('sonarr', [rawSeries(1, 'Show')]));
+  assert.deepEqual(r.lists[1].items, libraryItems('radarr', [rawMovie(2, 'Film')]));
+});
+
+test('loadLists keeps the other instances when one fails and counts it', async () => {
+  const get = async (url: string) => {
+    if (url.includes('/sonarr/')) throw new Error('down');
+    return [rawMovie(2, 'Film')] as never[];
+  };
+  const r = await loadLists(
+    [
+      { id: 'sonarr', type: 'sonarr', name: 'Sonarr' },
+      { id: 'radarr', type: 'radarr', name: 'Radarr' },
+    ],
+    get,
+  );
+  assert.equal(r.failed, 1);
+  assert.equal(r.lists.length, 2);
+  assert.deepEqual(r.lists[0], { instance: 'sonarr', name: 'Sonarr', type: 'sonarr', items: [] });
+  assert.equal(r.lists[1].items[0].title, 'Film');
+});
+
+test('loadLists without library instances makes no request', async () => {
+  let n = 0;
+  const r = await loadLists([{ id: 'sab', type: 'sabnzbd', name: 'SAB' }], async () => {
+    n++;
+    return [] as never[];
+  });
+  assert.deepEqual(r, { lists: [], failed: 0 });
+  assert.equal(n, 0);
+});
+
+test('loadLists counts every failure', async () => {
+  const r = await loadLists(
+    [
+      { id: 'a', type: 'sonarr', name: 'A' },
+      { id: 'b', type: 'radarr', name: 'B' },
+    ],
+    async () => {
+      throw new Error('x');
+    },
+  );
+  assert.equal(r.failed, 2);
+  assert.deepEqual(r.lists.map((l) => l.items), [[], []]);
 });

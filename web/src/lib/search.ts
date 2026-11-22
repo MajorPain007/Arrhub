@@ -1,0 +1,49 @@
+import type { LibItem, SearchList } from './library.ts';
+import { hrefFor } from './router.ts';
+
+export type SearchHit = { instance: string; name: string; type: 'sonarr' | 'radarr'; id: number; title: string; year: number };
+
+const byTitle = (a: SearchHit, b: SearchHit) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+
+export function searchHits(lists: SearchList[], query: string, limit = 8): SearchHit[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const hits = lists.flatMap((l) =>
+    l.items.filter((i: LibItem) => i.title.toLowerCase().includes(q)).map((i) => ({ instance: l.instance, name: l.name, type: l.type, id: i.id, title: i.title, year: i.year })),
+  );
+  const starts = (h: SearchHit) => h.title.toLowerCase().startsWith(q);
+  return [...hits.filter(starts).sort(byTitle), ...hits.filter((h) => !starts(h)).sort(byTitle)].slice(0, limit);
+}
+
+export function moveActive(active: number, key: 'ArrowDown' | 'ArrowUp', count: number): number {
+  if (count === 0) return -1;
+  if (key === 'ArrowDown') return active + 1 >= count ? 0 : active + 1;
+  return active <= 0 ? count - 1 : active - 1;
+}
+
+export function slashFocuses(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; target: { tagName?: string; isContentEditable?: boolean } | null }): boolean {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return false;
+  return !(e.target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName ?? '') || e.target.isContentEditable));
+}
+
+export function addTargets(instances: { id: string; type: string; name: string }[], term: string): { instance: string; name: string; href: string }[] {
+  return instances
+    .filter((i) => i.type === 'sonarr' || i.type === 'radarr')
+    .map((i) => ({ instance: i.id, name: i.name, href: hrefFor({ page: 'instance', id: i.id, view: 'add', term: term.trim() }) }));
+}
+
+export function libraryCache<T>(load: () => Promise<T>, ttlMs: number, now: () => number = Date.now): () => Promise<T> {
+  let value: Promise<T> | undefined;
+  let at = 0;
+  return () => {
+    if (!value || now() - at >= ttlMs) {
+      at = now();
+      const mine = load();
+      value = mine;
+      mine.catch(() => {
+        if (value === mine) value = undefined;
+      });
+    }
+    return value;
+  };
+}

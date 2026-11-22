@@ -85,6 +85,26 @@ export function statuses(items: LibItem[]): string[] {
   return [...new Set(items.map((i) => i.status))].sort();
 }
 
+export type SearchList = { instance: string; name: string; type: ArrType; items: LibItem[] };
+
+export async function loadLists(instances: { id: string; type: string; name: string }[], get: (url: string) => Promise<never[]>): Promise<{ lists: SearchList[]; failed: number }> {
+  let failed = 0;
+  const lists = await Promise.all(
+    instances
+      .filter((i) => i.type === 'sonarr' || i.type === 'radarr')
+      .map(async (i) => {
+        const type = i.type as ArrType;
+        try {
+          return { instance: i.id, name: i.name, type, items: libraryItems(type, await get(libraryUrls(type, i.id).items)) };
+        } catch {
+          failed++;
+          return { instance: i.id, name: i.name, type, items: [] };
+        }
+      }),
+  );
+  return { lists, failed };
+}
+
 export type Added = { instance: string; id: number; title: string };
 
 export function newest(lists: { instance: string; items: LibItem[] }[], n: number): Added[] {

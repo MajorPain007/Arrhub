@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
@@ -11,11 +12,11 @@
   import { hrefFor } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
-  let { instance }: { instance: Instance } = $props();
+  let { instance, term: initial = '' }: { instance: Instance; term?: string } = $props();
   let type = $derived(instance.type as ArrType);
   const urls = $derived(addUrls(type, instance.id));
   const noun = $derived(type === 'sonarr' ? 'series' : 'movie');
-  let term = $state('');
+  let term = $state(untrack(() => initial));
   let results = $state<Result[] | null>(null);
   let searching = $state(false);
   let searchError = $state('');
@@ -46,8 +47,12 @@
     void loadSetup();
   });
 
-  async function lookup(e: Event) {
-    e.preventDefault();
+  $effect(() => {
+    if (initial) untrack(() => void lookup());
+  });
+
+  async function lookup(e?: Event) {
+    e?.preventDefault();
     const q = term.trim();
     if (!q) return;
     const mine = ++latest;
