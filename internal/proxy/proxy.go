@@ -179,6 +179,8 @@ var (
 	secretHost = map[string]bool{"apikey": true, "password": true, "sslcertpassword": true, "oidcclientsecret": true}
 )
 
+const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_"
+
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
 
 func carriesKey(typ, rest string) bool {
@@ -377,13 +379,24 @@ func placeholder(v json.RawMessage) bool {
 }
 
 func resetsKey(r *http.Request) (int, string) {
-	fields, status, msg := object(r, "command")
-	if status != 0 {
+	if _, status, msg := object(r, "command"); status != 0 {
 		return status, msg
 	}
-	for k, v := range fields {
+	body, _, _ := readBody(r)
+	dec := json.NewDecoder(bytes.NewReader(body))
+	_, _ = dec.Token()
+	for dec.More() {
+		key, _ := dec.Token()
+		var v json.RawMessage
+		_ = dec.Decode(&v)
+		if k, _ := key.(string); !strings.EqualFold(k, "name") {
+			continue
+		}
 		var name string
-		if strings.EqualFold(k, "name") && json.Unmarshal(v, &name) == nil && strings.Contains(letters(name), "resetapikey") {
+		if v[0] != '"' || json.Unmarshal(v, &name) != nil || strings.Trim(name, commandChars) != "" {
+			return http.StatusBadRequest, "command names may only contain the letters A-Z, digits, spaces, - and _"
+		}
+		if strings.Contains(letters(name), "resetapikey") {
 			return http.StatusForbidden, keyChange
 		}
 	}

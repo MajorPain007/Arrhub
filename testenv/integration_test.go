@@ -2540,3 +2540,16 @@ func TestHistoryThroughTheProxyMatchesTheAppForSessionAndReadToken(t *testing.T)
 		}
 	}
 }
+
+func TestCommandNamesOutsideASCIIAreRefusedBeforeTheApp(t *testing.T) {
+	c := session(t)
+	for _, app := range []struct{ id, api string }{{"sonarr", "v3"}, {"radarr", "v3"}, {"prowlarr", "v1"}} {
+		url := arrhub + "/api/i/" + app.id + "/api/" + app.api + "/command"
+		if a := fetch(t, c, http.MethodPost, url, map[string]string{"name": "ⒸheckHealth"}, nil); a.status != http.StatusBadRequest {
+			t.Errorf("%s: CheckHealth with a circled C answered %d %s, want 400", app.id, a.status, a.body)
+		}
+		if a := fetch(t, c, http.MethodPost, url, map[string]string{"name": "CheckHealth"}, nil); a.status != http.StatusCreated {
+			t.Errorf("%s: CheckHealth answered %d %s, want 201", app.id, a.status, a.body)
+		}
+	}
+}

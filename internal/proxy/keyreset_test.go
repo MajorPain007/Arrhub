@@ -16,7 +16,7 @@ func TestArrKeyResetCommandIsRejected(t *testing.T) {
 		{"sonarr", sonarrKey, http.MethodPut, "api/v3//./command", `{"Name":"RESETAPIKEY"}`},
 		{"sonarr", sonarrKey, http.MethodPost, "api/v3/comm%61nd", `{"name":"ResetApiKey"}`},
 		{"sonarr", sonarrKey, http.MethodPost, "api/command", `{"name":"Reset Api Key Command"}`},
-		{"sonarr", sonarrKey, http.MethodPost, "api/v3/command", `{"name":"x","NAME":"ResetApiKey"}`},
+		{"sonarr", sonarrKey, http.MethodPost, "api/v3/command", `{"name":"x","NAME":"ResetApiKey"}`},
 		{"radarr", radarrKey, http.MethodPost, "api/v3/command", ` {"name":"ResetApiKey","trigger":"manual"} `},
 		{"prowlarr", prowlarrKey, http.MethodPost, "api/v1/command", `{"name":"ResetApiKey"}`},
 	}
