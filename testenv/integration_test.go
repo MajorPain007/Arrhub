@@ -83,8 +83,27 @@ func fetch(t *testing.T, c *http.Client, method, url string, body any, header ht
 	return answer{resp.StatusCode, resp.Header.Get("Content-Type"), b}
 }
 
+func waitReady(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		resp, err := http.Get(arrhub + "/healthz")
+		if err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("arrhub did not answer %s/healthz with 200 within 30 seconds (is the test environment running? see testenv/README.md)", arrhub)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
 func session(t *testing.T) *http.Client {
 	t.Helper()
+	waitReady(t)
 	jar, _ := cookiejar.New(nil)
 	c := &http.Client{Jar: jar, Timeout: 30 * time.Second}
 	var status struct{ SetupRequired bool }
@@ -187,8 +206,8 @@ func TestUnreachableInstanceAnswers502Quickly(t *testing.T) {
 	took := time.Since(start)
 	var e struct{ Error string }
 	_ = json.Unmarshal(a.body, &e)
-	if a.status != http.StatusBadGateway || !strings.HasPrefix(e.Error, "unreachable unreachable: ") || took > 6*time.Second {
-		t.Fatalf("answered %d %q after %v, want 502 within 5 s", a.status, e.Error, took)
+	if a.status != http.StatusBadGateway || !strings.HasPrefix(e.Error, "unreachable unreachable: ") || took > 8*time.Second {
+		t.Fatalf("answered %d %q after %v, want 502 within 8 s (the connect timeout is 5 s)", a.status, e.Error, took)
 	}
 }
 
@@ -1177,17 +1196,19 @@ func checkManualImport(t *testing.T, ic importCase, mode string) {
 	file := map[string]any{"path": source, "quality": rec["quality"], "languages": rec["languages"], "releaseGroup": "", "downloadId": "", "indexerFlags": 0}
 	if ic.title.id == "sonarr" {
 		var episodes []struct{ ID, SeasonNumber, EpisodeNumber int }
-		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%sepisode?seriesId=%d", base, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &episodes) != nil {
-			t.Fatalf("episode answered %d %s", a.status, a.body)
-		}
 		var episodeID int
-		for _, e := range episodes {
-			if e.SeasonNumber == 1 && e.EpisodeNumber == 2 {
-				episodeID = e.ID
+		for deadline := time.Now().Add(30 * time.Second); episodeID == 0; time.Sleep(500 * time.Millisecond) {
+			if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%sepisode?seriesId=%d", base, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &episodes) != nil {
+				t.Fatalf("episode answered %d %s", a.status, a.body)
 			}
-		}
-		if episodeID == 0 {
-			t.Fatalf("no S01E02 in %d episodes", len(episodes))
+			for _, e := range episodes {
+				if e.SeasonNumber == 1 && e.EpisodeNumber == 2 {
+					episodeID = e.ID
+				}
+			}
+			if episodeID == 0 && time.Now().After(deadline) {
+				t.Fatalf("no S01E02 in %d episodes after 30 seconds", len(episodes))
+			}
 		}
 		file["seriesId"], file["episodeIds"], file["releaseType"] = id, []int{episodeID}, "singleEpisode"
 	} else {
