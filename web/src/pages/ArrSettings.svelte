@@ -93,4 +93,10 @@
     border-color: var(--acc);
     color: var(--txt);
   }
+
+  @media (min-width: 769px) {
+    .sections {
+      display: none;
+    }
+  }
 </style>

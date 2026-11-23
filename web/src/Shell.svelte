@@ -1,11 +1,12 @@
 <script lang="ts">
   import AppRail from './components/AppRail.svelte';
   import Blocklist from './components/Blocklist.svelte';
+  import BottomNav from './components/BottomNav.svelte';
   import Header from './components/Header.svelte';
   import InstanceTabs from './components/InstanceTabs.svelte';
   import LogView from './components/LogView.svelte';
   import SabLog from './components/SabLog.svelte';
-  import Sidebar from './components/Sidebar.svelte';
+  import NavMenu from './components/NavMenu.svelte';
   import Notice from './components/Notice.svelte';
   import Activity from './pages/Activity.svelte';
   import Add from './pages/Add.svelte';
@@ -66,7 +67,8 @@
 
 <div class="shell">
   <AppRail {route} {instances} />
-  <Sidebar {route} {instances} {error} />
+  <NavMenu {route} {instances} {error} />
+  <BottomNav {route} />
   <div class="main">
     <Header {title} {status} {instances} {onlogout} />
     <main class="content">
@@ -92,9 +94,9 @@
           {:else if page === 'library'}
             <Library {instance} />
           {:else if page === 'calendar'}
-            <Calendar {instances} />
+            <Calendar {instances} only={instance.id} />
           {:else if page === 'queue' || page === 'history'}
-            <Activity {instances} tab={page} tabHref={(t) => hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: t === 'history' ? t : undefined })} />
+            <Activity {instances} only={instance.id} tab={page} tabHref={(t) => hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: t === 'history' ? t : undefined })} />
           {:else if instance.type === 'sabnzbd'}
             <SabLog id={instance.id} />
           {:else}

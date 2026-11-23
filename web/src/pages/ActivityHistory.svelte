@@ -10,13 +10,14 @@
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
 
-  let { instances }: { instances: Instance[] | null } = $props();
+  let { instances, only }: { instances: Instance[] | null; only?: string } = $props();
   let history = $state<History | null>(null);
   let error = $state('');
   let actionError = $state('');
   let busy = $state<Record<string, boolean>>({});
   let page = $state(1);
-  let instance = $state('');
+  let picked = $state('');
+  let instance = $derived(only ?? picked);
   let event = $state('');
   let failing = $state<HistoryItem | null>(null);
   let failOpen = $state(false);
@@ -74,12 +75,14 @@
 
 <section>
   <div class="filters">
-    <label class="field"><span>Instance</span>
-      <select class="input" value={instance} onchange={(e) => filter(() => (instance = e.currentTarget.value))}>
-        <option value="">All instances</option>
-        {#each sources as i (i.id)}<option value={i.id}>{i.name || i.id}</option>{/each}
-      </select>
-    </label>
+    {#if !only}
+      <label class="field"><span>Instance</span>
+        <select class="input" value={instance} onchange={(e) => filter(() => (picked = e.currentTarget.value))}>
+          <option value="">All instances</option>
+          {#each sources as i (i.id)}<option value={i.id}>{i.name || i.id}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <label class="field"><span>Event</span>
       <select class="input" value={event} onchange={(e) => filter(() => (event = e.currentTarget.value))}>
         <option value="">All events</option>

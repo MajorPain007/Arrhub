@@ -5,10 +5,10 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { posterUrl } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { byDay, calendarUrl, colorOf, dayKey, kindLabels, monthGrid, statusLabels, type Calendar, type CalendarItem } from '../lib/calendar.ts';
+  import { byDay, calendarFor, calendarUrl, colorOf, dayKey, kindLabels, monthGrid, statusLabels, type Calendar, type CalendarItem } from '../lib/calendar.ts';
   import type { Instance } from '../lib/instances.ts';
 
-  let { instances }: { instances: Instance[] | null } = $props();
+  let { instances, only }: { instances: Instance[] | null; only?: string } = $props();
   const today = new Date();
   let year = $state(today.getFullYear());
   let month = $state(today.getMonth());
@@ -19,7 +19,7 @@
 
   let grid = $derived(monthGrid(year, month));
   let days = $derived(byDay(data?.items ?? []));
-  let ids = $derived((instances ?? []).filter((i) => i.type === 'sonarr' || i.type === 'radarr').map((i) => i.id));
+  let ids = $derived((instances ?? []).filter((i) => (i.type === 'sonarr' || i.type === 'radarr') && (!only || i.id === only)).map((i) => i.id));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
   let title = $derived(new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
   let agenda = $derived([...days].filter(([d]) => grid.flat().some((c) => c.inMonth && c.day === d)).sort(([a], [b]) => a.localeCompare(b)));
@@ -36,7 +36,7 @@
     request<Calendar>('GET', url)
       .then((fresh) => {
         if (mine !== latest) return;
-        data = fresh;
+        data = only ? calendarFor(fresh, only) : fresh;
         error = '';
       })
       .catch((e) => {

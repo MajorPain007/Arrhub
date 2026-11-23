@@ -23,7 +23,7 @@
 </nav>
 <style>
   .tabs {
-    display: flex;
+    display: none;
     gap: var(--s2);
     margin-bottom: var(--s4);
     border-bottom: 1px solid var(--line2);
@@ -41,5 +41,11 @@
   .tab[aria-current='page'] {
     border-bottom-color: var(--acc);
     color: var(--txt);
+  }
+
+  @media (max-width: 768px) {
+    .tabs {
+      display: flex;
+    }
   }
 </style>

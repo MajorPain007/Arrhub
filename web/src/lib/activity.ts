@@ -220,3 +220,8 @@ export function badgeText(q: Queue): string {
 }
 
 export const removeDefaults = () => ({ fromClient: true, blocklist: false, deleteFiles: false });
+
+export function queueFor(q: Queue, id: string): Queue {
+  const mine = (x: { instance: string }) => x.instance === id;
+  return { items: q.items.filter((i) => mine(i) || (i.sab !== undefined && mine(i.sab))), downloaders: q.downloaders.filter(mine), errors: q.errors.filter(mine) };
+}

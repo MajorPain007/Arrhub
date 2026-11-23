@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { queueFor, type Queue } from './activity.ts';
+import { pageOf } from './apps.ts';
+import { calendarFor, type Calendar } from './calendar.ts';
+import { appMenu, isActive, place, routeOf } from './menu.ts';
+import { hrefFor, parseHash } from './router.ts';
+
+const types = ['sonarr', 'radarr', 'sabnzbd', 'prowlarr', 'seerr'];
+
+test('Sonarr and Radarr have the structure of the original apps', () => {
+  const labels = (type: string) => appMenu(type).map((m) => m.label);
+  assert.deepEqual(labels('sonarr'), ['Series', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
+  assert.deepEqual(labels('radarr'), ['Movies', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
+  const children = (type: string, label: string) => appMenu(type).find((m) => m.label === label)?.children?.map((c) => c.label);
+  assert.deepEqual(children('sonarr', 'Series'), ['Library', 'Add New']);
+  assert.deepEqual(children('radarr', 'Movies'), ['Library', 'Add New']);
+  assert.deepEqual(children('sonarr', 'Activity'), ['Queue', 'History', 'Blocklist', 'Manual Import']);
+  assert.deepEqual(children('sonarr', 'Wanted'), ['Missing', 'Cutoff Unmet']);
+  assert.deepEqual(children('sonarr', 'System'), ['Status', 'Tasks', 'Backup', 'Updates', 'Logs']);
+  const settings = children('sonarr', 'Settings') ?? [];
+  for (const l of ['Media Management', 'Profiles', 'Quality', 'Custom Formats', 'Indexers', 'Download Clients', 'Import Lists', 'Connect', 'Metadata', 'Tags', 'General', 'UI']) assert.ok(settings.includes(l), l);
+  assert.ok(settings.includes('Release Profiles'));
+  assert.ok(!(children('radarr', 'Settings') ?? []).includes('Release Profiles'));
+});
+
+test('SABnzbd and Prowlarr show only what exists, Seerr nothing', () => {
+  assert.deepEqual(appMenu('sabnzbd').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Activity', ['Queue', 'History']], ['System', ['Logs']]]);
+  assert.deepEqual(appMenu('prowlarr').map((m) => [m.label, m.children?.map((c) => c.label)]), [['System', ['Logs']]]);
+  assert.deepEqual(appMenu('seerr'), []);
+});
+
+test('every menu point of every app leads to an existing page', () => {
+  for (const type of types) {
+    for (const m of appMenu(type)) {
+      for (const it of [m, ...(m.children ?? [])]) {
+        const r = routeOf('x', it);
+        assert.deepEqual(parseHash(hrefFor(r)), r, `${type} ${it.label}`);
+        assert.ok(pageOf(type, r), `${type} ${it.label} has no page`);
+      }
+    }
+  }
+});
+
+test('exactly one point is active, the open group follows the address', () => {
+  const active = (type: string, hash: string) => {
+    const at = place(type, parseHash(hash));
+    return appMenu(type).flatMap((m) => (m.children ?? [m]).filter((c) => isActive(c, at)).map((c) => `${m.label}/${c.label}`));
+  };
+  assert.deepEqual(active('sonarr', '#/app/x'), ['Series/Library']);
+  assert.deepEqual(active('sonarr', '#/app/x/library/12'), ['Series/Library']);
+  assert.deepEqual(active('sonarr', '#/app/x/library/add'), ['Series/Add New']);
+  assert.deepEqual(active('sonarr', '#/app/x/calendar'), ['Calendar/Calendar']);
+  assert.deepEqual(active('sonarr', '#/app/x/activity'), ['Activity/Queue']);
+  assert.deepEqual(active('sonarr', '#/app/x/activity/import'), ['Activity/Manual Import']);
+  assert.deepEqual(active('sonarr', '#/app/x/wanted/cutoff'), ['Wanted/Cutoff Unmet']);
+  assert.deepEqual(active('sonarr', '#/app/x/settings'), ['Settings/Media Management']);
+  assert.deepEqual(active('radarr', '#/app/x/settings/indexer'), ['Settings/Indexers']);
+  assert.deepEqual(active('sonarr', '#/app/x/system'), ['System/Status']);
+  assert.deepEqual(active('sabnzbd', '#/app/x'), ['Activity/Queue']);
+  assert.deepEqual(active('prowlarr', '#/app/x'), ['System/Logs']);
+  const at = place('sonarr', parseHash('#/app/x/wanted/cutoff'));
+  assert.deepEqual(appMenu('sonarr').filter((m) => isActive(m, at, true)).map((m) => m.label), ['Wanted']);
+});
+
+test('in an app the queue shows only its rows and its downloader, with the SAB part of its rows', () => {
+  const q: Queue = {
+    items: [
+      { key: 's/1', instance: 's', title: 'A', sab: { instance: 'sab', nzoId: 'n1', category: 'tv', priority: 'Normal', status: 'Downloading' } },
+      { key: 'r/1', instance: 'r', title: 'B' },
+      { key: 'sab/n2', instance: 'sab', title: 'C', sab: { instance: 'sab', nzoId: 'n2', category: '*', priority: 'Normal', status: 'Paused' } },
+    ] as Queue['items'],
+    downloaders: [{ instance: 'sab', paused: false, speed: 0, speedLimit: 0, speedLimitPercent: 100 }],
+    errors: [{ instance: 'r', error: 'r down' }, { instance: 'sab', error: 'sab slow' }],
+  };
+  assert.deepEqual(queueFor(q, 's').items.map((i) => i.key), ['s/1']);
+  assert.deepEqual(queueFor(q, 's').downloaders, []);
+  assert.deepEqual(queueFor(q, 'r').errors, [{ instance: 'r', error: 'r down' }]);
+  const sab = queueFor(q, 'sab');
+  assert.deepEqual(sab.items.map((i) => i.key), ['s/1', 'sab/n2']);
+  assert.deepEqual(sab.downloaders.map((d) => d.instance), ['sab']);
+  assert.deepEqual(sab.errors, [{ instance: 'sab', error: 'sab slow' }]);
+});
+
+test('in an app the calendar shows only its items and errors', () => {
+  const c = { items: [{ key: '1', instance: 's' }, { key: '2', instance: 'r' }], errors: [{ instance: 'r', error: 'x' }] } as unknown as Calendar;
+  assert.deepEqual(calendarFor(c, 's').items.map((i) => i.instance), ['s']);
+  assert.deepEqual(calendarFor(c, 's').errors, []);
+  assert.deepEqual(calendarFor(c, 'r').errors, [{ instance: 'r', error: 'x' }]);
+});

@@ -76,3 +76,7 @@ export const kindLabels: Record<CalendarItem['kind'], string> = {
   digital: 'Digital release',
   physical: 'Physical release',
 };
+
+export function calendarFor(c: Calendar, id: string): Calendar {
+  return { items: c.items.filter((i) => i.instance === id), errors: c.errors.filter((e) => e.instance === id) };
+}

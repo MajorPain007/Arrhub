@@ -14,6 +14,7 @@
     posterUrl,
     priorities,
     rate,
+    queueFor,
     removeArr,
     removeDefaults,
     arrOwned,
@@ -43,8 +44,9 @@
   import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
-  let { instances, tab, tabHref }: { instances: Instance[] | null; tab: 'queue' | 'history'; tabHref: (t: 'queue' | 'history') => string } = $props();
-  let queue = $derived(live.queue);
+  let { instances, only, tab, tabHref }: { instances: Instance[] | null; only?: string; tab: 'queue' | 'history'; tabHref: (t: 'queue' | 'history') => string } = $props();
+  let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
+  let library = $derived(!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr')));
   let error = $derived(live.error);
   let actionError = $state('');
   let errorKey = '';
@@ -81,7 +83,7 @@
   });
 
   $effect(() => {
-    const arr = instances?.filter((i) => i.type === 'sonarr' || i.type === 'radarr');
+    const arr = instances?.filter((i) => (i.type === 'sonarr' || i.type === 'radarr') && (!only || i.id === only));
     if (arr) loadAdded(arr);
   });
 
@@ -195,6 +197,7 @@
 </script>
 
 <div class="page">
+  {#if library}
   <Backdrop src={added[0] ? coverUrl(added[0].instance, added[0].id, 'fanart-1280.jpg') : ''}>
     <p class="eyebrow">{head.eyebrow}</p>
     <h2>{head.title}</h2>
@@ -218,6 +221,7 @@
       {/each}
     </div>
   </section>
+  {/if}
 
   <nav class="tabs" aria-label="Activity">
     <a class="tab" href={tabHref('queue')} aria-current={tab === 'queue' ? 'page' : undefined}>Queue</a>
@@ -225,7 +229,7 @@
   </nav>
 
   {#if tab === 'history'}
-    <ActivityHistory {instances} />
+    <ActivityHistory {instances} {only} />
   {:else}
   <section>
     {#if error}
