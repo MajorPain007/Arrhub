@@ -7,13 +7,13 @@
   import { posterUrl, send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
   import { searchAll, searchSelected, wantedPageCount, wantedRows, wantedUrl, type ArrType, type Kind, type WantedPage } from '../lib/wanted.ts';
 
-  let { instance }: { instance: Instance } = $props();
+  let { instance, kind }: { instance: Instance; kind: Kind } = $props();
   let type = $derived(instance.type as ArrType);
-  let kind = $state<Kind>('missing');
   let page = $state(1);
   let data = $state<WantedPage | null>(null);
   let error = $state('');
@@ -47,11 +47,6 @@
     void load();
   });
 
-  function show(k: Kind) {
-    kind = k;
-    page = 1;
-  }
-
   function toggle(id: number) {
     selected = selected.includes(id) ? selected.filter((i) => i !== id) : [...selected, id];
   }
@@ -84,10 +79,10 @@
 <div class="page">
   <div class="bar">
     <h2>Wanted</h2>
-    <div class="tabs" role="tablist" aria-label="Wanted">
-      <button class="tab" role="tab" aria-selected={kind === 'missing'} onclick={() => show('missing')}>Missing</button>
-      <button class="tab" role="tab" aria-selected={kind === 'cutoff'} onclick={() => show('cutoff')}>Cutoff Unmet</button>
-    </div>
+    <nav class="tabs" aria-label="Wanted">
+      <a class="tab" href={hrefFor({ page: 'app', id: instance.id, area: 'wanted' })} aria-current={kind === 'missing' ? 'page' : undefined}>Missing</a>
+      <a class="tab" href={hrefFor({ page: 'app', id: instance.id, area: 'wanted', sub: 'cutoff' })} aria-current={kind === 'cutoff' ? 'page' : undefined}>Cutoff Unmet</a>
+    </nav>
     <span class="buttons">
       <button class="btn small" disabled={busy || selected.length === 0} onclick={searchChosen}><Icon name="search" size={16} />Search selected</button>
       <button class="btn small" disabled={busy} onclick={() => (allOpen = true)}>Search all</button>
@@ -162,17 +157,15 @@
   }
 
   .tab {
+    display: inline-flex;
+    align-items: center;
     min-height: var(--tap);
     padding: 0 var(--s3);
-    border: 0;
     border-bottom: 3px solid transparent;
-    background: none;
     color: var(--dim);
-    font: inherit;
-    cursor: pointer;
   }
 
-  .tab[aria-selected='true'] {
+  .tab[aria-current='page'] {
     border-bottom-color: var(--acc);
     color: var(--txt);
   }

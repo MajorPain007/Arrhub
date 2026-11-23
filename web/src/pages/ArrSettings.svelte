@@ -1,6 +1,5 @@
 <script lang="ts">
   import Backups from '../components/Backups.svelte';
-  import Blocklist from '../components/Blocklist.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import ConfigArea from '../components/ConfigArea.svelte';
   import CustomFormats from '../components/CustomFormats.svelte';
@@ -15,10 +14,10 @@
   import type { Instance } from '../lib/instances.ts';
   import type { Area } from '../lib/providers.ts';
   import { hrefFor } from '../lib/router.ts';
-  import { sectionsFor } from '../lib/settings.ts';
+  import { sectionsFor, systemSections } from '../lib/settings.ts';
 
-  let { instance, area = 'mediamanagement' }: { instance: Instance; area?: string } = $props();
-  let list = $derived(sectionsFor(instance.type));
+  let { instance, group, area }: { instance: Instance; group: 'settings' | 'system'; area?: string } = $props();
+  let list = $derived(group === 'system' ? systemSections : sectionsFor(instance.type));
   let dirty = $state(false);
   let leaving = $state('');
   let leaveOpen = $state(false);
@@ -32,9 +31,10 @@
   }
 </script>
 
-<nav class="sections" aria-label="Settings sections">
+<nav class="sections" aria-label="{group === 'system' ? 'System' : 'Settings'} sections">
   {#each list as a (a.key)}
-    <a class="chip" href={hrefFor({ page: 'instance', id: instance.id, view: 'settings', area: a.key })} aria-current={a.key === section.key ? 'page' : undefined} onclick={(e) => leave(e, hrefFor({ page: 'instance', id: instance.id, view: 'settings', area: a.key }))}>{a.label}</a>
+    {@const href = hrefFor({ page: 'app', id: instance.id, area: group, sub: a.key })}
+    <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined} onclick={(e) => leave(e, href)}>{a.label}</a>
   {/each}
 </nav>
 
@@ -59,8 +59,6 @@
     <Backups {instance} />
   {:else if section.kind === 'updates'}
     <Updates {instance} />
-  {:else if section.kind === 'blocklist'}
-    <Blocklist {instance} />
   {:else}
     <CustomFormats {instance} />
   {/if}

@@ -1,37 +1,73 @@
-import { sections as settingsSections } from './settings.ts';
+import { sections as settingsSections, systemSections } from './settings.ts';
 
 export type Section = 'activity' | 'calendar' | 'instances' | 'logs' | 'settings' | 'diagnostics' | 'api';
 
-export type Route = { page: Section } | { page: 'instance'; id: string; view?: 'wanted' | 'add' | 'import' | 'settings'; area?: string; item?: number; term?: string } | { page: 'notfound' };
+export type Area = 'library' | 'calendar' | 'activity' | 'wanted' | 'settings' | 'system';
+
+export type AppRoute = { page: 'app'; id: string; area?: Area; sub?: string; item?: number; term?: string };
+
+export type Route = { page: 'overview' } | { page: Exclude<Section, 'activity'> } | { page: 'activity'; sub?: 'history' } | AppRoute | { page: 'notfound' };
 
 const sections: Section[] = ['activity', 'calendar', 'instances', 'logs', 'settings', 'diagnostics', 'api'];
 const instanceID = /^[a-z0-9_-]{1,32}$/;
+const itemID = /^[1-9][0-9]{0,8}$/;
+
+export const subAreas: Record<Area, readonly string[]> = {
+  library: ['add'],
+  calendar: [],
+  activity: ['history', 'blocklist', 'import'],
+  wanted: ['cutoff'],
+  settings: settingsSections.map((s) => s.key),
+  system: systemSections.map((s) => s.key),
+};
+
+const isArea = (s: string): s is Area => Object.hasOwn(subAreas, s);
 
 export function parseHash(hash: string): Route {
-  if (hash === '' || hash === '#' || hash === '#/') return { page: 'activity' };
+  if (hash === '' || hash === '#' || hash === '#/') return { page: 'overview' };
   if (!hash.startsWith('#/')) return { page: 'notfound' };
   const [path, query] = hash.slice(2).split('?', 2);
   const parts = path.split('/');
-  if (query !== undefined && !(parts[0] === 'instance' && parts[2] === 'add' && parts.length === 3)) return { page: 'notfound' };
   const page = sections.find((s) => s === parts[0]);
-  if (page && parts.length === 1) return { page };
-  if (parts[0] === 'instance' && parts.length === 4 && parts[2] === 'settings' && instanceID.test(parts[1])) {
-    const area = settingsSections.find((a) => a.key === parts[3]);
-    if (area) return { page: 'instance', id: parts[1], view: 'settings', area: area.key };
+  if (page && parts.length === 1 && query === undefined) return { page };
+  if (page === 'activity' && parts.length === 2 && parts[1] === 'history' && query === undefined) return { page, sub: 'history' };
+  if (parts[0] !== 'app' || parts.length < 2 || parts.length > 4 || !instanceID.test(parts[1])) return { page: 'notfound' };
+  const [, id, area, sub] = parts;
+  if (area === undefined) return query === undefined ? { page: 'app', id } : { page: 'notfound' };
+  if (!isArea(area)) return { page: 'notfound' };
+  if (sub === undefined) return query === undefined ? { page: 'app', id, area } : { page: 'notfound' };
+  if (area === 'library' && sub === 'add') {
+    const term = query === undefined ? '' : new URLSearchParams(query).get('q');
+    return term ? { page: 'app', id, area, sub, term } : { page: 'app', id, area, sub };
   }
-  if (parts[0] === 'instance' && parts.length >= 2 && parts.length <= 3 && instanceID.test(parts[1])) {
-    if (parts.length === 2) return { page: 'instance', id: parts[1] };
-    if (parts[2] === 'add') {
-      const term = new URLSearchParams(query).get('q');
-      return term ? { page: 'instance', id: parts[1], view: 'add', term } : { page: 'instance', id: parts[1], view: 'add' };
-    }
-    if (parts[2] === 'wanted' || parts[2] === 'import' || parts[2] === 'settings') return { page: 'instance', id: parts[1], view: parts[2] };
-    if (/^[1-9][0-9]{0,8}$/.test(parts[2])) return { page: 'instance', id: parts[1], item: Number(parts[2]) };
-  }
-  return { page: 'notfound' };
+  if (query !== undefined) return { page: 'notfound' };
+  if (area === 'library' && itemID.test(sub)) return { page: 'app', id, area, item: Number(sub) };
+  return subAreas[area].includes(sub) ? { page: 'app', id, area, sub } : { page: 'notfound' };
 }
 
 export function hrefFor(route: Route): string {
-  if (route.page !== 'instance') return `#/${route.page}`;
-  return `#/instance/${route.id}${route.view ? `/${route.view}` : ''}${route.area ? `/${route.area}` : ''}${route.item ? `/${route.item}` : ''}${route.term ? `?q=${encodeURIComponent(route.term)}` : ''}`;
+  if (route.page === 'overview') return '#/';
+  if (route.page === 'activity' && route.sub) return `#/activity/${route.sub}`;
+  if (route.page !== 'app') return `#/${route.page}`;
+  const tail = [route.area, route.sub, route.item].filter((p) => p !== undefined).join('/');
+  return `#/app/${route.id}${tail ? `/${tail}` : ''}${route.term ? `?q=${encodeURIComponent(route.term)}` : ''}`;
+}
+
+const movedSettings = new Map([['blocklist', 'activity/blocklist'], ['system', 'system/status'], ...systemSections.map((s): [string, string] => [s.key, `system/${s.key}`])]);
+
+export function legacyTarget(hash: string): string | null {
+  const m = /^#\/instance\/([a-z0-9_-]{1,32})(?:\/([^?]*))?(\?.*)?$/.exec(hash);
+  if (!m) return null;
+  const [, id, rest = '', query = ''] = m;
+  const parts = rest.split('/');
+  let target: string;
+  if (rest === '') target = '';
+  else if (itemID.test(rest)) target = `library/${rest}`;
+  else if (rest === 'add') target = `library/add${query}`;
+  else if (rest === 'wanted' || rest === 'settings') target = rest;
+  else if (rest === 'import') target = 'activity/import';
+  else if (parts[0] === 'settings' && parts.length === 2) target = movedSettings.get(parts[1]) ?? rest;
+  else return null;
+  const to = `#/app/${id}${target ? `/${target}` : ''}`;
+  return parseHash(to).page === 'notfound' ? null : to;
 }

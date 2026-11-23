@@ -7,7 +7,7 @@
   import { hrefFor, type Route } from '../lib/router.ts';
 
   let { route, instances, error }: { route: Route; instances: Instance[] | null; error: string } = $props();
-  let current = $derived(hrefFor(route.page === 'instance' ? { page: 'instance', id: route.id } : route));
+  let current = $derived(hrefFor(route.page === 'app' ? { page: 'app', id: route.id } : route.page === 'overview' || route.page === 'activity' ? { page: 'activity' } : route));
   let groups = $derived(groupByType(instances ?? []));
 
   $effect(() => watchHealth($state.snapshot(instances ?? [])));
@@ -32,7 +32,7 @@
     <div class="section instances">
       <h3>{g.label}</h3>
       {#each g.instances as i (i.id)}
-        {@render link({ page: 'instance', id: i.id }, i.name || i.id, 'server', '', health[i.id])}
+        {@render link({ page: 'app', id: i.id }, i.name || i.id, 'server', '', health[i.id])}
       {/each}
     </div>
   {/each}

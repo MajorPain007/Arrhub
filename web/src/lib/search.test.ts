@@ -96,13 +96,13 @@ test('addTargets offers Sonarr and Radarr with the encoded term', () => {
     '  Foo Bar ',
   );
   assert.deepEqual(t, [
-    { instance: 'sonarr', name: 'Sonarr', href: '#/instance/sonarr/add?q=Foo%20Bar' },
-    { instance: 'radarr_4k', name: 'Radarr 4K', href: '#/instance/radarr_4k/add?q=Foo%20Bar' },
+    { instance: 'sonarr', name: 'Sonarr', href: '#/app/sonarr/library/add?q=Foo%20Bar' },
+    { instance: 'radarr_4k', name: 'Radarr 4K', href: '#/app/radarr_4k/library/add?q=Foo%20Bar' },
   ]);
 });
 
 test('addTargets encodes special characters and skips other types only', () => {
-  assert.equal(addTargets([{ id: 'r', type: 'radarr', name: 'R' }], 'a&b#c')[0].href, '#/instance/r/add?q=a%26b%23c');
+  assert.equal(addTargets([{ id: 'r', type: 'radarr', name: 'R' }], 'a&b#c')[0].href, '#/app/r/library/add?q=a%26b%23c');
   assert.deepEqual(addTargets([{ id: 'p', type: 'prowlarr', name: 'P' }], 'x'), []);
 });
 

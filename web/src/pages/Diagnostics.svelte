@@ -46,7 +46,7 @@
         <tbody>
           {#each diag.instances as i (i.id)}
             <tr>
-              <td data-label="Instance"><a href={hrefFor({ page: 'instance', id: i.id })}>{i.name || i.id}</a></td>
+              <td data-label="Instance"><a href={hrefFor({ page: 'app', id: i.id })}>{i.name || i.id}</a></td>
               <td data-label="Type">{typeLabels[i.type]}</td>
               <td data-label="Status">{#if i.reachable}<span class="badge ok">reachable</span>{:else}<span class="badge err">error</span>{/if}</td>
               <td data-label="Version">{i.version || '–'}</td>

@@ -22,7 +22,7 @@
       <h2>{g.label}</h2>
       <ul>
         {#each g.instances as i (i.id)}
-          <li><a href={hrefFor({ page: 'instance', id: i.id })}><Icon name="server" /><span>{i.name || i.id}</span></a></li>
+          <li><a href={hrefFor({ page: 'app', id: i.id })}><Icon name="server" /><span>{i.name || i.id}</span></a></li>
         {/each}
       </ul>
     </section>

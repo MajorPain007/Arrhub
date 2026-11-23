@@ -1,6 +1,9 @@
 <script lang="ts">
+  import Blocklist from './components/Blocklist.svelte';
   import Header from './components/Header.svelte';
   import InstanceTabs from './components/InstanceTabs.svelte';
+  import LogView from './components/LogView.svelte';
+  import SabLog from './components/SabLog.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Notice from './components/Notice.svelte';
   import Activity from './pages/Activity.svelte';
@@ -20,19 +23,21 @@
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
-  import { hrefFor, parseHash } from './lib/router.ts';
+  import { pageOf } from './lib/apps.ts';
+  import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
-  let route = $state(parseHash(location.hash));
+  let route = $state<Route>({ page: 'overview' });
   let instances = $state<Instance[] | null>(null);
   let error = $state('');
 
-  const titles = { activity: 'Activity', calendar: 'Calendar', instances: 'Instances', logs: 'Logs', settings: 'Settings', diagnostics: 'Diagnostics', api: 'API', notfound: 'Page not found' };
+  const titles = { overview: 'Overview', activity: 'Activity', calendar: 'Calendar', instances: 'Instances', logs: 'Logs', settings: 'Settings', diagnostics: 'Diagnostics', api: 'API', notfound: 'Page not found' };
   let instance = $derived.by(() => {
     const r = route;
-    return r.page === 'instance' ? instances?.find((i) => i.id === r.id) : undefined;
+    return r.page === 'app' ? instances?.find((i) => i.id === r.id) : undefined;
   });
-  let title = $derived(route.page === 'instance' ? (instance?.name ?? route.id) : titles[route.page]);
+  let page = $derived(route.page === 'app' && instance ? pageOf(instance.type, route) : null);
+  let title = $derived(route.page === 'app' ? (instance?.name ?? route.id) : titles[route.page]);
 
   async function loadInstances() {
     try {
@@ -46,8 +51,12 @@
   loadInstances();
 
   function navigated() {
+    const moved = legacyTarget(location.hash);
+    if (moved) history.replaceState(history.state, '', moved);
     route = parseHash(location.hash);
   }
+
+  navigated();
 </script>
 
 <svelte:head><title>{title} · arrhub</title></svelte:head>
@@ -61,21 +70,33 @@
     <main class="content">
       {#key hrefFor(route)}
       <div class="rise">
-      {#if route.page === 'instance'}
-        {#if instance && (instance.type === 'sonarr' || instance.type === 'radarr')}
-          <InstanceTabs {instance} view={route.view} />
-          {#if route.item}
+      {#if route.page === 'app'}
+        {#if instance && page}
+          {#if instance.type === 'sonarr' || instance.type === 'radarr'}
+            <InstanceTabs {instance} {page} />
+          {/if}
+          {#if page === 'detail' && route.item}
             <Detail {instance} id={route.item} />
-          {:else if route.view === 'add'}
+          {:else if page === 'add'}
             <Add {instance} term={route.term} />
-          {:else if route.view === 'import'}
+          {:else if page === 'import'}
             <ManualImport {instance} />
-          {:else if route.view === 'settings'}
-            <ArrSettings {instance} area={route.area} />
-          {:else if route.view === 'wanted'}
-            <Wanted {instance} />
-          {:else}
+          {:else if page === 'blocklist'}
+            <Blocklist {instance} />
+          {:else if page === 'settings' || page === 'system'}
+            <ArrSettings {instance} group={page} area={route.sub} />
+          {:else if page === 'wanted'}
+            <Wanted {instance} kind={route.sub === 'cutoff' ? 'cutoff' : 'missing'} />
+          {:else if page === 'library'}
             <Library {instance} />
+          {:else if page === 'calendar'}
+            <Calendar {instances} />
+          {:else if page === 'queue' || page === 'history'}
+            <Activity {instances} tab={page} tabHref={(t) => hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: t === 'history' ? t : undefined })} />
+          {:else if instance.type === 'sabnzbd'}
+            <SabLog id={instance.id} />
+          {:else}
+            <LogView {instance} />
           {/if}
         {:else if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
@@ -96,8 +117,8 @@
         <Api />
       {:else if route.page === 'notfound'}
         <Placeholder text="This page does not exist." />
-      {:else if route.page === 'activity'}
-        <Activity {instances} />
+      {:else if route.page === 'activity' || route.page === 'overview'}
+        <Activity {instances} tab={route.page === 'activity' && route.sub ? 'history' : 'queue'} tabHref={(t) => hrefFor(t === 'history' ? { page: 'activity', sub: t } : { page: 'activity' })} />
       {:else if route.page === 'calendar'}
         <Calendar {instances} />
       {:else}

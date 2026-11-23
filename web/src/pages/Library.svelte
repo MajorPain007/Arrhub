@@ -56,7 +56,7 @@
   let allShown = $derived(shown.length > 0 && shown.every((i) => selected.includes(i.id)));
   const count = (n: number) => `${n} ${n === 1 ? (type === 'sonarr' ? 'series' : 'movie') : noun}`;
   const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
-  const href = (i: LibItem) => hrefFor({ page: 'instance', id: instance.id, item: i.id });
+  const href = (i: LibItem) => hrefFor({ page: 'app', id: instance.id, area: 'library', item: i.id });
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
 
   let busy = $state(false);

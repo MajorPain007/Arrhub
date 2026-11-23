@@ -1,18 +1,26 @@
 <script lang="ts">
+  import type { AppPage } from '../lib/apps.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { hrefFor, type Area } from '../lib/router.ts';
 
-  let { instance, view }: { instance: Instance; view?: 'wanted' | 'add' | 'import' | 'settings' } = $props();
+  let { instance, page }: { instance: Instance; page: AppPage } = $props();
+
+  const tabs: { label: string; area: Area; sub?: string; pages: AppPage[] }[] = [
+    { label: 'Library', area: 'library', pages: ['library', 'detail'] },
+    { label: 'Add', area: 'library', sub: 'add', pages: ['add'] },
+    { label: 'Wanted', area: 'wanted', pages: ['wanted'] },
+    { label: 'Import', area: 'activity', sub: 'import', pages: ['import'] },
+    { label: 'Blocklist', area: 'activity', sub: 'blocklist', pages: ['blocklist'] },
+    { label: 'Settings', area: 'settings', pages: ['settings'] },
+    { label: 'System', area: 'system', pages: ['system'] },
+  ];
 </script>
 
 <nav class="tabs" aria-label="{instance.name || instance.id} sections">
-  <a class="tab" href={hrefFor({ page: 'instance', id: instance.id })} aria-current={view ? undefined : 'page'}>Library</a>
-  <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'wanted' })} aria-current={view === 'wanted' ? 'page' : undefined}>Wanted</a>
-  <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'add' })} aria-current={view === 'add' ? 'page' : undefined}>Add</a>
-  <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'import' })} aria-current={view === 'import' ? 'page' : undefined}>Import</a>
-  <a class="tab" href={hrefFor({ page: 'instance', id: instance.id, view: 'settings' })} aria-current={view === 'settings' ? 'page' : undefined}>Settings</a>
+  {#each tabs as t (t.label)}
+    <a class="tab" href={hrefFor({ page: 'app', id: instance.id, area: t.area, sub: t.sub })} aria-current={t.pages.includes(page) ? 'page' : undefined}>{t.label}</a>
+  {/each}
 </nav>
-
 <style>
   .tabs {
     display: flex;

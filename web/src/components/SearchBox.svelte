@@ -29,7 +29,7 @@
   let targets = $derived(addTargets(instances ?? [], term));
   let showing = $derived(open && term.trim() !== '');
   const optionId = (n: number) => `search-hit-${n}`;
-  const href = (h: (typeof hits)[number]) => hrefFor({ page: 'instance', id: h.instance, item: h.id });
+  const href = (h: (typeof hits)[number]) => hrefFor({ page: 'app', id: h.instance, area: 'library', item: h.id });
 
   async function focused() {
     if (!instances) return;

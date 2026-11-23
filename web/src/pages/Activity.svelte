@@ -43,8 +43,7 @@
   import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
-  let { instances }: { instances: Instance[] | null } = $props();
-  let tab = $state<'queue' | 'history'>('queue');
+  let { instances, tab, tabHref }: { instances: Instance[] | null; tab: 'queue' | 'history'; tabHref: (t: 'queue' | 'history') => string } = $props();
   let queue = $derived(live.queue);
   let error = $derived(live.error);
   let actionError = $state('');
@@ -208,7 +207,7 @@
         {@const a = added[i]}
         <div class="rise" style:--i={i}>
           {#if a}
-            <a class="cover" href={hrefFor({ page: 'instance', id: a.instance, item: a.id })}>
+            <a class="cover" href={hrefFor({ page: 'app', id: a.instance, area: 'library', item: a.id })}>
               <Poster lift src={posterUrl({ instance: a.instance, seriesId: a.id })} title={a.title} />
               <span class="caption">{a.title}</span>
             </a>
@@ -220,10 +219,10 @@
     </div>
   </section>
 
-  <div class="tabs" role="tablist" aria-label="Activity">
-    <button class="tab" role="tab" aria-selected={tab === 'queue'} onclick={() => (tab = 'queue')}>Queue</button>
-    <button class="tab" role="tab" aria-selected={tab === 'history'} onclick={() => (tab = 'history')}>History</button>
-  </div>
+  <nav class="tabs" aria-label="Activity">
+    <a class="tab" href={tabHref('queue')} aria-current={tab === 'queue' ? 'page' : undefined}>Queue</a>
+    <a class="tab" href={tabHref('history')} aria-current={tab === 'history' ? 'page' : undefined}>History</a>
+  </nav>
 
   {#if tab === 'history'}
     <ActivityHistory {instances} />
@@ -403,17 +402,15 @@
   }
 
   .tab {
+    display: inline-flex;
+    align-items: center;
     min-height: var(--tap);
     padding: 0 var(--s4);
-    border: 0;
     border-bottom: 3px solid transparent;
-    background: none;
     color: var(--dim);
-    font: inherit;
-    cursor: pointer;
   }
 
-  .tab[aria-selected='true'] {
+  .tab[aria-current='page'] {
     border-bottom-color: var(--acc);
     color: var(--txt);
   }

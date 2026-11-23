@@ -105,7 +105,7 @@
   let tagNames = $derived((item?.tags ?? []).map((t) => tags.find((x) => x.id === t)?.label ?? String(t)).join(', '));
   let total = $derived(item?.statistics?.sizeOnDisk ?? item?.sizeOnDisk ?? 0);
   const now = new Date();
-  let back = $derived(hrefFor({ page: 'instance', id: instance.id }));
+  let back = $derived(hrefFor({ page: 'app', id: instance.id, area: 'library' }));
 
   onDestroy(() => {
     alive = false;

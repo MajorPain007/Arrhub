@@ -29,7 +29,7 @@
   let form = $state<AddForm>({ rootFolder: '', profile: 0, seriesType: 'standard', seasonFolder: true, monitor: 'all', availability: 'announced', tags: [], search: false });
   let latest = 0;
 
-  const detail = (r: Result) => hrefFor({ page: 'instance', id: instance.id, item: r.id });
+  const detail = (r: Result) => hrefFor({ page: 'app', id: instance.id, area: 'library', item: r.id });
 
   async function loadSetup() {
     try {
@@ -84,7 +84,7 @@
   async function add() {
     const call = addCall(type, instance.id, picked!, form);
     const created = await request<{ id: number }>(call.method, call.path, call.body);
-    location.hash = hrefFor({ page: 'instance', id: instance.id, item: created.id });
+    location.hash = hrefFor({ page: 'app', id: instance.id, area: 'library', item: created.id });
   }
 </script>
 

@@ -29,7 +29,7 @@ export function slashFocuses(e: { key: string; ctrlKey?: boolean; metaKey?: bool
 export function addTargets(instances: { id: string; type: string; name: string }[], term: string): { instance: string; name: string; href: string }[] {
   return instances
     .filter((i) => i.type === 'sonarr' || i.type === 'radarr')
-    .map((i) => ({ instance: i.id, name: i.name, href: hrefFor({ page: 'instance', id: i.id, view: 'add', term: term.trim() }) }));
+    .map((i) => ({ instance: i.id, name: i.name, href: hrefFor({ page: 'app', id: i.id, area: 'library', sub: 'add', term: term.trim() }) }));
 }
 
 export function libraryCache<T>(load: () => Promise<T>, ttlMs: number, now: () => number = Date.now): () => Promise<T> {
