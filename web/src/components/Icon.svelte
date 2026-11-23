@@ -25,6 +25,11 @@
     rss: 'M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M6 19h.01',
     logs: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5',
     gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6',
+    home: 'M4 11l8-7 8 7M6 9v11h12V9',
+    tv: 'M3 7h18v13H3zM8 3l4 4 4-4',
+    download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+    inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5',
+    panel: 'M4 4h16v16H4zM9 4v16',
   } as const;
 
   let { name, size = 18 }: { name: keyof typeof paths; size?: number } = $props();

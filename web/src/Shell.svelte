@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppRail from './components/AppRail.svelte';
   import Blocklist from './components/Blocklist.svelte';
   import Header from './components/Header.svelte';
   import InstanceTabs from './components/InstanceTabs.svelte';
@@ -64,6 +65,7 @@
 <svelte:window onhashchange={navigated} />
 
 <div class="shell">
+  <AppRail {route} {instances} />
   <Sidebar {route} {instances} {error} />
   <div class="main">
     <Header {title} {status} {instances} {onlogout} />

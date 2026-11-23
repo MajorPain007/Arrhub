@@ -27,6 +27,12 @@
   --c4: #bc8cff;
   --c5: #f0883e;
   --c6: #39c5cf;
+  --app-sonarr: #35c5f4;
+  --app-radarr: #ffc230;
+  --app-prowlarr: #e66001;
+  --app-sabnzbd: #3fb950;
+  --app-seerr: #a78bfa;
+  --rail: #161616;
   --track: #2a2a2a;
   --shade: rgba(0, 0, 0, 0.5);
   --shade-strong: rgba(0, 0, 0, 0.6);
@@ -51,6 +57,8 @@
   --tap: 34px;
   --tap-small: 28px;
   --side-width: 220px;
+  --rail-width: 68px;
+  --rail-wide: 208px;
   --header: 52px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

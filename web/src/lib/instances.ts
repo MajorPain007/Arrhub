@@ -2,6 +2,7 @@ export type Instance = {
   id: string;
   type: string;
   name: string;
+  short: string;
   url: string;
   source: 'env' | 'file';
   locked: boolean;

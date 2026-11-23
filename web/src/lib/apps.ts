@@ -18,3 +18,12 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
   if ((type === 'sabnzbd' || type === 'prowlarr') && area === 'system' && (sub === '' || sub === 'logs')) return 'logs';
   return null;
 }
+
+export const appIcons = { sonarr: 'tv', radarr: 'film', prowlarr: 'search', sabnzbd: 'download', seerr: 'inbox' } as const;
+
+export function shortOf(i: { id: string; name: string; short: string }): string {
+  if (i.short) return i.short;
+  const words = [i.name, i.id].map((s) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean)).find((w) => w.length > 0);
+  const last = Array.from(words?.at(-1) ?? '?').slice(0, 3).join('');
+  return last.charAt(0).toUpperCase() + last.slice(1);
+}

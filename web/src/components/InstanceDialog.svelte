@@ -2,12 +2,14 @@
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { shortOf } from '../lib/apps.ts';
   import { keyKept, typeLabels, urlExample, type Diag, type Instance, type InstanceCheck } from '../lib/instances.ts';
 
   let { open = $bindable(false), editing, onsaved }: { open?: boolean; editing: Instance | null; onsaved: () => Promise<void> } = $props();
   let id = $state('');
   let type = $state('sonarr');
   let name = $state('');
+  let short = $state('');
   let url = $state('');
   let apiKey = $state('');
   let stored = $state<{ id: string; url: string } | null>(null);
@@ -20,6 +22,7 @@
     id = editing?.id ?? '';
     type = editing?.type ?? 'sonarr';
     name = editing?.name ?? '';
+    short = editing?.short ?? '';
     url = editing?.url ?? '';
     apiKey = error = '';
     stored = editing ? { id: editing.id, url: editing.url } : null;
@@ -33,7 +36,7 @@
     error = '';
     check = null;
     try {
-      const body = { id, type, name, url, apiKey };
+      const body = { id, type, name, short, url, apiKey };
       if (stored) await request('PUT', `/api/instances/${stored.id}`, body);
       else await request('POST', '/api/instances', body);
       id = stored?.id ?? id.toLowerCase();
@@ -69,7 +72,10 @@
       </label>
       <label class="field"><span>ID</span><input class="input" bind:value={id} disabled={stored !== null} placeholder="e.g. {type}" autocapitalize="none" spellcheck="false" /></label>
     </div>
-    <label class="field"><span>Name</span><input class="input" bind:value={name} placeholder="Same as the ID" /></label>
+    <div class="row">
+      <label class="field"><span>Name</span><input class="input" bind:value={name} placeholder="Same as the ID" /></label>
+      <label class="field"><span>Short label</span><input class="input" bind:value={short} maxlength="3" placeholder={shortOf({ id: id.toLowerCase(), name, short: '' })} /></label>
+    </div>
     <label class="field"><span>URL</span><input class="input" type="url" bind:value={url} placeholder={urlExample(type)} autocapitalize="none" spellcheck="false" /></label>
     <label class="field">
       <span>API key</span>

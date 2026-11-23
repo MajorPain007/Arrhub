@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
-  import { health, watchHealth } from '../lib/health.svelte.ts';
+  import { health } from '../lib/health.svelte.ts';
   import { healthLabel, healthTitle } from '../lib/health.ts';
   import { groupByType, type Instance } from '../lib/instances.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
@@ -9,8 +9,6 @@
   let { route, instances, error }: { route: Route; instances: Instance[] | null; error: string } = $props();
   let current = $derived(hrefFor(route.page === 'app' ? { page: 'app', id: route.id } : route.page === 'overview' || route.page === 'activity' ? { page: 'activity' } : route));
   let groups = $derived(groupByType(instances ?? []));
-
-  $effect(() => watchHealth($state.snapshot(instances ?? [])));
 </script>
 
 {#snippet link(target: Route, label: string, icon: ComponentProps<typeof Icon>['name'], cls = '', counts?: { errors: number; warnings: number })}
@@ -32,7 +30,7 @@
     <div class="section instances">
       <h3>{g.label}</h3>
       {#each g.instances as i (i.id)}
-        {@render link({ page: 'app', id: i.id }, i.name || i.id, 'server', '', health[i.id])}
+        {@render link({ page: 'app', id: i.id }, i.name || i.id, 'server', '', health[i.id] ?? undefined)}
       {/each}
     </div>
   {/each}
