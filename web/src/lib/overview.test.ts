@@ -28,6 +28,11 @@ test('health warnings and errors are listed with the errors first and link to th
   assert.match(list[0].text, /e$/);
 });
 
+test('a health message of Prowlarr leads to the app, which has no status page', () => {
+  const list = attention(overview([inst({ id: 'p', type: 'prowlarr', health: [{ type: 'warning', message: 'w' }] })]), []);
+  assert.equal(list[0].href, '#/app/p');
+});
+
 test('failed downloads are listed with the app they belong to, running ones are not', () => {
   const list = attention(overview([inst({})]), [download({ title: 'Bad', status: 'failed' }), download({ key: 'j', title: 'Stuck', state: 'importFailed' }), download({ key: 'i', title: 'Fine' })]);
   assert.deepEqual(list.map((a) => a.text.includes('Bad') || a.text.includes('Stuck')), [true, true]);

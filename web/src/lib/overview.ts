@@ -39,7 +39,7 @@ export function attention(o: Overview, queue: QueueItem[]): Attention[] {
       continue;
     }
     i.health.forEach((h, n) => {
-      list.push({ key: `${i.id}/health/${n}`, level: h.type.toLowerCase() === 'error' ? 'err' : 'warn', text: `${name}: ${h.message}`, href: hrefFor({ page: 'app', id: i.id, area: 'system', sub: 'status' }) });
+      list.push({ key: `${i.id}/health/${n}`, level: h.type.toLowerCase() === 'error' ? 'err' : 'warn', text: `${name}: ${h.message}`, href: hrefFor(i.type === 'prowlarr' ? { page: 'app', id: i.id } : { page: 'app', id: i.id, area: 'system', sub: 'status' }) });
     });
   }
   for (const d of queue.filter(failed)) {
