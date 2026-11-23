@@ -435,7 +435,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--s3);
-    max-width: 1300px;
   }
 
   .toolbar {
