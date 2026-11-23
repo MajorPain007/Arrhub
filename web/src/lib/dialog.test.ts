@@ -58,3 +58,8 @@ for (const name of ['CustomFormats', 'ProviderArea', 'QualityProfiles', 'RecordA
     assert.ok(src.includes('closeDecision(busy,'), 'cancel decides with closeDecision');
   });
 }
+
+test('the dialog element refuses close requests while busy so the browser cannot close it and reopen it', () => {
+  const src = readFileSync(new URL('../components/Dialog.svelte', import.meta.url), 'utf8');
+  assert.ok(src.includes("closedby={busy ? 'none' : 'closerequest'}"));
+});

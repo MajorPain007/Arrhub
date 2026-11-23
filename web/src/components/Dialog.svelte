@@ -42,6 +42,7 @@
 
 <dialog
   bind:this={dialog}
+  closedby={busy ? 'none' : 'closerequest'}
   oncancel={(e) => (e.preventDefault(), request())}
   onclose={closed}
   onpointerdown={press}
