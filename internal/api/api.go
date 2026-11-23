@@ -53,6 +53,7 @@ type instanceView struct {
 	ID     string `json:"id"`
 	Type   string `json:"type"`
 	Name   string `json:"name"`
+	Short  string `json:"short"`
 	URL    string `json:"url"`
 	Source string `json:"source"`
 	Locked bool   `json:"locked"`
@@ -80,6 +81,7 @@ func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender fu
 	mux.HandleFunc("GET /api/activity/queue", a.queue)
 	mux.HandleFunc("GET /api/activity/history", a.history)
 	mux.HandleFunc("GET /api/calendar", a.calendar)
+	mux.HandleFunc("GET /api/overview", a.overview)
 	mux.HandleFunc("GET /api/openapi.json", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(openapi)
@@ -90,7 +92,7 @@ func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender fu
 func (a *api) list(w http.ResponseWriter, _ *http.Request) {
 	out := []instanceView{}
 	for _, in := range a.cfg.Instances() {
-		v := instanceView{ID: in.ID, Type: in.Type, Name: in.Name, URL: in.URL, Source: "file", Locked: in.FromEnv}
+		v := instanceView{ID: in.ID, Type: in.Type, Name: in.Name, Short: in.Short, URL: in.URL, Source: "file", Locked: in.FromEnv}
 		if in.FromEnv {
 			v.Source = "env"
 		}

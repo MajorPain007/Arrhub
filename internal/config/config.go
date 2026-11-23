@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -58,6 +60,7 @@ type Instance struct {
 	ID      string `json:"id"`
 	Type    string `json:"type"`
 	Name    string `json:"name"`
+	Short   string `json:"short,omitempty"`
 	URL     string `json:"url"`
 	APIKey  string `json:"apiKey"`
 	FromEnv bool   `json:"-"`
@@ -210,6 +213,7 @@ func envInstances(env map[string]string) ([]Instance, error) {
 			ID:      strings.ToLower(raw),
 			Type:    env[prefix+"TYPE"],
 			Name:    env[prefix+"NAME"],
+			Short:   env[prefix+"SHORT"],
 			URL:     env[prefix+"URL"],
 			APIKey:  env[prefix+"APIKEY"],
 			FromEnv: true,
@@ -239,7 +243,7 @@ func envID(key string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME"} {
+	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME", "_SHORT"} {
 		if raw, ok := strings.CutSuffix(rest, suffix); ok {
 			return raw, true
 		}
@@ -256,6 +260,7 @@ func (in Instance) validate(name func(field string) string) error {
 		{"TYPE", checkType(in.Type)},
 		{"URL", checkURL(in.URL)},
 		{"APIKEY", checkAPIKey(in.APIKey)},
+		{"SHORT", checkShort(in.Short)},
 	} {
 		if check.err != nil {
 			return fmt.Errorf("%s: %w", name(check.field), check.err)
@@ -267,6 +272,13 @@ func (in Instance) validate(name func(field string) string) error {
 func checkID(id string) error {
 	if !idPattern.MatchString(id) {
 		return fmt.Errorf("instance ID %q is invalid, use 1 to 32 characters from a-z, 0-9, _ and -", id)
+	}
+	return nil
+}
+
+func checkShort(s string) error {
+	if utf8.RuneCountInString(s) > 3 || strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		return fmt.Errorf("short label %q is invalid, use up to 3 letters or digits, or leave it empty to derive it from the name", s)
 	}
 	return nil
 }

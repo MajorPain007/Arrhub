@@ -692,6 +692,48 @@ func TestCalendarAsksSonarrAndRadarrWithoutErrors(t *testing.T) {
 	}
 }
 
+func TestOverviewReachesAllInstancesWithoutKeys(t *testing.T) {
+	c := session(t)
+	a := fetch(t, c, http.MethodGet, arrhub+"/api/overview", nil, nil)
+	var ov struct {
+		Instances []struct {
+			ID, Version string
+			Reachable   bool
+			Errors      []string
+			Disks       []struct{ Name string }
+			Series      int
+			Movies      int
+		}
+	}
+	if err := json.Unmarshal(a.body, &ov); err != nil || a.status != http.StatusOK {
+		t.Fatalf("overview answered %d %s", a.status, a.body)
+	}
+	for _, in := range instances {
+		if strings.Contains(string(a.body), in.key) {
+			t.Errorf("overview contains the key of %s", in.id)
+		}
+		found := false
+		for _, o := range ov.Instances {
+			if o.ID != in.id {
+				continue
+			}
+			found = true
+			if !o.Reachable || o.Version == "" || len(o.Errors) != 0 {
+				t.Errorf("%s: reachable %v, version %q, errors %v", o.ID, o.Reachable, o.Version, o.Errors)
+			}
+			if (in.id == "sonarr" || in.id == "radarr" || in.id == "sabnzbd") && len(o.Disks) == 0 {
+				t.Errorf("%s has no disks", o.ID)
+			}
+			if (in.id == "sonarr" && o.Series == 0) || (in.id == "radarr" && o.Movies == 0) {
+				t.Errorf("%s has an empty library in the overview", o.ID)
+			}
+		}
+		if !found {
+			t.Errorf("%s missing in /api/overview", in.id)
+		}
+	}
+}
+
 func TestWantedListsAndSearchCommandsReachTheApps(t *testing.T) {
 	c := session(t)
 	for _, tc := range []struct{ id, extra string }{{"sonarr", "&includeSeries=true"}, {"sonarr2", "&includeSeries=true"}, {"radarr", ""}} {

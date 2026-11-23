@@ -984,6 +984,34 @@
           }
         }
       }
+    },
+    "/api/overview": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "Overview of all instances",
+        "description": "Asks every instance in parallel, at most 4 s per request, only when this endpoint is called: status and version, health messages (Sonarr, Radarr, Prowlarr), queue size, root folders with free space, number and size of series, episode files and movies (Sonarr, Radarr), speed, pause and free space (SABnzbd). An instance that cannot be asked has reachable false and its messages in errors, the others are complete. Answers of the apps are read like the queue, secrets in URLs are hidden. Read only, also for read tokens.",
+        "x-arrhub-access": "read",
+        "responses": {
+          "200": {
+            "description": "Numbers per instance and in total.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1152,6 +1180,10 @@
             "type": "string",
             "description": "Display name."
           },
+          "short": {
+            "type": "string",
+            "description": "Short label in the app bar (ARRHUB_<ID>_SHORT or stored), empty if not set: the web interface then derives it from the name."
+          },
           "url": {
             "type": "string",
             "description": "Base URL."
@@ -1197,6 +1229,10 @@
             "type": "string",
             "description": "Display name, the ID if empty."
           },
+          "short": {
+            "type": "string",
+            "description": "Short label in the app bar, up to 3 letters or digits; empty derives it from the name."
+          },
           "url": {
             "type": "string",
             "description": "Base URL, http or https."
@@ -1234,6 +1270,10 @@
           "name": {
             "type": "string",
             "description": "Display name, the ID if empty."
+          },
+          "short": {
+            "type": "string",
+            "description": "Short label in the app bar, up to 3 letters or digits; empty derives it from the name."
           },
           "url": {
             "type": "string",
@@ -1988,6 +2028,167 @@
               "$ref": "#/components/schemas/QueueError"
             },
             "description": "Instances that could not be asked."
+          }
+        }
+      },
+      "OverviewHealth": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Check that reported the message."
+          },
+          "type": {
+            "type": "string",
+            "description": "notice, warning or error, as the app reports it."
+          },
+          "message": {
+            "type": "string",
+            "description": "Message of the app, with secrets in URLs hidden."
+          },
+          "wikiUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "OverviewDisk": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Root folder path (Sonarr/Radarr) or incomplete/complete (SABnzbd)."
+          },
+          "free": {
+            "type": "integer",
+            "description": "Free bytes."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total bytes, 0 if the app does not report it."
+          }
+        }
+      },
+      "OverviewTotals": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "integer",
+            "description": "Number of series (Sonarr)."
+          },
+          "episodes": {
+            "type": "integer",
+            "description": "Number of episode files (Sonarr)."
+          },
+          "movies": {
+            "type": "integer",
+            "description": "Number of movies (Radarr)."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Size on disk of series and movies in bytes."
+          },
+          "queue": {
+            "type": "integer",
+            "description": "Entries in the queue (Sonarr/Radarr queue, SABnzbd slots)."
+          },
+          "speed": {
+            "type": "integer",
+            "description": "Download speed of SABnzbd in bytes per second."
+          }
+        }
+      },
+      "OverviewInstance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sonarr",
+              "radarr",
+              "sabnzbd",
+              "prowlarr",
+              "seerr"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "short": {
+            "type": "string",
+            "description": "Short label as in GET /api/instances."
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "The status request of the app answered."
+          },
+          "version": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One message per failed request, naming the instance, like the queue errors."
+          },
+          "health": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewHealth"
+            },
+            "description": "Health messages of Sonarr, Radarr and Prowlarr; empty for SABnzbd and Seerr."
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "SABnzbd is paused."
+          },
+          "disks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewDisk"
+            }
+          },
+          "series": {
+            "type": "integer",
+            "description": "Number of series (Sonarr)."
+          },
+          "episodes": {
+            "type": "integer",
+            "description": "Number of episode files (Sonarr)."
+          },
+          "movies": {
+            "type": "integer",
+            "description": "Number of movies (Radarr)."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Size on disk of series and movies in bytes."
+          },
+          "queue": {
+            "type": "integer",
+            "description": "Entries in the queue (Sonarr/Radarr queue, SABnzbd slots)."
+          },
+          "speed": {
+            "type": "integer",
+            "description": "Download speed of SABnzbd in bytes per second."
+          }
+        }
+      },
+      "Overview": {
+        "type": "object",
+        "properties": {
+          "instances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewInstance"
+            },
+            "description": "All instances, sorted by ID."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OverviewTotals"
           }
         }
       }

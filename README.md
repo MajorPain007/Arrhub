@@ -4,7 +4,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd, Prowlarr and Seerr insta
 
 arrhub runs as a single small container. It keeps the API keys of your instances on the server side and talks to the instances on behalf of the browser. It hides keys and other secrets in the answers of the instances as `(hidden)`, with the gaps listed under [Security](#security); a backup ZIP of Sonarr, Radarr or Prowlarr downloaded through arrhub contains the API key of that app.
 
-Status: early development. The current version covers instance management, login, API tokens with API documentation, diagnostics and the merged download queue of all Sonarr, Radarr and SABnzbd instances on the Activity page (`GET /api/activity/queue`, refreshed every 4 s while the page is visible) and the merged history (`GET /api/activity/history`, newest 500 events of each instance mixed by time, 50 per page, filter by instance and event) and the merged calendar (`GET /api/calendar?start&end`, episodes and movie releases of all Sonarr and Radarr instances) on the Calendar page. Each Sonarr and Radarr instance page lists Wanted (Missing, Cutoff Unmet) with Search selected and Search all.
+Status: early development. The current version covers instance management, login, API tokens with API documentation, diagnostics and the merged download queue of all Sonarr, Radarr and SABnzbd instances on the Activity page (`GET /api/activity/queue`, refreshed every 4 s while the page is visible) and the merged history (`GET /api/activity/history`, newest 500 events of each instance mixed by time, 50 per page, filter by instance and event) and the merged calendar (`GET /api/calendar?start&end`, episodes and movie releases of all Sonarr and Radarr instances) on the Calendar page. `GET /api/overview` gives status, version, health messages, queue size, free space and library numbers of every instance and in total, asked in parallel with at most 4 s per request. Each Sonarr and Radarr instance page lists Wanted (Missing, Cutoff Unmet) with Search selected and Search all.
 
 ## Installation
 
@@ -64,6 +64,7 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_<ID>_URL` | – | Base URL of the instance, e.g. `http://sonarr:8989` or `http://host:8989/sonarr` |
 | `ARRHUB_<ID>_APIKEY` | – | API key of the instance |
 | `ARRHUB_<ID>_NAME` | ID | Display name |
+| `ARRHUB_<ID>_SHORT` | from the name | Short label in the app bar, up to 3 letters or digits, e.g. `Ani` |
 
 `<ID>` becomes the instance ID in lower case: `ARRHUB_SONARR_4K_TYPE` defines the instance `sonarr_4k`. IDs may contain `a-z`, `0-9`, `_` and `-`, up to 32 characters.
 
