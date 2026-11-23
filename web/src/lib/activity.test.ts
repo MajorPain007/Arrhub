@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -175,4 +175,8 @@ test('moving explains why it cannot start yet', () => {
   assert.match(moveProblem(false, '', ''), /no category/);
   assert.equal(moveProblem(false, '', 'tv'), '');
   assert.equal(moveProblem(false, 'late error', 'tv'), '');
+});
+
+test('removing from the queue defaults to client removal only, without blocklist or file deletion', () => {
+  assert.deepEqual(removeDefaults(), { fromClient: true, blocklist: false, deleteFiles: false });
 });

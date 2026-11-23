@@ -195,3 +195,7 @@ export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): His
     })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+
+export const deleteDefaults = () => ({ deleteFiles: false, exclusion: false });
+
+export const editDefaults = () => ({ moveFiles: false });

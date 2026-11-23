@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, detailUrls, editCall, editForm, episodeStatus, groupSeasons, historyRows, historyUrl, monitorEpisodes, monitorItem, monitorSeason, pathChanged, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
+import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, deleteDefaults, detailUrls, editCall, editDefaults, editForm, episodeStatus, groupSeasons, historyRows, historyUrl, monitorEpisodes, monitorItem, monitorSeason, pathChanged, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
 
 test('search commands carry the ids the apps expect', () => {
   const cmd = (body: unknown) => ({ method: 'POST', path: '/api/i/s/api/v3/command', body });
@@ -221,4 +221,12 @@ test('rows with the same date keep their original order', () => {
   const date = '2026-01-01T00:00:00Z';
   const rows = historyRows([1, 2, 3].map((id) => ({ id, date, eventType: 'grabbed', sourceTitle: 't' })));
   assert.deepEqual(rows.map((r) => r.id), [1, 2, 3]);
+});
+
+test('deleting never removes files or adds an exclusion unless asked', () => {
+  assert.deepEqual(deleteDefaults(), { deleteFiles: false, exclusion: false });
+});
+
+test('editing never moves files unless asked', () => {
+  assert.deepEqual(editDefaults(), { moveFiles: false });
 });

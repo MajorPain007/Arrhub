@@ -189,3 +189,7 @@ export const bulkDeleteCall = (type: ArrType, instance: string, ids: number[], e
 });
 
 export const hasChange = (c: BulkChange): boolean => c.monitored !== undefined || !!c.profile || !!c.rootFolder || (!!c.tags && (c.tags.mode === 'replace' || c.tags.ids.length > 0));
+
+export const bulkEditDefaults = () => ({ moveFiles: false });
+
+export const bulkDeleteDefaults = () => ({ exclusion: false });

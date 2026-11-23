@@ -10,7 +10,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, parseFilters, removeFilter, sameConditions, saveFilter, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { bulkDeleteCall, bulkEditCall, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
@@ -44,10 +44,10 @@
   let monitor = $state<'' | 'yes' | 'no'>('');
   let profile = $state(0);
   let rootFolder = $state('');
-  let moveFiles = $state(false);
+  let moveFiles = $state(bulkEditDefaults().moveFiles);
   let tagMode = $state<'' | 'add' | 'remove' | 'replace'>('');
   let tagIds = $state<number[]>([]);
-  let exclusion = $state(false);
+  let exclusion = $state(bulkDeleteDefaults().exclusion);
 
   let shown = $derived(sortItems(filterItems(items ?? [], filter), sortKey, direction));
   let jumps = $derived(sortKey === 'title' ? jumpTargets(shown) : []);
@@ -150,7 +150,7 @@
     monitor = '';
     profile = 0;
     rootFolder = '';
-    moveFiles = false;
+    ({ moveFiles } = bulkEditDefaults());
     tagMode = '';
     tagIds = [];
     foldersError = '';
@@ -179,6 +179,11 @@
     await request(call.method, call.path, call.body);
     toast(`${count(selected.length)} changed`);
     await load();
+  }
+
+  function askDelete() {
+    ({ exclusion } = bulkDeleteDefaults());
+    deleting = true;
   }
 
   async function removeSelected() {
@@ -311,7 +316,7 @@
       <div class="bulk" role="group" aria-label="Selection">
         <label class="check"><input type="checkbox" aria-label="Select all shown" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{selected.length} selected</strong></label>
         <button class="btn small" disabled={!selected.length} onclick={askEdit}><Icon name="edit" size={16} />Edit…</button>
-        <button class="btn small danger" disabled={!selected.length} onclick={() => ((exclusion = false), (deleting = true))}><Icon name="trash" size={16} />Delete…</button>
+        <button class="btn small danger" disabled={!selected.length} onclick={askDelete}><Icon name="trash" size={16} />Delete…</button>
         <button class="btn small" disabled={!selected.length} onclick={() => (selected = [])}>Clear</button>
       </div>
     {/if}

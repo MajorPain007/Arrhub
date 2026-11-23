@@ -15,6 +15,7 @@
     priorities,
     rate,
     removeArr,
+    removeDefaults,
     arrOwned,
     errorOutdated,
     errorRowKey,
@@ -53,9 +54,9 @@
 
   let removing = $state<QueueItem | null>(null);
   let removeOpen = $state(false);
-  let fromClient = $state(true);
-  let blocklist = $state(false);
-  let deleteFiles = $state(false);
+  let fromClient = $state(removeDefaults().fromClient);
+  let blocklist = $state(removeDefaults().blocklist);
+  let deleteFiles = $state(removeDefaults().deleteFiles);
   let limiting = $state<Downloader | null>(null);
   let limitOpen = $state(false);
   let limitValue = $state(0);
@@ -123,9 +124,7 @@
 
   function askRemove(item: QueueItem) {
     removing = item;
-    fromClient = true;
-    blocklist = false;
-    deleteFiles = false;
+    ({ fromClient, blocklist, deleteFiles } = removeDefaults());
     removeOpen = true;
   }
 

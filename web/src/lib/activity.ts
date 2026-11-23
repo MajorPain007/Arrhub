@@ -218,3 +218,5 @@ export function badgeText(q: Queue): string {
   const speed = q.downloaders.reduce((sum, d) => sum + d.speed, 0);
   return `${n} ${n === 1 ? 'download' : 'downloads'} · ${rate(speed)}`;
 }
+
+export const removeDefaults = () => ({ fromClient: true, blocklist: false, deleteFiles: false });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignEpisodes, assignItem, canImport, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ManualRecord, type ManualRow } from './manualimport.ts';
+import { assignEpisodes, assignItem, canImport, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ManualRecord, type ManualRow } from './manualimport.ts';
 
 const Q = { quality: { id: 7, name: 'Bluray-1080p' }, revision: { version: 1 } };
 const L = [{ id: 1, name: 'English' }];
@@ -177,4 +177,8 @@ test('importCall sends every row it is given and no delete flag', () => {
   assert.deepEqual(Object.keys(body).sort(), ['files', 'importMode', 'name']);
   assert.equal(JSON.stringify(body).includes('delete'), false);
   assert.deepEqual((importCall('radarr', 'r', [], 'copy').body as { files: unknown[] }).files, []);
+});
+
+test('manual import copies by default and never moves', () => {
+  assert.equal(defaultImportMode(), 'copy');
 });

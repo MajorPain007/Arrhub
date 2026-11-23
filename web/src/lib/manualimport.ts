@@ -108,3 +108,5 @@ export function importCall(type: ArrType, instance: string, rows: ManualRow[], m
   });
   return command(instance, { name: 'ManualImport', files, importMode: mode });
 }
+
+export const defaultImportMode = (): ImportMode => 'copy';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedStatus, bulkDeleteCall, bulkEditCall, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, newest, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { addedStatus, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, newest, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, ...o,
@@ -419,4 +419,12 @@ test('jump targets of an empty list are all null', () => {
   const t = jumpTargets([]);
   assert.equal(t.length, 27);
   assert.ok(t.every((x) => x.id === null));
+});
+
+test('bulk edit never moves files unless asked', () => {
+  assert.deepEqual(bulkEditDefaults(), { moveFiles: false });
+});
+
+test('bulk delete never adds an exclusion unless asked', () => {
+  assert.deepEqual(bulkDeleteDefaults(), { exclusion: false });
 });

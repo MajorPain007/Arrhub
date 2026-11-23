@@ -7,7 +7,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, base, commandStatusUrl, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { assignEpisodes, assignItem, canImport, episodeLabel, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
+  import { assignEpisodes, assignItem, canImport, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -24,7 +24,7 @@
   let source = $state<Source | null>(null);
   let scanning = $state(false);
   let error = $state('');
-  let mode = $state<ImportMode>('copy');
+  let mode = $state<ImportMode>(defaultImportMode());
   let confirming = $state(false);
   let alive = true;
   let latest = 0;

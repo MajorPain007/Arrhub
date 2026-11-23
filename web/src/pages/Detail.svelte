@@ -14,8 +14,10 @@
     coverUrl,
     day,
     deleteCall,
+    deleteDefaults,
     detailUrls,
     editCall,
+    editDefaults,
     editForm,
     episodeStatus,
     groupSeasons,
@@ -56,11 +58,11 @@
   let open = $state<number[]>([]);
   let alive = true;
   let deleting = $state(false);
-  let deleteFiles = $state(false);
-  let exclusion = $state(false);
+  let deleteFiles = $state(deleteDefaults().deleteFiles);
+  let exclusion = $state(deleteDefaults().exclusion);
   let editing = $state(false);
   let form = $state<EditForm>(editForm('sonarr', { id: 0, title: '', year: 0, status: '', monitored: true, path: '', qualityProfileId: 0, tags: [] }));
-  let moveFiles = $state(false);
+  let moveFiles = $state(editDefaults().moveFiles);
   let historyRecords = $state<HistoryRecord[] | null>(null);
   let history = $derived(historyRecords && historyRows(historyRecords, episodes));
   let historyError = $state('');
@@ -183,8 +185,7 @@
   const search = (target: Target, label: string) => run(searchCommand(type, instance.id, id, target), label);
 
   function askDelete() {
-    deleteFiles = false;
-    exclusion = false;
+    ({ deleteFiles, exclusion } = deleteDefaults());
     deleting = true;
   }
 
@@ -197,7 +198,7 @@
 
   function askEdit() {
     form = editForm(type, item!);
-    moveFiles = false;
+    ({ moveFiles } = editDefaults());
     editing = true;
   }
 
