@@ -20,18 +20,14 @@
   let data = $state<Overview | null>(null);
   let error = $state('');
   let soon = $state<Calendar | null>(null);
+  let soonError = $state('');
   let added = $state<Added[]>([]);
   let addedLoad = $state<AddedStatus>('loading');
 
   let head = $derived(latestHead(addedLoad, added[0]?.title));
   let needs = $derived(data ? attention(data, live.queue?.items ?? []) : []);
   let coming = $derived(soon ? upcoming(soon.items, new Date(), 6) : []);
-  let roots = $derived.by(() => {
-    const seen = new Map<string, { key: string; name: string; free: number; instance: string }>();
-    for (const i of data?.instances ?? [])
-      for (const d of i.disks) seen.set(`${d.name}/${d.free}`, { key: `${i.id}/${d.name}`, name: d.name, free: d.free, instance: i.name || i.id });
-    return [...seen.values()];
-  });
+  let roots = $derived((data?.instances ?? []).flatMap((i) => i.disks.map((d) => ({ key: `${i.id}/${d.name}`, name: d.name, free: d.free, instance: i.name || i.id }))));
   let stats = $derived(
     data
       ? [
@@ -54,7 +50,12 @@
     } else {
       error = messageOf(overview.reason);
     }
-    if (calendar.status === 'fulfilled') soon = calendar.value;
+    if (calendar.status === 'fulfilled') {
+      soon = calendar.value;
+      soonError = '';
+    } else {
+      soonError = messageOf(calendar.reason);
+    }
   }
 
   $effect(() => poll(load, overviewInterval));
@@ -164,7 +165,9 @@
 
     <section>
       <h2 class="title">Coming up</h2>
-      {#if soon === null}
+      {#if soonError}
+        <Notice>The calendar could not be loaded: {soonError}</Notice>
+      {:else if soon === null}
         <Skeleton rows={2} label="Loading the calendar…" />
       {:else if coming.length === 0}
         <p class="dim">Nothing in the next seven days.</p>

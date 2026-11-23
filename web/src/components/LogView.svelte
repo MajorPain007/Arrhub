@@ -160,7 +160,7 @@
           <tr>
             <td data-label="Time">{whenText(r.time)}</td>
             <td data-label="Level"><span class="badge" class:err={r.level === 'error' || r.level === 'fatal'}>{r.level}</span></td>
-            <td data-label="Source">{r.logger}</td>
+            <td data-label="Source" class="msg">{r.logger}</td>
             <td data-label="Message" class="msg">{r.message}</td>
           </tr>
         {/each}

@@ -37,3 +37,7 @@ export function healthPath(type: string, id: string): string | null {
 export function countsOf(body: unknown): Counts {
   return Array.isArray(body) ? countHealth(body) : { errors: 0, warnings: 0 };
 }
+
+export function tipOf(name: string, c: Counts | null | undefined): string {
+  return `${name} · ${c && (c.errors || c.warnings) ? healthTitle(c) : stateLabels[stateOf(c)]}`;
+}

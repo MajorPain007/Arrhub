@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte';
   import { appIcons, shortOf } from '../lib/apps.ts';
   import { health, watchHealth } from '../lib/health.svelte.ts';
-  import { healthTitle, stateLabels, stateOf } from '../lib/health.ts';
+  import { stateOf, tipOf } from '../lib/health.ts';
   import { groupByType, type Instance } from '../lib/instances.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
 
@@ -30,11 +30,6 @@
     }
   }
 
-  function tip(i: Instance): string {
-    const c = health[i.id];
-    return `${i.name || i.id} · ${c && (c.errors || c.warnings) ? healthTitle(c) : stateLabels[stateOf(c)]}`;
-  }
-
   $effect(() => watchHealth($state.snapshot(instances ?? [])));
 </script>
 
@@ -44,7 +39,7 @@
     <span class="label">Overview</span>
   </a>
   {#each list as i (i.id)}
-    <a class="app" href={hrefFor({ page: 'app', id: i.id })} title={tip(i)} aria-current={i.id === current ? 'page' : undefined} style="--app: var(--app-{i.type})">
+    <a class="app" href={hrefFor({ page: 'app', id: i.id })} title={tipOf(i.name || i.id, health[i.id])} aria-current={i.id === current ? 'page' : undefined} style="--app: var(--app-{i.type})">
       <span class="icon"><Icon name={appIcons[i.type as keyof typeof appIcons] ?? 'server'} size={20} /><b class="dot {stateOf(health[i.id])}"></b></span>
       <span class="label">{wide ? i.name || i.id : shortOf(i)}</span>
     </a>

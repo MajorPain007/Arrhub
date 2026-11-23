@@ -12,12 +12,12 @@ const overview = (instances: OverviewInstance[]): Overview => ({ instances, tota
 const download = (o: Partial<QueueItem>): QueueItem => ({ key: 'k', instance: 'a', type: 'sonarr', title: 'T', size: 1, left: 1, progress: 0, timeLeft: 0, status: 'downloading', warnings: [], ...o });
 
 test('an unreachable app needs attention and leads to the app', () => {
-  const list = attention(overview([inst({ id: 'x', name: 'Kids', reachable: false, errors: ['connection refused'] })]), []);
+  const list = attention(overview([inst({ id: 'x', name: 'Kids', reachable: false, errors: ['Kids unreachable: connection refused'] })]), []);
   assert.equal(list.length, 1);
   assert.equal(list[0].level, 'err');
   assert.equal(list[0].href, '#/app/x');
-  assert.match(list[0].text, /Kids/);
-  assert.match(list[0].text, /connection refused/);
+  assert.equal(list[0].text, 'Kids unreachable: connection refused');
+  assert.equal(attention(overview([inst({ name: 'Kids', reachable: false })]), [])[0].text, 'Kids is not reachable');
 });
 
 test('health warnings and errors are listed with the errors first and link to the status page', () => {

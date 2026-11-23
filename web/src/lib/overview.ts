@@ -35,7 +35,7 @@ export function attention(o: Overview, queue: QueueItem[]): Attention[] {
   for (const i of o.instances) {
     const name = i.name || i.id;
     if (!i.reachable) {
-      list.push({ key: `${i.id}/down`, level: 'err', text: `${name} is not reachable: ${i.errors[0] ?? 'no answer'}`, href: hrefFor({ page: 'app', id: i.id }) });
+      list.push({ key: `${i.id}/down`, level: 'err', text: i.errors[0] ?? `${name} is not reachable`, href: hrefFor({ page: 'app', id: i.id }) });
       continue;
     }
     i.health.forEach((h, n) => {
