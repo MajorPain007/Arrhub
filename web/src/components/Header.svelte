@@ -5,11 +5,31 @@
   import SearchBox from './SearchBox.svelte';
   import type { AuthStatus } from '../lib/auth.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { bannerShown, dismissBanner } from '../lib/banner.ts';
   import { hrefFor } from '../lib/router.ts';
 
   let { title, status, instances, onlogout }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void } = $props();
   let userOpen = $state(false);
   let passwordOpen = $state(false);
+  let banner = $state(false);
+
+  $effect(() => {
+    const mode = status.mode;
+    try {
+      banner = bannerShown(localStorage, mode);
+    } catch {
+      banner = mode === 'none';
+    }
+  });
+
+  function dismiss() {
+    banner = false;
+    try {
+      dismissBanner(localStorage);
+    } catch {
+      return;
+    }
+  }
 </script>
 
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
@@ -30,9 +50,10 @@
     </div>
   {/if}
 </header>
-{#if status.mode === 'none'}
+{#if status.mode === 'none' && banner}
   <div class="nologin" role="alert">
-    Login is disabled. Everyone who can reach arrhub has full access to all instances. <a href={hrefFor({ page: 'settings' })}>Settings</a>
+    <span>Login is disabled. Everyone who can reach arrhub has full access to all instances. <a href={hrefFor({ page: 'settings' })}>Settings</a></span>
+    <button class="btn ghost" aria-label="Dismiss" onclick={dismiss}><Icon name="close" size={20} /></button>
   </div>
 {/if}
 
@@ -97,11 +118,23 @@
   }
 
   .nologin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
     padding: var(--s2) var(--s4);
     border-bottom: 1px solid var(--line2);
     border-left: 4px solid var(--warn);
     background: var(--panel2);
     color: var(--warn);
+  }
+
+  .nologin .btn {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    margin: calc(var(--s2) * -1) 0;
+    color: inherit;
   }
 
   .nologin a {
