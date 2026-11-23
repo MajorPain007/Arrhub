@@ -13,6 +13,7 @@
   import Api from './pages/Api.svelte';
   import Calendar from './pages/Calendar.svelte';
   import Detail from './pages/Detail.svelte';
+  import Dashboard from './pages/Dashboard.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
   import Instances from './pages/Instances.svelte';
   import Logs from './pages/Logs.svelte';
@@ -39,7 +40,7 @@
     return r.page === 'app' ? instances?.find((i) => i.id === r.id) : undefined;
   });
   let page = $derived(route.page === 'app' && instance ? pageOf(instance.type, route) : null);
-  let title = $derived(route.page === 'app' ? (instance?.name ?? route.id) : titles[route.page]);
+  let title = $derived(route.page === 'app' ? (instance ? instance.name : instances ? titles.overview : route.id) : titles[route.page]);
 
   async function loadInstances() {
     try {
@@ -105,7 +106,7 @@
         {:else if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
         {:else if instances}
-          <Placeholder text="There is no instance with the ID {route.id}." />
+          <Dashboard {instances} notice="There is no instance with the ID {route.id}." />
         {:else if error}
           <Notice>Instances could not be loaded: {error}</Notice>
         {/if}
@@ -121,8 +122,10 @@
         <Api />
       {:else if route.page === 'notfound'}
         <Placeholder text="This page does not exist." />
-      {:else if route.page === 'activity' || route.page === 'overview'}
-        <Activity {instances} tab={route.page === 'activity' && route.sub ? 'history' : 'queue'} tabHref={(t) => hrefFor(t === 'history' ? { page: 'activity', sub: t } : { page: 'activity' })} />
+      {:else if route.page === 'overview'}
+        <Dashboard {instances} />
+      {:else if route.page === 'activity'}
+        <Activity {instances} tab={route.sub ? 'history' : 'queue'} tabHref={(t) => hrefFor(t === 'history' ? { page: 'activity', sub: t } : { page: 'activity' })} />
       {:else if route.page === 'calendar'}
         <Calendar {instances} />
       {:else}

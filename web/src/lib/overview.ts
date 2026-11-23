@@ -1,0 +1,71 @@
+import type { QueueItem } from './activity.ts';
+import { size } from './activity.ts';
+import { dayKey, type CalendarItem } from './calendar.ts';
+import type { Health } from './health.ts';
+import { hrefFor } from './router.ts';
+
+export type Totals = { series: number; episodes: number; movies: number; size: number; queue: number; speed: number };
+
+export type Disk = { name: string; free: number; total: number };
+
+export type OverviewInstance = Totals & {
+  id: string;
+  type: string;
+  name: string;
+  short: string;
+  reachable: boolean;
+  version: string;
+  errors: string[];
+  health: Health[];
+  paused: boolean;
+  disks: Disk[];
+};
+
+export type Overview = { instances: OverviewInstance[]; totals: Totals };
+
+export const overviewInterval = 60000;
+
+export type Attention = { key: string; level: 'err' | 'warn'; text: string; href: string };
+
+const failed = (d: QueueItem) => [d.status, d.state, d.sab?.status].some((s) => /fail/i.test(s ?? ''));
+
+export function attention(o: Overview, queue: QueueItem[]): Attention[] {
+  const names = new Map(o.instances.map((i) => [i.id, i.name || i.id]));
+  const list: Attention[] = [];
+  for (const i of o.instances) {
+    const name = i.name || i.id;
+    if (!i.reachable) {
+      list.push({ key: `${i.id}/down`, level: 'err', text: `${name} is not reachable: ${i.errors[0] ?? 'no answer'}`, href: hrefFor({ page: 'app', id: i.id }) });
+      continue;
+    }
+    i.health.forEach((h, n) => {
+      list.push({ key: `${i.id}/health/${n}`, level: h.type.toLowerCase() === 'error' ? 'err' : 'warn', text: `${name}: ${h.message}`, href: hrefFor({ page: 'app', id: i.id, area: 'system', sub: 'status' }) });
+    });
+  }
+  for (const d of queue.filter(failed)) {
+    list.push({ key: `${d.key}/failed`, level: 'err', text: `${names.get(d.instance) ?? d.instance}: download failed, ${d.title}`, href: hrefFor({ page: 'app', id: d.instance, area: 'activity' }) });
+  }
+  return list.sort((a, b) => (a.level === b.level ? 0 : a.level === 'err' ? -1 : 1));
+}
+
+const week = 7 * 24 * 3600 * 1000;
+
+export function upcoming(items: CalendarItem[], now: Date, n: number): CalendarItem[] {
+  const from = now.getTime();
+  return items
+    .filter((i) => {
+      const t = new Date(i.date).getTime();
+      return t >= from && t <= from + week;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, n);
+}
+
+export function upcomingUrl(now: Date): string {
+  const at = (by: number) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + by));
+  return `/api/calendar?start=${at(-1)}&end=${at(8)}`;
+}
+
+export function freeText(disks: Disk[]): string {
+  return disks.length ? size(Math.min(...disks.map((d) => d.free))) : '';
+}
