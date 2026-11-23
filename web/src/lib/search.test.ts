@@ -163,3 +163,14 @@ test('partialNote stays quiet when every library answered and counts the missing
   assert.equal(partialNote(1, 3), '1 of 3 libraries did not answer, results may be incomplete');
   assert.equal(partialNote(1, 1), '1 of 1 library did not answer, results may be incomplete');
 });
+
+test('hits of the current app come first, each group still sorted as before', () => {
+  const both: SearchList[] = [
+    { instance: 'a', name: 'A', type: 'sonarr', items: [item(1, 'Dune Show'), item(2, 'Dune')] },
+    { instance: 'b', name: 'B', type: 'radarr', items: [item(3, 'Dune: Part Two'), item(4, 'Sand Dune')] },
+  ];
+  assert.deepEqual(searchHits(both, 'dune').map((h) => h.id), [2, 1, 3, 4]);
+  assert.deepEqual(searchHits(both, 'dune', 8, 'b').map((h) => h.id), [3, 4, 2, 1]);
+  assert.deepEqual(searchHits(both, 'dune', 2, 'b').map((h) => h.id), [3, 4]);
+  assert.deepEqual(searchHits(both, 'dune', 8, 'nope').map((h) => h.id), [2, 1, 3, 4]);
+});

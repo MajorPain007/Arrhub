@@ -8,7 +8,7 @@
   import { bannerShown, dismissBanner } from '../lib/banner.ts';
   import { hrefFor } from '../lib/router.ts';
 
-  let { title, status, instances, onlogout }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void } = $props();
+  let { title, status, instances, onlogout, current }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void; current: string } = $props();
   let userOpen = $state(false);
   let passwordOpen = $state(false);
   let banner = $state(false);
@@ -36,7 +36,7 @@
 
 <header>
   <h1>{title}</h1>
-  <SearchBox {instances} />
+  <SearchBox {instances} {current} />
   <ActivityBadge />
   {#if status.mode === 'local' && status.username}
     <div class="user">

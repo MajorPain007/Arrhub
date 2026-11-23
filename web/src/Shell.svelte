@@ -1,9 +1,10 @@
 <script lang="ts">
   import AppRail from './components/AppRail.svelte';
+  import AppStrip from './components/AppStrip.svelte';
   import Blocklist from './components/Blocklist.svelte';
   import BottomNav from './components/BottomNav.svelte';
   import Header from './components/Header.svelte';
-  import InstanceTabs from './components/InstanceTabs.svelte';
+  import PageTabs from './components/PageTabs.svelte';
   import LogView from './components/LogView.svelte';
   import SabLog from './components/SabLog.svelte';
   import NavMenu from './components/NavMenu.svelte';
@@ -69,17 +70,16 @@
 <div class="shell">
   <AppRail {route} {instances} />
   <NavMenu {route} {instances} {error} />
-  <BottomNav {route} />
+  <BottomNav {route} {instances} />
   <div class="main">
-    <Header {title} {status} {instances} {onlogout} />
-    <main class="content">
+    <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
+    <AppStrip {route} {instances} />
+    <main class="content" style={instance ? `--app: var(--app-${instance.type})` : undefined}>
       {#key hrefFor(route)}
       <div class="rise">
       {#if route.page === 'app'}
         {#if instance && page}
-          {#if instance.type === 'sonarr' || instance.type === 'radarr'}
-            <InstanceTabs {instance} {page} />
-          {/if}
+          <PageTabs {instance} {route} />
           {#if page === 'detail' && route.item}
             <Detail {instance} id={route.item} />
           {:else if page === 'add'}

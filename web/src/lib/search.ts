@@ -5,14 +5,15 @@ export type SearchHit = { instance: string; name: string; type: 'sonarr' | 'rada
 
 const byTitle = (a: SearchHit, b: SearchHit) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
 
-export function searchHits(lists: SearchList[], query: string, limit = 8): SearchHit[] {
+export function searchHits(lists: SearchList[], query: string, limit = 8, current = ''): SearchHit[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const hits = lists.flatMap((l) =>
     l.items.filter((i: LibItem) => i.title.toLowerCase().includes(q)).map((i) => ({ instance: l.instance, name: l.name, type: l.type, id: i.id, title: i.title, year: i.year })),
   );
   const starts = (h: SearchHit) => h.title.toLowerCase().startsWith(q);
-  return [...hits.filter(starts).sort(byTitle), ...hits.filter((h) => !starts(h)).sort(byTitle)].slice(0, limit);
+  const rank = (h: SearchHit) => (h.instance === current ? 0 : 2) + (starts(h) ? 0 : 1);
+  return hits.sort((a, b) => rank(a) - rank(b) || byTitle(a, b)).slice(0, limit);
 }
 
 export function moveActive(active: number, key: 'ArrowDown' | 'ArrowUp', count: number): number {

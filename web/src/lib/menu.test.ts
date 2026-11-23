@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { queueFor, type Queue } from './activity.ts';
 import { pageOf } from './apps.ts';
 import { calendarFor, type Calendar } from './calendar.ts';
-import { appMenu, isActive, place, routeOf } from './menu.ts';
+import { appMenu, barOf, isActive, place, routeOf } from './menu.ts';
 import { hrefFor, parseHash } from './router.ts';
 
 const types = ['sonarr', 'radarr', 'sabnzbd', 'prowlarr', 'seerr'];
@@ -87,4 +87,36 @@ test('in an app the calendar shows only its items and errors', () => {
   assert.deepEqual(calendarFor(c, 's').items.map((i) => i.instance), ['s']);
   assert.deepEqual(calendarFor(c, 's').errors, []);
   assert.deepEqual(calendarFor(c, 'r').errors, [{ instance: 'r', error: 'x' }]);
+});
+
+test('the bottom bar of an app has its four main points and More for the rest', () => {
+  const bar = barOf(parseHash('#/app/x/wanted'), { id: 'x', type: 'sonarr' });
+  assert.deepEqual(bar.items.map((e) => e.label), ['Series', 'Calendar', 'Activity', 'Wanted']);
+  assert.deepEqual(bar.more.map((e) => e.label), ['Settings', 'System']);
+  assert.deepEqual(bar.items.filter((e) => e.active).map((e) => e.label), ['Wanted']);
+  assert.equal(bar.items[0].href, '#/app/x/library');
+  assert.equal(bar.moreActive, false);
+});
+
+test('an app with up to five points shows all of them and no More', () => {
+  const bar = barOf(parseHash('#/app/x'), { id: 'x', type: 'sabnzbd' });
+  assert.deepEqual(bar.items.map((e) => e.label), ['Activity', 'System']);
+  assert.deepEqual(bar.more, []);
+  assert.deepEqual(barOf(parseHash('#/app/x'), { id: 'x', type: 'seerr' }).items, []);
+});
+
+test('More is active when the page belongs to one of its points', () => {
+  const bar = barOf(parseHash('#/app/x/settings/indexer'), { id: 'x', type: 'radarr' });
+  assert.equal(bar.moreActive, true);
+  assert.deepEqual(bar.items.filter((e) => e.active), []);
+  assert.deepEqual(bar.more.filter((e) => e.active).map((e) => e.label), ['Settings']);
+});
+
+test('the bottom bar of the overview has the global pages and More with the rest', () => {
+  const bar = barOf(parseHash('#/'));
+  assert.deepEqual(bar.items.map((e) => [e.label, e.href]), [['Dashboard', '#/'], ['Activity', '#/activity'], ['Calendar', '#/calendar'], ['Logs', '#/logs']]);
+  assert.deepEqual(bar.more.map((e) => e.href), ['#/settings', '#/diagnostics', '#/api']);
+  assert.deepEqual(bar.items.filter((e) => e.active).map((e) => e.label), ['Dashboard']);
+  assert.equal(barOf(parseHash('#/activity/history')).items[1].active, true);
+  assert.equal(barOf(parseHash('#/diagnostics')).moreActive, true);
 });

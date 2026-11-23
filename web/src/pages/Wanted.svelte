@@ -219,6 +219,10 @@
   }
 
   @media (max-width: 768px) {
+    .tabs {
+      display: none;
+    }
+
     .buttons {
       width: 100%;
       margin-left: 0;

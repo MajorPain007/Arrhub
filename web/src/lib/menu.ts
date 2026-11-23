@@ -1,5 +1,5 @@
 import { homeArea } from './apps.ts';
-import type { AppRoute, Area, Route } from './router.ts';
+import { hrefFor, type AppRoute, type Area, type Route } from './router.ts';
 import { sectionsFor, systemSections } from './settings.ts';
 
 export type MenuItem = { label: string; area: Area; sub?: string; children?: MenuItem[] };
@@ -37,4 +37,38 @@ export function place(type: string, route: Route): { area?: Area; sub: string } 
 
 export function isActive(m: MenuItem, at: { area?: Area; sub: string }, group = false): boolean {
   return m.area === at.area && (group || (m.sub ?? '') === at.sub);
+}
+
+export type BarIcon = 'tv' | 'film' | 'calendar' | 'activity' | 'search' | 'settings' | 'server' | 'home' | 'logs' | 'diagnostics' | 'api';
+
+export type BarEntry = { label: string; icon: BarIcon; href: string; active: boolean };
+
+export type Bar = { items: BarEntry[]; more: BarEntry[]; moreActive: boolean };
+
+const areaIcons: Record<Area, BarIcon> = { library: 'tv', calendar: 'calendar', activity: 'activity', wanted: 'search', settings: 'settings', system: 'server' };
+
+const barSize = 5;
+
+function split(entries: BarEntry[]): Bar {
+  const fits = entries.length <= barSize;
+  const more = fits ? [] : entries.slice(barSize - 1);
+  return { items: fits ? entries : entries.slice(0, barSize - 1), more, moreActive: more.some((e) => e.active) };
+}
+
+export function barOf(route: Route, app?: { id: string; type: string }): Bar {
+  if (app) {
+    const at = place(app.type, route);
+    return split(appMenu(app.type).map((m) => ({ label: m.label, icon: m.area === 'library' && app.type === 'radarr' ? 'film' : areaIcons[m.area], href: hrefFor(routeOf(app.id, m)), active: isActive(m, at, true) })));
+  }
+  const page = route.page === 'overview' || route.page === 'activity' || route.page === 'calendar' || route.page === 'logs' || route.page === 'settings' || route.page === 'diagnostics' || route.page === 'api' ? route.page : '';
+  const entry = (label: string, icon: BarIcon, to: Route): BarEntry => ({ label, icon, href: hrefFor(to), active: to.page === page });
+  return split([
+    entry('Dashboard', 'home', { page: 'overview' }),
+    entry('Activity', 'activity', { page: 'activity' }),
+    entry('Calendar', 'calendar', { page: 'calendar' }),
+    entry('Logs', 'logs', { page: 'logs' }),
+    entry('Settings', 'settings', { page: 'settings' }),
+    entry('Diagnostics', 'diagnostics', { page: 'diagnostics' }),
+    entry('API', 'api', { page: 'api' }),
+  ]);
 }

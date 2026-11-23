@@ -8,7 +8,7 @@
   import { hrefFor } from '../lib/router.ts';
   import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from '../lib/search.ts';
 
-  let { instances }: { instances: Instance[] | null } = $props();
+  let { instances, current }: { instances: Instance[] | null; current: string } = $props();
   let term = $state('');
   let open = $state(false);
   let active = $state(-1);
@@ -24,7 +24,7 @@
   }, 60_000);
 
   let lists = $derived(loaded?.lists ?? null);
-  let hits = $derived(lists ? searchHits(lists, term) : []);
+  let hits = $derived(lists ? searchHits(lists, term, undefined, current) : []);
   let note = $derived(loaded ? partialNote(loaded.failed, loaded.lists.length) : '');
   let targets = $derived(addTargets(instances ?? [], term));
   let showing = $derived(open && term.trim() !== '');

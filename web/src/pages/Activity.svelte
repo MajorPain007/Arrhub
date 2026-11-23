@@ -223,7 +223,7 @@
   </section>
   {/if}
 
-  <nav class="tabs" aria-label="Activity">
+  <nav class="tabs" class:inapp={only} aria-label="Activity">
     <a class="tab" href={tabHref('queue')} aria-current={tab === 'queue' ? 'page' : undefined}>Queue</a>
     <a class="tab" href={tabHref('history')} aria-current={tab === 'history' ? 'page' : undefined}>History</a>
   </nav>
@@ -543,6 +543,10 @@
     }
 
     .posters > :nth-child(n + 4) {
+      display: none;
+    }
+
+    .tabs.inapp {
       display: none;
     }
 
