@@ -1816,6 +1816,114 @@ func checkQualityProfileLifecycle(t *testing.T, app string) {
 	}
 }
 
+func checkQualityGroupLifecycle(t *testing.T, app string) {
+	c := session(t)
+	sweepTestData(t, c)
+	base := appBase(app)
+	name := fmt.Sprintf("%s%d", testPrefix, time.Now().UnixNano())
+
+	profile := sendMap(t, c, http.MethodGet, base+"qualityprofile/schema", nil)
+	profile["name"] = name
+	items := profile["items"].([]any)
+	groupID := 999
+	var singles []int
+	for i, it := range items {
+		m := it.(map[string]any)
+		m["allowed"] = false
+		if _, ok := m["quality"].(map[string]any); ok {
+			if itemKey(m) != 0 {
+				singles = append(singles, i)
+			}
+		} else {
+			groupID = max(groupID, numberID(m))
+		}
+	}
+	groupID++
+	if len(singles) < 3 {
+		t.Fatalf("%s quality profile schema has fewer than three single qualities", app)
+	}
+	a, b := singles[0], singles[1]
+	first, second := items[a].(map[string]any), items[b].(map[string]any)
+	first["allowed"], second["allowed"] = true, true
+	profile["cutoff"] = itemKey(first)
+
+	created := sendMap(t, c, http.MethodPost, base+"qualityprofile", profile)
+	url := fmt.Sprintf("%squalityprofile/%d", base, numberID(created))
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, url, nil, nil) })
+
+	stored := sendMap(t, c, http.MethodGet, url, nil)
+	storedItems := stored["items"].([]any)
+	before := slices.Clone(storedItems)
+	var members, rest []any
+	for i, it := range storedItems {
+		if i == a || i == b {
+			members = append(members, it)
+		} else {
+			rest = append(rest, it)
+		}
+	}
+	group := map[string]any{"id": groupID, "name": "Group " + name, "items": members, "allowed": true}
+	stored["items"] = append(append(slices.Clone(rest[:a]), group), rest[a:]...)
+	stored["cutoff"] = groupID
+	send(t, c, http.MethodPut, url, stored)
+
+	again := sendMap(t, c, http.MethodGet, url, nil)
+	var got map[string]any
+	for _, it := range again["items"].([]any) {
+		if m := it.(map[string]any); len(m["items"].([]any)) > 0 && numberID(m) == groupID {
+			got = m
+		}
+	}
+	if got == nil {
+		t.Fatalf("%s group %d is missing after saving: %v", app, groupID, again["items"])
+	}
+	var names []int
+	for _, m := range got["items"].([]any) {
+		names = append(names, itemKey(m.(map[string]any)))
+	}
+	if got["name"] != "Group "+name || got["allowed"] != true || !slices.Equal(names, []int{itemKey(first), itemKey(second)}) {
+		t.Errorf("%s stored group = %v", app, got)
+	}
+	if int(again["cutoff"].(float64)) != groupID {
+		t.Errorf("%s cutoff after grouping = %v, want %d", app, again["cutoff"], groupID)
+	}
+
+	var flat []any
+	for _, it := range again["items"].([]any) {
+		if m := it.(map[string]any); len(m["items"].([]any)) > 0 && numberID(m) == groupID {
+			flat = append(flat, m["items"].([]any)...)
+		} else {
+			flat = append(flat, it)
+		}
+	}
+	again["items"] = flat
+	again["cutoff"] = itemKey(second)
+	send(t, c, http.MethodPut, url, again)
+
+	final := sendMap(t, c, http.MethodGet, url, nil)
+	var finalKeys, wantKeys []int
+	for _, it := range final["items"].([]any) {
+		finalKeys = append(finalKeys, itemKey(it.(map[string]any)))
+	}
+	for _, it := range slices.Concat(before[:a+1], before[b:b+1], slices.Delete(slices.Clone(before[a+1:]), b-a-1, b-a)) {
+		wantKeys = append(wantKeys, itemKey(it.(map[string]any)))
+	}
+	if !slices.Equal(finalKeys, wantKeys) {
+		t.Errorf("%s order after ungrouping = %v, want %v", app, finalKeys, wantKeys)
+	}
+	if int(final["cutoff"].(float64)) != itemKey(second) {
+		t.Errorf("%s cutoff after ungrouping = %v, want %d", app, final["cutoff"], itemKey(second))
+	}
+}
+
+func TestSonarrQualityGroupIsCreatedSavedAndDissolvedThroughTheProxy(t *testing.T) {
+	checkQualityGroupLifecycle(t, "sonarr")
+}
+
+func TestRadarrQualityGroupIsCreatedSavedAndDissolvedThroughTheProxy(t *testing.T) {
+	checkQualityGroupLifecycle(t, "radarr")
+}
+
 func TestSonarrQualityProfileOrderAllowedCutoffAndScoreAreSavedThroughTheProxy(t *testing.T) {
 	checkQualityProfileLifecycle(t, "sonarr")
 }

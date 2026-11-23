@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cutoffChoices, itemId, itemName, moveItem, setAllowed, setScore, withValidCutoff, type Profile, type QItem } from './qualityprofile.ts';
+import { createGroup, cutoffChoices, groupError, itemId, itemName, moveItem, nextGroupId, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Profile, type QItem } from './qualityprofile.ts';
 
 const single = (id: number, name: string, allowed: boolean): QItem => ({
   quality: { id, name },
@@ -124,4 +124,100 @@ test('a score changes only the format with that id and returns new objects', () 
 test('a score for an unknown format changes nothing', () => {
   assert.deepEqual(setScore(profile(), 99, 5), profile());
   assert.deepEqual(setScore({ ...profile(), formatItems: undefined }, 5, 1).formatItems, undefined);
+});
+
+const names = (its: QItem[]) => its.map((i) => `${itemId(i)}${i.items.length ? '*' : ''}`);
+
+test('the next group id is the highest group id plus one and starts at 1000', () => {
+  assert.equal(nextGroupId([single(1, 'SDTV', true)]), 1000);
+  assert.equal(nextGroupId(items()), 1001);
+  assert.equal(nextGroupId([{ ...web480, id: 1004 }, { ...web480, id: 1002 }]), 1005);
+});
+
+test('a group needs a name and at least two qualities', () => {
+  assert.equal(groupError(2, 'Mine'), '');
+  assert.notEqual(groupError(1, 'Mine'), '');
+  assert.notEqual(groupError(0, 'Mine'), '');
+  assert.notEqual(groupError(2, ''), '');
+  assert.notEqual(groupError(2, '   '), '');
+});
+
+test('creating a group replaces the chosen qualities by one group at the position of the lowest one', () => {
+  const p = createGroup(profile(), [13, 1], ' Mine ');
+  assert.deepEqual(names(p.items), ['0', '1001*', '1000*', '2']);
+  const g = p.items[1];
+  assert.equal(g.name, 'Mine');
+  assert.equal(g.id, 1001);
+  assert.deepEqual(g.items.map(itemId), [1, 13]);
+  assert.equal(g.allowed, true);
+  assert.ok(g.items.every((m) => m.allowed));
+});
+
+test('a group with any allowed quality is allowed, one without is not', () => {
+  assert.equal(createGroup(profile(), [0, 1], 'G').items[0].allowed, true);
+  const none = { ...profile(), items: items().map((i) => ({ ...i, allowed: false })) };
+  const g = createGroup(none, [0, 1], 'G').items[0];
+  assert.equal(g.allowed, false);
+  assert.ok(g.items.every((m) => !m.allowed));
+});
+
+test('the cutoff moves to the new group when its quality goes into it, otherwise it stays', () => {
+  assert.equal(createGroup(profile(), [1, 2], 'G').cutoff, 1001);
+  assert.equal(createGroup(profile(), [2, 13], 'G').cutoff, 1);
+  assert.equal(createGroup({ ...profile(), cutoff: 1000 }, [2, 13], 'G').cutoff, 1000);
+});
+
+test('creating a group does not change the original', () => {
+  const before = profile();
+  const copy = JSON.stringify(before);
+  const p = createGroup(before, [1, 2], 'G');
+  assert.equal(JSON.stringify(before), copy);
+  assert.deepEqual(p.items.filter((i) => !i.items.length).map(itemId), [0, 13]);
+});
+
+test('renaming changes only the name of that group', () => {
+  const p = renameGroup(profile(), 1000, 'Web SD');
+  assert.equal(itemName(p.items[2]), 'Web SD');
+  assert.equal(itemId(p.items[2]), 1000);
+  assert.equal(itemName(p.items[1]), 'SDTV');
+});
+
+test('ungrouping puts the members back in place and gives them the allowed state of the group', () => {
+  const grouped = profile();
+  grouped.items[2] = { ...web480, allowed: false, items: web480.items.map((m) => ({ ...m, allowed: true })) };
+  const p = ungroup(grouped, 1000);
+  assert.deepEqual(names(p.items), ['0', '1', '12', '8', '2', '13']);
+  assert.ok(p.items.slice(2, 4).every((m) => m.allowed === false));
+});
+
+test('ungrouping the cutoff group moves the cutoff to the best allowed member', () => {
+  assert.equal(ungroup({ ...profile(), cutoff: 1000 }, 1000).cutoff, 8);
+  assert.equal(ungroup(profile(), 1000).cutoff, 1);
+});
+
+test('ungrouping an unknown group changes nothing', () => {
+  assert.deepEqual(ungroup(profile(), 4242), profile());
+});
+
+test('taking a quality out puts it right above the group and keeps the group', () => {
+  const g = createGroup(profile(), [1, 2, 13], 'G');
+  const p = takeOut(g, 1001, 2);
+  assert.deepEqual(names(p.items), ['0', '1001*', '2', '1000*']);
+  assert.deepEqual(p.items[1].items.map(itemId), [1, 13]);
+  assert.equal(p.items[2].allowed, true);
+});
+
+test('taking out of a group of two dissolves the group and moves the cutoff', () => {
+  const g = createGroup({ ...profile(), cutoff: 2 }, [1, 2], 'G');
+  assert.equal(g.cutoff, 1001);
+  const p = takeOut(g, 1001, 1);
+  assert.deepEqual(names(p.items), ['0', '1', '2', '1000*', '13']);
+  assert.equal(p.cutoff, 2);
+});
+
+test('allowing a group allows all its members and disallowing clears them', () => {
+  const on = setAllowed(setAllowed(items(), 2, false), 2, true);
+  assert.ok(on[2].allowed && on[2].items.every((m) => m.allowed));
+  const off = setAllowed(items(), 2, false);
+  assert.ok(!off[2].allowed && off[2].items.every((m) => !m.allowed));
 });

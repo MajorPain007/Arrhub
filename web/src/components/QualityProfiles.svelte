@@ -6,7 +6,7 @@
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { cutoffChoices, itemId, itemName, moveItem, setAllowed, setScore, withValidCutoff, type Profile } from '../lib/qualityprofile.ts';
+  import { createGroup, cutoffChoices, groupError, itemId, itemName, moveItem, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Profile } from '../lib/qualityprofile.ts';
   import type { Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -24,6 +24,10 @@
   let discardOpen = $state(false);
   let removing = $state<Profile | null>(null);
   let removeOpen = $state(false);
+  let grouping = $state(false);
+  let picked = $state<number[]>([]);
+  let groupName = $state('');
+  let groupMsg = $state('');
 
   async function load() {
     try {
@@ -41,6 +45,7 @@
     start = JSON.stringify(editing);
     failures = [];
     message = '';
+    stopGrouping();
     open = true;
   }
 
@@ -69,6 +74,28 @@
     } finally {
       busy = false;
     }
+  }
+
+  function stopGrouping() {
+    grouping = false;
+    picked = [];
+    groupName = '';
+    groupMsg = '';
+  }
+
+  function change(next: (p: Profile) => Profile) {
+    if (editing) editing = next($state.snapshot(editing) as Profile);
+  }
+
+  function makeGroup() {
+    groupMsg = groupError(picked.length, groupName);
+    if (groupMsg) return;
+    change((p) => createGroup(p, picked, groupName));
+    stopGrouping();
+  }
+
+  function pick(id: number, on: boolean) {
+    picked = on ? [...picked, id] : picked.filter((p) => p !== id);
   }
 
   function cancel() {
@@ -136,14 +163,44 @@
         {#each order as i (itemId(editing.items[i]))}
           {@const item = editing.items[i]}
           <div class="row">
-            <label class="check"><input type="checkbox" checked={item.allowed} onchange={(e) => editing && (editing.items = setAllowed(editing.items, i, e.currentTarget.checked))} /> {itemName(item)}</label>
+            <label class="check">
+              <input type="checkbox" checked={item.allowed} onchange={(e) => editing && (editing.items = setAllowed(editing.items, i, e.currentTarget.checked))} />
+              {#if item.items.length}
+                <input class="input name" aria-label="Group name" value={itemName(item)} oninput={(e) => change((p) => renameGroup(p, itemId(item), e.currentTarget.value))} />
+              {:else}
+                {itemName(item)}
+              {/if}
+            </label>
             <span class="moves">
-              <button type="button" class="btn small ghost" aria-label="Move {itemName(item)} up" disabled={i === editing.items.length - 1} onclick={() => editing && (editing.items = moveItem(editing.items, i, 'up'))}>Up</button>
-              <button type="button" class="btn small ghost" aria-label="Move {itemName(item)} down" disabled={i === 0} onclick={() => editing && (editing.items = moveItem(editing.items, i, 'down'))}>Down</button>
+              {#if grouping && !item.items.length}
+                <label class="check pick"><input type="checkbox" checked={picked.includes(itemId(item))} onchange={(e) => pick(itemId(item), e.currentTarget.checked)} /> Group</label>
+              {:else}
+                {#if item.items.length}
+                  <button type="button" class="btn small ghost" onclick={() => change((p) => ungroup(p, itemId(item)))}>Ungroup</button>
+                {/if}
+                <button type="button" class="btn small ghost" aria-label="Move {itemName(item)} up" disabled={i === editing.items.length - 1} onclick={() => editing && (editing.items = moveItem(editing.items, i, 'up'))}>Up</button>
+                <button type="button" class="btn small ghost" aria-label="Move {itemName(item)} down" disabled={i === 0} onclick={() => editing && (editing.items = moveItem(editing.items, i, 'down'))}>Down</button>
+              {/if}
             </span>
-            {#if item.items.length}<small class="dim">{item.items.map((s) => s.quality?.name).join(', ')}</small>{/if}
+            {#if item.items.length}
+              <small class="dim members">
+                {#each item.items as m (itemId(m))}
+                  <span>{itemName(m)} <button type="button" class="btn small ghost" aria-label="Take {itemName(m)} out of {itemName(item)}" onclick={() => change((p) => takeOut(p, itemId(item), itemId(m)))}>Take out</button></span>
+                {/each}
+              </small>
+            {/if}
           </div>
         {/each}
+        {#if grouping}
+          <div class="newgroup">
+            <input class="input" aria-label="Name of the new group" placeholder="Group name" bind:value={groupName} />
+            <button type="button" class="btn small primary" onclick={makeGroup}>Create group</button>
+            <button type="button" class="btn small" onclick={stopGrouping}>Cancel</button>
+          </div>
+          {#if groupMsg}<Notice>{groupMsg}</Notice>{/if}
+        {:else}
+          <button type="button" class="btn small" onclick={() => (grouping = true)}>Group qualities…</button>
+        {/if}
       </fieldset>
       {#if editing.formatItems?.length}
         <fieldset>
@@ -204,6 +261,25 @@
 
   .moves {
     display: flex;
+    align-items: center;
+  }
+
+  .name {
+    width: 14em;
+    max-width: 100%;
+  }
+
+  .members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s3);
+  }
+
+  .newgroup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin: var(--s2) 0;
   }
 
   .score {
