@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as dialog from './dialog.ts';
 
 test('a busy dialog stays open whether or not it has changes', () => {
@@ -48,3 +49,12 @@ test('a far corner point is outside', () => {
   assert.equal(dialog.isOutside(rect, 0, 0), true);
   assert.equal(dialog.isOutside(rect, 1000, 1000), true);
 });
+
+for (const name of ['CustomFormats', 'ProviderArea', 'QualityProfiles', 'RecordArea']) {
+  test(`${name} edit dialog asks before closing and stays open while a request runs`, () => {
+    const src = readFileSync(new URL(`../components/${name}.svelte`, import.meta.url), 'utf8');
+    const tag = src.match(/<Dialog [^\n]*\{busy\}[^\n]*>/g) ?? [];
+    assert.ok(tag.some((t) => t.includes('onrequestclose={cancel}')), 'the edit dialog hands closing to cancel with the busy flag');
+    assert.ok(src.includes('closeDecision(busy,'), 'cancel decides with closeDecision');
+  });
+}
