@@ -60,15 +60,15 @@ export function barOf(route: Route, app?: { id: string; type: string }): Bar {
     const at = place(app.type, route);
     return split(appMenu(app.type).map((m) => ({ label: m.label, icon: m.area === 'library' && app.type === 'radarr' ? 'film' : areaIcons[m.area], href: hrefFor(routeOf(app.id, m)), active: isActive(m, at, true) })));
   }
-  const page = route.page === 'overview' || route.page === 'activity' || route.page === 'calendar' || route.page === 'logs' || route.page === 'settings' || route.page === 'diagnostics' || route.page === 'api' ? route.page : '';
+  const { top, bottom } = overviewSidebar(route);
+  return split([...top, ...bottom]);
+}
+
+export function overviewSidebar(route: Route): { top: BarEntry[]; bottom: BarEntry[] } {
+  const page = route.page;
   const entry = (label: string, icon: BarIcon, to: Route): BarEntry => ({ label, icon, href: hrefFor(to), active: to.page === page });
-  return split([
-    entry('Dashboard', 'home', { page: 'overview' }),
-    entry('Activity', 'activity', { page: 'activity' }),
-    entry('Calendar', 'calendar', { page: 'calendar' }),
-    entry('Logs', 'logs', { page: 'logs' }),
-    entry('Settings', 'settings', { page: 'settings' }),
-    entry('Diagnostics', 'diagnostics', { page: 'diagnostics' }),
-    entry('API', 'api', { page: 'api' }),
-  ]);
+  return {
+    top: [entry('Dashboard', 'home', { page: 'overview' }), entry('Activity', 'activity', { page: 'activity' }), entry('Calendar', 'calendar', { page: 'calendar' }), entry('Logs', 'logs', { page: 'logs' })],
+    bottom: [entry('Settings', 'settings', { page: 'settings' }), entry('Diagnostics', 'diagnostics', { page: 'diagnostics' }), entry('API', 'api', { page: 'api' })],
+  };
 }

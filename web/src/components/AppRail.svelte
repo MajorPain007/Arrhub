@@ -1,14 +1,18 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
   import { appIcons, shortOf } from '../lib/apps.ts';
   import { health, watchHealth } from '../lib/health.svelte.ts';
   import { breathes, stateOf, tipOf } from '../lib/health.ts';
   import { groupByType, type Instance } from '../lib/instances.ts';
+  import { overviewSidebar } from '../lib/menu.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
 
   let { route, instances }: { route: Route; instances: Instance[] | null } = $props();
   let list = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
   let current = $derived(route.page === 'app' ? route.id : '');
+  let inApp = $derived(route.page === 'app' && list.some((i) => i.id === current));
+  let side = $derived(overviewSidebar(route));
 
   const storeKey = 'arrhub.rail.wide';
   let wide = $state(read());
@@ -33,18 +37,36 @@
   $effect(() => watchHealth($state.snapshot(instances ?? [])));
 </script>
 
-<nav class="rail" class:wide aria-label="Apps">
-  <a class="app" href={hrefFor({ page: 'overview' })} title="Overview" aria-current={current ? undefined : 'page'}>
-    <span class="icon"><Icon name="home" size={20} /></span>
-    <span class="label">Overview</span>
+{#snippet entry(e: { label: string; icon: ComponentProps<typeof Icon>['name']; href: string; active: boolean })}
+  <a class="app" href={e.href} title={e.label} aria-current={e.active ? 'page' : undefined}>
+    <span class="icon"><Icon name={e.icon} size={20} /></span>
+    <span class="label" class:hide={!wide}>{e.label}</span>
   </a>
+{/snippet}
+
+<nav class="rail" class:wide aria-label={inApp ? 'Apps' : 'Main'}>
+  {#if inApp}
+    <a class="app" href={hrefFor({ page: 'overview' })} title="Overview">
+      <span class="icon"><Icon name="home" size={20} /></span>
+      <span class="label">Overview</span>
+    </a>
+  {:else}
+    {#each side.top as e (e.href)}{@render entry(e)}{/each}
+    <hr />
+  {/if}
   {#each list as i (i.id)}
     <a class="app" href={hrefFor({ page: 'app', id: i.id })} title={tipOf(i.name || i.id, health[i.id])} aria-current={i.id === current ? 'page' : undefined} style="--app: var(--app-{i.type})">
       <span class="icon"><Icon name={appIcons[i.type as keyof typeof appIcons] ?? 'server'} size={20} /><b class="dot {stateOf(health[i.id])}" class:breathe={breathes(stateOf(health[i.id]))}></b></span>
       <span class="label">{wide ? i.name || i.id : shortOf(i)}</span>
     </a>
   {/each}
-  <button class="toggle" aria-expanded={wide} aria-label={wide ? 'Collapse app bar' : 'Expand app bar'} title={wide ? 'Collapse app bar' : 'Expand app bar'} onclick={toggle}><Icon name="panel" /></button>
+  {#if !inApp}
+    <div class="bottom">
+      <hr />
+      {#each side.bottom as e (e.href)}{@render entry(e)}{/each}
+    </div>
+  {/if}
+  <button class="toggle" class:last={inApp} aria-expanded={wide} aria-label={wide ? 'Collapse app bar' : 'Expand app bar'} title={wide ? 'Collapse app bar' : 'Expand app bar'} onclick={toggle}><Icon name="panel" /></button>
 </nav>
 
 <style>
@@ -146,16 +168,37 @@
     font-size: var(--fs);
   }
 
+  .label.hide {
+    display: none;
+  }
+
+  hr {
+    width: 100%;
+    margin: var(--s1) 0;
+    border: 0;
+    border-top: 1px solid var(--line2);
+  }
+
+  .bottom {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    margin-top: auto;
+  }
+
   .toggle {
     display: grid;
     place-items: center;
     min-height: var(--tap);
-    margin-top: auto;
     border: 0;
     border-radius: var(--radius);
     background: none;
     color: var(--dim);
     cursor: pointer;
+  }
+
+  .toggle.last {
+    margin-top: auto;
   }
 
   .toggle:hover {

@@ -69,12 +69,17 @@
 
 <div class="shell">
   <AppRail {route} {instances} />
-  <NavMenu {route} {instances} {error} />
+  {#if instance}
+    <NavMenu {route} {instances} />
+  {/if}
   <BottomNav {route} {instances} />
   <div class="main">
     <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
     <AppStrip {route} {instances} />
     <main class="content" class:tint={instance} style={instance ? `--app: var(--app-${instance.type})` : undefined}>
+      {#if error && route.page === 'overview'}
+        <Notice>Instances could not be loaded: {error}</Notice>
+      {/if}
       {#key hrefFor(route)}
       <div class="enter">
       {#if route.page === 'app'}

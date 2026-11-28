@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { queueFor, type Queue } from './activity.ts';
 import { pageOf } from './apps.ts';
 import { calendarFor, type Calendar } from './calendar.ts';
-import { appMenu, barOf, isActive, place, routeOf } from './menu.ts';
+import { appMenu, barOf, isActive, overviewSidebar, place, routeOf } from './menu.ts';
 import { hrefFor, parseHash } from './router.ts';
 
 const types = ['sonarr', 'radarr', 'sabnzbd', 'prowlarr', 'seerr'];
@@ -119,4 +119,44 @@ test('the bottom bar of the overview has the global pages and More with the rest
   assert.deepEqual(bar.items.filter((e) => e.active).map((e) => e.label), ['Dashboard']);
   assert.equal(barOf(parseHash('#/activity/history')).items[1].active, true);
   assert.equal(barOf(parseHash('#/diagnostics')).moreActive, true);
+});
+
+test('the overview sidebar has the global pages on top and the system pages below', () => {
+  const side = overviewSidebar(parseHash('#/'));
+  assert.deepEqual(side.top.map((e) => [e.label, e.href]), [['Dashboard', '#/'], ['Activity', '#/activity'], ['Calendar', '#/calendar'], ['Logs', '#/logs']]);
+  assert.deepEqual(side.bottom.map((e) => [e.label, e.href]), [['Settings', hrefFor({ page: 'settings' })], ['Diagnostics', hrefFor({ page: 'diagnostics' })], ['API', hrefFor({ page: 'api' })]]);
+});
+
+test('exactly one sidebar entry is active on a global page, none in an app', () => {
+  const activeOf = (hash: string) => {
+    const side = overviewSidebar(parseHash(hash));
+    return [...side.top, ...side.bottom].filter((e) => e.active).map((e) => e.label);
+  };
+  assert.deepEqual(activeOf('#/'), ['Dashboard']);
+  assert.deepEqual(activeOf('#/calendar'), ['Calendar']);
+  assert.deepEqual(activeOf('#/activity/history'), ['Activity']);
+  assert.deepEqual(activeOf('#/logs'), ['Logs']);
+  assert.deepEqual(activeOf('#/settings'), ['Settings']);
+  assert.deepEqual(activeOf('#/diagnostics'), ['Diagnostics']);
+  assert.deepEqual(activeOf('#/api'), ['API']);
+  assert.deepEqual(activeOf('#/app/x'), []);
+  assert.deepEqual(activeOf('#/app/x/calendar'), []);
+});
+
+test('the sidebar has no duplicate labels, icons or hrefs and no apps', () => {
+  const side = overviewSidebar(parseHash('#/'));
+  const all = [...side.top, ...side.bottom];
+  assert.equal(all.length, 7);
+  for (const key of ['label', 'icon', 'href'] as const) assert.equal(new Set(all.map((e) => e[key])).size, all.length, key);
+  assert.ok(all.every((e) => !e.href.includes('/app/')));
+});
+
+test('the overview bar is the sidebar entries in the same order', () => {
+  for (const hash of ['#/', '#/calendar', '#/diagnostics', '#/api', '#/app/x']) {
+    const route = parseHash(hash);
+    const side = overviewSidebar(route);
+    const bar = barOf(route);
+    assert.deepEqual([...bar.items, ...bar.more], [...side.top, ...side.bottom], hash);
+    assert.ok(bar.items.length <= 5, hash);
+  }
 });
