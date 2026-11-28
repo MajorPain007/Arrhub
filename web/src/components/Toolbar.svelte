@@ -10,7 +10,6 @@
 
   let { label, segments = [], actions = [], phone = false, children }: { label: string; segments?: SideLink[]; actions?: Action[]; phone?: boolean; children?: Snippet } = $props();
   let bar: HTMLElement | undefined = $state();
-  let lead: HTMLElement | undefined = $state();
   let seg: HTMLElement | undefined = $state();
   let trail: HTMLElement | undefined = $state();
   let fit = $state(Number.MAX_SAFE_INTEGER);
@@ -18,7 +17,7 @@
   let rest = $derived(actions.slice(fit));
 
   function measure() {
-    if (!bar || !lead || !trail) return;
+    if (!bar || !trail) return;
     const cs = getComputedStyle(bar);
     const tap = parseFloat(cs.getPropertyValue('--tap')) || 34;
     const gap = parseFloat(cs.columnGap) || 8;
@@ -43,7 +42,7 @@
 </script>
 
 <div class="toolbar" class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar}>
-  <div class="lead" bind:this={lead}>
+  <div class="lead">
     <span class="segments" class:phone bind:this={seg}><Segment {segments} label="{label} sections" /></span>
     {#each shown as a (a.label)}
       <button class="btn tool ghost" class:on={a.pressed} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /></button>

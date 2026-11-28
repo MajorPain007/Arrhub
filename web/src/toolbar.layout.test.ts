@@ -35,3 +35,12 @@ test('segments come from the menu definition and phones get them below the title
   assert.match(read('components/PageTabs.svelte'), /segmentsOf\(/);
   assert.match(read('Shell.svelte'), /<PageTabs\b/);
 });
+
+test('Add, Blocklist and Manual Import keep the toolbar with the segment switch', () => {
+  for (const f of ['pages/Add.svelte', 'components/Blocklist.svelte', 'pages/ManualImport.svelte']) {
+    const m = markupOf(read(f));
+    assert.match(m, /<Toolbar\b[^>]*\{segments\}/, f);
+    assert.match(read(f), /segmentsOf\(/, f);
+  }
+  assert.match(markupOf(read('pages/ManualImport.svelte')), /\{#if !fixed\}\s*<Toolbar/);
+});

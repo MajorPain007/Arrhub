@@ -2,6 +2,10 @@
   import { onDestroy } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Notice from '../components/Notice.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
+  import { segmentsOf } from '../lib/menu.ts';
+  import { parseHash } from '../lib/router.ts';
+
   import Skeleton from '../components/Skeleton.svelte';
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
@@ -109,7 +113,12 @@
     if (fixed) ondone?.();
     else await scan(source!);
   }
+  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
+
+{#if !fixed}
+  <Toolbar label="Activity" {segments} />
+{/if}
 
 <div class="page">
   {#if !fixed}

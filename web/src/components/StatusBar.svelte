@@ -20,6 +20,10 @@
     background: color-mix(in srgb, var(--err) 35%, var(--track));
   }
 
+  .track.running {
+    background: color-mix(in srgb, var(--acc) 35%, var(--track));
+  }
+
   .fill {
     display: block;
     height: 100%;

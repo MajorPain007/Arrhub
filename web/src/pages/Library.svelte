@@ -344,7 +344,7 @@
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
-            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : i.info}{i.monitored ? '' : ', not monitored'}" />
+            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : st.kind === 'running' ? 'Not released' : i.info}{i.monitored ? '' : ', not monitored'}" />
             <a class="title" href={href(i)}>{i.title}</a>
             <span class="dim small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
           </div>

@@ -3,13 +3,16 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
+  import { segmentsOf } from '../lib/menu.ts';
+
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { addCall, addUrls, availabilities, lookupResults, monitorOptions, seriesTypes, type AddForm, type Folder, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import type { Named, Tag } from '../lib/library.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { hrefFor, parseHash } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   let { instance, term: initial = '' }: { instance: Instance; term?: string } = $props();
@@ -86,7 +89,10 @@
     const created = await request<{ id: number }>(call.method, call.path, call.body);
     location.hash = hrefFor({ page: 'app', id: instance.id, area: 'library', item: created.id });
   }
+  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
+
+<Toolbar label="Library" {segments} />
 
 <div class="page">
   <form class="searchbar" onsubmit={lookup}>

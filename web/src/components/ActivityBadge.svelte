@@ -9,7 +9,7 @@
 </script>
 
 {#if text}
-  <a class="activity" href={hrefFor({ page: 'activity' })} title="Downloads running now"><i class="pulse"></i>{text}</a>
+  <a class="activity" href={hrefFor({ page: 'activity' })} title="Downloads running now"><i class="pulse"></i><span>{text}</span></a>
 {/if}
 
 <style>
@@ -43,6 +43,10 @@
       flex: 0 1 auto;
       min-width: 0;
       max-width: 112px;
+    }
+
+    .activity span {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
     }

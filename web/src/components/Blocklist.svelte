@@ -1,6 +1,10 @@
 <script lang="ts">
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
+  import Toolbar from './Toolbar.svelte';
+  import { segmentsOf } from '../lib/menu.ts';
+  import { parseHash } from '../lib/router.ts';
+
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
@@ -44,7 +48,10 @@
   }
 
   load();
+  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
+
+<Toolbar label="Activity" {segments} />
 
 <div class="bar">
   <h2>Blocklist</h2>
