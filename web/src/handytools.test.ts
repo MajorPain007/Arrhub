@@ -36,8 +36,8 @@ const find = (rs: { selector: string; body: string }[], test: (s: string) => boo
 const library = read('pages/Library.svelte');
 const wanted = read('pages/Wanted.svelte');
 
-test('strip and rail use shortLabels', () => {
-  for (const f of ['components/AppStrip.svelte', 'components/AppRail.svelte']) {
+test('the app strip uses shortLabels', () => {
+  for (const f of ['components/AppStrip.svelte']) {
     const s = read(f);
     assert.match(s, /shortLabels\(/, f);
     assert.doesNotMatch(s, /shortOf\(/, f);

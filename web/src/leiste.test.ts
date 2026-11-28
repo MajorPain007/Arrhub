@@ -39,25 +39,21 @@ function desktop(css: string): { selector: string; body: string }[] {
 
 const find = (rs: { selector: string; body: string }[], test: (s: string) => boolean) => rs.filter((r) => test(r.selector)).map((r) => r.body).join('\n');
 
-const rail = read('components/AppRail.svelte');
+const rail = read('components/Sidebar.svelte');
 const header = read('components/Header.svelte');
 const searchBox = read('components/SearchBox.svelte');
 const library = read('pages/Library.svelte');
 
-test('rail toggle looks like the other entries', () => {
+test('sidebar toggle looks like the other entries', () => {
   const m = markupOf(rail);
-  const at = m.indexOf('class="app toggle"');
-  assert.ok(at >= 0, 'class app toggle');
+  const at = m.indexOf('class="row toggle"');
+  assert.ok(at >= 0, 'class row toggle');
   const el = m.slice(at, m.indexOf('</button>', at));
   assert.match(el, /<span class="icon"[^>]*>\s*<Icon name="panel"/);
   assert.match(el, /<span class="label"/);
-  assert.match(el, /class:hide=\{!wide\}/);
-  assert.match(el, /wide[^}]*Collapse[^}]*Expand|wide[^}]*Expand[^}]*Collapse/);
-  assert.match(el, /title=\{wide \? 'Collapse' : 'Expand'\}/);
-  const toggle = find(rules(styleOf(rail)), (s) => s === '.toggle');
-  assert.ok(toggle.length > 0);
-  assert.doesNotMatch(toggle, /place-items/);
-  assert.doesNotMatch(toggle, /display\s*:\s*grid/);
+  assert.match(el, /shut \? 'Expand' : 'Collapse'/);
+  assert.match(el, /title=\{shut \? 'Expand' : 'Collapse'\}/);
+  assert.equal(find(rules(styleOf(rail)), (s) => s === '.toggle'), '');
 });
 
 test('page title is not cut to nothing', () => {

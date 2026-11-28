@@ -72,3 +72,35 @@ export function overviewSidebar(route: Route): { top: BarEntry[]; bottom: BarEnt
     bottom: [entry('Settings', 'settings', { page: 'settings' }), entry('Diagnostics', 'diagnostics', { page: 'diagnostics' }), entry('API', 'api', { page: 'api' })],
   };
 }
+
+export type SideLink = { label: string; href: string; active: boolean };
+
+export type SideItem = SideLink & { children: SideLink[] };
+
+export type SideApp = { id: string; type: string; name: string; href: string; active: boolean; open: boolean; items: SideItem[] };
+
+export function sidebarOf(route: Route, apps: { id: string; type: string; name: string }[]): { arrhub: BarEntry[]; apps: SideApp[]; bottom: BarEntry[] } {
+  const { top, bottom } = overviewSidebar(route);
+  return {
+    arrhub: top,
+    bottom,
+    apps: apps.map((a) => {
+      const open = route.page === 'app' && route.id === a.id;
+      const at = place(a.type, route);
+      const items = open
+        ? appMenu(a.type).map((m) => {
+            const on = isActive(m, at, true);
+            return { label: m.label, href: hrefFor(routeOf(a.id, m)), active: on, children: on ? (m.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(a.id, c)), active: isActive(c, at) })) : [] };
+          })
+        : [];
+      return { ...a, href: hrefFor({ page: 'app', id: a.id }), active: open, open, items };
+    }),
+  };
+}
+
+export function segmentsOf(type: string, route: Route, id: string): SideLink[] {
+  if (route.page !== 'app') return [];
+  const at = place(type, route);
+  const group = appMenu(type).find((m) => isActive(m, at, true) && m.children && m.area !== 'settings' && m.area !== 'system');
+  return (group?.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(id, c)), active: isActive(c, at) }));
+}

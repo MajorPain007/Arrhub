@@ -1,6 +1,5 @@
 <script lang="ts">
   import Ambient from './components/Ambient.svelte';
-  import AppRail from './components/AppRail.svelte';
   import AppStrip from './components/AppStrip.svelte';
   import Blocklist from './components/Blocklist.svelte';
   import BottomNav from './components/BottomNav.svelte';
@@ -8,8 +7,8 @@
   import PageTabs from './components/PageTabs.svelte';
   import LogView from './components/LogView.svelte';
   import SabLog from './components/SabLog.svelte';
-  import NavMenu from './components/NavMenu.svelte';
   import Notice from './components/Notice.svelte';
+  import Sidebar from './components/Sidebar.svelte';
   import Activity from './pages/Activity.svelte';
   import Add from './pages/Add.svelte';
   import Api from './pages/Api.svelte';
@@ -85,10 +84,7 @@
 
 <div class="shell">
   <Ambient src={backdrop.src} tint={backdrop.tint} />
-  <AppRail {route} {instances} />
-  {#if instance}
-    <NavMenu {route} {instances} />
-  {/if}
+  <Sidebar {route} {instances} />
   <BottomNav {route} {instances} />
   <div class="main">
     <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
@@ -165,8 +161,6 @@
     isolation: isolate;
     display: flex;
     height: 100%;
-    border-top: 3px solid transparent;
-    border-image: var(--stripe) 1;
   }
 
   .main {
