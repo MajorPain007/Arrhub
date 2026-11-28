@@ -175,8 +175,8 @@ func TestQueueMergesAllInstancesIntoOneListWithArrAndSabAsOneRow(t *testing.T) {
 	if tv.Quality != "WEBDL-1080p" || tv.Status != "downloading" || tv.State != "downloading" {
 		t.Errorf("tv quality/status/state = %q/%q/%q", tv.Quality, tv.Status, tv.State)
 	}
-	if tv.Size != 1000 || tv.Left != 250 || tv.Progress != 75 || tv.TimeLeft != 600 {
-		t.Errorf("tv size/left/progress/timeLeft = %d/%d/%v/%d, want 1000/250/75/600", tv.Size, tv.Left, tv.Progress, tv.TimeLeft)
+	if tv.Size != 1000<<20 || tv.Left != 250<<20 || tv.Progress != 75 || tv.TimeLeft != 600 {
+		t.Errorf("tv size/left/progress/timeLeft = %d/%d/%v/%d, want SAB values 1000 MiB/250 MiB/75/600", tv.Size, tv.Left, tv.Progress, tv.TimeLeft)
 	}
 	if !slices.Equal(tv.Warnings, []string{"warn text"}) {
 		t.Errorf("tv warnings = %v", tv.Warnings)
@@ -189,8 +189,8 @@ func TestQueueMergesAllInstancesIntoOneListWithArrAndSabAsOneRow(t *testing.T) {
 	if film.Type != "radarr" || film.MovieID != 8 || film.Release != "Film.2024.2160p-GRP" || film.Quality != "WEBDL-2160p" {
 		t.Errorf("film row = %+v", film)
 	}
-	if film.Size != 2000 || film.Left != 500 || film.Progress != 75 || film.TimeLeft != 90 {
-		t.Errorf("film size/left/progress/timeLeft = %d/%d/%v/%d, want 2000/500/75/90", film.Size, film.Left, film.Progress, film.TimeLeft)
+	if film.Size != 2000<<20 || film.Left != 500<<20 || film.Progress != 75 || film.TimeLeft != 90 {
+		t.Errorf("film size/left/progress/timeLeft = %d/%d/%v/%d, want SAB values 2000 MiB/500 MiB/75/90", film.Size, film.Left, film.Progress, film.TimeLeft)
 	}
 	if !slices.Equal(film.Warnings, []string{"disk almost full"}) {
 		t.Errorf("film warnings = %v", film.Warnings)

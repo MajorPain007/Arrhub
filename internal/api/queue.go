@@ -248,17 +248,18 @@ func merge(results []*fetched) any {
 		limit, _ := strconv.ParseInt(q.LimitAbs, 10, 64)
 		downloaders = append(downloaders, downloader{f.in.ID, q.Paused, int64(kb * 1024), limit, pct})
 		for _, s := range q.Slots {
+			size, left := mbToBytes(s.MB), mbToBytes(s.MBLeft)
 			part := &sabPart{Instance: f.in.ID, NzoID: s.NzoID, Category: s.Cat, Priority: s.Priority, Status: s.Status}
 			matched := false
 			for _, it := range arrItems {
 				if it.Sab == nil && it.DownloadID != "" && strings.EqualFold(it.DownloadID, s.NzoID) {
 					it.Sab, matched = part, true
+					it.Size, it.Left, it.Progress, it.TimeLeft = int64(size), int64(left), percent(size, left), seconds(s.TimeLeft)
 				}
 			}
 			if matched {
 				continue
 			}
-			size, left := mbToBytes(s.MB), mbToBytes(s.MBLeft)
 			sabOnly = append(sabOnly, &queueItem{
 				Key: f.in.ID + "/" + s.NzoID, Instance: f.in.ID, Type: f.in.Type, Title: s.Filename,
 				Size: int64(size), Left: int64(left), Progress: percent(size, left), TimeLeft: seconds(s.TimeLeft),
