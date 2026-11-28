@@ -245,3 +245,11 @@ test('an unmigrated old id never shows titles of another instance', () => {
   const c = fromStored({ ...storedNone, profile: 4 }, profilesB, tagsB);
   assert.deepEqual(filterItems(items, { ...noFilter, ...c }), []);
 });
+
+test('toStored keeps the stored name when the instance does not know it', () => {
+  const kept = { ...storedNone, profile: 'Anime', tag: 'other' };
+  const unknown = { ...none, profile: -1, tag: -1 };
+  assert.deepEqual(toStored(unknown, profilesA, tagsA, kept), { ...storedNone, profile: 'Anime', tag: 'other' });
+  assert.deepEqual(toStored(unknown, profilesA, tagsA), storedNone);
+  assert.equal(toStored({ ...none, profile: 4, tag: -1 }, profilesA, tagsA, kept).profile, 'HD-1080p');
+});

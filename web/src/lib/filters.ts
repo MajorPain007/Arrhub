@@ -49,17 +49,16 @@ const nameOf = <T extends { id: number }>(id: number, list: T[], label: (t: T) =
 
 const idOf = <T extends { id: number }>(stored: string | number, list: T[], label: (t: T) => string): number => {
   if (stored === '' || stored === 0) return 0;
-  if (typeof stored === 'number') return -1;
   return list.find((t) => label(t) === stored)?.id ?? -1;
 };
 
 const profileLabel = (p: Named) => p.name;
 const tagLabel = (t: Tag) => t.label;
 
-export const toStored = (c: Conditions, profiles: Named[], tags: Tag[]): StoredConditions => ({
+export const toStored = (c: Conditions, profiles: Named[], tags: Tag[], kept?: StoredConditions): StoredConditions => ({
   ...c,
-  profile: nameOf(c.profile, profiles, profileLabel),
-  tag: nameOf(c.tag, tags, tagLabel),
+  profile: c.profile === -1 && kept ? kept.profile : nameOf(c.profile, profiles, profileLabel),
+  tag: c.tag === -1 && kept ? kept.tag : nameOf(c.tag, tags, tagLabel),
 });
 
 export const fromStored = (s: StoredConditions, profiles: Named[], tags: Tag[]): Conditions => ({

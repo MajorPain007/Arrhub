@@ -101,7 +101,7 @@
   }
 
   async function keepFilter() {
-    persist(saveFilter(saved, draftName, toStored(draft, profiles, tags), draftId));
+    persist(saveFilter(saved, draftName, toStored(draft, profiles, tags, saved.find((f) => f.id === draftId)?.conditions), draftId));
     toast('Filter saved');
   }
 
