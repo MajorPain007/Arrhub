@@ -195,9 +195,14 @@
       display: none;
     }
 
+    .search {
+      flex: 0 1 260px;
+      min-width: 140px;
+    }
+
     .box {
       display: block;
-      width: 260px;
+      width: 100%;
     }
   }
 

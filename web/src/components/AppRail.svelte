@@ -63,7 +63,10 @@
       {#each side.bottom as e (e.href)}{@render entry(e, false)}{/each}
     </div>
   {/if}
-  <button class="toggle" class:last={inApp} aria-expanded={wide} aria-label={wide ? 'Collapse app bar' : 'Expand app bar'} title={wide ? 'Collapse app bar' : 'Expand app bar'} onclick={toggle}><Icon name="panel" /></button>
+  <button class="app toggle" class:last={inApp} aria-expanded={wide} aria-label={wide ? 'Collapse app bar' : 'Expand app bar'} title={wide ? 'Collapse' : 'Expand'} onclick={toggle}>
+    <span class="icon"><Icon name="panel" size={20} /></span>
+    <span class="label" class:hide={!wide}>{wide ? 'Collapse' : 'Expand'}</span>
+  </button>
 </nav>
 
 <style>
@@ -184,23 +187,17 @@
   }
 
   .toggle {
-    display: grid;
-    place-items: center;
-    min-height: var(--tap);
-    border: 0;
-    border-radius: var(--radius);
+    width: 100%;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
     background: none;
-    color: var(--dim);
+    font: inherit;
     cursor: pointer;
   }
 
   .toggle.last {
     margin-top: auto;
-  }
-
-  .toggle:hover {
-    background: var(--panel2);
-    color: var(--txt);
   }
 
   @media (max-width: 768px) {

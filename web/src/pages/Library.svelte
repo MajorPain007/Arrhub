@@ -111,6 +111,8 @@
   }
 
   let barHeight = $state(0);
+  let room = $state(1000);
+  let compact = $derived(narrow.on || room < 950);
   let frame = $state<HTMLElement>();
 
   function measure() {
@@ -118,6 +120,7 @@
     if (!main) return;
     const cs = getComputedStyle(main);
     const lead = frame ? frame.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - parseFloat(cs.paddingTop) : 0;
+    room = main.clientWidth;
     barHeight = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - lead;
   }
 
@@ -264,7 +267,7 @@
 <div class="page">
   <div class="toolbar" role="toolbar" aria-label="Library">
     <div class="group">
-      {#if narrow.on}
+      {#if compact}
         <Menu label="Actions" icon="more">
           <button class="btn" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} />Update all</button>
           <button class="btn" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} />RSS Sync</button>

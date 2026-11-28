@@ -72,7 +72,7 @@
 
   h1 {
     flex: 1;
-    min-width: 0;
+    min-width: 10ch;
     overflow: hidden;
     font-size: var(--fs-xl);
     text-overflow: ellipsis;
