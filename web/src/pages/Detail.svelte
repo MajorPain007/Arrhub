@@ -707,7 +707,7 @@
   .releases {
     border: 1px solid var(--line2);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
     padding: var(--s2) var(--s3) var(--s3);
   }
 
@@ -770,7 +770,7 @@
   .season {
     border: 1px solid var(--line2);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
   }
 
   .season-head {

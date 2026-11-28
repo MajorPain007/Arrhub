@@ -652,7 +652,7 @@
     padding: var(--s2) var(--s3);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
   }
 
   .small {

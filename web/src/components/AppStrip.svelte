@@ -41,7 +41,7 @@
       padding: 0 var(--s2);
       overflow-x: auto;
       border-bottom: 1px solid var(--line2);
-      background: var(--rail);
+      background: var(--glass-rail);
       scrollbar-width: none;
     }
 

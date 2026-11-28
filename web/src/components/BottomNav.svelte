@@ -54,7 +54,7 @@
       height: calc(var(--bottom-nav) + var(--safe-bottom));
       padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
       border-top: 1px solid var(--line2);
-      background: var(--side);
+      background: var(--glass-bar);
     }
 
     .sheet {

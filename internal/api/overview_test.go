@@ -41,6 +41,7 @@ type ovInstance struct {
 	Speed     int64      `json:"speed"`
 	Paused    bool       `json:"paused"`
 	Disks     []ovDisk   `json:"disks"`
+	Latest    []ovLatest `json:"latest"`
 	Series    int        `json:"series"`
 	Episodes  int        `json:"episodes"`
 	Movies    int        `json:"movies"`
@@ -795,5 +796,35 @@ func TestOverviewLogsFetchTimingPerFetchWithoutKeys(t *testing.T) {
 	}
 	if n < 5 {
 		t.Errorf("%d fetch timing lines for tv, want at least 5 (one per fetch)\n%s", n, e.logs.String())
+	}
+}
+
+func TestOverviewInstanceCarriesItsOwnNewestTitles(t *testing.T) {
+	e := newEnv(t)
+	son := &ovState{lib: ovList(
+		ovSeries(1, 1, "T1", "2026-01-01T00:00:00Z"),
+		ovSeries(1, 2, "T2", "2026-02-01T00:00:00Z"),
+	)}
+	rad := &ovState{lib: ovList(
+		ovMovie(1, "M1", "2026-05-01T00:00:00Z"),
+		ovMovie(2, "M2", "2026-04-01T00:00:00Z"),
+		ovMovie(3, "M3", "2026-03-01T00:00:00Z"),
+		ovMovie(4, "M4", "2026-03-02T00:00:00Z"),
+		ovMovie(5, "M5", "2026-03-03T00:00:00Z"),
+		ovMovie(6, "M6", "2026-03-04T00:00:00Z"),
+	)}
+	addInstance(t, e, "tv", "sonarr", "TV", ovLive(t, "sonarr", son).URL, sonarrKey)
+	addInstance(t, e, "movies", "radarr", "Movies", ovLive(t, "radarr", rad).URL, radarrKey)
+
+	r, _ := ovGet(t, e)
+	got := map[string][]string{}
+	for _, in := range r.Instances {
+		got[in.ID] = ovLatestIDs(in.Latest)
+	}
+	if want := []string{"tv/sonarr/2/T2", "tv/sonarr/1/T1"}; !slices.Equal(got["tv"], want) {
+		t.Errorf("tv latest = %v, want %v", got["tv"], want)
+	}
+	if len(got["movies"]) != 5 || got["movies"][0] != "movies/radarr/1/M1" {
+		t.Errorf("movies latest = %v, want the 5 newest of this instance", got["movies"])
 	}
 }

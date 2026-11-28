@@ -2208,6 +2208,13 @@
             },
             "description": "Health messages of Sonarr, Radarr and Prowlarr; empty for SABnzbd and Seerr."
           },
+          "latest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewLatest"
+            },
+            "description": "The 5 newest titles of this Sonarr or Radarr library, newest first; empty for other apps."
+          },
           "paused": {
             "type": "boolean",
             "description": "SABnzbd is paused."

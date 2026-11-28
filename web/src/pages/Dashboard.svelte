@@ -17,7 +17,6 @@
   import { latestHead } from '../lib/library.ts';
   import { attention, freeText, latestStatus, overviewInterval, tilesOf, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
   import { canCustomize, defaultLayout, moveBy, moveByKey, moveTo, resolveLayout, same, toggle, visible, type Layout } from '../lib/layout.ts';
-  import { ambient } from '../lib/ambient.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { poll } from '../lib/poll.ts';
   import { live, reloadQueue } from '../lib/queue.svelte.ts';
@@ -130,16 +129,6 @@
   $effect(() => poll(load, overviewInterval));
   $effect(() => {
     loadLayout();
-  });
-  $effect(() => {
-    ambient.on = true;
-    return () => {
-      ambient.on = false;
-      ambient.src = '';
-    };
-  });
-  $effect(() => {
-    ambient.src = added[0] ? coverUrl(added[0].instance, added[0].id, 'fanart-1280.jpg') : '';
   });
 </script>
 

@@ -25,11 +25,12 @@
   import ArrSettings from './pages/ArrSettings.svelte';
   import ManualImport from './pages/ManualImport.svelte';
   import Wanted from './pages/Wanted.svelte';
-  import { ambient } from './lib/ambient.svelte.ts';
+  import { ambientFor, latestOf } from './lib/ambient.ts';
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
   import { pageOf } from './lib/apps.ts';
+  import type { Latest, Overview } from './lib/overview.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
@@ -54,7 +55,20 @@
     }
   }
 
+  const rand = Math.random();
+  let latest = $state<Latest[]>([]);
+  let backdrop = $derived(ambientFor(route, instances, latest, rand));
+
+  async function loadLatest() {
+    try {
+      latest = latestOf(await request<Overview>('GET', '/api/overview'));
+    } catch {
+      latest = [];
+    }
+  }
+
   loadInstances();
+  loadLatest();
 
   function navigated() {
     const moved = legacyTarget(location.hash);
@@ -70,15 +84,13 @@
 <svelte:window onhashchange={navigated} />
 
 <div class="shell">
+  <Ambient src={backdrop.src} tint={backdrop.tint} />
   <AppRail {route} {instances} />
   {#if instance}
     <NavMenu {route} {instances} />
   {/if}
   <BottomNav {route} {instances} />
   <div class="main">
-    {#if ambient.on}
-      <Ambient src={ambient.src} />
-    {/if}
     <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
     <AppStrip {route} {instances} />
     <main class="content" class:tint={instance} style={instance ? `--app: var(--app-${instance.type})` : undefined}>
@@ -149,6 +161,8 @@
 
 <style>
   .shell {
+    position: relative;
+    isolation: isolate;
     display: flex;
     height: 100%;
     border-top: 3px solid transparent;
@@ -156,8 +170,6 @@
   }
 
   .main {
-    position: relative;
-    isolation: isolate;
     display: flex;
     flex: 1;
     flex-direction: column;

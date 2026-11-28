@@ -21,6 +21,7 @@ export type OverviewInstance = Totals & {
   health: Health[];
   paused: boolean;
   disks: Disk[];
+  latest: Latest[];
 };
 
 export type Latest = { instance: string; type: string; id: number; title: string; added: string };
@@ -34,7 +35,7 @@ const zero: Totals = { series: 0, episodes: 0, movies: 0, size: 0, queue: 0, spe
 export function tilesOf(o: Overview | null, instances: Instance[] | null, health: Record<string, Counts | null | undefined>): Tile[] {
   if (o) return o.instances.map((i) => ({ i, state: stateOf(i.reachable ? countHealth(i.health) : null), ready: true }));
   return (instances ?? []).map((n) => ({
-    i: { ...zero, id: n.id, type: n.type, name: n.name, short: n.short, reachable: true, version: '', errors: [], health: [], paused: false, disks: [] },
+    i: { ...zero, id: n.id, type: n.type, name: n.name, short: n.short, reachable: true, version: '', errors: [], health: [], paused: false, disks: [], latest: [] },
     state: stateOf(health[n.id]),
     ready: false,
   }));

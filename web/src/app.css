@@ -36,6 +36,9 @@
   --track: #2a2a2a;
   --ambient-shade: rgba(18, 18, 18, 0.88);
   --glass: rgba(31, 31, 31, 0.72);
+  --glass-side: rgba(26, 26, 26, 0.72);
+  --glass-rail: rgba(22, 22, 22, 0.78);
+  --glass-bar: rgba(26, 26, 26, 0.97);
   --shade: rgba(0, 0, 0, 0.5);
   --shade-strong: rgba(0, 0, 0, 0.6);
   --s1: 4px;
@@ -61,6 +64,7 @@
   --dur-pulse: 1600ms;
   --dur-kenburns: 24000ms;
   --dur-ambient: 1600ms;
+  --dur-aurora: 90s;
   --dur-confetti: 1400ms;
   --dur-skeleton: 1200ms;
   --dur-spin: 800ms;
@@ -251,7 +255,7 @@ a:focus-visible {
   border: 1px solid var(--line2);
   border-radius: var(--radius);
   border-spacing: 0;
-  background: var(--panel);
+  background: var(--glass);
 }
 
 .list th,
@@ -406,7 +410,7 @@ a:focus-visible {
     padding: var(--s2) var(--s3);
     border: 1px solid var(--line2);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
   }
 
   .list td {
@@ -446,6 +450,7 @@ a:focus-visible {
     --dur-pulse: 0ms;
     --dur-kenburns: 0ms;
     --dur-ambient: 0ms;
+    --dur-aurora: 0ms;
     --dur-confetti: 0ms;
     --dur-skeleton: 0ms;
     --dur-spin: 0ms;

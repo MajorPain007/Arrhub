@@ -93,3 +93,32 @@ test('status and accent colours stay readable on a card over the brightest backg
     assert.ok(c >= 4.5, `${name} on ${card()} is ${c.toFixed(2)}`);
   }
 });
+
+const glassNames = () => [...root.matchAll(/(?<![\w-])(--glass[\w-]*)\s*:/g)].map((m) => m[1]);
+
+test('at least three glass surfaces are defined on :root', () => {
+  assert.ok(glassNames().length >= 3, glassNames().join(', '));
+});
+
+test('every colour stays readable on every glass surface over the brightest background', () => {
+  const bad: string[] = [];
+  for (const glass of glassNames()) {
+    const surface = composite(rootVar(glass), peak());
+    for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err']) {
+      const c = contrast(rootVar(name), surface);
+      if (c < 4.5) bad.push(`${name} on ${glass} ${surface} is ${c.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('the jump bar letters are as readable as the accent on glass', () => {
+  const lib = readFileSync(join(srcDir, 'pages', 'Library.svelte'), 'utf8');
+  const style = lib.slice(lib.indexOf('<style'));
+  const open = style.search(/\.jumpcol\s*\{/);
+  assert.ok(open >= 0, 'no .jumpcol rule');
+  const body = style.slice(style.indexOf('{', open) + 1, style.indexOf('}', open));
+  assert.match(body, /background\s*:\s*var\(--glass\)/);
+  const c = contrast(rootVar('--acc'), card());
+  assert.ok(c >= 4.5, `--acc on the jump bar is ${c.toFixed(2)}`);
+});

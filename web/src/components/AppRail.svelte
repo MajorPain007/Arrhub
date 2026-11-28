@@ -81,7 +81,7 @@
     overflow-x: hidden;
     overflow-y: auto;
     border-right: 1px solid var(--line2);
-    background: var(--rail);
+    background: var(--glass-rail);
     transition: width var(--dur-fast) var(--ease);
   }
 

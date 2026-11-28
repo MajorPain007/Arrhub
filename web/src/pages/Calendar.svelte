@@ -232,7 +232,7 @@
     min-height: 92px;
     padding: var(--s1) var(--s2);
     border: 0;
-    background: var(--panel);
+    background: var(--glass);
     color: var(--txt);
     font: inherit;
     text-align: left;
@@ -301,7 +301,7 @@
     padding: var(--s2) var(--s3);
     border: 1px solid var(--line2);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
   }
 
   .meta {

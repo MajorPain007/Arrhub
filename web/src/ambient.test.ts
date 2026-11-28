@@ -62,10 +62,14 @@ test('only Ambient.svelte uses filter: blur', () => {
   assert.deepEqual(files.map((f) => f.slice(srcDir.length)), ['components/Ambient.svelte']);
 });
 
-test('Ambient.svelte is calm at rest: nothing loops and nothing is keyframed', () => {
+test('Ambient.svelte has exactly one endless animation and one keyframes block, both for aurora', () => {
   const text = readFileSync(ambientPath, 'utf8');
-  assert.doesNotMatch(text, /infinite/);
-  assert.doesNotMatch(text, /@keyframes/);
+  assert.equal((text.match(/\binfinite\b/g) ?? []).length, 1);
+  assert.equal((text.match(/@keyframes/g) ?? []).length, 1);
+  assert.match(text, /@keyframes\s+aurora\s*\{/);
+  const rule = text.match(/([^{}]*)\{[^{}]*\binfinite\b[^{}]*\}/)?.[0] ?? '';
+  assert.match(rule, /\.aurora\b/);
+  assert.match(rule, /animation\s*:[^;}]*\baurora\b/);
 });
 
 test('--dur-ambient is at least one second on :root and zero under reduced motion', () => {

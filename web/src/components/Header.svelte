@@ -67,7 +67,7 @@
     height: calc(var(--header) + var(--safe-top));
     padding: var(--safe-top) calc(var(--s4) + var(--safe-right)) 0 calc(var(--s4) + var(--safe-left));
     border-bottom: 1px solid var(--line2);
-    background: var(--panel);
+    background: var(--glass);
   }
 
   h1 {

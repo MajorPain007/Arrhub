@@ -50,7 +50,7 @@
     padding: var(--s3) var(--s2);
     overflow-y: auto;
     border-right: 1px solid var(--line2);
-    background: var(--side);
+    background: var(--glass-side);
   }
 
   .back {

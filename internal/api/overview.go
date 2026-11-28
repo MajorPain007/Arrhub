@@ -47,6 +47,7 @@ type ovInstance struct {
 	Health    []ovHealth `json:"health"`
 	Paused    bool       `json:"paused"`
 	Disks     []ovDisk   `json:"disks"`
+	Latest    []ovLatest `json:"latest"`
 	ovTotals
 }
 
@@ -234,7 +235,7 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 	var total ovTotals
 	for i, in := range instances {
 		f := fetches[i]
-		v := ovInstance{ID: in.ID, Type: in.Type, Name: in.Name, Short: in.Short, Reachable: f.errs[0] == "", Errors: appendNew([]string{}, append(f.errs, f.slow.errs...)...), Health: []ovHealth{}, Disks: []ovDisk{}}
+		v := ovInstance{ID: in.ID, Type: in.Type, Name: in.Name, Short: in.Short, Reachable: f.errs[0] == "", Errors: appendNew([]string{}, append(f.errs, f.slow.errs...)...), Health: []ovHealth{}, Disks: []ovDisk{}, Latest: []ovLatest{}}
 		if f.health != nil {
 			v.Health = f.health
 		}
@@ -254,6 +255,7 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 			} else {
 				v.Movies = f.slow.items
 			}
+			v.Latest = append(v.Latest, f.slow.latest...)
 			latest = append(latest, f.slow.latest...)
 		default:
 			v.Version = f.status.Version

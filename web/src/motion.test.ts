@@ -106,8 +106,8 @@ test('keyframes animate only transform and opacity', () => {
   assert.deepEqual(bad, []);
 });
 
-test('endless animations belong only to spinner, row, shine, breathe and pulse', () => {
-  const bad: string[] = [];
+function infiniteSelectors(): { file: string; selector: string }[] {
+  const out: { file: string; selector: string }[] = [];
   for (const s of sources) {
     const text = s.css;
     for (const m of text.matchAll(/\binfinite\b/g)) {
@@ -122,11 +122,24 @@ test('endless animations belong only to spinner, row, shine, breathe and pulse',
       }
       let start = open;
       while (start > 0 && !'{};'.includes(text[start - 1])) start--;
-      const selector = text.slice(start, open).trim();
-      if (!/\.(spinner|row|shine|breathe|pulse)(?![\w-])/.test(selector)) bad.push(`${s.file}: ${selector}`);
+      out.push({ file: s.file, selector: text.slice(start, open).trim() });
     }
   }
+  return out;
+}
+
+test('endless animations belong only to spinner, row, shine, breathe and pulse, and aurora in Ambient.svelte', () => {
+  const bad = infiniteSelectors()
+    .filter((r) => !/\.(spinner|row|shine|breathe|pulse)(?![\w-])/.test(r.selector) && !(/\.aurora(?![\w-])/.test(r.selector) && r.file === 'components/Ambient.svelte'))
+    .map((r) => `${r.file}: ${r.selector}`);
   assert.deepEqual(bad, []);
+});
+
+test('the aurora exception is narrow: only Ambient.svelte has an endless .aurora rule', () => {
+  const files = [...new Set(infiniteSelectors().filter((r) => /\.aurora(?![\w-])/.test(r.selector)).map((r) => r.file))];
+  assert.deepEqual(files, ['components/Ambient.svelte']);
+  const others = sources.filter((s) => s.file !== 'components/Ambient.svelte' && /\.aurora(?![\w-])/.test(s.css));
+  assert.deepEqual(others.map((s) => s.file), []);
 });
 
 test('no runtime dependency is added', () => {
