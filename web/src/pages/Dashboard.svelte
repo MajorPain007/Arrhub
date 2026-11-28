@@ -299,7 +299,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--s5);
-    max-width: 1100px;
   }
 
   .customize {
