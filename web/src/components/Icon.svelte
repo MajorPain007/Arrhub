@@ -18,6 +18,7 @@
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
     search: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM16 16l5 5',
     folder: 'M3 6h6l2 2h10v11H3z',
+    more: 'M5 12h.01M12 12h.01M19 12h.01',
     sort: 'M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3',
     filter: 'M4 5h16l-6 8v6l-4-2v-4z',
     view: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',

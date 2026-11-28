@@ -12,6 +12,7 @@
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
   import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
+  import { narrow } from '../lib/narrow.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
     import { searchAll, type ArrType } from '../lib/wanted.ts';
 
@@ -263,9 +264,17 @@
 <div class="page">
   <div class="toolbar" role="toolbar" aria-label="Library">
     <div class="group">
+      {#if narrow.on}
+        <Menu label="Actions" icon="more">
+          <button class="btn" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} />Update all</button>
+          <button class="btn" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} />RSS Sync</button>
+          <button class="btn" onclick={() => (searchingAll = true)}><Icon name="search" size={18} />Search all</button>
+        </Menu>
+      {:else}
       <button class="btn tool" title="Update all" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} /><span class="label">Update all</span></button>
       <button class="btn tool" title="RSS Sync" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} /><span class="label">RSS Sync</span></button>
       <button class="btn tool" title="Search all" onclick={() => (searchingAll = true)}><Icon name="search" size={18} /><span class="label">Search all</span></button>
+      {/if}
       <button class="btn tool" class:primary={selecting} title="Select mode" aria-pressed={selecting} onclick={toggleSelecting}><Icon name="select" size={18} /><span class="label">Select mode</span></button>
     </div>
     <div class="group">
@@ -664,7 +673,58 @@
       grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     }
 
+    .toolbar {
+      flex-wrap: nowrap;
+    }
+
+    .group {
+      flex-wrap: nowrap;
+    }
+
+    .tablewrap tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--s2) var(--s3);
+      padding-left: 76px;
+    }
+
+    .tablewrap td {
+      display: block;
+      min-width: 0;
+      padding: 0;
+    }
+
+    .tablewrap td[data-label]::before {
+      display: block;
+      flex: none;
+      font-size: var(--fs-s);
+    }
+
+    .tablewrap td[data-label="Title"] {
+      grid-column: 1 / -1;
+      font-size: var(--fs-l);
+    }
+
+    .tablewrap td[data-label="Title"]::before {
+      display: none;
+    }
+
+    .tablewrap td:empty {
+      display: none;
+    }
+
     .thumb {
+      position: absolute;
+      top: var(--s3);
+      left: var(--s3);
+      width: auto;
+    }
+
+    .sel {
+      position: absolute;
+      top: var(--s2);
+      right: var(--s2);
       width: auto;
     }
   }

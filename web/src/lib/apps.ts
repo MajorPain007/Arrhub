@@ -23,7 +23,25 @@ export const appIcons = { sonarr: 'tv', radarr: 'film', prowlarr: 'search', sabn
 
 export function shortOf(i: { id: string; name: string; short: string }): string {
   if (i.short) return i.short;
-  const words = [i.name, i.id].map((s) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean)).find((w) => w.length > 0);
-  const last = Array.from(words?.at(-1) ?? '?').slice(0, 3).join('');
+  const words = [i.name, i.id].map((s) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean)).find((w) => w.length > 0) ?? [];
+  const tail = words.at(-1) ?? '?';
+  const last = /^\d{1,2}$/.test(tail) && words.length > 1 ? Array.from(words.at(-2)!).slice(0, 3 - tail.length).join('') + tail : Array.from(tail).slice(0, 3).join('');
   return last.charAt(0).toUpperCase() + last.slice(1);
+}
+
+export function shortLabels(list: { id: string; name: string; short: string }[]): string[] {
+  const taken = new Set<string>();
+  return list.map((i) => {
+    let label = shortOf(i);
+    if (taken.has(label)) {
+      const digits = i.name.match(/\d{1,2}$/)?.[0] ?? i.id.match(/\d{1,2}$/)?.[0];
+      const base = Array.from(label);
+      let n = digits ? Number(digits) : 2;
+      const make = () => base.slice(0, 3 - String(n).length).join('') + n;
+      while (taken.has(make())) n++;
+      label = make();
+    }
+    taken.add(label);
+    return label;
+  });
 }

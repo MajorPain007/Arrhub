@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
-  import { appIcons, shortOf } from '../lib/apps.ts';
+  import { appIcons, shortLabels } from '../lib/apps.ts';
   import { health, watchHealth } from '../lib/health.svelte.ts';
   import { breathes, stateOf, tipOf } from '../lib/health.ts';
   import { groupByType, type Instance } from '../lib/instances.ts';
@@ -10,6 +10,10 @@
 
   let { route, instances }: { route: Route; instances: Instance[] | null } = $props();
   let list = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
+  let shorts = $derived.by(() => {
+    const labels = shortLabels(list);
+    return new Map(list.map((i, n) => [i.id, labels[n]]));
+  });
   let current = $derived(route.page === 'app' ? route.id : '');
   let inApp = $derived(route.page === 'app' && list.some((i) => i.id === current));
   let side = $derived(overviewSidebar(route));
@@ -50,7 +54,7 @@
   {#each list as i (i.id)}
     <a class="app" href={hrefFor({ page: 'app', id: i.id })} title={tipOf(i.name || i.id, health[i.id])} aria-current={i.id === current ? 'page' : undefined} style="--app: var(--app-{i.type})">
       <span class="icon"><Icon name={appIcons[i.type as keyof typeof appIcons] ?? 'server'} size={20} /><b class="dot {stateOf(health[i.id])}" class:breathe={breathes(stateOf(health[i.id]))}></b></span>
-      <span class="label">{wide ? i.name || i.id : shortOf(i)}</span>
+      <span class="label">{wide ? i.name || i.id : shorts.get(i.id)}</span>
     </a>
   {/each}
   {#if !inApp}

@@ -220,13 +220,20 @@
   }
 
   @media (max-width: 768px) {
+    .bar {
+      flex-wrap: nowrap;
+    }
+
+    .bar h2 {
+      display: none;
+    }
+
     .tabs {
       display: none;
     }
 
     .buttons {
-      width: 100%;
-      margin-left: 0;
+      margin-left: auto;
     }
   }
 </style>

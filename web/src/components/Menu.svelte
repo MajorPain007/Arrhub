@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
 
-  let { label, icon, children }: { label: string; icon: 'sort' | 'filter' | 'view'; children: Snippet } = $props();
+  let { label, icon, children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'more'; children: Snippet } = $props();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
