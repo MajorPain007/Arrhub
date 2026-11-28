@@ -56,6 +56,10 @@ export function libraryUrls(type: ArrType, instance: string) {
   return { items: `${base}/${type === 'sonarr' ? 'series' : 'movie'}`, profiles: `${base}/qualityprofile`, tags: `${base}/tag` };
 }
 
+const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+export const addedDate = (iso: string): string => (iso ? dateOnly.format(new Date(iso)) : '');
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
@@ -67,7 +71,7 @@ export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
     const s = r.statistics ?? {};
     const have = s.episodeFileCount ?? 0;
     const all = s.episodeCount ?? 0;
-    return { ...base, size: s.sizeOnDisk ?? 0, episodes: all, files: have, missing: have < all, info: `${plural(s.seasonCount ?? 0, 'season')} · ${have}/${all} episodes` };
+    return { ...base, size: s.sizeOnDisk ?? 0, episodes: all, files: have, missing: have < all, info: `${have}/${all}` };
   });
 }
 

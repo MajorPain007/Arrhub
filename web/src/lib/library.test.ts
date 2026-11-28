@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, ...o,
@@ -24,9 +24,9 @@ test('series become items with size, missing episodes and a summary', () => {
     { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', qualityProfileId: 3, tags: [7], statistics: { sizeOnDisk: 1234, episodeCount: 10, episodeFileCount: 8, seasonCount: 2 } },
     { id: 6, title: 'Done', year: 2011, status: 'ended', monitored: false, added: '', qualityProfileId: 3, tags: [], statistics: { sizeOnDisk: 0, episodeCount: 4, episodeFileCount: 4, seasonCount: 1 } },
   ]);
-  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '2 seasons · 8/10 episodes', episodes: 10, files: 8 });
+  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '8/10', episodes: 10, files: 8 });
   assert.equal(b.missing, false);
-  assert.equal(b.info, '1 season · 4/4 episodes');
+  assert.equal(b.info, '4/4');
 });
 
 test('series without statistics still become items', () => {
@@ -411,4 +411,31 @@ test('bulk edit never moves files unless asked', () => {
 
 test('bulk delete never adds an exclusion unless asked', () => {
   assert.deepEqual(bulkDeleteDefaults(), { exclusion: false });
+});
+
+test('series without episodes show 0/0', () => {
+  const [a] = libraryItems('sonarr', [{ id: 1, title: 'X', year: 0, status: 'upcoming', monitored: true, added: '', qualityProfileId: 1, tags: [] }]);
+  assert.equal(a.info, '0/0');
+});
+
+test('the compact series info has no words', () => {
+  const [a] = libraryItems('sonarr', [{ id: 1, title: 'X', year: 0, status: 'ended', monitored: true, added: '', qualityProfileId: 1, tags: [], statistics: { episodeCount: 12, episodeFileCount: 3, seasonCount: 3 } }]);
+  assert.match(a.info, /^\d+\/\d+$/);
+  assert.equal(a.info, '3/12');
+});
+
+test('addedDate shows the date without a time', () => {
+  const d = addedDate('2026-11-05T13:45:00Z');
+  assert.match(d, /2026/);
+  assert.doesNotMatch(d, /:/);
+  assert.doesNotMatch(d, /\n/);
+});
+
+test('addedDate of an empty string is empty', () => {
+  assert.equal(addedDate(''), '');
+});
+
+test('addedDate matches the medium date format of Intl', () => {
+  const iso = '2026-11-05T13:45:00Z';
+  assert.equal(addedDate(iso), new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso)));
 });

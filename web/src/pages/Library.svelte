@@ -10,11 +10,10 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
-  import { when } from '../lib/tokens.ts';
-  import { searchAll, type ArrType } from '../lib/wanted.ts';
+    import { searchAll, type ArrType } from '../lib/wanted.ts';
 
   const viewKey = 'arrhub.library.view';
 
@@ -110,13 +109,15 @@
     toast(`Filter ${f.name} deleted`);
   }
 
-  let edge = $state({ top: 0, right: 0, below: 0 });
+  let barHeight = $state(0);
+  let frame = $state<HTMLElement>();
 
   function measure() {
     const main = document.querySelector('main');
     if (!main) return;
-    const r = main.getBoundingClientRect();
-    edge = { top: r.top, right: window.innerWidth - r.left - main.clientWidth + 4, below: window.innerHeight - r.bottom };
+    const cs = getComputedStyle(main);
+    const lead = frame ? frame.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - parseFloat(cs.paddingTop) : 0;
+    barHeight = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - lead;
   }
 
   $effect(() => {
@@ -251,9 +252,9 @@
   <label class="check"><input type="checkbox" bind:checked={c.missing} />Missing only</label>
 {/snippet}
 
-<div class="frame" class:jumpable={jumps.length > 0}>
+<div class="frame" bind:this={frame}>
 {#if jumps.length}
-  <nav class="jumpcol" aria-label="Jump to letter" style:top="{edge.top}px" style:right="{edge.right}px" style:--below="{edge.below}px">
+  <nav class="jumpcol" aria-label="Jump to letter" style:height="{barHeight}px">
     {#each jumps as j (j.letter)}
       <button disabled={j.id === null} onclick={() => jump(j.id)}>{j.letter}</button>
     {/each}
@@ -342,9 +343,10 @@
         {/each}
       </div>
     {:else}
+      <div class="tablewrap">
       <table class="list">
         <thead>
-          <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th>Year</th><th>Status</th><th>{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th>Size</th><th>Added</th></tr>
+          <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th class="nw">Year</th><th class="nw">Status</th><th class="nw">{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th class="nw">Size</th><th class="nw">Added</th></tr>
         </thead>
         <tbody>
           {#each shown as i (i.id)}
@@ -352,17 +354,18 @@
               {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
               <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
               <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
-              <td data-label="Year">{i.year || ''}</td>
-              <td data-label="Status">{i.status}</td>
-              <td data-label={type === 'sonarr' ? 'Episodes' : 'File'}><span class:warn={i.missing}>{i.info}</span></td>
+              <td class="nw" data-label="Year">{i.year || ''}</td>
+              <td class="nw" data-label="Status">{i.status}</td>
+              <td class="nw" data-label={type === 'sonarr' ? 'Episodes' : 'File'}><span class:warn={i.missing}>{i.info}</span></td>
               <td data-label="Profile">{profileName.get(i.profileId) ?? ''}</td>
               <td data-label="Tags">{i.tagIds.map((t) => tagName.get(t) ?? t).join(', ')}</td>
-              <td data-label="Size">{i.size ? size(i.size) : ''}</td>
-              <td data-label="Added">{i.added ? when(i.added) : ''}</td>
+              <td class="nw" data-label="Size">{i.size ? size(i.size) : ''}</td>
+              <td class="nw" data-label="Added">{addedDate(i.added)}</td>
             </tr>
           {/each}
         </tbody>
       </table>
+      </div>
     {/if}
     <p class="dim stats">{statsText(type, libraryStats(shown))}</p>
   {/if}
@@ -434,7 +437,15 @@
 </ConfirmDialog>
 
 <style>
+  .frame {
+    display: flex;
+    gap: var(--s3);
+    align-items: flex-start;
+  }
+
   .page {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--s3);
@@ -456,18 +467,32 @@
     gap: var(--s2);
   }
 
-  .jumpable {
-    padding-right: 20px;
+  .tablewrap {
+    overflow-x: auto;
+  }
+
+  .tablewrap :global(.list th),
+  .tablewrap :global(.list td) {
+    padding-right: var(--s2);
+    padding-left: var(--s2);
+  }
+
+  .nw {
+    white-space: nowrap;
   }
 
   .jumpcol {
-    position: fixed;
-    bottom: var(--below);
+    position: sticky;
+    top: var(--s4);
+    order: 2;
+    flex: none;
     animation: unhide 0s var(--dur) backwards;
-    z-index: 5;
     display: flex;
     flex-direction: column;
     width: 28px;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--glass);
   }
 
   @keyframes unhide {
@@ -492,7 +517,6 @@
   .jumpcol button:disabled {
     color: var(--dim);
     cursor: default;
-    opacity: 0.4;
   }
 
   .jumpcol button:enabled:hover {
@@ -632,10 +656,6 @@
   }
 
   @media (max-width: 768px) {
-    .jumpcol {
-      bottom: calc(var(--below) + var(--bottom-nav) + var(--safe-bottom));
-    }
-
     .filters .input {
       flex: 1 1 130px;
     }
