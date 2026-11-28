@@ -125,7 +125,7 @@ test('Wanted locks both search buttons while a search starts', () => {
     'let busy = $state(false);',
     'busy = true;',
     'busy = false;',
-    'disabled={busy || selected.length === 0}',
-    'disabled={busy}',
+    "{ label: 'Search selected', icon: 'select', disabled: busy || selected.length === 0, onclick: searchChosen },",
+    "{ label: 'Search all', icon: 'search', disabled: busy, onclick: () => (allOpen = true) },",
   ], why);
 });

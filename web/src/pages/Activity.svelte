@@ -9,6 +9,7 @@
   import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
   import ActivityHistory from './ActivityHistory.svelte';
   import {
@@ -246,10 +247,8 @@
   </section>
   {/if}
 
-  <nav class="tabs" class:inapp={only} aria-label="Activity">
-    <a class="tab" href={tabHref('queue')} aria-current={tab === 'queue' ? 'page' : undefined}>Queue</a>
-    <a class="tab" href={tabHref('history')} aria-current={tab === 'history' ? 'page' : undefined}>History</a>
-  </nav>
+  <Toolbar label="Activity" phone={!only} segments={[{ label: 'Queue', href: tabHref('queue'), active: tab === 'queue' }, { label: 'History', href: tabHref('history'), active: tab === 'history' }]} />
+
 
   {#if tab === 'history'}
     <ActivityHistory {instances} {only} />
@@ -449,26 +448,6 @@
     text-transform: uppercase;
   }
 
-  .tabs {
-    display: flex;
-    gap: var(--s2);
-    border-bottom: 1px solid var(--line2);
-  }
-
-  .tab {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-    padding: 0 var(--s4);
-    border-bottom: 3px solid transparent;
-    color: var(--dim);
-  }
-
-  .tab[aria-current='page'] {
-    border-bottom-color: var(--acc);
-    color: var(--txt);
-  }
-
   .title {
     margin-bottom: var(--s3);
     font-size: var(--fs-l);
@@ -622,10 +601,6 @@
     }
 
     .posters > :nth-child(n + 4) {
-      display: none;
-    }
-
-    .tabs.inapp {
       display: none;
     }
 

@@ -5,10 +5,12 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import { posterUrl, send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { segmentsOf } from '../lib/menu.ts';
+  import { parseHash } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
   import { searchAll, searchSelected, wantedPageCount, wantedRows, wantedUrl, type ArrType, type Kind, type WantedPage } from '../lib/wanted.ts';
@@ -22,6 +24,7 @@
   let busy = $state(false);
   let selected = $state<number[]>([]);
   let allOpen = $state(false);
+  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 
   let rows = $derived(data ? wantedRows(type, data) : []);
   let allSelected = $derived(rows.length > 0 && rows.every((r) => selected.includes(r.id)));
@@ -77,19 +80,15 @@
   }
 </script>
 
+<Toolbar
+  label="Wanted"
+  {segments}
+  actions={[
+    { label: 'Search selected', icon: 'select', disabled: busy || selected.length === 0, onclick: searchChosen },
+    { label: 'Search all', icon: 'search', disabled: busy, onclick: () => (allOpen = true) },
+  ]}
+/>
 <div class="page">
-  <div class="bar">
-    <h2>Wanted</h2>
-    <nav class="tabs" aria-label="Wanted">
-      <a class="tab" href={hrefFor({ page: 'app', id: instance.id, area: 'wanted' })} aria-current={kind === 'missing' ? 'page' : undefined}>Missing</a>
-      <a class="tab" href={hrefFor({ page: 'app', id: instance.id, area: 'wanted', sub: 'cutoff' })} aria-current={kind === 'cutoff' ? 'page' : undefined}>Cutoff Unmet</a>
-    </nav>
-    <span class="buttons">
-      <button class="btn small" disabled={busy || selected.length === 0} onclick={searchChosen}><Icon name="search" size={16} />Search selected</button>
-      <button class="btn small" disabled={busy} onclick={() => (allOpen = true)}>Search all</button>
-    </span>
-  </div>
-
   {#if error}
     <Notice>The list could not be loaded: {error}</Notice>
   {/if}
@@ -141,43 +140,6 @@
     max-width: 1100px;
   }
 
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s3);
-  }
-
-  .bar h2 {
-    flex: none;
-  }
-
-  .tabs {
-    display: flex;
-    gap: var(--s1);
-  }
-
-  .tab {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-    padding: 0 var(--s3);
-    border-bottom: 3px solid transparent;
-    color: var(--dim);
-  }
-
-  .tab[aria-current='page'] {
-    border-bottom-color: var(--acc);
-    color: var(--txt);
-  }
-
-  .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
-    margin-left: auto;
-  }
-
   input[type='checkbox'] {
     flex: none;
     width: 18px;
@@ -222,20 +184,5 @@
   }
 
   @media (max-width: 768px) {
-    .bar {
-      flex-wrap: nowrap;
-    }
-
-    .bar h2 {
-      display: none;
-    }
-
-    .tabs {
-      display: none;
-    }
-
-    .buttons {
-      margin-left: auto;
-    }
   }
 </style>

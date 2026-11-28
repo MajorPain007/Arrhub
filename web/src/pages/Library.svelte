@@ -2,6 +2,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -11,7 +12,8 @@
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
   import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { segmentsOf } from '../lib/menu.ts';
+  import { hrefFor, parseHash } from '../lib/router.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { searchAll, type ArrType } from '../lib/wanted.ts';
@@ -60,6 +62,7 @@
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
 
   let busy = $state(false);
+  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 
   async function run(call: Call, label: string, done: string) {
     busy = true;
@@ -111,8 +114,6 @@
   }
 
   let barHeight = $state(0);
-  let room = $state(1000);
-  let compact = $derived(narrow.on || room < 950);
   let frame = $state<HTMLElement>();
 
   function measure() {
@@ -120,7 +121,6 @@
     if (!main) return;
     const cs = getComputedStyle(main);
     const lead = frame ? frame.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - parseFloat(cs.paddingTop) : 0;
-    room = main.clientWidth;
     barHeight = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - lead;
   }
 
@@ -256,6 +256,49 @@
   <label class="check"><input type="checkbox" bind:checked={c.missing} />Missing only</label>
 {/snippet}
 
+<Toolbar
+  label="Library"
+  {segments}
+  actions={[
+    { label: 'Update all', icon: 'refresh', disabled: busy, onclick: () => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started') },
+    { label: 'RSS Sync', icon: 'rss', disabled: busy, onclick: () => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started') },
+    { label: 'Search all', icon: 'search', onclick: () => (searchingAll = true) },
+    { label: 'Select mode', icon: 'select', pressed: selecting, onclick: toggleSelecting },
+  ]}
+>
+  {#if !narrow.on}<input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />{/if}
+  <Menu label="View" icon="view" iconly>
+    <button class="btn" class:primary={view === 'table'} aria-pressed={view === 'table'} onclick={() => show('table')}>Table</button>
+    <button class="btn" class:primary={view === 'grid'} aria-pressed={view === 'grid'} onclick={() => show('grid')}>Posters</button>
+  </Menu>
+  <Menu label="Sort" icon="sort" iconly>
+    {#each sortOptions as o (o.key)}
+      <button class="btn" class:primary={sortKey === o.key} aria-pressed={sortKey === o.key} onclick={() => (sortKey = o.key)}>{o.label}</button>
+    {/each}
+    <button class="btn" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
+      <Icon name="chevron" size={16} />{direction === 'asc' ? 'Ascending' : 'Descending'}
+    </button>
+  </Menu>
+  <Menu label="Filter" icon="filter" iconly>
+    {#if items}
+      {@render conditionFields(filter)}
+      <div class="saved" role="group" aria-label="Saved filters">
+        {#each saved as f (f.id)}
+          {@const ids = fromStored(f.conditions, profiles, tags)}
+          <div class="savedrow">
+            <button class="btn" class:primary={sameConditions(conditionsOf(filter), ids)} aria-pressed={sameConditions(conditionsOf(filter), ids)} onclick={() => (filter = applyConditions(filter, ids))}>{f.name}</button>
+            <button class="btn tool" title="Edit {f.name}" aria-label="Edit {f.name}" onclick={() => askFilter(f)}><Icon name="edit" size={16} /></button>
+            <button class="btn tool" title="Delete {f.name}" aria-label="Delete {f.name}" onclick={() => dropFilter(f)}><Icon name="trash" size={16} /></button>
+          </div>
+        {/each}
+        <button class="btn" onclick={() => askFilter()}><Icon name="plus" size={16} />Save as custom filter…</button>
+      </div>
+    {:else}
+      <span class="dim">Loading…</span>
+    {/if}
+  </Menu>
+</Toolbar>
+
 <div class="frame" bind:this={frame}>
 {#if jumps.length}
   <nav class="jumpcol" aria-label="Jump to letter" style:height="{barHeight}px">
@@ -265,55 +308,6 @@
   </nav>
 {/if}
 <div class="page">
-  <div class="toolbar" class:iconly={compact} role="toolbar" aria-label="Library">
-    <div class="group">
-      {#if compact}
-        <Menu label="Actions" icon="more" align="left">
-          <button class="btn" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} />Update all</button>
-          <button class="btn" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} />RSS Sync</button>
-          <button class="btn" onclick={() => (searchingAll = true)}><Icon name="search" size={18} />Search all</button>
-        </Menu>
-      {:else}
-        <button class="btn tool" title="Update all" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} /><span class="label">Update all</span></button>
-        <button class="btn tool" title="RSS Sync" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} /><span class="label">RSS Sync</span></button>
-        <button class="btn tool" title="Search all" onclick={() => (searchingAll = true)}><Icon name="search" size={18} /><span class="label">Search all</span></button>
-      {/if}
-      <button class="btn tool" class:primary={selecting} title="Select mode" aria-pressed={selecting} onclick={toggleSelecting}><Icon name="select" size={18} /><span class="label">Select mode</span></button>
-    </div>
-    <div class="group">
-      <Menu label="View" icon="view">
-        <button class="btn" class:primary={view === 'table'} aria-pressed={view === 'table'} onclick={() => show('table')}>Table</button>
-        <button class="btn" class:primary={view === 'grid'} aria-pressed={view === 'grid'} onclick={() => show('grid')}>Posters</button>
-      </Menu>
-      <Menu label="Sort" icon="sort">
-        {#each sortOptions as o (o.key)}
-          <button class="btn" class:primary={sortKey === o.key} aria-pressed={sortKey === o.key} onclick={() => (sortKey = o.key)}>{o.label}</button>
-        {/each}
-        <button class="btn" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
-          <Icon name="chevron" size={16} />{direction === 'asc' ? 'Ascending' : 'Descending'}
-        </button>
-      </Menu>
-      <Menu label="Filter" icon="filter">
-        {#if items}
-          {@render conditionFields(filter)}
-          <div class="saved" role="group" aria-label="Saved filters">
-            {#each saved as f (f.id)}
-              {@const ids = fromStored(f.conditions, profiles, tags)}
-              <div class="savedrow">
-                <button class="btn" class:primary={sameConditions(conditionsOf(filter), ids)} aria-pressed={sameConditions(conditionsOf(filter), ids)} onclick={() => (filter = applyConditions(filter, ids))}>{f.name}</button>
-                <button class="btn tool" title="Edit {f.name}" aria-label="Edit {f.name}" onclick={() => askFilter(f)}><Icon name="edit" size={16} /></button>
-                <button class="btn tool" title="Delete {f.name}" aria-label="Delete {f.name}" onclick={() => dropFilter(f)}><Icon name="trash" size={16} /></button>
-              </div>
-            {/each}
-            <button class="btn" onclick={() => askFilter()}><Icon name="plus" size={16} />Save as custom filter…</button>
-          </div>
-        {:else}
-          <span class="dim">Loading…</span>
-        {/if}
-      </Menu>
-    </div>
-  </div>
-
   {#if error}
     <Notice>The library could not be loaded: {error}</Notice>
   {/if}
@@ -323,11 +317,9 @@
   {/if}
 
   {#if items}
-    <div class="filters">
+    {#if narrow.on}
       <input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />
-      <span class="dim">{shown.length} of {items.length} {noun}</span>
-    </div>
-
+    {/if}
     {#if selecting}
       <div class="bulk" role="group" aria-label="Selection">
         <label class="check"><input type="checkbox" aria-label="Select all shown" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{selected.length} selected</strong></label>
@@ -379,7 +371,7 @@
         </table>
       </div>
     {/if}
-    <p class="dim stats">{statsText(type, libraryStats(shown))}</p>
+    <footer class="foot"><span>{shown.length} of {items.length} {noun}</span><span class="dim">{statsText(type, libraryStats(shown))}</span></footer>
   {/if}
 </div>
 </div>
@@ -463,32 +455,31 @@
     gap: var(--s3);
   }
 
-  .toolbar {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s2);
-  }
-
-  .group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s2);
-  }
-
   .tablewrap {
     overflow-x: auto;
   }
 
-  .iconly :global(.tool .label) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .foot {
+    position: sticky;
+    bottom: calc(var(--s4) * -1);
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s1) var(--s3);
+    margin: 0 calc(var(--s4) * -1) calc(var(--s4) * -1);
+    padding: var(--s2) var(--s4);
+    border-top: 1px solid var(--line2);
+    background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
+    font-size: var(--fs-m);
+  }
+
+  .search {
+    width: clamp(110px, 14vw, 200px);
+    min-height: calc(var(--tap) - 4px);
   }
 
   .tablewrap :global(.list th),
@@ -561,30 +552,6 @@
   .savedrow .btn:first-child {
     flex: 1;
     min-width: 0;
-  }
-
-  .stats {
-    margin: 0;
-  }
-
-  .group:last-child {
-    margin-left: auto;
-  }
-
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s2);
-  }
-
-  .filters .input {
-    width: auto;
-  }
-
-  .filters .search {
-    flex: 1 1 200px;
-    min-width: 160px;
   }
 
   .grid {
@@ -682,20 +649,12 @@
   }
 
   @media (max-width: 768px) {
-    .filters .input {
-      flex: 1 1 130px;
+    .search {
+      width: 100%;
     }
 
     .grid {
       grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    }
-
-    .toolbar {
-      flex-wrap: nowrap;
-    }
-
-    .group {
-      flex-wrap: nowrap;
     }
 
     .tablewrap tr {

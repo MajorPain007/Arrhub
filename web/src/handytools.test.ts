@@ -55,28 +55,9 @@ test('library rows are two-column cards on phones', () => {
   assert.match(find(rs, (s) => s.endsWith('td[data-label]::before')), /display\s*:\s*block/);
 });
 
-test('library toolbar is one line on phones with an actions menu', () => {
-  const rs = mobile(styleOf(library));
-  assert.match(find(rs, (s) => s.endsWith('.toolbar')), /flex-wrap\s*:\s*nowrap/);
-  const m = markupOf(library);
-  const at = m.indexOf('<Menu label="Actions" icon="more"');
-  assert.ok(at >= 0);
-  assert.match(m.slice(Math.max(0, at - 200), at), /narrow|\{#if/);
-  for (const t of ['Update all', 'RSS Sync', 'Search all']) {
-    assert.ok(m.indexOf(t) >= 0 && m.indexOf(t) !== m.indexOf('Actions'), t);
-    assert.ok(m.split(t).length > 2, t);
-  }
-});
-
 test('menu and icon know more', () => {
   assert.match(read('components/Menu.svelte'), /icon:[^;]*'more'/);
   assert.match(read('components/Icon.svelte'), /\bmore\b/);
-});
-
-test('wanted bar is one line on phones without heading', () => {
-  const rs = mobile(styleOf(wanted));
-  assert.match(find(rs, (s) => s.endsWith('.bar')), /flex-wrap\s*:\s*nowrap/);
-  assert.match(find(rs, (s) => /(^|[\s>])h2$/.test(s) && s.includes('.bar')), /display\s*:\s*none/);
 });
 
 test('the bottom bar does not take the global .bar class, whose bottom margin left a gap below it', () => {

@@ -74,15 +74,3 @@ test('search box shrinks on desktop', () => {
   assert.match(box, /width\s*:\s*100%/);
   assert.doesNotMatch(box, /width\s*:\s*260px/);
 });
-
-test('library toolbar collapses into the actions menu when space is short', () => {
-  const m = markupOf(library);
-  const at = m.indexOf('<Menu label="Actions" icon="more"');
-  assert.ok(at >= 0);
-  assert.ok(m.slice(Math.max(0, at - 300), at).includes('{#if compact'));
-  const line = library.split('\n').find((l) => l.includes('narrow.on') && l.includes('compact') && !l.includes('{#if'));
-  assert.ok(line, 'compact line in script');
-  const t = line.match(/<\s*(\d+)/);
-  assert.ok(t, 'threshold in px');
-  assert.ok(Number(t[1]) >= 700 && Number(t[1]) <= 1000);
-});

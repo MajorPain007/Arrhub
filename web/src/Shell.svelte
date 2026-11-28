@@ -89,6 +89,9 @@
   <div class="main">
     <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
     <AppStrip {route} {instances} />
+    {#if route.page === 'app' && instance && page}
+      <PageTabs {instance} {route} />
+    {/if}
     <main class="content" class:tint={instance} style={instance ? `--app: var(--app-${instance.type})` : undefined}>
       {#if error && route.page === 'overview'}
         <Notice>Instances could not be loaded: {error}</Notice>
@@ -97,7 +100,6 @@
       <div class="enter">
       {#if route.page === 'app'}
         {#if instance && page}
-          <PageTabs {instance} {route} />
           {#if page === 'detail' && route.item}
             <Detail {instance} id={route.item} />
           {:else if page === 'add'}

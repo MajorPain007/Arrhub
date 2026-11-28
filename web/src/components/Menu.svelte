@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
 
-  let { label, icon, align = 'right', children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'more'; align?: 'left' | 'right'; children: Snippet } = $props();
+  let { label, icon, align = 'right', iconly = false, children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'more'; align?: 'left' | 'right'; iconly?: boolean; children: Snippet } = $props();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
@@ -17,7 +17,7 @@
 <svelte:window onclick={(e) => !root?.contains(e.target as Node) && (open = false)} onkeydown={escape} />
 
 <div class="menu" bind:this={root}>
-  <button class="btn tool" bind:this={button} aria-expanded={open} title={label} onclick={() => (open = !open)}>
+  <button class="btn tool" class:iconly bind:this={button} aria-expanded={open} title={label} onclick={() => (open = !open)}>
     <Icon name={icon} size={18} /><span class="label">{label}</span>
   </button>
   {#if open}
@@ -28,6 +28,19 @@
 <style>
   .menu {
     position: relative;
+  }
+
+  .iconly {
+    width: var(--tap);
+    padding: 0;
+  }
+
+  .iconly .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .panel {
