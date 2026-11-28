@@ -40,9 +40,11 @@ export function tilesOf(o: Overview | null, instances: Instance[] | null, health
   }));
 }
 
-export function latestStatus(o: Overview | null): AddedStatus {
+export const latestFor = (o: Overview, only?: string): Latest[] => (only ? o.latest.filter((l) => l.instance === only) : o.latest);
+
+export function latestStatus(o: Overview | null, only?: string): AddedStatus {
   if (!o) return 'loading';
-  const arr = o.instances.filter((i) => i.type === 'sonarr' || i.type === 'radarr');
+  const arr = o.instances.filter((i) => (i.type === 'sonarr' || i.type === 'radarr') && (!only || i.id === only));
   return arr.length > 0 && arr.every((i) => !i.reachable) ? 'unreachable' : 'ready';
 }
 

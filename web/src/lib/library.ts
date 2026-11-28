@@ -141,19 +141,7 @@ export async function loadLists(instances: { id: string; type: string; name: str
   return { lists, failed };
 }
 
-export type Added = { instance: string; id: number; title: string };
-
-export function newest(lists: { instance: string; items: LibItem[] }[], n: number): Added[] {
-  return lists
-    .flatMap((l) => l.items.map((i) => ({ instance: l.instance, id: i.id, title: i.title, added: i.added })))
-    .sort((a, b) => (a.added < b.added ? 1 : a.added > b.added ? -1 : 0))
-    .slice(0, n)
-    .map(({ instance, id, title }) => ({ instance, id, title }));
-}
-
 export type AddedStatus = 'loading' | 'ready' | 'unreachable';
-
-export const addedStatus = (total: number, failed: number): AddedStatus => (failed > 0 && failed === total ? 'unreachable' : 'ready');
 
 export function latestHead(status: AddedStatus, latest?: string): { eyebrow: string; title: string } {
   if (latest) return { eyebrow: 'Latest addition', title: latest };

@@ -41,7 +41,8 @@
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { coverUrl } from '../lib/detail.ts';
-  import { addedStatus, latestHead, loadLists, newest, type Added, type AddedStatus } from '../lib/library.ts';
+  import { latestHead } from '../lib/library.ts';
+  import { latestFor, latestStatus, type Latest, type Overview } from '../lib/overview.ts';
   import { hrefFor } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
@@ -76,9 +77,10 @@
   let categoriesLoading = $state(false);
 
   const slots = [0, 1, 2, 3, 4];
-  let added = $state<Added[]>([]);
-  let addedLoad = $state<AddedStatus>('loading');
-  let head = $derived(latestHead(addedLoad, added[0]?.title));
+  let overview = $state<Overview | null>(null);
+  let added = $derived<Latest[]>(overview ? latestFor(overview, only) : []);
+  let overviewFailed = $state(false);
+  let head = $derived(latestHead(overviewFailed ? 'unreachable' : latestStatus(overview, only), added[0]?.title));
   const name = (id: string) => names.get(id) ?? id;
 
   $effect(() => {
@@ -86,14 +88,16 @@
   });
 
   $effect(() => {
-    const arr = instances?.filter((i) => (i.type === 'sonarr' || i.type === 'radarr') && (!only || i.id === only));
-    if (arr) loadAdded(arr);
+    if (library) loadAdded();
   });
 
-  async function loadAdded(arr: Instance[]) {
-    const { lists, failed } = await loadLists(arr, (url) => request<never[]>('GET', url));
-    added = newest(lists, slots.length);
-    addedLoad = addedStatus(arr.length, failed);
+  async function loadAdded() {
+    try {
+      overview = await request<Overview>('GET', '/api/overview');
+      overviewFailed = false;
+    } catch {
+      overviewFailed = true;
+    }
   }
 
   $effect(() => {

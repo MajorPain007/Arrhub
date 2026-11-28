@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attention, freeText, latestStatus, tilesOf, upcoming, upcomingUrl, type Overview, type OverviewInstance } from './overview.ts';
+import { attention, freeText, latestFor, latestStatus, tilesOf, upcoming, upcomingUrl, type Latest, type Overview, type OverviewInstance } from './overview.ts';
 import type { Instance } from './instances.ts';
 import type { CalendarItem } from './calendar.ts';
 import type { QueueItem } from './activity.ts';

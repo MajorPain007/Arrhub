@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedStatus, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, newest, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, ...o,
@@ -95,27 +95,11 @@ test('statuses lists each status once, sorted', () => {
   assert.deepEqual(statuses(list), ['continuing', 'ended']);
 });
 
-test('newest takes the latest additions over all libraries and keeps where each one lives', () => {
-  const a = [item({ id: 1, title: 'Old', added: '2020-01-01T00:00:00Z' }), item({ id: 2, title: 'Mid', added: '2022-05-01T00:00:00Z' })];
-  const b = [item({ id: 7, title: 'New', added: '2024-02-01T00:00:00Z' }), item({ id: 8, title: 'None', added: '' })];
-  const got = newest([{ instance: 'sonarr', items: a }, { instance: 'radarr', items: b }], 3);
-  assert.deepEqual(got.map((i) => [i.instance, i.id, i.title]), [['radarr', 7, 'New'], ['sonarr', 2, 'Mid'], ['sonarr', 1, 'Old']]);
-  assert.deepEqual(newest([], 5), []);
-  assert.equal(newest([{ instance: 'x', items: a }], 1).length, 1);
-});
-
 test('the header shows the latest title, else a loading, error or empty text', () => {
   assert.deepEqual(latestHead('ready', 'Show'), { eyebrow: 'Latest addition', title: 'Show' });
   assert.equal(latestHead('loading').title, 'Loading…');
   assert.equal(latestHead('unreachable').title, 'The libraries could not be loaded');
   assert.equal(latestHead('ready').title, 'Nothing yet');
-});
-
-test('the libraries count as unreachable only when every instance failed', () => {
-  assert.equal(addedStatus(2, 2), 'unreachable');
-  assert.equal(addedStatus(2, 1), 'ready');
-  assert.equal(addedStatus(0, 0), 'ready');
-  assert.equal(addedStatus(2, 0), 'ready');
 });
 
 const edit = (type: 'sonarr' | 'radarr', ids: number[], change: BulkChange) => bulkEditCall(type, 'i1', ids, change);
