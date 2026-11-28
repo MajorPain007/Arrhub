@@ -9,7 +9,7 @@
   import { addUrls, type Folder } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { applyConditions, conditionsOf, filtersKey, parseFilters, removeFilter, sameConditions, saveFilter, type Conditions, type CustomFilter } from '../lib/filters.ts';
+  import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
   import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -96,12 +96,12 @@
   function askFilter(f?: CustomFilter) {
     draftId = f?.id;
     draftName = f?.name ?? '';
-    draft = { ...(f?.conditions ?? conditionsOf(filter)) };
+    draft = f ? fromStored(f.conditions, profiles, tags) : conditionsOf(filter);
     naming = true;
   }
 
   async function keepFilter() {
-    persist(saveFilter(saved, draftName, draft, draftId));
+    persist(saveFilter(saved, draftName, toStored(draft, profiles, tags), draftId));
     toast('Filter saved');
   }
 
@@ -217,6 +217,8 @@
       selected = selected.filter((id) => items!.some((i) => i.id === id));
       profiles = p;
       tags = t;
+      const names = migrateFilters(saved, p, t);
+      if (JSON.stringify(names) !== JSON.stringify(saved)) persist(names);
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -283,8 +285,9 @@
           {@render conditionFields(filter)}
           <div class="saved" role="group" aria-label="Saved filters">
             {#each saved as f (f.id)}
+              {@const ids = fromStored(f.conditions, profiles, tags)}
               <div class="savedrow">
-                <button class="btn" class:primary={sameConditions(conditionsOf(filter), f.conditions)} aria-pressed={sameConditions(conditionsOf(filter), f.conditions)} onclick={() => (filter = applyConditions(filter, f.conditions))}>{f.name}</button>
+                <button class="btn" class:primary={sameConditions(conditionsOf(filter), ids)} aria-pressed={sameConditions(conditionsOf(filter), ids)} onclick={() => (filter = applyConditions(filter, ids))}>{f.name}</button>
                 <button class="btn tool" title="Edit {f.name}" aria-label="Edit {f.name}" onclick={() => askFilter(f)}><Icon name="edit" size={16} /></button>
                 <button class="btn tool" title="Delete {f.name}" aria-label="Delete {f.name}" onclick={() => dropFilter(f)}><Icon name="trash" size={16} /></button>
               </div>

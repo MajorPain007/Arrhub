@@ -1,8 +1,9 @@
-import type { Filter } from './library.ts';
+import type { Filter, Named, Tag } from './library.ts';
 import type { ArrType } from './wanted.ts';
 
 export type Conditions = Pick<Filter, 'monitored' | 'missing' | 'status' | 'profile' | 'tag'>;
-export type CustomFilter = { id: string; name: string; conditions: Conditions };
+export type StoredConditions = Omit<Conditions, 'profile' | 'tag'> & { profile: string | number; tag: string | number };
+export type CustomFilter = { id: string; name: string; conditions: StoredConditions };
 
 export const filtersKey = (type: ArrType) => `arrhub.filters.${type}`;
 
@@ -13,8 +14,10 @@ export const applyConditions = (current: Filter, c: Conditions): Filter => ({ ..
 export const sameConditions = (a: Conditions, b: Conditions): boolean =>
   a.monitored === b.monitored && a.missing === b.missing && a.status === b.status && a.profile === b.profile && a.tag === b.tag;
 
-const validConditions = (c: Partial<Conditions> | null | undefined): c is Conditions =>
-  !!c && ['all', 'yes', 'no'].includes(c.monitored as string) && typeof c.missing === 'boolean' && typeof c.status === 'string' && Number.isInteger(c.profile) && Number.isInteger(c.tag);
+const nameOrId = (v: unknown): boolean => typeof v === 'string' || Number.isInteger(v);
+
+const validConditions = (c: Partial<StoredConditions> | null | undefined): c is StoredConditions =>
+  !!c && ['all', 'yes', 'no'].includes(c.monitored as string) && typeof c.missing === 'boolean' && typeof c.status === 'string' && nameOrId(c.profile) && nameOrId(c.tag);
 
 export function parseFilters(raw: string | null): CustomFilter[] {
   let list: unknown;
@@ -26,10 +29,10 @@ export function parseFilters(raw: string | null): CustomFilter[] {
   if (!Array.isArray(list)) return [];
   return list
     .filter((f): f is CustomFilter => !!f && typeof f.id === 'string' && f.id !== '' && typeof f.name === 'string' && f.name.trim() !== '' && validConditions(f.conditions))
-    .map((f) => ({ id: f.id, name: f.name, conditions: conditionsOf(f.conditions as Filter) }));
+    .map((f) => ({ id: f.id, name: f.name, conditions: { monitored: f.conditions.monitored, missing: f.conditions.missing, status: f.conditions.status, profile: f.conditions.profile, tag: f.conditions.tag } }));
 }
 
-export function saveFilter(list: CustomFilter[], name: string, conditions: Conditions, id?: string): CustomFilter[] {
+export function saveFilter(list: CustomFilter[], name: string, conditions: StoredConditions, id?: string): CustomFilter[] {
   const label = name.trim();
   if (!label) throw new Error('Give the filter a name');
   if (list.some((f) => f.id !== id && f.name.toLowerCase() === label.toLowerCase())) throw new Error('A filter with this name already exists');
@@ -38,3 +41,35 @@ export function saveFilter(list: CustomFilter[], name: string, conditions: Condi
 }
 
 export const removeFilter = (list: CustomFilter[], id: string): CustomFilter[] => list.filter((f) => f.id !== id);
+
+const nameOf = <T extends { id: number }>(id: number, list: T[], label: (t: T) => string): string => {
+  const hit = list.find((t) => t.id === id);
+  return hit ? label(hit) : '';
+};
+
+const idOf = <T extends { id: number }>(stored: string | number, list: T[], label: (t: T) => string): number => {
+  if (stored === '' || stored === 0) return 0;
+  if (typeof stored === 'number') return -1;
+  return list.find((t) => label(t) === stored)?.id ?? -1;
+};
+
+const profileLabel = (p: Named) => p.name;
+const tagLabel = (t: Tag) => t.label;
+
+export const toStored = (c: Conditions, profiles: Named[], tags: Tag[]): StoredConditions => ({
+  ...c,
+  profile: nameOf(c.profile, profiles, profileLabel),
+  tag: nameOf(c.tag, tags, tagLabel),
+});
+
+export const fromStored = (s: StoredConditions, profiles: Named[], tags: Tag[]): Conditions => ({
+  ...s,
+  profile: idOf(s.profile, profiles, profileLabel),
+  tag: idOf(s.tag, tags, tagLabel),
+});
+
+const migrated = <T extends { id: number }>(stored: string | number, list: T[], label: (t: T) => string): string | number =>
+  typeof stored === 'number' ? (stored === 0 ? '' : nameOf(stored, list, label) || stored) : stored;
+
+export const migrateFilters = (list: CustomFilter[], profiles: Named[], tags: Tag[]): CustomFilter[] =>
+  list.map((f) => ({ ...f, conditions: { ...f.conditions, profile: migrated(f.conditions.profile, profiles, profileLabel), tag: migrated(f.conditions.tag, tags, tagLabel) } }));
