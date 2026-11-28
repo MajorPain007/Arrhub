@@ -1,7 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Empty from '../components/Empty.svelte';
-  import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -84,7 +83,7 @@
   label="Wanted"
   {segments}
   actions={[
-    { label: 'Search selected', icon: 'select', disabled: busy || selected.length === 0, onclick: searchChosen },
+    { label: 'Search selected', icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },
     { label: 'Search all', icon: 'search', disabled: busy, onclick: () => (allOpen = true) },
   ]}
 />
@@ -181,8 +180,5 @@
     align-items: center;
     justify-content: center;
     gap: var(--s3);
-  }
-
-  @media (max-width: 768px) {
   }
 </style>

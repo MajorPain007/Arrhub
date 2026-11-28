@@ -4,13 +4,14 @@
   import Menu from './Menu.svelte';
   import Segment from './Segment.svelte';
   import type { SideLink } from '../lib/menu.ts';
-  import { fitCount } from '../lib/toolbar.ts';
+  import { fitCount, roomFor } from '../lib/toolbar.ts';
 
-  type Action = { label: string; icon: 'refresh' | 'rss' | 'search' | 'select' | 'plus'; onclick: () => void; pressed?: boolean; disabled?: boolean };
+  type Action = { label: string; icon: 'refresh' | 'rss' | 'search' | 'select' | 'check'; onclick: () => void; pressed?: boolean; disabled?: boolean };
 
   let { label, segments = [], actions = [], phone = false, children }: { label: string; segments?: SideLink[]; actions?: Action[]; phone?: boolean; children?: Snippet } = $props();
   let bar: HTMLElement | undefined = $state();
   let lead: HTMLElement | undefined = $state();
+  let seg: HTMLElement | undefined = $state();
   let trail: HTMLElement | undefined = $state();
   let fit = $state(Number.MAX_SAFE_INTEGER);
   let shown = $derived(actions.slice(0, fit));
@@ -21,7 +22,7 @@
     const cs = getComputedStyle(bar);
     const tap = parseFloat(cs.getPropertyValue('--tap')) || 34;
     const gap = parseFloat(cs.columnGap) || 8;
-    const room = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - lead.offsetWidth - trail.offsetWidth - gap * 2;
+    const room = roomFor(bar.clientWidth, parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), seg?.offsetWidth ?? 0, trail.offsetWidth, gap);
     fit = fitCount(
       actions.map(() => tap),
       room,
@@ -41,9 +42,9 @@
   });
 </script>
 
-<div class="toolbar" role="toolbar" aria-label={label} bind:this={bar}>
+<div class="toolbar" class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar}>
   <div class="lead" bind:this={lead}>
-    <span class="segments" class:phone><Segment {segments} label="{label} sections" /></span>
+    <span class="segments" class:phone bind:this={seg}><Segment {segments} label="{label} sections" /></span>
     {#each shown as a (a.label)}
       <button class="btn tool ghost" class:on={a.pressed} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /></button>
     {/each}
@@ -68,7 +69,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--s2);
-    min-height: calc(var(--tap) + var(--s3));
+    height: calc(var(--tap) + var(--s4));
     margin: calc(var(--s4) * -1) calc((var(--s4) + var(--safe-right)) * -1) var(--s3) calc((var(--s4) + var(--safe-left)) * -1);
     padding: var(--s2) var(--s3);
     border-bottom: 1px solid var(--line2);
@@ -98,6 +99,10 @@
   }
 
   @media (max-width: 768px) {
+    .toolbar.quiet {
+      display: none;
+    }
+
     .segments:not(.phone) {
       display: none;
     }

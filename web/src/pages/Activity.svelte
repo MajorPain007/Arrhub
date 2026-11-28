@@ -49,12 +49,18 @@
   import { coverUrl } from '../lib/detail.ts';
   import { latestHead } from '../lib/library.ts';
   import { latestFor, latestStatus, type Latest, type Overview } from '../lib/overview.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { segmentsOf } from '../lib/menu.ts';
+  import { hrefFor, parseHash } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instances, only, tab, tabHref }: { instances: Instance[] | null; only?: string; tab: 'queue' | 'history'; tabHref: (t: 'queue' | 'history') => string } = $props();
+  let segments = $derived.by(() => {
+    const app = instances?.find((i) => i.id === only);
+    if (app) return segmentsOf(app.type, parseHash(location.hash), app.id);
+    return [{ label: 'Queue', href: tabHref('queue'), active: tab === 'queue' }, { label: 'History', href: tabHref('history'), active: tab === 'history' }];
+  });
   let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
   let library = $derived(!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr')));
   let error = $derived(live.error);
@@ -221,6 +227,8 @@
 </script>
 
 <div class="page">
+  <Toolbar label="Activity" phone={!only} {segments} />
+
   {#if library}
   <Backdrop src={added[0] ? coverUrl(added[0].instance, added[0].id, 'fanart-1280.jpg') : ''}>
     <p class="eyebrow">{head.eyebrow}</p>
@@ -246,9 +254,6 @@
     </div>
   </section>
   {/if}
-
-  <Toolbar label="Activity" phone={!only} segments={[{ label: 'Queue', href: tabHref('queue'), active: tab === 'queue' }, { label: 'History', href: tabHref('history'), active: tab === 'history' }]} />
-
 
   {#if tab === 'history'}
     <ActivityHistory {instances} {only} />
