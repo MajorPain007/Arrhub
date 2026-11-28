@@ -51,6 +51,9 @@
     overflow-y: auto;
     border-right: 1px solid var(--line2);
     background: var(--glass-side);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   .back {

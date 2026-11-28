@@ -708,6 +708,8 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
     padding: var(--s2) var(--s3) var(--s3);
   }
 
@@ -771,6 +773,8 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   .season-head {

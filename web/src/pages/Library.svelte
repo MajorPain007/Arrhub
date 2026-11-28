@@ -14,7 +14,7 @@
   import { hrefFor } from '../lib/router.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
-    import { searchAll, type ArrType } from '../lib/wanted.ts';
+  import { searchAll, type ArrType } from '../lib/wanted.ts';
 
   const viewKey = 'arrhub.library.view';
 
@@ -265,18 +265,18 @@
   </nav>
 {/if}
 <div class="page">
-  <div class="toolbar" role="toolbar" aria-label="Library">
+  <div class="toolbar" class:iconly={compact} role="toolbar" aria-label="Library">
     <div class="group">
       {#if compact}
-        <Menu label="Actions" icon="more">
+        <Menu label="Actions" icon="more" align="left">
           <button class="btn" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} />Update all</button>
           <button class="btn" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} />RSS Sync</button>
           <button class="btn" onclick={() => (searchingAll = true)}><Icon name="search" size={18} />Search all</button>
         </Menu>
       {:else}
-      <button class="btn tool" title="Update all" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} /><span class="label">Update all</span></button>
-      <button class="btn tool" title="RSS Sync" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} /><span class="label">RSS Sync</span></button>
-      <button class="btn tool" title="Search all" onclick={() => (searchingAll = true)}><Icon name="search" size={18} /><span class="label">Search all</span></button>
+        <button class="btn tool" title="Update all" disabled={busy} onclick={() => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started')}><Icon name="refresh" size={18} /><span class="label">Update all</span></button>
+        <button class="btn tool" title="RSS Sync" disabled={busy} onclick={() => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started')}><Icon name="rss" size={18} /><span class="label">RSS Sync</span></button>
+        <button class="btn tool" title="Search all" onclick={() => (searchingAll = true)}><Icon name="search" size={18} /><span class="label">Search all</span></button>
       {/if}
       <button class="btn tool" class:primary={selecting} title="Select mode" aria-pressed={selecting} onclick={toggleSelecting}><Icon name="select" size={18} /><span class="label">Select mode</span></button>
     </div>
@@ -356,27 +356,27 @@
       </div>
     {:else}
       <div class="tablewrap">
-      <table class="list">
-        <thead>
-          <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th class="nw">Year</th><th class="nw">Status</th><th class="nw">{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th class="nw">Size</th><th class="nw">Added</th></tr>
-        </thead>
-        <tbody>
-          {#each shown as i (i.id)}
-            <tr id="item-{i.id}">
-              {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
-              <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
-              <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
-              <td class="nw" data-label="Year">{i.year || ''}</td>
-              <td class="nw" data-label="Status">{i.status}</td>
-              <td class="nw" data-label={type === 'sonarr' ? 'Episodes' : 'File'}><span class:warn={i.missing}>{i.info}</span></td>
-              <td data-label="Profile">{profileName.get(i.profileId) ?? ''}</td>
-              <td data-label="Tags">{i.tagIds.map((t) => tagName.get(t) ?? t).join(', ')}</td>
-              <td class="nw" data-label="Size">{i.size ? size(i.size) : ''}</td>
-              <td class="nw" data-label="Added">{addedDate(i.added)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+        <table class="list">
+          <thead>
+            <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th class="nw">Year</th><th class="nw">Status</th><th class="nw">{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th class="nw">Size</th><th class="nw">Added</th></tr>
+          </thead>
+          <tbody>
+            {#each shown as i (i.id)}
+              <tr id="item-{i.id}">
+                {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
+                <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
+                <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
+                <td class="nw" data-label="Year">{i.year || ''}</td>
+                <td class="nw" data-label="Status">{i.status}</td>
+                <td class="nw" data-label={type === 'sonarr' ? 'Episodes' : 'File'}><span class:warn={i.missing}>{i.info}</span></td>
+                <td data-label="Profile">{profileName.get(i.profileId) ?? ''}</td>
+                <td data-label="Tags">{i.tagIds.map((t) => tagName.get(t) ?? t).join(', ')}</td>
+                <td class="nw" data-label="Size">{i.size ? size(i.size) : ''}</td>
+                <td class="nw" data-label="Added">{addedDate(i.added)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
       </div>
     {/if}
     <p class="dim stats">{statsText(type, libraryStats(shown))}</p>
@@ -437,9 +437,9 @@
       {#each tags as t (t.id)}
         <label class="check"><input type="checkbox" checked={tagIds.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
       {:else}
-        <span class="dim">There are no tags yet</span>
-      {/each}
-    </div>
+          <span class="dim">There are no tags yet</span>
+        {/each}
+      </div>
   {/if}
 </ConfirmDialog>
 
@@ -483,6 +483,14 @@
     overflow-x: auto;
   }
 
+  .iconly :global(.tool .label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .tablewrap :global(.list th),
   .tablewrap :global(.list td) {
     padding-right: var(--s2);
@@ -505,6 +513,9 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   @keyframes unhide {
@@ -653,6 +664,9 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   .small {

@@ -52,9 +52,15 @@ test('Ambient.svelte has exactly one filter declaration and it is a blur', () =>
   assert.match(found[0], /blur\(/);
 });
 
-test('backdrop-filter is used nowhere', () => {
-  const bad = styleFiles(srcDir).filter((f) => /backdrop-filter/.test(readFileSync(f, 'utf8')));
-  assert.deepEqual(bad.map((f) => f.slice(srcDir.length)), []);
+test('backdrop-filter is only ever the one shared variable and it is defined once on :root', () => {
+  const uses = styleFiles(srcDir).flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/backdrop-filter\s*:\s*([^;}]+)/g)].map((m) => m[1].trim()));
+  assert.ok(uses.length > 0);
+  for (const u of uses) assert.ok(u === 'var(--lg-filter)' || u === 'none', u);
+  const v = rootVar('--lg-filter');
+  assert.ok(v, '--lg-filter is missing');
+  assert.match(v, /^blur\([\d.]+px\)( saturate\([\d.]+%\))?$/);
+  assert.ok(Number(v.match(/blur\(([\d.]+)px/)![1]) <= 16, v);
+  assert.ok(rootVar('--lg-edge') && rootVar('--lg-shine'));
 });
 
 test('only Ambient.svelte uses filter: blur', () => {
@@ -99,4 +105,14 @@ test('Ambient.svelte transitions run on --dur-ambient and touch only opacity', (
 test('app.css defines --ambient-shade and --glass on :root', () => {
   assert.ok(rootVar('--ambient-shade'), '--ambient-shade is missing');
   assert.ok(rootVar('--glass'), '--glass is missing');
+});
+
+test('the fanart stays visible: the shade is at most 0.8 opaque and the picture blur at most 16px', () => {
+  const alpha = Number(rootVar('--ambient-shade')!.match(/,\s*([\d.]+)\)$/)![1]);
+  assert.ok(alpha <= 0.8, `--ambient-shade alpha is ${alpha}`);
+  assert.ok(Number(rootVar('--ambient-blur')!.replace('px', '')) <= 16);
+});
+
+test('the bottom bar glass is fully opaque so nothing shows below it', () => {
+  assert.match(rootVar('--glass-bar') ?? '', /,\s*1\)$/);
 });

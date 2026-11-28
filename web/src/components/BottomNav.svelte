@@ -24,7 +24,7 @@
       {/each}
     </div>
   {/if}
-  <div class="bar">
+  <div class="dock">
     {#each bar.items as e (e.label)}
       <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span></a>
     {/each}
@@ -49,7 +49,7 @@
       display: block;
     }
 
-    .bar {
+    .dock {
       display: flex;
       height: calc(var(--bottom-nav) + var(--safe-bottom));
       padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);

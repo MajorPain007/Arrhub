@@ -319,6 +319,9 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   .edit li.off .what {
@@ -387,6 +390,9 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   .stat b {
@@ -430,6 +436,9 @@
     border-left: 4px solid var(--app);
     border-radius: var(--radius);
     background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
     color: var(--txt);
     text-decoration: none;
   }
@@ -502,6 +511,9 @@
     padding: var(--s1) var(--s3);
     border-radius: var(--radius);
     background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
     color: var(--txt);
     overflow-wrap: anywhere;
     text-decoration: none;

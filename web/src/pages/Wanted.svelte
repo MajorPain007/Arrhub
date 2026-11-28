@@ -193,6 +193,8 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
     cursor: pointer;
   }
 

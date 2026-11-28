@@ -10,7 +10,7 @@
   --on-acc: #111111;
   --hover: #303030;
   --txt: #e6e6e6;
-  --dim: #999999;
+  --dim: #b8b8b8;
   --acc: #4493f8;
   --acc-hover: #6cadff;
   --stripe: linear-gradient(90deg, #1f6feb, #4493f8);
@@ -34,11 +34,15 @@
   --app-seerr: #a78bfa;
   --rail: #161616;
   --track: #2a2a2a;
-  --ambient-shade: rgba(18, 18, 18, 0.88);
-  --glass: rgba(31, 31, 31, 0.72);
-  --glass-side: rgba(26, 26, 26, 0.72);
-  --glass-rail: rgba(22, 22, 22, 0.78);
-  --glass-bar: rgba(26, 26, 26, 0.97);
+  --ambient-shade: rgba(18, 18, 18, 0.78);
+  --ambient-blur: 14px;
+  --glass: rgba(26, 26, 26, 0.86);
+  --glass-side: rgba(22, 22, 22, 0.88);
+  --glass-rail: rgba(18, 18, 18, 0.88);
+  --glass-bar: rgba(22, 22, 22, 1);
+  --lg-filter: blur(10px) saturate(160%);
+  --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --lg-shine: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 45%);
   --shade: rgba(0, 0, 0, 0.5);
   --shade-strong: rgba(0, 0, 0, 0.6);
   --s1: 4px;
@@ -256,6 +260,9 @@ a:focus-visible {
   border-radius: var(--radius);
   border-spacing: 0;
   background: var(--glass);
+  backdrop-filter: var(--lg-filter);
+  box-shadow: var(--lg-edge);
+  background-image: var(--lg-shine);
 }
 
 .list th,
@@ -399,6 +406,9 @@ a:focus-visible {
   .list {
     border: 0;
     background: none;
+    background-image: none;
+    backdrop-filter: none;
+    box-shadow: none;
   }
 
   .list thead {
@@ -411,6 +421,8 @@ a:focus-visible {
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   .list td {

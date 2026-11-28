@@ -78,3 +78,9 @@ test('wanted bar is one line on phones without heading', () => {
   assert.match(find(rs, (s) => s.endsWith('.bar')), /flex-wrap\s*:\s*nowrap/);
   assert.match(find(rs, (s) => /(^|[\s>])h2$/.test(s) && s.includes('.bar')), /display\s*:\s*none/);
 });
+
+test('the bottom bar does not take the global .bar class, whose bottom margin left a gap below it', () => {
+  const nav = read('components/BottomNav.svelte');
+  assert.doesNotMatch(markupOf(nav), /class="bar"/);
+  assert.match(markupOf(nav), /class="dock"/);
+});

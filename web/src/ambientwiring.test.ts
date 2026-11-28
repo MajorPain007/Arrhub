@@ -113,8 +113,6 @@ test('Ambient.svelte still has exactly one filter and it is a blur, used nowhere
   assert.match(found[0], /blur\(/);
   const others = [...walk(srcDir, '.svelte'), ...walk(srcDir, '.css')].filter((f) => !f.endsWith('components/Ambient.svelte') && /(?<![\w-])filter\s*:[^;}]*blur\(/.test(readFileSync(f, 'utf8'))).map(rel);
   assert.deepEqual(others, []);
-  const bf = [...walk(srcDir, '.svelte'), ...walk(srcDir, '.css')].filter((f) => /backdrop-filter/.test(readFileSync(f, 'utf8'))).map(rel);
-  assert.deepEqual(bf, []);
 });
 
 test('app.css defines at least three glass variables as rgba on :root', () => {

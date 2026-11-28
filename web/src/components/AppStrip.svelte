@@ -42,6 +42,9 @@
       overflow-x: auto;
       border-bottom: 1px solid var(--line2);
       background: var(--glass-rail);
+      backdrop-filter: var(--lg-filter);
+      box-shadow: var(--lg-edge);
+      background-image: var(--lg-shine);
       scrollbar-width: none;
     }
 

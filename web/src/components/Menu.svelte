@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
 
-  let { label, icon, children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'more'; children: Snippet } = $props();
+  let { label, icon, align = 'right', children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'more'; align?: 'left' | 'right'; children: Snippet } = $props();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
@@ -21,7 +21,7 @@
     <Icon name={icon} size={18} /><span class="label">{label}</span>
   </button>
   {#if open}
-    <div class="panel" role="group" aria-label={label}>{@render children()}</div>
+    <div class="panel" class:left={align === 'left'} role="group" aria-label={label}>{@render children()}</div>
   {/if}
 </div>
 
@@ -44,6 +44,11 @@
     border-radius: var(--radius);
     background: var(--panel2);
     box-shadow: 0 8px 24px var(--shade);
+  }
+
+  .panel.left {
+    right: auto;
+    left: 0;
   }
 
   @media (max-width: 768px) {

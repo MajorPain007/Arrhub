@@ -1,17 +1,16 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { drop, mark, settle, want, type Layer } from '../lib/layers.ts';
+
   let { src = '', tint = '' }: { src?: string; tint?: string } = $props();
   const mixed = ['sonarr', 'radarr', 'sabnzbd', 'prowlarr'];
   let spots = $derived(tint ? [tint, tint, tint, tint] : mixed);
   let hidden = $state(false);
-  let layers = $state<{ src: string; on: boolean }[]>([]);
+  let layers = $state<Layer[]>([]);
 
   $effect(() => {
-    if (!src) {
-      if (layers.some((l) => l.on)) layers = layers.map((l) => ({ ...l, on: false }));
-      return;
-    }
-    if (layers.some((l) => l.src === src)) return;
-    layers = [...layers.filter((l) => l.on).slice(-1), { src, on: false }];
+    const wanted = src;
+    layers = settle(want(untrack(() => layers), wanted), wanted);
   });
 
   $effect(() => {
@@ -22,15 +21,15 @@
   });
 
   function shown(s: string) {
-    layers = layers.map((l) => ({ ...l, on: l.src === s })).slice(-2);
+    layers = settle(mark(layers, s), src);
   }
 
   function failed(s: string) {
-    layers = layers.filter((l) => l.src !== s);
+    layers = settle(drop(layers, s), src);
   }
 </script>
 
-<div class="ambient" aria-hidden="true" data-tint={tint || null}>
+<div class="ambient" class:tinted={!!tint} aria-hidden="true">
   <div class="wash aurora" style:animation-play-state={hidden ? 'paused' : 'running'} style:--w1="var(--app-{spots[0]})" style:--w2="var(--app-{spots[1]})" style:--w3="var(--app-{spots[2]})" style:--w4="var(--app-{spots[3]})"></div>
   <div class="fan">
     {#each layers as l (l.src)}
@@ -61,6 +60,10 @@
     will-change: transform;
   }
 
+  .tinted .wash {
+    opacity: 0.9;
+  }
+
   .aurora {
     animation: aurora var(--dur-aurora) var(--ease-soft) infinite alternate;
   }
@@ -77,8 +80,8 @@
 
   .fan {
     position: absolute;
-    inset: -40px;
-    filter: blur(40px);
+    inset: -20px;
+    filter: blur(var(--ambient-blur));
   }
 
   img {
