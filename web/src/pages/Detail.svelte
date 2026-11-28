@@ -56,7 +56,7 @@
   let actionError = $state('');
   let busy = $state(false);
   let open = $state<number[]>([]);
-  let alive = true;
+  const leave = new AbortController();
   let deleting = $state(false);
   let deleteFiles = $state(deleteDefaults().deleteFiles);
   let exclusion = $state(deleteDefaults().exclusion);
@@ -108,7 +108,7 @@
   let back = $derived(hrefFor({ page: 'app', id: instance.id, area: 'library' }));
 
   onDestroy(() => {
-    alive = false;
+    leave.abort();
     searchStop?.abort();
   });
 
@@ -122,7 +122,7 @@
         request<Named[]>('GET', lists.profiles),
         request<Tag[]>('GET', lists.tags),
       ]);
-      if (!alive) return;
+      if (leave.signal.aborted) return;
       const first = !item;
       item = fresh;
       episodes = eps;
@@ -155,23 +155,19 @@
 
   async function run(call: Call, label: string) {
     actionError = '';
+    busy = true;
     let started: { id: number };
     try {
       started = await request<{ id: number }>(call.method, call.path, call.body);
     } catch (e) {
       actionError = `${label} could not be started: ${messageOf(e)}`;
+      busy = false;
       return;
     }
     toast(`${label} started`);
-    const end = await awaitCommand(
-      async () => {
-        if (!alive) throw new Error('page left');
-        return request('GET', commandStatusUrl(instance.id, started.id));
-      },
-      1500,
-      80,
-    );
-    if (!alive) return;
+    const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1500, 80, leave.signal);
+    busy = false;
+    if (end.state === 'stopped') return;
     if (end.state === 'completed') {
       toast(`${label} finished`);
       await load();
@@ -217,7 +213,7 @@
   async function loadHistory() {
     try {
       const rows = await request<HistoryRecord[]>('GET', historyUrl(type, instance.id, id));
-      if (!alive) return;
+      if (leave.signal.aborted) return;
       historyRecords = rows;
       historyError = '';
     } catch (e) {
@@ -233,7 +229,7 @@
   async function loadFiles() {
     try {
       const rows = fileRows(await request<FileRecord[]>('GET', filesUrl(type, instance.id, id)));
-      if (!alive) return;
+      if (leave.signal.aborted) return;
       files = rows;
       filesError = '';
     } catch (e) {
@@ -278,7 +274,8 @@
   async function rename() {
     const call = renameCall(type, instance.id, id, renames.map((r) => r.fileId));
     const started = await request<{ id: number }>(call.method, call.path, call.body);
-    const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 60);
+    const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 60, leave.signal);
+    if (end.state === 'stopped') return;
     if (end.state === 'failed') throw new Error(`Rename failed: ${end.message}`);
     toast(end.state === 'completed' ? 'Files were renamed' : 'Rename is still running, see Activity');
     await load();

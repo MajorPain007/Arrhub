@@ -1,5 +1,6 @@
 import type { Call } from './activity.ts';
 import { messageOf } from './api.ts';
+import { poll, type Visibility } from './poll.ts';
 import { command, type ArrType } from './wanted.ts';
 
 export type Target = { kind: 'series' } | { kind: 'season'; season: number } | { kind: 'episode'; id: number } | { kind: 'movie' };
@@ -80,23 +81,32 @@ export function groupSeasons(seasons: Season[], episodes: Episode[]): SeasonGrou
 }
 
 type CommandState = { status: string; message?: string };
-export type CommandEnd = { state: 'completed' | 'failed' | 'running'; message: string };
+export type CommandEnd = { state: 'completed' | 'failed' | 'running' | 'stopped'; message: string };
 
 const failedStatuses = ['failed', 'aborted', 'cancelled', 'orphaned'];
 
-export async function awaitCommand(get: () => Promise<CommandState>, wait: number, tries: number): Promise<CommandEnd> {
-  for (let i = 0; i < tries; i++) {
-    let c: CommandState;
-    try {
-      c = await get();
-    } catch (e) {
-      return { state: 'failed', message: messageOf(e) };
-    }
-    if (c.status === 'completed') return { state: 'completed', message: '' };
-    if (failedStatuses.includes(c.status)) return { state: 'failed', message: c.message || 'The command failed' };
-    await new Promise((resolve) => setTimeout(resolve, wait));
-  }
-  return { state: 'running', message: '' };
+export function awaitCommand(get: () => Promise<CommandState>, wait: number, tries: number, leave: AbortSignal, doc?: Visibility): Promise<CommandEnd> {
+  return new Promise((resolve) => {
+    if (leave.aborted) return resolve({ state: 'stopped', message: '' });
+    let left = tries;
+    const end = (result: CommandEnd) => {
+      stop();
+      leave.removeEventListener('abort', stopped);
+      resolve(result);
+    };
+    const stopped = () => end({ state: 'stopped', message: '' });
+    leave.addEventListener('abort', stopped);
+    const stop = poll(async () => {
+      try {
+        const c = await get();
+        if (c.status === 'completed') end({ state: 'completed', message: '' });
+        else if (failedStatuses.includes(c.status)) end({ state: 'failed', message: c.message || 'The command failed' });
+        else if (--left <= 0) end({ state: 'running', message: '' });
+      } catch (e) {
+        end({ state: 'failed', message: messageOf(e) });
+      }
+    }, wait, doc);
+  });
 }
 
 export type DetailItem = {

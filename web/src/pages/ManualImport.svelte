@@ -26,7 +26,7 @@
   let error = $state('');
   let mode = $state<ImportMode>(defaultImportMode());
   let confirming = $state(false);
-  let alive = true;
+  const leave = new AbortController();
   let latest = 0;
 
   let chosen = $derived((rows ?? []).filter((r) => r.selected && canImport(type, r)));
@@ -34,7 +34,7 @@
   const noun = $derived(type === 'sonarr' ? 'series' : 'movie');
 
   onDestroy(() => {
-    alive = false;
+    leave.abort();
   });
 
   $effect(() => {
@@ -44,7 +44,7 @@
   async function prepare() {
     try {
       const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
-      if (!alive) return;
+      if (leave.signal.aborted) return;
       titles = list.map((t) => ({ id: t.id, title: t.title, path: t.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
       downloads = queueDownloads(queue.records);
     } catch (e) {
@@ -56,7 +56,7 @@
     if (type !== 'sonarr' || id <= 0 || episodes[id]) return;
     try {
       const list = await request<Episode[]>('GET', `${base(instance.id)}/episode?seriesId=${id}`);
-      if (alive) episodes[id] = list.sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
+      if (!leave.signal.aborted) episodes[id] = list.sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
     } catch (e) {
       error = `The episodes could not be loaded: ${messageOf(e)}`;
     }
@@ -101,7 +101,8 @@
   async function run() {
     const call = importCall(type, instance.id, chosen, mode);
     const started = await request<{ id: number }>(call.method, call.path, call.body);
-    const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120);
+    const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120, leave.signal);
+    if (end.state === 'stopped') return;
     if (end.state === 'failed') throw new Error(`The import failed: ${end.message}`);
     toast(end.state === 'completed' ? `${chosen.length} file${chosen.length === 1 ? '' : 's'} imported` : 'The import is still running, see Activity');
     await scan(source!);

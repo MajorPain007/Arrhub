@@ -74,29 +74,47 @@ test('seasons come newest first with their episodes in order, Specials last', ()
   assert.equal(seasonLabel(4), 'Season 4');
 });
 
+class FakeDoc {
+  visibilityState = 'visible';
+  listeners = new Set<() => void>();
+  addEventListener(_type: 'visibilitychange', fn: () => void) {
+    this.listeners.add(fn);
+  }
+  removeEventListener(_type: 'visibilitychange', fn: () => void) {
+    this.listeners.delete(fn);
+  }
+  set(state: 'visible' | 'hidden') {
+    this.visibilityState = state;
+    for (const fn of [...this.listeners]) fn();
+  }
+}
+
+const live = () => new AbortController().signal;
+const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 test('a command is followed until it completes', async () => {
   const states = ['queued', 'started', 'completed'];
   let calls = 0;
-  const result = await awaitCommand(async () => ({ status: states[calls++] }), 0, 10);
+  const result = await awaitCommand(async () => ({ status: states[calls++] }), 0, 10, live(), new FakeDoc());
   assert.deepEqual(result, { state: 'completed', message: '' });
   assert.equal(calls, 3);
 });
 
 test('a failed, aborted or cancelled command reports its message', async () => {
   for (const status of ['failed', 'aborted', 'cancelled', 'orphaned']) {
-    assert.deepEqual(await awaitCommand(async () => ({ status, message: 'Nope' }), 0, 3), { state: 'failed', message: 'Nope' }, status);
+    assert.deepEqual(await awaitCommand(async () => ({ status, message: 'Nope' }), 0, 3, live(), new FakeDoc()), { state: 'failed', message: 'Nope' }, status);
   }
-  assert.deepEqual(await awaitCommand(async () => ({ status: 'failed' }), 0, 3), { state: 'failed', message: 'The command failed' });
+  assert.deepEqual(await awaitCommand(async () => ({ status: 'failed' }), 0, 3, live(), new FakeDoc()), { state: 'failed', message: 'The command failed' });
 });
 
 test('a command that never ends is given up on after the tries', async () => {
   let calls = 0;
-  assert.deepEqual(await awaitCommand(async () => (calls++, { status: 'started' }), 0, 4), { state: 'running', message: '' });
+  assert.deepEqual(await awaitCommand(async () => (calls++, { status: 'started' }), 0, 4, live(), new FakeDoc()), { state: 'running', message: '' });
   assert.equal(calls, 4);
 });
 
 test('a lookup error while following ends the wait with its message', async () => {
-  assert.deepEqual(await awaitCommand(async () => Promise.reject(new Error('boom')), 0, 3), { state: 'failed', message: 'boom' });
+  assert.deepEqual(await awaitCommand(async () => Promise.reject(new Error('boom')), 0, 3, live(), new FakeDoc()), { state: 'failed', message: 'boom' });
 });
 
 test('deleting sends DELETE with both flags explicitly', () => {
@@ -229,4 +247,37 @@ test('deleting never removes files or adds an exclusion unless asked', () => {
 
 test('editing never moves files unless asked', () => {
   assert.deepEqual(editDefaults(), { moveFiles: false });
+});
+
+test('leaving the page stops waiting for a command and asks no more', async () => {
+  const leave = new AbortController();
+  let calls = 0;
+  const end = awaitCommand(async () => (calls++, { status: 'started' }), 1, 1000, leave.signal, new FakeDoc());
+  await pause();
+  leave.abort();
+  assert.deepEqual(await end, { state: 'stopped', message: '' });
+  const seen = calls;
+  await pause();
+  assert.equal(calls, seen);
+});
+
+test('a page left before the command started does not ask at all', async () => {
+  const leave = new AbortController();
+  leave.abort();
+  let calls = 0;
+  assert.deepEqual(await awaitCommand(async () => (calls++, { status: 'started' }), 0, 5, leave.signal, new FakeDoc()), { state: 'stopped', message: '' });
+  assert.equal(calls, 0);
+});
+
+test('a hidden tab is not asked about the command and the wait goes on when it is visible again', async () => {
+  const doc = new FakeDoc();
+  doc.visibilityState = 'hidden';
+  let calls = 0;
+  const end = awaitCommand(async () => (calls++, { status: calls < 2 ? 'started' : 'completed' }), 1, 10, live(), doc);
+  await pause();
+  assert.equal(calls, 0);
+  doc.set('visible');
+  assert.deepEqual(await end, { state: 'completed', message: '' });
+  assert.equal(calls, 2);
+  assert.equal(doc.listeners.size, 0);
 });

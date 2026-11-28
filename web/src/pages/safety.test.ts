@@ -74,6 +74,42 @@ test('Library bulk edit does not move and bulk delete adds no exclusion by defau
   ], why);
 });
 
+test('Detail locks its buttons until a command ends', () => {
+  assert.deepEqual(uses('Detail', ['busy']), [
+    'let busy = $state(false);',
+    'busy = true;',
+    'busy = false;',
+    'busy = true;',
+    'busy = false;',
+    'busy = false;',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
+  ], why);
+});
+
+test('Detail and ManualImport stop after a command when the page is left', () => {
+  for (const page of ['Detail', 'ManualImport']) {
+    const lines = uses(page, ['awaitCommand', 'stopped']).filter((l) => !l.startsWith('import') && l !== 'awaitCommand,');
+    assert.ok(lines.length >= 2, page);
+    for (let i = 0; i < lines.length; i += 2) {
+      assert.match(lines[i], /awaitCommand\(.*, leave\.signal\);$/, page);
+      assert.equal(lines[i + 1], "if (end.state === 'stopped') return;", page);
+    }
+  }
+});
+
 test('ManualImport copies by default', () => {
   assert.deepEqual(uses('ManualImport', ['mode']), [
     'let mode = $state<ImportMode>(defaultImportMode());',

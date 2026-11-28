@@ -1,4 +1,4 @@
-type Visibility = {
+export type Visibility = {
   visibilityState: string;
   addEventListener(type: 'visibilitychange', fn: () => void): void;
   removeEventListener(type: 'visibilitychange', fn: () => void): void;
