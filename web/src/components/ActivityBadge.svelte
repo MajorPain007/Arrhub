@@ -38,6 +38,16 @@
     animation: beat var(--dur-pulse) var(--ease-soft) infinite;
   }
 
+  @media (max-width: 768px) {
+    .activity {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 112px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
   @keyframes beat {
     50% {
       opacity: 0.35;

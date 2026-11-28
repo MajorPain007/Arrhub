@@ -146,9 +146,23 @@
   }
 
   @media (max-width: 768px) {
+    .user .btn {
+      max-width: 72px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     header {
-      padding-right: calc(var(--s2) + var(--safe-right));
-      padding-left: calc(var(--s2) + var(--safe-left));
+      height: calc(var(--header) + var(--s2));
+      padding: 0 calc(var(--s2) + var(--safe-right)) 0 calc(var(--s4) + var(--safe-left));
+      border-bottom: 0;
+    }
+
+    h1 {
+      min-width: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
   }
 </style>

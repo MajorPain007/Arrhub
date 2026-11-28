@@ -99,6 +99,10 @@
   }
 
   @media (max-width: 768px) {
+    .toolbar {
+      height: calc(var(--tap) + var(--s2));
+    }
+
     .toolbar.quiet {
       display: none;
     }

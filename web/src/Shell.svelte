@@ -87,8 +87,8 @@
   <Sidebar {route} {instances} />
   <BottomNav {route} {instances} />
   <div class="main">
-    <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
     <AppStrip {route} {instances} />
+    <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
     {#if route.page === 'app' && instance && page}
       <PageTabs {instance} {route} />
     {/if}

@@ -97,9 +97,9 @@
       min-height: var(--bottom-nav);
       padding: var(--s1) 0;
       border: 0;
-      border-top: 3px solid transparent;
+      border-top: 0;
       background: none;
-      color: var(--txt);
+      color: var(--dim);
       font: inherit;
       font-size: var(--fs-s);
       cursor: pointer;
@@ -115,7 +115,6 @@
 
     a.active,
     button.active {
-      border-top-color: var(--app);
       color: var(--app);
     }
 
