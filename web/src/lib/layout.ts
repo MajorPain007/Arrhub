@@ -47,3 +47,13 @@ export function moveTo(l: Layout, id: string, index: number): Layout {
   order.splice(Math.max(0, Math.min(index, order.length)), 0, id);
   return { ...l, order };
 }
+
+export async function resolveLayout(load: () => Promise<unknown>): Promise<{ layout: Layout; failed: boolean }> {
+  try {
+    return { layout: normalize(await load()), failed: false };
+  } catch {
+    return { layout: defaultLayout(), failed: true };
+  }
+}
+
+export const canCustomize = (state: { failed: boolean }): boolean => !state.failed;

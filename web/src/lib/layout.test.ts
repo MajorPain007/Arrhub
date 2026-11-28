@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout, moveBy, moveByKey, moveTo, normalize, same, sections, toggle, visible, type Layout } from './layout.ts';
+import { defaultLayout, moveBy, moveByKey, moveTo, normalize, resolveLayout, canCustomize, same, sections, toggle, visible, type Layout } from './layout.ts';
 
 const std = ['recent', 'coming', 'needs', 'stats', 'apps'];
 
@@ -175,4 +175,21 @@ test('moveTo puts a section at the given place and keeps the others in order', (
   assert.deepEqual(moveTo(l, 'needs', 99).order, ['recent', 'coming', 'stats', 'apps', 'needs']);
   assert.deepEqual(moveTo(l, 'weather', 1), l);
   assert.deepEqual(l, defaultLayout());
+});
+
+test('resolveLayout normalizes what load returns and does not fail', async () => {
+  const r = await resolveLayout(async () => ({ order: ['apps', 'stats', 'needs', 'coming', 'recent'], hidden: ['stats'] }));
+  assert.deepEqual(r, { layout: { order: ['apps', 'stats', 'needs', 'coming', 'recent'], hidden: ['stats'] }, failed: false });
+  assert.deepEqual((await resolveLayout(async () => null)).layout, defaultLayout());
+  assert.equal((await resolveLayout(async () => null)).failed, false);
+});
+
+test('resolveLayout reports a failed load with the default layout', async () => {
+  const r = await resolveLayout(() => Promise.reject(new Error('offline')));
+  assert.deepEqual(r, { layout: defaultLayout(), failed: true });
+});
+
+test('canCustomize is false only after a failed load', () => {
+  assert.equal(canCustomize({ failed: false }), true);
+  assert.equal(canCustomize({ failed: true }), false);
 });

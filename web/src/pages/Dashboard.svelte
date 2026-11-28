@@ -16,7 +16,7 @@
   import { typeLabels, type Instance } from '../lib/instances.ts';
   import { latestHead } from '../lib/library.ts';
   import { attention, freeText, latestStatus, overviewInterval, tilesOf, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
-  import { defaultLayout, moveBy, moveByKey, moveTo, normalize, same, toggle, visible, type Layout } from '../lib/layout.ts';
+  import { canCustomize, defaultLayout, moveBy, moveByKey, moveTo, resolveLayout, same, toggle, visible, type Layout } from '../lib/layout.ts';
   import { ambient } from '../lib/ambient.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { poll } from '../lib/poll.ts';
@@ -76,12 +76,12 @@
   let overId = $state('');
   let shown = $derived(layout ? visible(layout) : []);
 
+  let layoutFailed = $state(false);
+
   async function loadLayout() {
-    try {
-      layout = normalize(await request('GET', '/api/overview/layout'));
-    } catch {
-      layout = defaultLayout();
-    }
+    const loaded = await resolveLayout(() => request('GET', '/api/overview/layout'));
+    layout = loaded.layout;
+    layoutFailed = loaded.failed;
   }
 
   async function done() {
@@ -165,8 +165,11 @@
         <span class="dim">Drag the sections, use the arrows or switch them off.</span>
         <button class="btn small ghost" onclick={() => (draft = defaultLayout())}>Reset</button>
         <button class="btn small primary" disabled={saving} onclick={done}>Done</button>
-      {:else}
+      {:else if canCustomize({ failed: layoutFailed })}
         <button class="btn small ghost" onclick={() => { draft = layout; editing = true; }}><Icon name="settings" size={16} /> Customize</button>
+      {:else}
+        <span class="dim">The saved arrangement could not be loaded, so it cannot be changed now.</span>
+        <button class="btn small ghost" onclick={loadLayout}>Retry</button>
       {/if}
     </div>
 
