@@ -34,6 +34,8 @@
   --app-seerr: #a78bfa;
   --rail: #161616;
   --track: #2a2a2a;
+  --ambient-shade: rgba(18, 18, 18, 0.88);
+  --glass: rgba(31, 31, 31, 0.72);
   --shade: rgba(0, 0, 0, 0.5);
   --shade-strong: rgba(0, 0, 0, 0.6);
   --s1: 4px;
@@ -58,6 +60,7 @@
   --dur-breathe: 2400ms;
   --dur-pulse: 1600ms;
   --dur-kenburns: 24000ms;
+  --dur-ambient: 1600ms;
   --dur-confetti: 1400ms;
   --dur-skeleton: 1200ms;
   --dur-spin: 800ms;
@@ -442,6 +445,7 @@ a:focus-visible {
     --dur-breathe: 0ms;
     --dur-pulse: 0ms;
     --dur-kenburns: 0ms;
+    --dur-ambient: 0ms;
     --dur-confetti: 0ms;
     --dur-skeleton: 0ms;
     --dur-spin: 0ms;

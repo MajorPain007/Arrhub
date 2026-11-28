@@ -125,6 +125,8 @@ func requestBody(t *testing.T, e *tokenEnv, op opDoc, upURL string) string {
 		return `{"username":"admin","password":"` + tokenPassword + `"}`
 	case "POST /api/auth/password":
 		return `{"current":"` + tokenPassword + `","new":"another long pass phrase 987"}`
+	case "PUT /api/overview/layout":
+		return `{"order":["recent","apps"],"hidden":["stats"]}`
 	case "PUT /api/auth/mode":
 		b, _ := json.Marshal(map[string]string{"mode": modeLocal})
 		return string(b)

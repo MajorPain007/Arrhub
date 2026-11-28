@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -275,4 +276,25 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 func gbToBytes(s string) int64 {
 	gb, _ := strconv.ParseFloat(s, 64)
 	return int64(gb * (1 << 30))
+}
+
+func (a *api) layout(w http.ResponseWriter, _ *http.Request) {
+	respond.JSON(w, http.StatusOK, a.cfg.Layout())
+}
+
+func (a *api) setLayout(w http.ResponseWriter, r *http.Request) {
+	var l config.Layout
+	if !respond.Decode(w, r, &l) {
+		return
+	}
+	err := a.cfg.SetLayout(l)
+	switch {
+	case errors.Is(err, config.ErrInvalid):
+		respond.Error(w, http.StatusBadRequest, err.Error())
+	case err != nil:
+		respond.Error(w, http.StatusInternalServerError, err.Error())
+	default:
+		a.log.Info("overview layout saved", "order", l.Order, "hidden", l.Hidden)
+		w.WriteHeader(http.StatusNoContent)
+	}
 }

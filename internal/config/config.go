@@ -85,6 +85,7 @@ type file struct {
 	Instances []Instance `json:"instances"`
 	Auth      Auth       `json:"auth,omitzero"`
 	Tokens    []Token    `json:"tokens,omitempty"`
+	Layout    Layout     `json:"layout,omitzero"`
 	ResetHash string     `json:"resetHash,omitempty"`
 }
 

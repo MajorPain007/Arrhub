@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { composite, contrast } from './lib/contrast.ts';
+
+const srcDir = new URL('.', import.meta.url).pathname;
+const css = readFileSync(join(srcDir, 'app.css'), 'utf8');
+
+function rootBlock(text: string): string {
+  const open = text.indexOf('{', text.search(/:root\s*\{/));
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
+  }
+  return text.slice(open + 1);
+}
+
+const root = rootBlock(css);
+
+function rootVar(name: string): string {
+  const v = root.match(new RegExp(`(?<![\\w-])${name}\\s*:\\s*([^;]+);`))?.[1].trim();
+  assert.ok(v, `${name} is missing in :root`);
+  return v;
+}
+
+test('contrast of black on white is 21', () => {
+  assert.ok(Math.abs(contrast('#000000', '#ffffff') - 21) < 0.01);
+  assert.ok(Math.abs(contrast('#000', '#fff') - 21) < 0.01);
+  assert.ok(Math.abs(contrast('rgb(0, 0, 0)', 'rgb(255,255,255)') - 21) < 0.01);
+});
+
+test('contrast of one colour with itself is 1', () => {
+  for (const c of ['#4493f8', '#000', '#ffffff', 'rgb(10, 20, 30)']) assert.ok(Math.abs(contrast(c, c) - 1) < 1e-9, c);
+});
+
+test('contrast is symmetric', () => {
+  assert.equal(contrast('#4493f8', '#121212'), contrast('#121212', '#4493f8'));
+  assert.equal(contrast('#777', '#fff'), contrast('#fff', '#777'));
+});
+
+test('contrast matches a known WCAG value', () => {
+  assert.ok(Math.abs(contrast('#777777', '#ffffff') - 4.48) < 0.02);
+  assert.ok(Math.abs(contrast('#767676', '#ffffff') - 4.54) < 0.02);
+});
+
+test('contrast reads shorthand and long hex alike', () => {
+  assert.equal(contrast('#f80', '#000'), contrast('#ff8800', '#000000'));
+});
+
+test('composite mixes with alpha', () => {
+  assert.match(composite('rgba(0, 0, 0, 0.5)', '#ffffff'), /^#(80|7f)(80|7f)(80|7f)$/);
+  assert.equal(composite('rgba(255, 0, 0, 1)', '#000000'), '#ff0000');
+  assert.equal(composite('rgba(255, 0, 0, 0)', '#0000ff'), '#0000ff');
+  assert.equal(composite('#102030', '#ffffff'), '#102030');
+});
+
+test('composite always answers #rrggbb', () => {
+  for (const [fg, bg] of [['rgba(1,2,3,0.37)', '#abc'], ['rgb(9, 9, 9)', '#000'], ['#fff', 'rgba(0,0,0,1)']]) {
+    assert.match(composite(fg, bg), /^#[0-9a-f]{6}$/, `${fg} over ${bg}`);
+  }
+});
+
+test('composite of the two halves matches a hand calculation', () => {
+  assert.equal(composite('rgba(200, 100, 0, 0.25)', '#000000'), '#321900');
+});
+
+test('app.css defines the colours the check needs', () => {
+  for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err', '--ambient-shade', '--glass']) rootVar(name);
+});
+
+const peak = () => composite(rootVar('--ambient-shade'), '#ffffff');
+const card = () => composite(rootVar('--glass'), peak());
+
+test('text and dimmed text stay readable on the brightest possible background', () => {
+  for (const name of ['--txt', '--dim']) {
+    const c = contrast(rootVar(name), peak());
+    assert.ok(c >= 4.5, `${name} on ${peak()} is ${c.toFixed(2)}`);
+  }
+});
+
+test('text and dimmed text stay readable on a card over the brightest background', () => {
+  for (const name of ['--txt', '--dim']) {
+    const c = contrast(rootVar(name), card());
+    assert.ok(c >= 4.5, `${name} on ${card()} is ${c.toFixed(2)}`);
+  }
+});
+
+test('status and accent colours stay readable on a card over the brightest background', () => {
+  for (const name of ['--acc', '--ok', '--warn', '--err']) {
+    const c = contrast(rootVar(name), card());
+    assert.ok(c >= 4.5, `${name} on ${card()} is ${c.toFixed(2)}`);
+  }
+});

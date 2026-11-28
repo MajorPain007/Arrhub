@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Ambient from './components/Ambient.svelte';
   import AppRail from './components/AppRail.svelte';
   import AppStrip from './components/AppStrip.svelte';
   import Blocklist from './components/Blocklist.svelte';
@@ -24,6 +25,7 @@
   import ArrSettings from './pages/ArrSettings.svelte';
   import ManualImport from './pages/ManualImport.svelte';
   import Wanted from './pages/Wanted.svelte';
+  import { ambient } from './lib/ambient.svelte.ts';
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
@@ -74,6 +76,9 @@
   {/if}
   <BottomNav {route} {instances} />
   <div class="main">
+    {#if ambient.on}
+      <Ambient src={ambient.src} />
+    {/if}
     <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
     <AppStrip {route} {instances} />
     <main class="content" class:tint={instance} style={instance ? `--app: var(--app-${instance.type})` : undefined}>
@@ -151,10 +156,16 @@
   }
 
   .main {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
     min-width: 0;
+  }
+
+  .main > :global(:not(.ambient)) {
+    position: relative;
+    z-index: 1;
   }
 
   .content {

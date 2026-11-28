@@ -1,5 +1,6 @@
 <script lang="ts">
   import Count from '../components/Count.svelte';
+  import Icon from '../components/Icon.svelte';
   import Empty from '../components/Empty.svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import Notice from '../components/Notice.svelte';
@@ -14,6 +15,9 @@
   import { typeLabels, type Instance } from '../lib/instances.ts';
   import { latestHead } from '../lib/library.ts';
   import { attention, freeText, latestStatus, overviewInterval, tilesOf, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
+  import { defaultLayout, moveBy, moveByKey, moveTo, normalize, same, toggle, visible, type Layout } from '../lib/layout.ts';
+  import { ambient } from '../lib/ambient.svelte.ts';
+  import { toast } from '../lib/toast.svelte.ts';
   import { poll } from '../lib/poll.ts';
   import { live, reloadQueue } from '../lib/queue.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -61,7 +65,68 @@
     }
   }
 
+  const titles: Record<string, string> = { recent: 'Recently added', coming: 'Coming up', needs: 'Needs attention', stats: 'Totals', apps: 'Apps' };
+  let hasArr = $derived(!!instances?.some((i) => i.type === 'sonarr' || i.type === 'radarr'));
+  let layout = $state<Layout | null>(null);
+  let draft = $state<Layout | null>(null);
+  let editing = $state(false);
+  let saving = $state(false);
+  let dragId = $state('');
+  let overId = $state('');
+  let shown = $derived(layout ? visible(layout) : []);
+
+  async function loadLayout() {
+    try {
+      layout = normalize(await request('GET', '/api/overview/layout'));
+    } catch {
+      layout = defaultLayout();
+    }
+  }
+
+  async function done() {
+    if (!draft || !layout) return;
+    if (!same(draft, layout)) {
+      saving = true;
+      try {
+        await request('PUT', '/api/overview/layout', draft);
+        layout = draft;
+      } catch (e) {
+        toast(`The arrangement could not be saved: ${messageOf(e)}`);
+        saving = false;
+        return;
+      }
+      saving = false;
+    }
+    editing = false;
+  }
+
+  function drop(id: string) {
+    if (draft && dragId && dragId !== id) draft = moveTo(draft, dragId, draft.order.indexOf(id));
+    dragId = '';
+    overId = '';
+  }
+
+  function key(e: KeyboardEvent, id: string) {
+    const next = draft ? moveByKey(draft, id, e.key) : null;
+    if (!next) return;
+    e.preventDefault();
+    draft = next;
+  }
+
   $effect(() => poll(load, overviewInterval));
+  $effect(() => {
+    loadLayout();
+  });
+  $effect(() => {
+    ambient.on = true;
+    return () => {
+      ambient.on = false;
+      ambient.src = '';
+    };
+  });
+  $effect(() => {
+    ambient.src = added[0] ? coverUrl(added[0].instance, added[0].id, 'fanart-1280.jpg') : '';
+  });
 </script>
 
 <div class="page">
@@ -80,7 +145,39 @@
     <Notice kind="info">No instances yet. Add them under <a href={hrefFor({ page: 'settings' })}>Settings</a>.</Notice>
   {/if}
 
-  {#if tiles.length}
+  {#if layout}
+    <div class="customize">
+      {#if editing}
+        <span class="dim">Drag the sections, use the arrows or switch them off.</span>
+        <button class="btn small ghost" onclick={() => (draft = defaultLayout())}>Reset</button>
+        <button class="btn small primary" disabled={saving} onclick={done}>Done</button>
+      {:else}
+        <button class="btn small ghost" onclick={() => { draft = layout; editing = true; }}><Icon name="settings" size={16} /> Customize</button>
+      {/if}
+    </div>
+
+    {#if editing && draft}
+      <ul class="edit" aria-label="Overview sections">
+        {#each draft.order as id, n (id)}
+          <li class:off={draft.hidden.includes(id)} class:over={overId === id} ondragover={(e) => { e.preventDefault(); overId = id; }} ondrop={() => drop(id)} ondragleave={() => (overId = '')}>
+            <button class="grip" draggable="true" ondragstart={() => (dragId = id)} ondragend={() => { dragId = ''; overId = ''; }} onkeydown={(e) => key(e, id)} aria-label="Move {titles[id]}, use the arrow keys">⋮⋮</button>
+            <span class="what">{titles[id]}</span>
+            <button class="btn small ghost" aria-label="Move {titles[id]} up" disabled={n === 0} onclick={() => (draft = moveBy(draft!, id, -1))}>↑</button>
+            <button class="btn small ghost" aria-label="Move {titles[id]} down" disabled={n === draft.order.length - 1} onclick={() => (draft = moveBy(draft!, id, 1))}>↓</button>
+            <label class="show"><input type="checkbox" checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> Show</label>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#each shown as id (id)}
+      {@render section(id)}
+    {/each}
+  {/if}
+</div>
+
+{#snippet section(id: string)}
+  {#if id === 'stats' && tiles.length}
     <section>
       <h2 class="title">Totals</h2>
       {#if !data && !error}
@@ -97,7 +194,7 @@
         </ul>
       {/if}
     </section>
-
+  {:else if id === 'apps' && tiles.length}
     <section>
       <h2 class="title">Apps</h2>
       <div class="tiles">
@@ -122,7 +219,7 @@
         {/each}
       </div>
     </section>
-
+  {:else if id === 'needs' && tiles.length}
     <section>
       <h2 class="title">Needs attention</h2>
       {#if !data}
@@ -137,9 +234,7 @@
         </ul>
       {/if}
     </section>
-  {/if}
-
-  {#if instances?.some((i) => i.type === 'sonarr' || i.type === 'radarr')}
+  {:else if id === 'recent' && hasArr}
     <section>
       <h2 class="title">Recently added</h2>
       <div class="posters">
@@ -158,7 +253,7 @@
         {/each}
       </div>
     </section>
-
+  {:else if id === 'coming' && hasArr}
     <section>
       <h2 class="title">Coming up</h2>
       {#if soonError}
@@ -183,7 +278,7 @@
       {/if}
     </section>
   {/if}
-</div>
+{/snippet}
 
 <style>
   .page {
@@ -191,6 +286,68 @@
     flex-direction: column;
     gap: var(--s5);
     max-width: 1100px;
+  }
+
+  .customize {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--s2);
+    margin-bottom: calc(var(--s2) * -1);
+  }
+
+  .edit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .edit li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--tap);
+    padding: var(--s1) var(--s3);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--glass);
+  }
+
+  .edit li.off .what {
+    color: var(--dim);
+  }
+
+  .edit li.over {
+    border-color: var(--acc);
+  }
+
+  .grip {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--dim);
+    cursor: grab;
+  }
+
+  .grip:hover {
+    color: var(--txt);
+  }
+
+  .edit .what {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .show {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    cursor: pointer;
   }
 
   .eyebrow {
@@ -224,7 +381,7 @@
     padding: var(--s3) var(--s4);
     border: 1px solid var(--line2);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
   }
 
   .stat b {
@@ -267,7 +424,7 @@
     border: 1px solid var(--line2);
     border-left: 4px solid var(--app);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
     color: var(--txt);
     text-decoration: none;
   }
@@ -339,7 +496,7 @@
     min-height: var(--tap);
     padding: var(--s1) var(--s3);
     border-radius: var(--radius);
-    background: var(--panel);
+    background: var(--glass);
     color: var(--txt);
     overflow-wrap: anywhere;
     text-decoration: none;
