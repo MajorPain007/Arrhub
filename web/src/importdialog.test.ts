@@ -29,3 +29,18 @@ test('ManualImport takes an optional fixed source prop', () => {
   const props = read('pages/ManualImport.svelte').split('\n').filter((l) => l.includes('$props()'));
   assert.ok(props.some((l) => /\bfixed\b/.test(l)), props.join('\n'));
 });
+
+test('Activity shows Import only for canImport rows and hints at Manual Import without a download id', () => {
+  const src = read('pages/Activity.svelte');
+  assert.match(src, /\{#if canImport\(item\) && !item\.downloadId\}[\s\S]*Manual Import[\s\S]*\{:else if canImport\(item\)\}\s*<button/);
+  assert.doesNotMatch(src, /\{#if problem && item\.downloadId\}/);
+});
+
+test('Activity switches Needs attention off when nothing needs attention and selects only shown rows', () => {
+  const src = read('pages/Activity.svelte');
+  assert.match(src, /if \(needs === 0\) onlyAttention = false/);
+  assert.match(src, /selectedOf\(shown,/);
+  assert.match(src, /toggleAll\(selected, shown,/);
+  assert.match(src, /const own = shown\.filter/);
+  assert.doesNotMatch(src, /queue\.items\.filter\(\(i\) => i\.sab\?\.instance === d\.instance\)/);
+});

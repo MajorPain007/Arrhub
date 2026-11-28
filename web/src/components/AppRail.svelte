@@ -37,15 +37,15 @@
   $effect(() => watchHealth($state.snapshot(instances ?? [])));
 </script>
 
-{#snippet entry(e: { label: string; icon: ComponentProps<typeof Icon>['name']; href: string; active: boolean })}
+{#snippet entry(e: { label: string; icon: ComponentProps<typeof Icon>['name']; href: string; active: boolean }, spelled: boolean)}
   <a class="app" href={e.href} title={e.label} aria-current={e.active ? 'page' : undefined}>
     <span class="icon"><Icon name={e.icon} size={20} /></span>
-    <span class="label" class:hide={!wide}>{e.label}</span>
+    <span class="label" class:hide={!wide && !spelled}>{e.label}</span>
   </a>
 {/snippet}
 
 <nav class="rail" class:wide aria-label="Main">
-  {#each side.top as e (e.href)}{@render entry(e)}{/each}
+  {#each side.top as e (e.href)}{@render entry(e, true)}{/each}
   <hr />
   {#each list as i (i.id)}
     <a class="app" href={hrefFor({ page: 'app', id: i.id })} title={tipOf(i.name || i.id, health[i.id])} aria-current={i.id === current ? 'page' : undefined} style="--app: var(--app-{i.type})">
@@ -56,7 +56,7 @@
   {#if !inApp}
     <div class="bottom">
       <hr />
-      {#each side.bottom as e (e.href)}{@render entry(e)}{/each}
+      {#each side.bottom as e (e.href)}{@render entry(e, false)}{/each}
     </div>
   {/if}
   <button class="toggle" class:last={inApp} aria-expanded={wide} aria-label={wide ? 'Collapse app bar' : 'Expand app bar'} title={wide ? 'Collapse app bar' : 'Expand app bar'} onclick={toggle}><Icon name="panel" /></button>
