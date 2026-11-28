@@ -369,7 +369,7 @@
   {/if}
 
   {#if item}
-    <Backdrop src={coverUrl(instance.id, id, 'fanart-1280.jpg')} height="clamp(200px, 32vw, 280px)">
+    <Backdrop src={coverUrl(instance.id, id, 'fanart-1280.jpg')} height="clamp(240px, 36vw, 380px)">
       <div class="head">
         <Poster src={coverUrl(instance.id, id, 'poster-500.jpg')} title={item.title} width="clamp(80px, 14vw, 130px)" />
         <div class="titles">
@@ -385,7 +385,7 @@
 
     <div class="buttons">
       <button class="btn small" disabled={busy} onclick={() => run(refreshCommand(type, instance.id, id), 'Refresh & scan')}><Icon name="refresh" size={16} />Refresh &amp; scan</button>
-      <button class="btn small" disabled={busy} onclick={() => search(type === 'sonarr' ? { kind: 'series' } : { kind: 'movie' }, 'Search')}><Icon name="search" size={16} />Search</button>
+      <button class="btn small primary" disabled={busy} onclick={() => search(type === 'sonarr' ? { kind: 'series' } : { kind: 'movie' }, 'Search')}><Icon name="search" size={16} />Search</button>
       {#if type === 'radarr'}
         <button class="btn small" disabled={busy} onclick={() => interactive({ kind: 'movie', id }, 'Interactive search')}><Icon name="search" size={16} />Interactive search</button>
       {/if}
@@ -746,6 +746,24 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+    padding: var(--s2);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
+  }
+
+  .facts,
+  .overview {
+    padding: var(--s3) var(--s4);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+    background-image: var(--lg-shine);
   }
 
   .facts {
@@ -766,7 +784,6 @@
 
   .overview {
     margin: 0;
-    max-width: 80ch;
   }
 
   .season {
