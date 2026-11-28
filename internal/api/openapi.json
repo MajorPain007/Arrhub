@@ -991,7 +991,7 @@
           "Activity"
         ],
         "summary": "Overview of all instances",
-        "description": "Asks every instance in parallel, at most 4 s per request, only when this endpoint is called: status and version, health messages (Sonarr, Radarr, Prowlarr), queue size, root folders with free space, number and size of series, episode files and movies (Sonarr, Radarr), speed, pause and free space (SABnzbd). An instance that cannot be asked has reachable false and its messages in errors, the others are complete. Answers of the apps are read like the queue, secrets in URLs are hidden. Read only, also for read tokens.",
+        "description": "Asks every instance in parallel, at most 4 s per request, only when this endpoint is called: status and version, health messages (Sonarr, Radarr, Prowlarr), queue size, root folders with free space, number and size of series, episode files and movies (Sonarr, Radarr), speed, pause and free space (SABnzbd). An instance that cannot be asked has reachable false and its messages in errors, the others are complete. Root folders and the libraries (counts, size, the 5 newest titles in latest) are kept in memory for 5 minutes; after that the next call gets the kept numbers at once and they are fetched again in the background. Nothing is fetched without a call. Answers of the apps are read like the queue, secrets in URLs are hidden. Read only, also for read tokens.",
         "x-arrhub-access": "read",
         "responses": {
           "200": {
@@ -2189,6 +2189,37 @@
           },
           "totals": {
             "$ref": "#/components/schemas/OverviewTotals"
+          },
+          "latest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewLatest"
+            },
+            "description": "The 5 newest titles of all Sonarr and Radarr libraries, newest first, titles without added last."
+          }
+        }
+      },
+      "OverviewLatest": {
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string",
+            "description": "ID of the instance."
+          },
+          "type": {
+            "type": "string",
+            "description": "sonarr or radarr."
+          },
+          "id": {
+            "type": "integer",
+            "description": "ID of the series or movie in the app."
+          },
+          "title": {
+            "type": "string"
+          },
+          "added": {
+            "type": "string",
+            "description": "When the title was added, as the app reports it; empty if unknown."
           }
         }
       }

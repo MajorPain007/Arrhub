@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/MajorPain007/arrhub/internal/config"
 	"github.com/MajorPain007/arrhub/internal/proxy"
@@ -155,9 +156,15 @@ func (a *api) fetchQueue(ctx context.Context, f *fetched) {
 }
 
 func (a *api) getJSON(ctx context.Context, in config.Instance, path, query string, target any, what string) string {
+	return a.fetchJSON(ctx, in, path, query, target, what, a.proxy.Scrub)
+}
+
+func (a *api) fetchJSON(ctx context.Context, in config.Instance, path, query string, target any, what string, clean func([]byte) []byte) string {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
+	start := time.Now()
 	resp, err := a.proxy.Get(ctx, in, path, query)
+	wait := time.Since(start)
 	msg := ""
 	switch {
 	case err != nil:
@@ -166,9 +173,16 @@ func (a *api) getJSON(ctx context.Context, in config.Instance, path, query strin
 		defer func() { _ = resp.Body.Close() }()
 		if problem := statusProblem(resp); problem != "" {
 			msg = in.Name + ": " + problem
-		} else if body, rerr := io.ReadAll(io.LimitReader(resp.Body, maxQueue)); rerr != nil || json.Unmarshal(a.proxy.Scrub(body), target) != nil {
+			break
+		}
+		body, rerr := io.ReadAll(io.LimitReader(resp.Body, maxQueue))
+		read := time.Since(start)
+		body = clean(body)
+		scrub := time.Since(start)
+		if rerr != nil || json.Unmarshal(body, target) != nil {
 			msg = in.Name + ": the answer is not a " + what + ", check the type and the URL including its base path"
 		}
+		a.log.Debug(what+" fetch timing", "instance", in.ID, "bytes", len(body), "waitMs", wait.Milliseconds(), "readMs", read.Milliseconds(), "scrubMs", scrub.Milliseconds(), "totalMs", time.Since(start).Milliseconds())
 	}
 	if err != nil {
 		a.log.Debug(what+" fetch failed", "instance", in.ID, "error", msg, "detail", err)

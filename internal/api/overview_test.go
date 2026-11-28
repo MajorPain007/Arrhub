@@ -2,13 +2,16 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/MajorPain007/arrhub/internal/api"
 	"github.com/MajorPain007/arrhub/internal/config"
 )
 
@@ -53,9 +56,18 @@ type ovTotals struct {
 	Speed    int64 `json:"speed"`
 }
 
+type ovLatest struct {
+	Instance string `json:"instance"`
+	Type     string `json:"type"`
+	ID       int    `json:"id"`
+	Title    string `json:"title"`
+	Added    string `json:"added"`
+}
+
 type ovReply struct {
 	Instances []ovInstance `json:"instances"`
 	Totals    ovTotals     `json:"totals"`
+	Latest    []ovLatest   `json:"latest"`
 }
 
 func ovRoutes(routes map[string]string) http.HandlerFunc {
@@ -452,5 +464,336 @@ func TestCreateAndUpdateAcceptShortAndRejectTooLongOnes(t *testing.T) {
 				t.Errorf("%d instances after rejected POST", n)
 			}
 		})
+	}
+}
+
+type ovState struct {
+	mu       sync.Mutex
+	lib      string
+	code     int
+	libDelay time.Duration
+	allDelay time.Duration
+}
+
+func (s *ovState) set(f func(*ovState)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f(s)
+}
+
+func ovLive(t *testing.T, typ string, st *ovState) *upstream {
+	t.Helper()
+	libPath, version := "/api/v3/series", "4.0.1"
+	if typ == "radarr" {
+		libPath, version = "/api/v3/movie", "5.1.0"
+	}
+	return newUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		st.mu.Lock()
+		lib, code, libDelay, allDelay := st.lib, st.code, st.libDelay, st.allDelay
+		st.mu.Unlock()
+		time.Sleep(allDelay)
+		body := ""
+		switch r.URL.Path {
+		case "/api/v3/system/status":
+			body = `{"version":"` + version + `"}`
+		case "/api/v3/health":
+			body = `[]`
+		case "/api/v3/queue/status":
+			body = `{"totalCount":1}`
+		case "/api/v3/rootfolder":
+			body = `[{"path":"/data","freeSpace":7}]`
+		case libPath:
+			time.Sleep(libDelay)
+			if code != 0 {
+				w.WriteHeader(code)
+				return
+			}
+			body = lib
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, body)
+	})
+}
+
+func ovSeries(eps int, id int, title, added string) string {
+	return fmt.Sprintf(`{"id":%d,"title":%q,"added":%q,"statistics":{"episodeFileCount":%d,"sizeOnDisk":10}}`, id, title, added, eps)
+}
+
+func ovMovie(id int, title, added string) string {
+	return fmt.Sprintf(`{"id":%d,"title":%q,"added":%q,"statistics":{"sizeOnDisk":10}}`, id, title, added)
+}
+
+func ovList(items ...string) string {
+	return "[" + strings.Join(items, ",") + "]"
+}
+
+func ovCount(u *upstream, path string) int {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	n := 0
+	for _, r := range u.reqs {
+		if r.path == path {
+			n++
+		}
+	}
+	return n
+}
+
+func ovLatestIDs(l []ovLatest) []string {
+	var out []string
+	for _, x := range l {
+		out = append(out, fmt.Sprintf("%s/%s/%d/%s", x.Instance, x.Type, x.ID, x.Title))
+	}
+	return out
+}
+
+func TestOverviewLatestIsAtMostFiveNewestAcrossSonarrAndRadarr(t *testing.T) {
+	e := newEnv(t)
+	son := &ovState{lib: ovList(
+		ovSeries(1, 1, "T1", "2026-03-01T00:00:00Z"),
+		ovSeries(1, 2, "T2", ""),
+		ovSeries(1, 3, "T3", "2026-05-01T00:00:00Z"),
+		ovSeries(1, 4, "T4", "2026-02-01T00:00:00Z"),
+	)}
+	rad := &ovState{lib: ovList(
+		ovMovie(1, "M1", "2026-05-01T00:00:00Z"),
+		ovMovie(2, "M2", "2026-04-01T00:00:00Z"),
+		ovMovie(3, "M3", "2026-01-01T00:00:00Z"),
+	)}
+	addInstance(t, e, "tv", "sonarr", "TV", ovLive(t, "sonarr", son).URL, sonarrKey)
+	addInstance(t, e, "movies", "radarr", "Movies", ovLive(t, "radarr", rad).URL, radarrKey)
+
+	r, _ := ovGet(t, e)
+	want := []string{"movies/radarr/1/M1", "tv/sonarr/3/T3", "movies/radarr/2/M2", "tv/sonarr/1/T1", "tv/sonarr/4/T4"}
+	if got := ovLatestIDs(r.Latest); !slices.Equal(got, want) {
+		t.Errorf("latest = %v, want %v", got, want)
+	}
+	if len(r.Latest) > 0 && r.Latest[0].Added != "2026-05-01T00:00:00Z" {
+		t.Errorf("added = %q, want the text of the app unchanged", r.Latest[0].Added)
+	}
+}
+
+func TestOverviewLatestPutsMissingAddedLastInApiOrder(t *testing.T) {
+	e := newEnv(t)
+	son := &ovState{lib: `[{"id":1,"title":"NoAdded","statistics":{"episodeFileCount":1,"sizeOnDisk":1}},` +
+		ovSeries(1, 2, "Dated", "2026-01-01T00:00:00Z") + `,` + ovSeries(1, 3, "Empty", "") + `]`}
+	addInstance(t, e, "tv", "sonarr", "TV", ovLive(t, "sonarr", son).URL, sonarrKey)
+	r, _ := ovGet(t, e)
+	want := []string{"tv/sonarr/2/Dated", "tv/sonarr/1/NoAdded", "tv/sonarr/3/Empty"}
+	if got := ovLatestIDs(r.Latest); !slices.Equal(got, want) {
+		t.Errorf("latest = %v, want %v", got, want)
+	}
+}
+
+func TestOverviewLatestIsEmptyArrayWithoutArrInstancesOrItems(t *testing.T) {
+	e := newEnv(t)
+	rec := e.do(http.MethodGet, "/api/overview", "")
+	e.want(rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"latest":[]`) {
+		t.Errorf("no instances: want \"latest\":[] in %s", rec.Body.String())
+	}
+
+	e2 := newEnv(t)
+	sab := ovSab(t)
+	son := &ovState{lib: `[]`}
+	rad := &ovState{lib: `[]`}
+	addInstance(t, e2, "sab", "sabnzbd", "SAB", sab.URL, sabKey)
+	addInstance(t, e2, "tv", "sonarr", "TV", ovLive(t, "sonarr", son).URL, sonarrKey)
+	addInstance(t, e2, "movies", "radarr", "Movies", ovLive(t, "radarr", rad).URL, radarrKey)
+	rec = e2.do(http.MethodGet, "/api/overview", "")
+	e2.want(rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"latest":[]`) {
+		t.Errorf("empty libraries: want \"latest\":[] in %s", rec.Body.String())
+	}
+}
+
+func TestOverviewLatestNeverContainsAnApiKeyInTitles(t *testing.T) {
+	e := newEnv(t)
+	son := &ovState{lib: ovList(ovSeries(1, 1, "Leak "+sonarrKey, "2026-01-01T00:00:00Z"))}
+	rad := &ovState{lib: ovList(ovMovie(1, "Leak "+radarrKey, "2026-01-02T00:00:00Z"))}
+	addInstance(t, e, "tv", "sonarr", "TV", ovLive(t, "sonarr", son).URL, sonarrKey)
+	addInstance(t, e, "movies", "radarr", "Movies", ovLive(t, "radarr", rad).URL, radarrKey)
+	_, body := ovGet(t, e)
+	for _, k := range []string{sonarrKey, radarrKey} {
+		if strings.Contains(body, k) {
+			t.Errorf("answer contains an API key: %s", body)
+		}
+	}
+}
+
+func TestOverviewRunsAllFetchesOfAllInstancesInParallel(t *testing.T) {
+	e := newEnv(t)
+	for _, id := range []string{"tv1", "tv2"} {
+		st := &ovState{lib: ovList(ovSeries(1, 1, "A", "2026-01-01T00:00:00Z")), allDelay: 300 * time.Millisecond}
+		addInstance(t, e, id, "sonarr", id, ovLive(t, "sonarr", st).URL, sonarrKey)
+	}
+	start := time.Now()
+	r, _ := ovGet(t, e)
+	if elapsed := time.Since(start); elapsed > 900*time.Millisecond {
+		t.Errorf("answer took %v, want parallel fetches well under 900 ms", elapsed)
+	}
+	if r.Totals.Series != 2 {
+		t.Errorf("series = %d, want 2", r.Totals.Series)
+	}
+}
+
+func TestOverviewSecondCallWithinLifetimeSkipsLibraryAndRootfolder(t *testing.T) {
+	e := newEnv(t)
+	son := &ovState{lib: ovList(ovSeries(5, 1, "A", "2026-01-01T00:00:00Z"))}
+	rad := &ovState{lib: ovList(ovMovie(1, "M", "2026-02-01T00:00:00Z"))}
+	su := ovLive(t, "sonarr", son)
+	ru := ovLive(t, "radarr", rad)
+	addInstance(t, e, "tv", "sonarr", "TV", su.URL, sonarrKey)
+	addInstance(t, e, "movies", "radarr", "Movies", ru.URL, radarrKey)
+
+	r1, _ := ovGet(t, e)
+	r2, _ := ovGet(t, e)
+	for _, c := range []struct {
+		u    *upstream
+		name string
+		lib  string
+	}{{su, "sonarr", "/api/v3/series"}, {ru, "radarr", "/api/v3/movie"}} {
+		if n := ovCount(c.u, c.lib); n != 1 {
+			t.Errorf("%s %s requested %d times, want 1", c.name, c.lib, n)
+		}
+		if n := ovCount(c.u, "/api/v3/rootfolder"); n != 1 {
+			t.Errorf("%s rootfolder requested %d times, want 1", c.name, n)
+		}
+		for _, p := range []string{"/api/v3/system/status", "/api/v3/health", "/api/v3/queue/status"} {
+			if n := ovCount(c.u, p); n != 2 {
+				t.Errorf("%s %s requested %d times, want 2", c.name, p, n)
+			}
+		}
+	}
+	if r1.Totals != r2.Totals || !slices.Equal(r1.Latest, r2.Latest) || len(r2.Latest) != 2 {
+		t.Errorf("second answer differs: %+v %v vs %+v %v", r1.Totals, r1.Latest, r2.Totals, r2.Latest)
+	}
+	if got := ovFind(t, r2, "tv"); got.Episodes != 5 || len(got.Disks) != 1 {
+		t.Errorf("tv from cache = %+v", got)
+	}
+}
+
+func TestOverviewServesOldNumbersAfterExpiryAndRefreshesOnceInTheBackground(t *testing.T) {
+	api.SetOverviewTTL(t, 50*time.Millisecond)
+	e := newEnv(t)
+	st := &ovState{lib: ovList(ovSeries(10, 1, "A", "2026-01-01T00:00:00Z"))}
+	u := ovLive(t, "sonarr", st)
+	addInstance(t, e, "tv", "sonarr", "TV", u.URL, sonarrKey)
+
+	r, _ := ovGet(t, e)
+	if got := ovFind(t, r, "tv").Episodes; got != 10 {
+		t.Fatalf("episodes = %d, want 10", got)
+	}
+	time.Sleep(150 * time.Millisecond)
+	st.set(func(s *ovState) {
+		s.lib = ovList(ovSeries(99, 1, "A", "2026-01-01T00:00:00Z"))
+		s.libDelay = time.Second
+	})
+
+	start := time.Now()
+	r, _ = ovGet(t, e)
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Errorf("call after expiry took %v, want the old numbers at once", elapsed)
+	}
+	if got := ovFind(t, r, "tv").Episodes; got != 10 {
+		t.Errorf("episodes after expiry = %d, want the old 10", got)
+	}
+	for range 3 {
+		r, _ = ovGet(t, e)
+		if got := ovFind(t, r, "tv").Episodes; got != 10 {
+			t.Errorf("episodes during refresh = %d, want the old 10", got)
+		}
+	}
+	if n := ovCount(u, "/api/v3/series"); n != 2 {
+		t.Errorf("series requested %d times during one refresh, want 2", n)
+	}
+
+	deadline := time.Now().Add(3 * time.Second)
+	got := 0
+	for time.Now().Before(deadline) {
+		r, _ = ovGet(t, e)
+		if got = ovFind(t, r, "tv").Episodes; got == 99 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if got != 99 {
+		t.Errorf("episodes = %d after waiting, want the new 99", got)
+	}
+}
+
+func TestOverviewDoesNotRefreshWithoutAClientCall(t *testing.T) {
+	api.SetOverviewTTL(t, 50*time.Millisecond)
+	e := newEnv(t)
+	st := &ovState{lib: ovList(ovSeries(1, 1, "A", "2026-01-01T00:00:00Z"))}
+	u := ovLive(t, "sonarr", st)
+	addInstance(t, e, "tv", "sonarr", "TV", u.URL, sonarrKey)
+	ovGet(t, e)
+	time.Sleep(300 * time.Millisecond)
+	if n := ovCount(u, "/api/v3/series"); n != 1 {
+		t.Errorf("series requested %d times without a client call, want 1", n)
+	}
+	if n := ovCount(u, "/api/v3/system/status"); n != 1 {
+		t.Errorf("status requested %d times without a client call, want 1", n)
+	}
+}
+
+func TestOverviewDoesNotStoreFailures(t *testing.T) {
+	e := newEnv(t)
+	st := &ovState{lib: ovList(ovSeries(7, 1, "A", "2026-01-01T00:00:00Z")), code: http.StatusInternalServerError}
+	addInstance(t, e, "tv", "sonarr", "TV", ovLive(t, "sonarr", st).URL, sonarrKey)
+
+	r, _ := ovGet(t, e)
+	if in := ovFind(t, r, "tv"); len(in.Errors) == 0 || in.Episodes != 0 {
+		t.Fatalf("first answer = %+v, want an error and no episodes", in)
+	}
+	st.set(func(s *ovState) { s.code = 0 })
+	r, _ = ovGet(t, e)
+	in := ovFind(t, r, "tv")
+	if len(in.Errors) != 0 || in.Episodes != 7 || len(r.Latest) != 1 {
+		t.Errorf("second answer = %+v latest %v, want the numbers at once", in, r.Latest)
+	}
+}
+
+func TestOverviewShowsNumbersOfTheNewUpstreamAfterTheUrlChanges(t *testing.T) {
+	e := newEnv(t)
+	oldU := ovLive(t, "sonarr", &ovState{lib: ovList(ovSeries(11, 1, "Old", "2026-01-01T00:00:00Z"))})
+	newU := ovLive(t, "sonarr", &ovState{lib: ovList(ovSeries(22, 1, "New", "2026-01-01T00:00:00Z"))})
+	addInstance(t, e, "tv", "sonarr", "TV", oldU.URL, sonarrKey)
+
+	r, _ := ovGet(t, e)
+	if got := ovFind(t, r, "tv").Episodes; got != 11 {
+		t.Fatalf("episodes = %d, want 11", got)
+	}
+	e.want(e.do(http.MethodPut, "/api/instances/tv", updateJSON("sonarr", "TV", newU.URL, sonarrKey)), http.StatusNoContent)
+	r, _ = ovGet(t, e)
+	if got := ovFind(t, r, "tv").Episodes; got != 22 {
+		t.Errorf("episodes after URL change = %d, want 22 from the new upstream", got)
+	}
+	if len(r.Latest) != 1 || r.Latest[0].Title != "New" {
+		t.Errorf("latest = %v, want the title from the new upstream", r.Latest)
+	}
+}
+
+func TestOverviewLogsFetchTimingPerFetchWithoutKeys(t *testing.T) {
+	e := newEnv(t)
+	st := &ovState{lib: ovList(ovSeries(1, 1, "A", "2026-01-01T00:00:00Z"))}
+	addInstance(t, e, "tv", "sonarr", "TV", ovLive(t, "sonarr", st).URL, sonarrKey)
+	ovGet(t, e)
+	n := 0
+	for _, line := range strings.Split(e.logs.String(), "\n") {
+		if !strings.Contains(line, "fetch timing") || !strings.Contains(line, "tv") {
+			continue
+		}
+		n++
+		if !strings.Contains(line, "totalMs=") {
+			t.Errorf("timing line without totalMs=: %s", line)
+		}
+	}
+	if n < 5 {
+		t.Errorf("%d fetch timing lines for tv, want at least 5 (one per fetch)\n%s", n, e.logs.String())
 	}
 }

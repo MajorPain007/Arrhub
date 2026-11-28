@@ -99,12 +99,29 @@ func closedURL(t *testing.T) string {
 	return u
 }
 
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
 type env struct {
 	t      *testing.T
 	dir    string
 	cfg    *config.Config
 	h      http.Handler
-	logs   *bytes.Buffer
+	logs   *syncBuffer
 	bodies []string
 	ctx    context.Context
 }
@@ -120,7 +137,7 @@ func newEnvIn(t *testing.T, dir string, kv ...string) *env {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	logs := &bytes.Buffer{}
+	logs := &syncBuffer{}
 	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	e := &env{t: t, dir: dir, cfg: cfg, logs: logs, h: api.New(cfg, proxy.New(cfg, log), func() []auth.Lock { return []auth.Lock{} }, func(*http.Request) string { return "" }, func() []string { return nil }, log, version)}
 	t.Cleanup(e.checkNoLeaks)

@@ -1,7 +1,9 @@
 import type { QueueItem } from './activity.ts';
 import { size } from './activity.ts';
 import { dayKey, type CalendarItem } from './calendar.ts';
-import type { Health } from './health.ts';
+import { countHealth, stateOf, type Counts, type Health, type State } from './health.ts';
+import type { Instance } from './instances.ts';
+import type { AddedStatus } from './library.ts';
 import { hrefFor } from './router.ts';
 
 export type Totals = { series: number; episodes: number; movies: number; size: number; queue: number; speed: number };
@@ -21,7 +23,28 @@ export type OverviewInstance = Totals & {
   disks: Disk[];
 };
 
-export type Overview = { instances: OverviewInstance[]; totals: Totals };
+export type Latest = { instance: string; type: string; id: number; title: string; added: string };
+
+export type Overview = { instances: OverviewInstance[]; totals: Totals; latest: Latest[] };
+
+export type Tile = { i: OverviewInstance; state: State; ready: boolean };
+
+const zero: Totals = { series: 0, episodes: 0, movies: 0, size: 0, queue: 0, speed: 0 };
+
+export function tilesOf(o: Overview | null, instances: Instance[] | null, health: Record<string, Counts | null | undefined>): Tile[] {
+  if (o) return o.instances.map((i) => ({ i, state: stateOf(i.reachable ? countHealth(i.health) : null), ready: true }));
+  return (instances ?? []).map((n) => ({
+    i: { ...zero, id: n.id, type: n.type, name: n.name, short: n.short, reachable: true, version: '', errors: [], health: [], paused: false, disks: [] },
+    state: stateOf(health[n.id]),
+    ready: false,
+  }));
+}
+
+export function latestStatus(o: Overview | null): AddedStatus {
+  if (!o) return 'loading';
+  const arr = o.instances.filter((i) => i.type === 'sonarr' || i.type === 'radarr');
+  return arr.length > 0 && arr.every((i) => !i.reachable) ? 'unreachable' : 'ready';
+}
 
 export const overviewInterval = 60000;
 

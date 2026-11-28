@@ -22,9 +22,12 @@ import (
 const (
 	probeTimeout = 10 * time.Second
 	fetchTimeout = 4 * time.Second
+	latestCount  = 5
 	maxStatus    = 1 << 20
 	proxyHint    = "Requests reach arrhub from %s, an address in a Docker network, and ARRHUB_TRUSTED_PROXIES is not set. If a reverse proxy forwards them, all clients share its address and one failure counter: set ARRHUB_TRUSTED_PROXIES to the proxy network, see Reverse proxy in the README."
 )
+
+var overviewTTL = 5 * time.Minute
 
 var dockerNet = netip.MustParsePrefix("172.16.0.0/12")
 
@@ -47,6 +50,8 @@ type api struct {
 	rejectedHosts func() []string
 	log           *slog.Logger
 	version       string
+	slowMu        sync.Mutex
+	slow          map[string]ovSlow
 }
 
 type instanceView struct {
@@ -71,7 +76,7 @@ type instanceDiag struct {
 }
 
 func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender func(*http.Request) string, rejectedHosts func() []string, log *slog.Logger, version string) http.Handler {
-	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, rejectedHosts: rejectedHosts, log: log, version: version}
+	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, rejectedHosts: rejectedHosts, log: log, version: version, slow: map[string]ovSlow{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/instances", a.list)
 	mux.HandleFunc("POST /api/instances", a.create)

@@ -734,6 +734,49 @@ func TestOverviewReachesAllInstancesWithoutKeys(t *testing.T) {
 	}
 }
 
+func TestOverviewLatestIsBoundedAndSecondCallIsServedFromCache(t *testing.T) {
+	c := session(t)
+	type reply struct {
+		Latest []struct {
+			Instance string
+			ID       int
+			Title    string
+		}
+		Totals json.RawMessage
+	}
+	first := fetch(t, c, http.MethodGet, arrhub+"/api/overview", nil, nil)
+	var a reply
+	if err := json.Unmarshal(first.body, &a); err != nil || first.status != http.StatusOK {
+		t.Fatalf("overview answered %d %s", first.status, first.body)
+	}
+	if a.Latest == nil || len(a.Latest) > 5 {
+		t.Fatalf("latest = %v, want an array with at most 5 entries", a.Latest)
+	}
+	arr := map[string]bool{"sonarr": true, "sonarr2": true, "radarr": true}
+	for _, l := range a.Latest {
+		if !arr[l.Instance] || l.ID <= 0 || l.Title == "" {
+			t.Errorf("bad latest entry %+v", l)
+		}
+	}
+	for _, in := range instances {
+		if strings.Contains(string(first.body), in.key) {
+			t.Errorf("overview contains the key of %s", in.id)
+		}
+	}
+	start := time.Now()
+	second := fetch(t, c, http.MethodGet, arrhub+"/api/overview", nil, nil)
+	if elapsed := time.Since(start); elapsed > 300*time.Millisecond {
+		t.Errorf("second overview call took %v, want under 300 ms", elapsed)
+	}
+	var b reply
+	if err := json.Unmarshal(second.body, &b); err != nil || second.status != http.StatusOK {
+		t.Fatalf("second overview answered %d %s", second.status, second.body)
+	}
+	if string(a.Totals) != string(b.Totals) {
+		t.Errorf("totals changed between calls: %s vs %s", a.Totals, b.Totals)
+	}
+}
+
 func TestWantedListsAndSearchCommandsReachTheApps(t *testing.T) {
 	c := session(t)
 	for _, tc := range []struct{ id, extra string }{{"sonarr", "&includeSeries=true"}, {"sonarr2", "&includeSeries=true"}, {"radarr", ""}} {

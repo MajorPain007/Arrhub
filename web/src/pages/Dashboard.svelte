@@ -9,10 +9,11 @@
   import { messageOf, request } from '../lib/api.ts';
   import { kindLabels, type Calendar } from '../lib/calendar.ts';
   import { coverUrl } from '../lib/detail.ts';
-  import { countHealth, breathes, stateOf } from '../lib/health.ts';
+  import { health } from '../lib/health.svelte.ts';
+  import { breathes } from '../lib/health.ts';
   import { typeLabels, type Instance } from '../lib/instances.ts';
-  import { addedStatus, latestHead, loadLists, newest, type Added, type AddedStatus } from '../lib/library.ts';
-  import { attention, freeText, overviewInterval, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
+  import { latestHead } from '../lib/library.ts';
+  import { attention, freeText, latestStatus, overviewInterval, tilesOf, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
   import { poll } from '../lib/poll.ts';
   import { live, reloadQueue } from '../lib/queue.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -23,10 +24,10 @@
   let error = $state('');
   let soon = $state<Calendar | null>(null);
   let soonError = $state('');
-  let added = $state<Added[]>([]);
-  let addedLoad = $state<AddedStatus>('loading');
+  let added = $derived(data?.latest ?? []);
+  let tiles = $derived(tilesOf(data, instances, health));
 
-  let head = $derived(latestHead(addedLoad, added[0]?.title));
+  let head = $derived(latestHead(latestStatus(data), added[0]?.title));
   let needs = $derived(data ? attention(data, live.queue?.items ?? []) : []);
   let coming = $derived(soon ? upcoming(soon.items, new Date(), 6) : []);
   let roots = $derived((data?.instances ?? []).flatMap((i) => i.disks.map((d) => ({ key: `${i.id}/${d.name}`, name: d.name, free: d.free, instance: i.name || i.id }))));
@@ -61,17 +62,6 @@
   }
 
   $effect(() => poll(load, overviewInterval));
-
-  $effect(() => {
-    const arr = instances?.filter((i) => i.type === 'sonarr' || i.type === 'radarr');
-    if (arr) loadAdded(arr);
-  });
-
-  async function loadAdded(arr: Instance[]) {
-    const { lists, failed } = await loadLists(arr, (url) => request<never[]>('GET', url));
-    added = newest(lists, slots.length);
-    addedLoad = addedStatus(arr.length, failed);
-  }
 </script>
 
 <div class="page">
@@ -88,13 +78,14 @@
   {/if}
   {#if instances?.length === 0}
     <Notice kind="info">No instances yet. Add them under <a href={hrefFor({ page: 'settings' })}>Settings</a>.</Notice>
-  {:else if !data && !error}
-    <Skeleton rows={3} label="Loading the overview…" />
   {/if}
 
-  {#if data && data.instances.length}
+  {#if tiles.length}
     <section>
       <h2 class="title">Totals</h2>
+      {#if !data && !error}
+        <Skeleton rows={2} label="Loading the totals…" />
+      {/if}
       <div class="stats">
         {#each stats as [label, value, format], n (label)}
           <div class="stat rise" style:--i={n}><b><Count {value} {format} from={0} /></b><span class="dim">{label}</span></div>
@@ -110,11 +101,12 @@
     <section>
       <h2 class="title">Apps</h2>
       <div class="tiles">
-        {#each data.instances as i, n (i.id)}
-          {@const state = stateOf(i.reachable ? countHealth(i.health) : null)}
+        {#each tiles as { i, state, ready }, n (i.id)}
           <a class="tile rise lift" style:--i={n} style="--app: var(--app-{i.type})" href={hrefFor({ page: 'app', id: i.id })}>
             <span class="head"><b class="dot {state}" class:breathe={breathes(state)}></b><span class="name">{i.name || i.id}</span><span class="dim">{typeLabels[i.type] ?? i.type}</span></span>
-            {#if i.reachable}
+            {#if !ready}
+              <span class="facts dim">{error ? 'Not loaded' : 'Loading…'}</span>
+            {:else if i.reachable}
               <span class="facts dim">
                 <span>Version {i.version}</span>
                 {#if i.type === 'sabnzbd'}<span>{i.paused ? 'Paused' : rate(i.speed)}</span>{/if}
@@ -133,7 +125,9 @@
 
     <section>
       <h2 class="title">Needs attention</h2>
-      {#if needs.length === 0}
+      {#if !data}
+        {#if !error}<Skeleton rows={1} label="Checking the apps…" />{/if}
+      {:else if needs.length === 0}
         <Empty icon="check" text="Nothing needs attention." />
       {:else}
         <ul class="needs">
