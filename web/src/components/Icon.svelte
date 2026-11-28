@@ -28,6 +28,8 @@
     home: 'M4 11l8-7 8 7M6 9v11h12V9',
     tv: 'M3 7h18v13H3zM8 3l4 4 4-4',
     download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+    alert: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+    user: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 20a8 8 0 0 1 16 0',
     inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5',
     panel: 'M4 4h16v16H4zM9 4v16',
   } as const;

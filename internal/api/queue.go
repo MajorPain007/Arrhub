@@ -46,6 +46,7 @@ type queueItem struct {
 	TimeLeft   int64    `json:"timeLeft"`
 	Status     string   `json:"status"`
 	State      string   `json:"state,omitempty"`
+	Tracked    string   `json:"trackedStatus,omitempty"`
 	Warnings   []string `json:"warnings"`
 	Sab        *sabPart `json:"sab,omitempty"`
 }
@@ -92,12 +93,13 @@ type arrQueue struct {
 				Name string `json:"name"`
 			} `json:"quality"`
 		} `json:"quality"`
-		Size                 float64 `json:"size"`
-		SizeLeft             float64 `json:"sizeleft"`
-		TimeLeft             string  `json:"timeleft"`
-		Status               string  `json:"status"`
-		TrackedDownloadState string  `json:"trackedDownloadState"`
-		StatusMessages       []struct {
+		Size                  float64 `json:"size"`
+		SizeLeft              float64 `json:"sizeleft"`
+		TimeLeft              string  `json:"timeleft"`
+		Status                string  `json:"status"`
+		TrackedDownloadState  string  `json:"trackedDownloadState"`
+		TrackedDownloadStatus string  `json:"trackedDownloadStatus"`
+		StatusMessages        []struct {
 			Messages []string `json:"messages"`
 		} `json:"statusMessages"`
 		ErrorMessage string `json:"errorMessage"`
@@ -224,6 +226,7 @@ func merge(results []*fetched) any {
 				}
 			}
 			it.QueueIDs = append(it.QueueIDs, rec.ID)
+			it.Tracked = worse(it.Tracked, rec.TrackedDownloadStatus)
 			if rec.Episode != nil {
 				it.Episodes = append(it.Episodes, fmt.Sprintf("S%02dE%02d", rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber))
 			}
@@ -268,6 +271,14 @@ func merge(results []*fetched) any {
 		Downloaders []downloader `json:"downloaders"`
 		Errors      []queueError `json:"errors"`
 	}{append(arrItems, sabOnly...), downloaders, errs}
+}
+
+func worse(a, b string) string {
+	rank := map[string]int{"": 0, "ok": 1, "warning": 2, "error": 3}
+	if rank[b] > rank[a] {
+		return b
+	}
+	return a
 }
 
 func appendNew(list []string, add ...string) []string {

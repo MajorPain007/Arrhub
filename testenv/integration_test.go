@@ -10,8 +10,10 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -2778,6 +2780,102 @@ func TestMediaCoversReachReadTokensUnchanged(t *testing.T) {
 		}
 		if compared == 0 {
 			t.Errorf("%s: no media cover of %d answered", app.id, numberID(items[0]))
+		}
+	}
+}
+
+func TestHangingImportShowsInTheQueueAndImportsFromThere(t *testing.T) {
+	c := session(t)
+	sonarr := instances[0]
+	tc := testTitles[0]
+	auth := http.Header{"X-Api-Key": {sonarr.key}}
+	container := "arrhubtest-sonarr-1"
+	root := "/tmp/arrhub-hanging"
+	release := "Zzz.Hanging.Show.S01E02.720p.HDTV.x264-TEST"
+
+	client := map[string]any{
+		"enable": true, "name": "arrhub-test-blackhole", "implementation": "UsenetBlackhole", "configContract": "UsenetBlackholeSettings", "protocol": "usenet", "priority": 2,
+		"fields": []map[string]any{{"name": "nzbFolder", "value": root + "/nzb"}, {"name": "watchFolder", "value": root + "/watch"}},
+	}
+	t.Cleanup(func() { inContainer(t, container, "rm -rf '"+root+"'") })
+	inContainer(t, container, "rm -rf '"+root+"' && mkdir -p '"+root+"/nzb' '"+root+"/watch/"+release+"' && echo dummy > '"+root+"/watch/"+release+"/"+release+".mkv' && touch -d @"+strconv.FormatInt(time.Now().Add(-time.Hour).Unix(), 10)+" '"+root+"/watch/"+release+"/"+release+".mkv' '"+root+"/watch/"+release+"'")
+	created := fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/downloadclient", client, auth)
+	var made struct{ ID int }
+	if err := json.Unmarshal(created.body, &made); err != nil || created.status != http.StatusCreated {
+		t.Fatalf("Sonarr did not take the blackhole client: %d %s", created.status, created.body)
+	}
+	t.Cleanup(func() {
+		fetch(t, http.DefaultClient, http.MethodDelete, fmt.Sprintf("%s/api/v3/downloadclient/%d", sonarr.url, made.ID), nil, auth)
+	})
+
+	type row struct {
+		Instance, Type, Title, DownloadID, State, TrackedStatus string
+		Warnings                                                []string
+	}
+	find := func() *row {
+		fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/command", map[string]string{"name": "RefreshMonitoredDownloads"}, auth)
+		var q struct{ Items []row }
+		if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/activity/queue", nil, nil).body, &q); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range q.Items {
+			if r.Instance == sonarr.id && r.Title == release {
+				return &r
+			}
+		}
+		return nil
+	}
+	var hanging *row
+	for deadline := time.Now().Add(6 * time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Second) {
+		if hanging = find(); hanging != nil && hanging.State == "importBlocked" {
+			break
+		}
+	}
+	if hanging == nil || hanging.State != "importBlocked" || hanging.TrackedStatus != "warning" || len(hanging.Warnings) == 0 || hanging.DownloadID == "" {
+		t.Fatalf("the queue row of %s = %+v, want importBlocked with trackedStatus warning, a message and a download id", release, hanging)
+	}
+
+	id, path, _ := tc.add(t, c)
+	t.Cleanup(func() { tc.remove(t, c, id, true) })
+	t.Cleanup(func() { inContainer(t, container, "rm -rf '"+path+"'") })
+
+	base := tc.base()
+	var found []map[string]any
+	if a := fetch(t, c, http.MethodGet, base+"manualimport?downloadId="+url.QueryEscape(hanging.DownloadID), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
+		t.Fatalf("manualimport of the download answered %d %s", a.status, a.body)
+	}
+	if len(found) != 1 || !strings.HasSuffix(found[0]["path"].(string), release+".mkv") {
+		t.Fatalf("manualimport of the download found %v, want only %s.mkv", found, release)
+	}
+	rec := found[0]
+	var episodes []struct{ ID, SeasonNumber, EpisodeNumber int }
+	var episodeID int
+	for deadline := time.Now().Add(30 * time.Second); episodeID == 0; time.Sleep(500 * time.Millisecond) {
+		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%sepisode?seriesId=%d", base, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &episodes) != nil {
+			t.Fatalf("episode answered %d %s", a.status, a.body)
+		}
+		for _, e := range episodes {
+			if e.SeasonNumber == 1 && e.EpisodeNumber == 2 {
+				episodeID = e.ID
+			}
+		}
+		if episodeID == 0 && time.Now().After(deadline) {
+			t.Fatalf("no S01E02 in %d episodes after 30 seconds", len(episodes))
+		}
+	}
+	file := map[string]any{"path": rec["path"], "quality": rec["quality"], "languages": rec["languages"], "releaseGroup": "", "downloadId": hanging.DownloadID, "indexerFlags": 0, "seriesId": id, "episodeIds": []int{episodeID}, "releaseType": "singleEpisode"}
+	runCommand(t, c, base, map[string]any{"name": "ManualImport", "files": []any{file}, "importMode": "copy"})
+
+	if imported := strings.TrimSpace(inContainer(t, container, "find '"+path+"' -type f")); imported == "" || strings.Contains(imported, "\n") {
+		t.Fatalf("below %s there should be exactly one file, got %q", path, imported)
+	}
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(3 * time.Second) {
+		after := find()
+		if after == nil || after.State != "importBlocked" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the queue row still needs attention after the import: %+v", after)
 		}
 	}
 }

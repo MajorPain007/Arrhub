@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+
+const path = (p: string) => new URL(p, import.meta.url);
+const read = (p: string) => readFileSync(path(p), 'utf8');
+
+test('ImportDialog wraps ManualImport in a Dialog and has no table or own request', () => {
+  assert.ok(existsSync(path('components/ImportDialog.svelte')));
+  const src = read('components/ImportDialog.svelte');
+  assert.match(src, /import\s+\w+\s+from\s+'\.\.\/pages\/ManualImport\.svelte'/);
+  assert.match(src, /import\s+\w+\s+from\s+'\.\/Dialog\.svelte'/);
+  assert.doesNotMatch(src, /<table/);
+  assert.doesNotMatch(src, /manualUrl\(/);
+});
+
+test('Activity opens the import dialog from a button on rows that need an import', () => {
+  const src = read('pages/Activity.svelte');
+  assert.match(src, /import\s+\w+\s+from\s+'\.\.\/components\/ImportDialog\.svelte'/);
+  assert.doesNotMatch(src, /<table/);
+  assert.match(src, /needsImport\(/);
+  assert.match(src, /<ImportDialog/);
+  assert.match(src, /<button[^>]*aria-label="[^"]*Import[^"]*"|<button[^>]*>[^<]*Import[^<]*<\/button>/);
+  assert.match(src, /shownItems\(/);
+  assert.match(src, /attentionCount\(/);
+});
+
+test('ManualImport takes an optional fixed source prop', () => {
+  const props = read('pages/ManualImport.svelte').split('\n').filter((l) => l.includes('$props()'));
+  assert.ok(props.some((l) => /\bfixed\b/.test(l)), props.join('\n'));
+});

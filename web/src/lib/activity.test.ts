@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -179,4 +179,42 @@ test('moving explains why it cannot start yet', () => {
 
 test('removing from the queue defaults to client removal only, without blocklist or file deletion', () => {
   assert.deepEqual(removeDefaults(), { fromClient: true, blocklist: false, deleteFiles: false });
+});
+
+test('needsImport is true for arr rows waiting for, blocked on or failing import', () => {
+  for (const state of ['importPending', 'importBlocked', 'failedPending']) {
+    assert.equal(needsImport({ ...base, state }), true);
+    assert.equal(needsImport({ ...base, type: 'radarr', state }), true);
+  }
+  for (const trackedStatus of ['warning', 'error']) {
+    assert.equal(needsImport({ ...base, state: 'downloading', trackedStatus }), true);
+    assert.equal(needsImport({ ...base, type: 'radarr', trackedStatus }), true);
+  }
+});
+
+test('needsImport is false for plain downloads, finished imports and SABnzbd rows', () => {
+  assert.equal(needsImport({ ...base, state: 'downloading', trackedStatus: 'ok' }), false);
+  assert.equal(needsImport({ ...base, state: 'downloading' }), false);
+  assert.equal(needsImport({ ...base, state: 'imported', trackedStatus: 'ok' }), false);
+  assert.equal(needsImport({ ...base, type: 'sabnzbd', instance: 'sab' }), false);
+  assert.equal(needsImport({ ...base, type: 'sabnzbd', instance: 'sab', state: 'importBlocked', trackedStatus: 'error' }), false);
+});
+
+const mixed: QueueItem[] = [
+  { ...base, key: 'a', state: 'downloading', trackedStatus: 'ok' },
+  { ...base, key: 'b', state: 'importBlocked', trackedStatus: 'warning' },
+  { ...base, key: 'c', type: 'sabnzbd', instance: 'sab' },
+  { ...base, key: 'd', type: 'radarr', state: 'downloading', trackedStatus: 'error' },
+];
+
+test('attentionCount counts the rows that need an import', () => {
+  assert.equal(attentionCount(mixed), 2);
+  assert.equal(attentionCount([]), 0);
+});
+
+test('shownItems returns everything in order, or only the rows needing attention without touching the input', () => {
+  const copy = structuredClone(mixed);
+  assert.deepEqual(shownItems(mixed, false).map((i) => i.key), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(shownItems(mixed, true).map((i) => i.key), ['b', 'd']);
+  assert.deepEqual(mixed, copy);
 });

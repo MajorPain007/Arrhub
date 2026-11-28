@@ -1818,6 +1818,10 @@
             "type": "string",
             "description": "Sonarr/Radarr tracked download state, for example downloading, importPending, importing, failedPending."
           },
+          "trackedStatus": {
+            "type": "string",
+            "description": "Sonarr/Radarr tracked download status: ok, warning or error. Missing for SABnzbd-only items; the worst status of a season pack counts."
+          },
           "warnings": {
             "type": "array",
             "items": {

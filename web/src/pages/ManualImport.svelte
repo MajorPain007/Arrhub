@@ -13,7 +13,7 @@
 
   type Title = { id: number; title: string; path: string };
 
-  let { instance }: { instance: Instance } = $props();
+  let { instance, fixed, ondone }: { instance: Instance; fixed?: Source; ondone?: () => void } = $props();
   let type = $derived(instance.type as ArrType);
   let folder = $state('');
   let download = $state('');
@@ -39,11 +39,12 @@
 
   $effect(() => {
     void prepare();
+    if (fixed) void scan(fixed);
   });
 
   async function prepare() {
     try {
-      const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
+      const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), fixed ? { records: [] } : request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
       if (leave.signal.aborted) return;
       titles = list.map((t) => ({ id: t.id, title: t.title, path: t.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
       downloads = queueDownloads(queue.records);
@@ -105,11 +106,13 @@
     if (end.state === 'stopped') return;
     if (end.state === 'failed') throw new Error(`The import failed: ${end.message}`);
     toast(end.state === 'completed' ? `${chosen.length} file${chosen.length === 1 ? '' : 's'} imported` : 'The import is still running, see Activity', end.state === 'completed');
-    await scan(source!);
+    if (fixed) ondone?.();
+    else await scan(source!);
   }
 </script>
 
 <div class="page">
+  {#if !fixed}
   <form class="source" onsubmit={(e) => (e.preventDefault(), scanFolder())}>
     <label class="field grow">
       <span>Folder in {instance.name || instance.id}</span>
@@ -128,6 +131,7 @@
       </label>
       <button class="btn" disabled={scanning || !download} onclick={scanDownload}>Scan download</button>
     </div>
+  {/if}
   {/if}
 
   {#if error}<Notice>{error}</Notice>{/if}

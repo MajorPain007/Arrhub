@@ -7,9 +7,10 @@
     open = $bindable(false),
     title,
     busy = false,
+    wide = false,
     onrequestclose,
     children,
-  }: { open?: boolean; title: string; busy?: boolean; onrequestclose?: () => void; children: Snippet } = $props();
+  }: { open?: boolean; title: string; busy?: boolean; wide?: boolean; onrequestclose?: () => void; children: Snippet } = $props();
   let dialog: HTMLDialogElement;
   let pressedOutside = false;
 
@@ -48,6 +49,7 @@
   onpointerdown={press}
   onclick={click}
   aria-labelledby="dialog-title"
+  class:wide
 >
   {#if open}
     <header>
@@ -71,6 +73,12 @@
     color: var(--txt);
   }
 
+  @media (min-width: 769px) {
+    dialog.wide {
+      width: min(1100px, calc(100vw - 2 * var(--s4)));
+    }
+  }
+
   dialog[open] {
     display: flex;
     flex-direction: column;
@@ -90,6 +98,8 @@
   }
 
   h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: var(--fs-l);
   }
 

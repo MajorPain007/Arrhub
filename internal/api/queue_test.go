@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +40,7 @@ type queueItem struct {
 	TimeLeft   int64     `json:"timeLeft"`
 	Status     string    `json:"status"`
 	State      string    `json:"state"`
+	Tracked    *string   `json:"trackedStatus"`
 	Warnings   []string  `json:"warnings"`
 	Sab        *queueSab `json:"sab"`
 }
@@ -476,5 +479,112 @@ func TestQueueLogsNothingWhenAllInstancesAnswer(t *testing.T) {
 	getQueue(t, e)
 	if lines := fetchFailureLogs(e); len(lines) != 0 {
 		t.Errorf("log lines = %q, want none", lines)
+	}
+}
+
+func queueWith(t *testing.T, instType, body string) queueReply {
+	t.Helper()
+	e := newEnv(t)
+	up := newUpstream(t, jsonHandler(body))
+	key := sonarrKey
+	if instType == "radarr" {
+		key = radarrKey
+	}
+	addInstance(t, e, "a", instType, "App", up.URL, key)
+	return getQueue(t, e)
+}
+
+func TestQueueRowCarriesImportStateAndTrackedStatusAndMessages(t *testing.T) {
+	r := queueWith(t, "sonarr", `{"records":[
+{"id":1,"seriesId":5,"episodeId":9,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":2,"title":"Ep"},
+"title":"Show.S01E02-GRP","size":1000,"sizeleft":0,"status":"completed","trackedDownloadState":"importBlocked","trackedDownloadStatus":"warning",
+"statusMessages":[{"title":"x","messages":["No files found are eligible for import"]}],"downloadId":"d1"}]}`)
+	it := itemFor(t, r, "a", "Show")
+	if it.State != "importBlocked" || it.Tracked == nil || *it.Tracked != "warning" {
+		t.Errorf("state/trackedStatus = %q/%v, want importBlocked/warning", it.State, it.Tracked)
+	}
+	if !slices.Equal(it.Warnings, []string{"No files found are eligible for import"}) {
+		t.Errorf("warnings = %v", it.Warnings)
+	}
+}
+
+func TestQueueRowWithoutTrackedStatusOmitsTheField(t *testing.T) {
+	e := newEnv(t)
+	up := newUpstream(t, jsonHandler(radarrQueue))
+	addInstance(t, e, "a", "radarr", "App", up.URL, radarrKey)
+	rec := e.do(http.MethodGet, "/api/activity/queue", "")
+	e.want(rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "trackedStatus") {
+		t.Errorf("body has trackedStatus although the record has none: %s", rec.Body.String())
+	}
+}
+
+func TestQueueSeasonPackGetsTheWorstTrackedStatus(t *testing.T) {
+	rec := func(id int, status string) string {
+		return `{"id":` + strconv.Itoa(id) + `,"seriesId":7,"series":{"title":"Pack"},"episode":{"seasonNumber":1,"episodeNumber":` + strconv.Itoa(id) + `,"title":"E"},
+"title":"Pack.S01","size":10,"sizeleft":5,"status":"completed","trackedDownloadState":"importPending","trackedDownloadStatus":"` + status + `","statusMessages":[],"downloadId":"pk"}`
+	}
+	for _, c := range []struct {
+		name     string
+		statuses []string
+		want     string
+	}{
+		{"error beats warning and ok", []string{"ok", "warning", "error", "ok"}, "error"},
+		{"warning beats ok", []string{"ok", "warning", "ok"}, "warning"},
+		{"error first stays error", []string{"error", "ok"}, "error"},
+		{"all ok", []string{"ok", "ok"}, "ok"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var recs []string
+			for i, s := range c.statuses {
+				recs = append(recs, rec(i+1, s))
+			}
+			r := queueWith(t, "sonarr", `{"records":[`+strings.Join(recs, ",")+`]}`)
+			if len(r.Items) != 1 {
+				t.Fatalf("items = %d, want 1", len(r.Items))
+			}
+			if got := r.Items[0].Tracked; got == nil || *got != c.want {
+				t.Errorf("trackedStatus = %v, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestQueueRecordWithoutSeriesBecomesARowTitledWithTheRelease(t *testing.T) {
+	r := queueWith(t, "sonarr", `{"records":[
+{"id":40,"title":"Unknown.Show.S01E01-GRP","size":10,"sizeleft":0,"status":"completed","trackedDownloadState":"importBlocked","trackedDownloadStatus":"warning",
+"statusMessages":[{"title":"x","messages":["Series title mismatch"]}],"downloadId":"u1"}]}`)
+	if len(r.Items) != 1 {
+		t.Fatalf("items = %d, want 1: %+v", len(r.Items), r.Items)
+	}
+	it := r.Items[0]
+	if it.Title != "Unknown.Show.S01E01-GRP" || it.Release != it.Title || it.SeriesID != 0 {
+		t.Errorf("row = %+v, want title and release = release title, no series", it)
+	}
+	if it.State != "importBlocked" || it.Tracked == nil || *it.Tracked != "warning" {
+		t.Errorf("state/trackedStatus = %q/%v", it.State, it.Tracked)
+	}
+}
+
+func TestOpenAPIQueueItemSchemaKnowsTrackedStatus(t *testing.T) {
+	raw, err := os.ReadFile("openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]struct {
+					Type string `json:"type"`
+				} `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	p, ok := doc.Components.Schemas["QueueItem"].Properties["trackedStatus"]
+	if !ok || p.Type != "string" {
+		t.Errorf("QueueItem.trackedStatus = %+v (present %v), want a string property", p, ok)
 	}
 }

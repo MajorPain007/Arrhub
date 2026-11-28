@@ -9,6 +9,7 @@
   import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import ImportDialog from '../components/ImportDialog.svelte';
   import ActivityHistory from './ActivityHistory.svelte';
   import {
     duration,
@@ -20,6 +21,9 @@
     removeArr,
     removeDefaults,
     arrOwned,
+    attentionCount,
+    needsImport,
+    shownItems,
     errorOutdated,
     errorRowKey,
     moveAll,
@@ -55,6 +59,12 @@
   let actionError = $state('');
   let errorKey = '';
   let busy = $state<Record<string, boolean>>({});
+  let onlyAttention = $state(false);
+  let needs = $derived(queue ? attentionCount(queue.items) : 0);
+  let shown = $derived(queue ? shownItems(queue.items, onlyAttention && needs > 0) : []);
+  let importing = $state<QueueItem | null>(null);
+  let importOpen = $state(false);
+  let importInstance = $derived(instances?.find((i) => i.id === importing?.instance));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
 
   let removing = $state<QueueItem | null>(null);
@@ -275,19 +285,29 @@
       </div>
     {/if}
 
+    {#if needs > 0}
+      <div class="filter">
+        <button class="btn small" class:active={onlyAttention} aria-pressed={onlyAttention} onclick={() => (onlyAttention = !onlyAttention)}>
+          <Icon name="alert" size={16} />Needs attention ({needs})
+        </button>
+      </div>
+    {/if}
+
     {#if queue === null && !error}
       <Skeleton rows={2} label="Loading the queue…" />
     {:else if queue?.items.length === 0}
       <Empty icon="download" text="Nothing in the queue" />
     {/if}
     <div class="queue">
-      {#each queue?.items ?? [] as item, i (item.key)}
+      {#each shown as item, i (item.key)}
         {@const sab = item.sab}
-        <div class="row rise" style:--i={i}>
+        {@const problem = needsImport(item)}
+        <div class="row rise" class:problem style:--i={i}>
           {#if sab}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
           <Poster src={posterUrl(item)} title={item.title} width="40px" />
           <div class="meta">
             <span class="name">
+              {#if problem}<span class="alert" title="Needs attention"><Icon name="alert" size={16} /></span>{/if}
               <span class="badge">{name(item.instance)}</span>
               {#if sab && sab.instance !== item.instance}<span class="badge">{name(sab.instance)}</span>{/if}
               {item.title}
@@ -301,9 +321,21 @@
               {#if sab?.category}<span>{sab.category}</span>{/if}
             </span>
             <Progress value={item.progress} shine={shines(item)} label="Download progress of {item.title}" />
-            {#each item.warnings as w (w)}<span class="warning">{w}</span>{/each}
+            {#if problem && item.warnings.length}
+              <details class="messages">
+                <summary>Import problem ({item.warnings.length} message{item.warnings.length === 1 ? '' : 's'})</summary>
+                {#each item.warnings as w (w)}<span class="warning">{w}</span>{/each}
+              </details>
+            {:else}
+              {#each item.warnings as w (w)}<span class="warning">{w}</span>{/each}
+            {/if}
           </div>
           <div class="buttons">
+            {#if problem && item.downloadId}
+              <button class="btn small primary" aria-label="Import {item.title}" onclick={() => ((importing = item), (importOpen = true))}>
+                <Icon name="user" size={16} />Import
+              </button>
+            {/if}
             {#if sab}
               <button
                 class="btn small ghost"
@@ -342,6 +374,10 @@
   </section>
   {/if}
 </div>
+
+{#if importing && importInstance}
+  <ImportDialog bind:open={importOpen} instance={importInstance} downloadId={importing.downloadId!} title={importing.title} ondone={reloadQueue} />
+{/if}
 
 <ConfirmDialog bind:open={removeOpen} title="Remove {removing?.title}?" label="Remove" danger onconfirm={remove}>
   {#if removing?.queueIds?.length}
@@ -501,6 +537,33 @@
     flex-wrap: wrap;
     gap: var(--s1) var(--s3);
     font-size: var(--fs-s);
+  }
+
+  .row.problem {
+    border-color: var(--warn);
+  }
+
+  .alert {
+    display: inline-flex;
+    vertical-align: middle;
+    color: var(--warn);
+  }
+
+  .filter .active {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+
+  .messages {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    font-size: var(--fs-s);
+  }
+
+  .messages summary {
+    color: var(--warn);
+    cursor: pointer;
   }
 
   .warning {

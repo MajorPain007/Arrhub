@@ -18,6 +18,7 @@ export type QueueItem = {
   timeLeft: number;
   status: string;
   state?: string;
+  trackedStatus?: string;
   warnings: string[];
   sab?: { instance: string; nzoId: string; category: string; priority: string; status: string };
 };
@@ -236,3 +237,12 @@ export function queueFor(q: Queue, id: string): Queue {
   const mine = (x: { instance: string }) => x.instance === id;
   return { items: q.items.filter((i) => mine(i) || (i.sab !== undefined && mine(i.sab))), downloaders: q.downloaders.filter(mine), errors: q.errors.filter(mine) };
 }
+
+const importStates = ['importPending', 'importBlocked', 'failedPending'];
+
+export const needsImport = (item: QueueItem): boolean =>
+  item.type !== 'sabnzbd' && (importStates.includes(item.state ?? '') || item.trackedStatus === 'warning' || item.trackedStatus === 'error');
+
+export const attentionCount = (items: QueueItem[]): number => items.filter(needsImport).length;
+
+export const shownItems = (items: QueueItem[], onlyAttention: boolean): QueueItem[] => (onlyAttention ? items.filter(needsImport) : items);
