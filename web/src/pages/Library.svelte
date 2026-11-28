@@ -6,6 +6,7 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import StatusBar from '../components/StatusBar.svelte';
   import { posterUrl, size, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
@@ -15,6 +16,7 @@
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
+  import { statusBar } from '../lib/status.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { searchAll, type ArrType } from '../lib/wanted.ts';
 
@@ -336,11 +338,13 @@
     {:else if view === 'grid'}
       <div class="grid">
         {#each shown as i (i.id)}
+          {@const st = statusBar(type, i)}
           <div class="card" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
+            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : i.info}{i.monitored ? '' : ', not monitored'}" />
             <a class="title" href={href(i)}>{i.title}</a>
             <span class="dim small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
           </div>
