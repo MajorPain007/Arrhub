@@ -1,10 +1,14 @@
-import { queueInterval, type Queue } from './activity.ts';
+import { finishedDownloads, queueInterval, type Queue } from './activity.ts';
 import { messageOf, request } from './api.ts';
 import { poll } from './poll.ts';
+import { toast } from './toast.svelte.ts';
 
 export const live = $state<{ queue: Queue | null; error: string }>({ queue: null, error: '' });
 
 let latest = 0;
+const removed = new Set<string>();
+
+export const markRemoved = (key: string) => removed.add(key);
 let watchers = 0;
 let stop = () => {};
 
@@ -13,7 +17,10 @@ export async function reloadQueue() {
   try {
     const fresh = await request<Queue>('GET', '/api/activity/queue');
     if (mine !== latest) return;
+    const done = finishedDownloads(live.queue, fresh, removed);
+    removed.clear();
     live.queue = fresh;
+    if (done.length) toast(done.length === 1 ? `${done[0].title} finished` : `${done.length} downloads finished`, true);
     live.error = '';
   } catch (e) {
     if (mine === latest) live.error = messageOf(e);

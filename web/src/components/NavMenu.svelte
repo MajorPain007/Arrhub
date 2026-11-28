@@ -2,7 +2,7 @@
   import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
   import { health } from '../lib/health.svelte.ts';
-  import { stateOf } from '../lib/health.ts';
+  import { breathes, stateOf } from '../lib/health.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
   import { appMenu, isActive, place, routeOf } from '../lib/menu.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
@@ -55,7 +55,7 @@
     <h3>Apps</h3>
     <div class="group">
       {#each list as i (i.id)}
-        <a href={hrefFor({ page: 'app', id: i.id })}><b class="dot {stateOf(health[i.id])}"></b><span>{i.name || i.id}</span></a>
+        <a href={hrefFor({ page: 'app', id: i.id })}><b class="dot {stateOf(health[i.id])}" class:breathe={breathes(stateOf(health[i.id]))}></b><span>{i.name || i.id}</span></a>
       {/each}
     </div>
     {#if error}

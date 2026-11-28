@@ -18,12 +18,12 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--panel);
-    animation: pulse 1.2s ease-in-out infinite alternate;
+    animation: pulse var(--dur-skeleton) var(--ease-soft) infinite alternate;
   }
 
   @keyframes pulse {
     to {
-      background: var(--panel2);
+      opacity: 0.55;
     }
   }
 </style>

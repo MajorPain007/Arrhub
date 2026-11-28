@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Empty from '../components/Empty.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -99,7 +100,7 @@
   {#if data === null && !error}
     <Skeleton rows={3} label="Loading {label(kind)}…" />
   {:else if data && rows.length === 0}
-    <p class="dim">Nothing is {kind === 'missing' ? 'missing' : 'below the cutoff'}</p>
+    <Empty icon="check" text="Nothing is {kind === 'missing' ? 'missing' : 'below the cutoff'}" />
   {/if}
 
   {#if rows.length > 0}

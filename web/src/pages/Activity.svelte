@@ -2,6 +2,8 @@
   import { untrack } from 'svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Count from '../components/Count.svelte';
+  import Empty from '../components/Empty.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -26,6 +28,7 @@
     selectedOf,
     toggleAll,
     sabAll,
+    shines,
     sabDelete,
     sabItem,
     sabPriority,
@@ -41,7 +44,7 @@
   import { addedStatus, latestHead, loadLists, newest, type Added, type AddedStatus } from '../lib/library.ts';
   import { hrefFor } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { live, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
+  import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instances, only, tab, tabHref }: { instances: Instance[] | null; only?: string; tab: 'queue' | 'history'; tabHref: (t: 'queue' | 'history') => string } = $props();
@@ -134,6 +137,7 @@
     actionError = '';
     await send(item.queueIds?.length ? removeArr(item, fromClient, blocklist) : sabDelete(item.sab!.instance, item.sab!.nzoId, deleteFiles));
     toast(`${item.title} removed`);
+    markRemoved(item.key);
     await reloadQueue();
   }
 
@@ -250,7 +254,7 @@
           {@const picked = selectedOf(queue.items, selected, d.instance)}
           <div class="downloader">
             <span class="badge">{name(d.instance)}</span>
-            {#if d.paused}<span class="badge err">Paused</span>{:else}<span>{rate(d.speed)}</span>{/if}
+            {#if d.paused}<span class="badge err">Paused</span>{:else}<Count value={d.speed} format={rate} />{/if}
             <span class="dim">Limit: {limitText(d)}</span>
             <span class="buttons">
               {#if own.length}
@@ -270,7 +274,7 @@
     {#if queue === null && !error}
       <Skeleton rows={2} label="Loading the queue…" />
     {:else if queue?.items.length === 0}
-      <p class="dim">Nothing in the queue</p>
+      <Empty icon="download" text="Nothing in the queue" />
     {/if}
     <div class="queue">
       {#each queue?.items ?? [] as item, i (item.key)}
@@ -289,10 +293,10 @@
               {#if item.quality}<span>{item.quality}</span>{/if}
               <span>{size(item.size - item.left)} of {size(item.size)}</span>
               <span>{sab?.status ?? item.status}</span>
-              {#if item.timeLeft > 0}<span>{duration(item.timeLeft)} left</span>{/if}
+              {#if item.timeLeft > 0}<span><Count value={item.timeLeft} format={duration} /> left</span>{/if}
               {#if sab?.category}<span>{sab.category}</span>{/if}
             </span>
-            <Progress value={item.progress} label="Download progress of {item.title}" />
+            <Progress value={item.progress} shine={shines(item)} label="Download progress of {item.title}" />
             {#each item.warnings as w (w)}<span class="warning">{w}</span>{/each}
           </div>
           <div class="buttons">

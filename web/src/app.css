@@ -52,6 +52,17 @@
   --dur-fast: 200ms;
   --dur: 280ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-page: 220ms;
+  --dur-count: 600ms;
+  --dur-shine: 1800ms;
+  --dur-breathe: 2400ms;
+  --dur-pulse: 1600ms;
+  --dur-kenburns: 24000ms;
+  --dur-confetti: 1400ms;
+  --dur-skeleton: 1200ms;
+  --dur-spin: 800ms;
+  --ease-soft: ease-in-out;
+  --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
   --stagger: 45ms;
   --bottom-nav: 56px;
   --tap: 34px;
@@ -324,6 +335,28 @@ a:focus-visible {
 .list tbody tr:nth-child(6) { --i: 5; }
 .list tbody tr:nth-child(n + 7) { --i: 6; }
 
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.enter {
+  animation: page-in var(--dur-page) var(--ease) backwards;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+    transform: scale(1.35);
+  }
+}
+
+.dot.breathe {
+  animation: breathe var(--dur-breathe) var(--ease-soft) infinite;
+}
+
 .lift {
   transition:
     transform var(--dur-fast) var(--ease),
@@ -400,6 +433,21 @@ a:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-page: 0ms;
+    --dur-count: 0ms;
+    --dur-shine: 0ms;
+    --dur-breathe: 0ms;
+    --dur-pulse: 0ms;
+    --dur-kenburns: 0ms;
+    --dur-confetti: 0ms;
+    --dur-skeleton: 0ms;
+    --dur-spin: 0ms;
+    --stagger: 0ms;
+  }
+
   *,
   *::before,
   *::after {

@@ -43,6 +43,13 @@
 
   img.loaded {
     opacity: 1;
+    animation: drift var(--dur-kenburns) linear forwards;
+  }
+
+  @keyframes drift {
+    to {
+      transform: scale(1.08);
+    }
   }
 
   .content {

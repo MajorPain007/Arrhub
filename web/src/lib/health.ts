@@ -25,6 +25,8 @@ export function stateOf(c: Counts | null | undefined): State {
   return c.warnings > 0 ? 'warn' : 'ok';
 }
 
+export const breathes = (state: State): boolean => state === 'warn' || state === 'err';
+
 export const stateLabels: Record<State, string> = { ok: 'No problems', warn: 'Warnings', err: 'Not reachable', unknown: 'Checking…' };
 
 export function healthPath(type: string, id: string): string | null {

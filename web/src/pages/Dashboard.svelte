@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Count from '../components/Count.svelte';
+  import Empty from '../components/Empty.svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -7,7 +9,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import { kindLabels, type Calendar } from '../lib/calendar.ts';
   import { coverUrl } from '../lib/detail.ts';
-  import { countHealth, stateOf } from '../lib/health.ts';
+  import { countHealth, breathes, stateOf } from '../lib/health.ts';
   import { typeLabels, type Instance } from '../lib/instances.ts';
   import { addedStatus, latestHead, loadLists, newest, type Added, type AddedStatus } from '../lib/library.ts';
   import { attention, freeText, overviewInterval, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
@@ -28,15 +30,15 @@
   let needs = $derived(data ? attention(data, live.queue?.items ?? []) : []);
   let coming = $derived(soon ? upcoming(soon.items, new Date(), 6) : []);
   let roots = $derived((data?.instances ?? []).flatMap((i) => i.disks.map((d) => ({ key: `${i.id}/${d.name}`, name: d.name, free: d.free, instance: i.name || i.id }))));
-  let stats = $derived(
+  let stats = $derived<[string, number, (n: number) => string][]>(
     data
       ? [
-          ['Series', String(data.totals.series)],
-          ['Episodes', String(data.totals.episodes)],
-          ['Movies', String(data.totals.movies)],
-          ['Size on disk', size(data.totals.size)],
-          ['In queue', String(data.totals.queue)],
-          ['Download speed', rate(data.totals.speed)],
+          ['Series', data.totals.series, String],
+          ['Episodes', data.totals.episodes, String],
+          ['Movies', data.totals.movies, String],
+          ['Size on disk', data.totals.size, size],
+          ['In queue', data.totals.queue, String],
+          ['Download speed', data.totals.speed, rate],
         ]
       : [],
   );
@@ -94,8 +96,8 @@
     <section>
       <h2 class="title">Totals</h2>
       <div class="stats">
-        {#each stats as [label, value] (label)}
-          <div class="stat"><b>{value}</b><span class="dim">{label}</span></div>
+        {#each stats as [label, value, format], n (label)}
+          <div class="stat rise" style:--i={n}><b><Count {value} {format} from={0} /></b><span class="dim">{label}</span></div>
         {/each}
       </div>
       {#if roots.length}
@@ -111,7 +113,7 @@
         {#each data.instances as i, n (i.id)}
           {@const state = stateOf(i.reachable ? countHealth(i.health) : null)}
           <a class="tile rise lift" style:--i={n} style="--app: var(--app-{i.type})" href={hrefFor({ page: 'app', id: i.id })}>
-            <span class="head"><b class="dot {state}"></b><span class="name">{i.name || i.id}</span><span class="dim">{typeLabels[i.type] ?? i.type}</span></span>
+            <span class="head"><b class="dot {state}" class:breathe={breathes(state)}></b><span class="name">{i.name || i.id}</span><span class="dim">{typeLabels[i.type] ?? i.type}</span></span>
             {#if i.reachable}
               <span class="facts dim">
                 <span>Version {i.version}</span>
@@ -132,11 +134,11 @@
     <section>
       <h2 class="title">Needs attention</h2>
       {#if needs.length === 0}
-        <p class="dim">Nothing needs attention.</p>
+        <Empty icon="check" text="Nothing needs attention." />
       {:else}
         <ul class="needs">
-          {#each needs as a (a.key)}
-            <li><a class="need {a.level}" href={a.href}>{a.text}</a></li>
+          {#each needs as a, n (a.key)}
+            <li class="rise" style:--i={n}><a class="need {a.level}" href={a.href}>{a.text}</a></li>
           {/each}
         </ul>
       {/if}
@@ -170,11 +172,11 @@
       {:else if soon === null}
         <Skeleton rows={2} label="Loading the calendar…" />
       {:else if coming.length === 0}
-        <p class="dim">Nothing in the next seven days.</p>
+        <Empty icon="calendar" text="Nothing in the next seven days." />
       {:else}
         <ul class="coming">
-          {#each coming as c (c.key)}
-            <li>
+          {#each coming as c, n (c.key)}
+            <li class="rise" style:--i={n}>
               <a href={hrefFor({ page: 'app', id: c.instance, area: 'calendar' })}>
                 <span class="when dim">{new Date(c.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                 <span class="what">{c.title}{#if c.episode} <span class="dim">{c.episode}</span>{/if}</span>

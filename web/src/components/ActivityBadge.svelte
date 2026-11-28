@@ -9,11 +9,14 @@
 </script>
 
 {#if text}
-  <a class="activity" href={hrefFor({ page: 'activity' })} title="Downloads running now">{text}</a>
+  <a class="activity" href={hrefFor({ page: 'activity' })} title="Downloads running now"><i class="pulse"></i>{text}</a>
 {/if}
 
 <style>
   .activity {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
     padding: var(--s1) var(--s3);
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -25,5 +28,20 @@
 
   .activity:hover {
     background: var(--hover);
+  }
+
+  .pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--acc);
+    animation: beat var(--dur-pulse) var(--ease-soft) infinite;
+  }
+
+  @keyframes beat {
+    50% {
+      opacity: 0.35;
+      transform: scale(1.4);
+    }
   }
 </style>

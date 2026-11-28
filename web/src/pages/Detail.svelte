@@ -330,7 +330,7 @@
   async function grab(row: ReleaseRow) {
     const call = grabCall(instance.id, row, searchTarget!);
     await request(call.method, call.path, call.body);
-    toast(`${row.title} was sent to the download client`);
+    toast(`${row.title} was sent to the download client`, true);
   }
 
   async function grabNow(row: ReleaseRow) {

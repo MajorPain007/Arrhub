@@ -74,9 +74,9 @@
   <div class="main">
     <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
     <AppStrip {route} {instances} />
-    <main class="content" style={instance ? `--app: var(--app-${instance.type})` : undefined}>
+    <main class="content" class:tint={instance} style={instance ? `--app: var(--app-${instance.type})` : undefined}>
       {#key hrefFor(route)}
-      <div class="rise">
+      <div class="enter">
       {#if route.page === 'app'}
         {#if instance && page}
           <PageTabs {instance} {route} />
@@ -156,6 +156,10 @@
     flex: 1;
     padding: var(--s4) calc(var(--s4) + var(--safe-right)) calc(var(--s4) + var(--safe-bottom)) calc(var(--s4) + var(--safe-left));
     overflow: auto;
+  }
+
+  .content.tint {
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--app) 16%, transparent), transparent 180px) top / 100% 180px no-repeat local;
   }
 
   @media (max-width: 768px) {

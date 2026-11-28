@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Empty from '../components/Empty.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -108,7 +109,7 @@
   {#if history === null && !error}
     <Skeleton rows={3} label="Loading the history…" />
   {:else if history?.items.length === 0}
-    <p class="dim">Nothing in the history</p>
+    <Empty icon="inbox" text="Nothing in the history" />
   {/if}
 
   <div class="list">

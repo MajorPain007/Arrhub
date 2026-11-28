@@ -204,6 +204,17 @@ export function isRunning(item: QueueItem): boolean {
   return (item.sab?.status ?? item.status).toLowerCase() === 'downloading';
 }
 
+export const shines = (item: QueueItem): boolean => isRunning(item) && item.progress < 100;
+
+const unfinished = ['failed', 'failedpending', 'importblocked'];
+
+export function finishedDownloads(prev: Queue | null, next: Queue, removed: ReadonlySet<string> = new Set()): QueueItem[] {
+  if (!prev) return [];
+  const kept = new Set(next.items.map((i) => i.key));
+  const unreachable = new Set(next.errors.map((e) => e.instance));
+  return prev.items.filter((i) => !kept.has(i.key) && !removed.has(i.key) && i.progress >= 100 && !unfinished.includes((i.state ?? '').toLowerCase()) && !unfinished.includes(i.status.toLowerCase()) && !unreachable.has(i.instance) && !(i.sab && unreachable.has(i.sab.instance)));
+}
+
 export function errorRowKey(items: QueueItem[] | undefined, key: string): string {
   return items?.some((i) => i.key === key) ? key : '';
 }

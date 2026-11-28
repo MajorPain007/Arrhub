@@ -39,10 +39,36 @@
     height: 100%;
     object-fit: cover;
     opacity: 0;
-    transition: opacity var(--dur) var(--ease);
+    transform: scale(1.04);
+    transition:
+      opacity var(--dur) var(--ease),
+      transform var(--dur) var(--ease);
   }
 
   img.loaded {
     opacity: 1;
+    transform: scale(1);
+  }
+
+  .poster::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.18) 50%, transparent 65%);
+    content: '';
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-60%);
+    transition:
+      opacity var(--dur) var(--ease),
+      transform var(--dur) var(--ease);
+  }
+
+  .poster.lift:hover::after {
+    opacity: 1;
+    transform: translateX(60%);
+  }
+
+  .poster.lift:hover img.loaded {
+    transform: scale(1.07);
   }
 </style>

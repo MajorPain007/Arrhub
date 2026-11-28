@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte';
   import { appIcons, shortOf } from '../lib/apps.ts';
   import { health } from '../lib/health.svelte.ts';
-  import { stateOf, tipOf } from '../lib/health.ts';
+  import { breathes, stateOf, tipOf } from '../lib/health.ts';
   import { groupByType, type Instance } from '../lib/instances.ts';
   import { hrefFor, type Route } from '../lib/router.ts';
 
@@ -18,7 +18,7 @@
   </a>
   {#each list as i (i.id)}
     <a href={hrefFor({ page: 'app', id: i.id })} aria-current={i.id === current ? 'page' : undefined} aria-label={tipOf(i.name || i.id, health[i.id])} style="--app: var(--app-{i.type})">
-      <span class="icon"><Icon name={appIcons[i.type as keyof typeof appIcons] ?? 'server'} size={20} /><b class="dot {stateOf(health[i.id])}"></b></span>
+      <span class="icon"><Icon name={appIcons[i.type as keyof typeof appIcons] ?? 'server'} size={20} /><b class="dot {stateOf(health[i.id])}" class:breathe={breathes(stateOf(health[i.id]))}></b></span>
       <span class="label">{shortOf(i)}</span>
     </a>
   {/each}
