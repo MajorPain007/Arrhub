@@ -55,6 +55,9 @@
       padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
       border-top: 1px solid var(--line2);
       background: var(--glass-bar);
+      backdrop-filter: var(--lg-filter);
+      box-shadow: var(--lg-edge);
+      background-image: var(--lg-shine);
     }
 
     .sheet {

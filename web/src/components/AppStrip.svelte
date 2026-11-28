@@ -83,7 +83,7 @@
       right: 0;
       width: 9px;
       height: 9px;
-      border: 2px solid var(--rail);
+      border: 2px solid var(--bg);
       border-radius: 50%;
       background: var(--dim);
     }

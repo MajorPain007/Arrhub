@@ -81,7 +81,7 @@
   .fan {
     position: absolute;
     inset: -20px;
-    filter: blur(var(--ambient-blur));
+    filter: blur(var(--ambient-blur)) var(--ambient-lift);
   }
 
   img {
