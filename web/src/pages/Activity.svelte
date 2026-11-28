@@ -22,6 +22,7 @@
     removeDefaults,
     arrOwned,
     attentionCount,
+    canImport,
     needsImport,
     shownItems,
     errorOutdated,
@@ -95,6 +96,10 @@
 
   $effect(() => {
     if (tab === 'queue') return watchQueue();
+  });
+
+  $effect(() => {
+    if (needs === 0) onlyAttention = false;
   });
 
   $effect(() => {
@@ -264,15 +269,15 @@
       <div class="downloaders">
         {#each queue.downloaders as d (d.instance)}
           {@const key = `all/${d.instance}`}
-          {@const own = queue.items.filter((i) => i.sab?.instance === d.instance)}
-          {@const picked = selectedOf(queue.items, selected, d.instance)}
+          {@const own = shown.filter((i) => i.sab?.instance === d.instance)}
+          {@const picked = selectedOf(shown, selected, d.instance)}
           <div class="downloader">
             <span class="badge">{name(d.instance)}</span>
             {#if d.paused}<span class="badge err">Paused</span>{:else}<Count value={d.speed} format={rate} />{/if}
             <span class="dim">Limit: {limitText(d)}</span>
             <span class="buttons">
               {#if own.length}
-                <label class="check"><input type="checkbox" aria-label="Select all in {name(d.instance)}" checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, queue!.items, d.instance))} />Select all</label>
+                <label class="check"><input type="checkbox" aria-label="Select all in {name(d.instance)}" checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, shown, d.instance))} />Select all</label>
                 <button class="btn small" disabled={!picked.length} aria-label="Move selected downloads of {name(d.instance)} to category" onclick={() => askMove(picked)}><Icon name="folder" size={16} />Move to category</button>
               {/if}
               <button class="btn small" disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), `${name(d.instance)} ${d.paused ? 'resumed' : 'paused'}`)}>
@@ -331,7 +336,9 @@
             {/if}
           </div>
           <div class="buttons">
-            {#if problem && item.downloadId}
+            {#if canImport(item) && !item.downloadId}
+              <span class="dim">Import it from the instance under Activity → Manual Import (folder)</span>
+            {:else if canImport(item)}
               <button class="btn small primary" aria-label="Import {item.title}" onclick={() => ((importing = item), (importOpen = true))}>
                 <Icon name="user" size={16} />Import
               </button>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -217,4 +217,48 @@ test('shownItems returns everything in order, or only the rows needing attention
   assert.deepEqual(shownItems(mixed, false).map((i) => i.key), ['a', 'b', 'c', 'd']);
   assert.deepEqual(shownItems(mixed, true).map((i) => i.key), ['b', 'd']);
   assert.deepEqual(mixed, copy);
+});
+
+test('canImport is true for finished arr downloads that wait for or are blocked on import', () => {
+  for (const state of ['importPending', 'importBlocked']) {
+    assert.equal(canImport({ ...base, state }), true, state);
+    assert.equal(canImport({ ...base, type: 'radarr', state }), true, state);
+  }
+});
+
+test('canImport does not depend on a download id', () => {
+  assert.equal(canImport({ ...base, state: 'importPending' }), true);
+  assert.equal(canImport({ ...base, state: 'importPending', downloadId: 'ABC' }), true);
+  assert.equal(canImport({ ...base, state: 'downloading', downloadId: 'ABC' }), false);
+});
+
+test('canImport is false while downloading, even with a warning or error', () => {
+  assert.equal(canImport({ ...base, state: 'downloading' }), false);
+  for (const trackedStatus of ['ok', 'warning', 'error']) {
+    assert.equal(canImport({ ...base, state: 'downloading', trackedStatus }), false, trackedStatus);
+    assert.equal(canImport({ ...base, type: 'radarr', state: 'downloading', trackedStatus }), false, trackedStatus);
+  }
+});
+
+test('canImport is false for failedPending, imported, importing and a missing state', () => {
+  for (const state of ['failedPending', 'imported', 'importing']) {
+    assert.equal(canImport({ ...base, state }), false, state);
+    assert.equal(canImport({ ...base, type: 'radarr', state }), false, state);
+  }
+  assert.equal(canImport(base), false);
+  assert.equal(canImport({ ...base, trackedStatus: 'error' }), false);
+});
+
+test('canImport is never true for SABnzbd rows', () => {
+  for (const state of ['importPending', 'importBlocked']) {
+    assert.equal(canImport({ ...base, type: 'sabnzbd', instance: 'sab', state }), false, state);
+  }
+  assert.equal(canImport({ ...base, type: 'sabnzbd', instance: 'sab', state: 'importBlocked', trackedStatus: 'error', downloadId: 'X' }), false);
+});
+
+test('canImport leaves needsImport unchanged for rows it rejects', () => {
+  assert.equal(needsImport({ ...base, state: 'failedPending' }), true);
+  assert.equal(canImport({ ...base, state: 'failedPending' }), false);
+  assert.equal(needsImport({ ...base, state: 'downloading', trackedStatus: 'warning' }), true);
+  assert.equal(canImport({ ...base, state: 'downloading', trackedStatus: 'warning' }), false);
 });

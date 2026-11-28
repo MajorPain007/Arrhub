@@ -243,6 +243,8 @@ const importStates = ['importPending', 'importBlocked', 'failedPending'];
 export const needsImport = (item: QueueItem): boolean =>
   item.type !== 'sabnzbd' && (importStates.includes(item.state ?? '') || item.trackedStatus === 'warning' || item.trackedStatus === 'error');
 
+export const canImport = (item: QueueItem): boolean => item.type !== 'sabnzbd' && (item.state === 'importPending' || item.state === 'importBlocked');
+
 export const attentionCount = (items: QueueItem[]): number => items.filter(needsImport).length;
 
 export const shownItems = (items: QueueItem[], onlyAttention: boolean): QueueItem[] => (onlyAttention ? items.filter(needsImport) : items);
