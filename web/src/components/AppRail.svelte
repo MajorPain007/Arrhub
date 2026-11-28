@@ -44,16 +44,9 @@
   </a>
 {/snippet}
 
-<nav class="rail" class:wide aria-label={inApp ? 'Apps' : 'Main'}>
-  {#if inApp}
-    <a class="app" href={hrefFor({ page: 'overview' })} title="Overview">
-      <span class="icon"><Icon name="home" size={20} /></span>
-      <span class="label">Overview</span>
-    </a>
-  {:else}
-    {#each side.top as e (e.href)}{@render entry(e)}{/each}
-    <hr />
-  {/if}
+<nav class="rail" class:wide aria-label="Main">
+  {#each side.top as e (e.href)}{@render entry(e)}{/each}
+  <hr />
   {#each list as i (i.id)}
     <a class="app" href={hrefFor({ page: 'app', id: i.id })} title={tipOf(i.name || i.id, health[i.id])} aria-current={i.id === current ? 'page' : undefined} style="--app: var(--app-{i.type})">
       <span class="icon"><Icon name={appIcons[i.type as keyof typeof appIcons] ?? 'server'} size={20} /><b class="dot {stateOf(health[i.id])}" class:breathe={breathes(stateOf(health[i.id]))}></b></span>
