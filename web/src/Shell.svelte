@@ -157,15 +157,11 @@
 
   .main {
     position: relative;
+    isolation: isolate;
     display: flex;
     flex: 1;
     flex-direction: column;
     min-width: 0;
-  }
-
-  .main > :global(:not(.ambient)) {
-    position: relative;
-    z-index: 1;
   }
 
   .content {

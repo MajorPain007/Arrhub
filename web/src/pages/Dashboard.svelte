@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import Count from '../components/Count.svelte';
   import Icon from '../components/Icon.svelte';
   import Empty from '../components/Empty.svelte';
@@ -106,11 +107,24 @@
     overId = '';
   }
 
+  async function refocus(id: string, act: string) {
+    await tick();
+    const pick = (a: string) => document.querySelector<HTMLElement>(`[data-id="${id}"][data-act="${a}"]:not(:disabled)`);
+    (pick(act) ?? pick('grip'))?.focus();
+  }
+
+  function step(id: string, delta: -1 | 1, act: string) {
+    if (!draft) return;
+    draft = moveBy(draft, id, delta);
+    refocus(id, act);
+  }
+
   function key(e: KeyboardEvent, id: string) {
     const next = draft ? moveByKey(draft, id, e.key) : null;
     if (!next) return;
     e.preventDefault();
     draft = next;
+    refocus(id, 'grip');
   }
 
   $effect(() => poll(load, overviewInterval));
@@ -160,10 +174,10 @@
       <ul class="edit" aria-label="Overview sections">
         {#each draft.order as id, n (id)}
           <li class:off={draft.hidden.includes(id)} class:over={overId === id} ondragover={(e) => { e.preventDefault(); overId = id; }} ondrop={() => drop(id)} ondragleave={() => (overId = '')}>
-            <button class="grip" draggable="true" ondragstart={() => (dragId = id)} ondragend={() => { dragId = ''; overId = ''; }} onkeydown={(e) => key(e, id)} aria-label="Move {titles[id]}, use the arrow keys">⋮⋮</button>
+            <button class="grip" data-id={id} data-act="grip" draggable="true" ondragstart={() => (dragId = id)} ondragend={() => { dragId = ''; overId = ''; }} onkeydown={(e) => key(e, id)} aria-label="Move {titles[id]}, use the arrow keys">⋮⋮</button>
             <span class="what">{titles[id]}</span>
-            <button class="btn small ghost" aria-label="Move {titles[id]} up" disabled={n === 0} onclick={() => (draft = moveBy(draft!, id, -1))}>↑</button>
-            <button class="btn small ghost" aria-label="Move {titles[id]} down" disabled={n === draft.order.length - 1} onclick={() => (draft = moveBy(draft!, id, 1))}>↓</button>
+            <button class="btn small ghost" data-id={id} data-act="up" aria-label="Move {titles[id]} up" disabled={n === 0} onclick={() => step(id, -1, 'up')}>↑</button>
+            <button class="btn small ghost" data-id={id} data-act="down" aria-label="Move {titles[id]} down" disabled={n === draft.order.length - 1} onclick={() => step(id, 1, 'down')}>↓</button>
             <label class="show"><input type="checkbox" checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> Show</label>
           </li>
         {/each}

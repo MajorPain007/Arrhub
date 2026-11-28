@@ -30,7 +30,7 @@
   .ambient {
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: -1;
     overflow: hidden;
     background: var(--bg);
     pointer-events: none;
