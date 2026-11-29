@@ -3,12 +3,20 @@
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import Segment from './Segment.svelte';
+  import { dock } from '../lib/dock.svelte.ts';
   import type { SideLink } from '../lib/menu.ts';
+  import { narrow } from '../lib/narrow.svelte.ts';
   import { fitCount, roomFor } from '../lib/toolbar.ts';
 
   type Action = { label: string; icon: 'refresh' | 'rss' | 'search' | 'select' | 'check'; onclick: () => void; pressed?: boolean; disabled?: boolean };
 
   let { label, segments = [], actions = [], phone = false, children }: { label: string; segments?: SideLink[]; actions?: Action[]; phone?: boolean; children?: Snippet } = $props();
+
+  function place(node: HTMLElement, into: HTMLElement | null) {
+    into?.append(node);
+    return { update: (next: HTMLElement | null) => next?.append(node), destroy: () => node.remove() };
+  }
+
   let bar: HTMLElement | undefined = $state();
   let seg: HTMLElement | undefined = $state();
   let trail: HTMLElement | undefined = $state();
@@ -41,7 +49,8 @@
   });
 </script>
 
-<div class="toolbar" class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar}>
+{#key narrow.on}
+<div class="toolbar" class:docked={!narrow.on} class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={narrow.on ? null : dock.slot}>
   <div class="lead">
     <span class="segments" class:phone bind:this={seg}><Segment {segments} label="{label} sections" /></span>
     {#each shown as a (a.label)}
@@ -57,25 +66,24 @@
   </div>
   <div class="trail" bind:this={trail}>{@render children?.()}</div>
 </div>
+{/key}
 
 <style>
   .toolbar {
-    position: sticky;
-    top: calc(var(--s4) * -1);
-    z-index: 6;
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--s2);
-    height: calc(var(--tap) + var(--s4));
     margin: calc(var(--s4) * -1) calc((var(--s4) + var(--safe-right)) * -1) var(--s3) calc((var(--s4) + var(--safe-left)) * -1);
     padding: var(--s2) var(--s3);
-    border-bottom: 1px solid var(--line2);
-    background: var(--glass);
-    backdrop-filter: var(--lg-filter);
-    box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
+  }
+
+  .toolbar.docked {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
   }
 
   .lead,
@@ -99,7 +107,15 @@
 
   @media (max-width: 768px) {
     .toolbar {
+      position: sticky;
+      top: calc(var(--s4) * -1);
+      z-index: 6;
       height: calc(var(--tap) + var(--s2));
+      border-bottom: 1px solid var(--line2);
+      background: var(--glass);
+      backdrop-filter: var(--lg-filter);
+      box-shadow: var(--lg-edge);
+      background-image: var(--lg-shine);
     }
 
     .toolbar.quiet {

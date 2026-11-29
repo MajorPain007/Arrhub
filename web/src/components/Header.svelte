@@ -6,6 +6,7 @@
   import type { AuthStatus } from '../lib/auth.ts';
   import type { Instance } from '../lib/instances.ts';
   import { bannerShown, dismissBanner } from '../lib/banner.ts';
+  import { dock } from '../lib/dock.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
 
   let { title, status, instances, onlogout, current }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void; current: string } = $props();
@@ -36,6 +37,7 @@
 
 <header>
   <h1>{title}</h1>
+  <div class="slot" bind:this={dock.slot}></div>
   <SearchBox {instances} {current} />
   <ActivityBadge />
   {#if status.mode === 'local' && status.username}
@@ -61,7 +63,11 @@
 
 <style>
   header {
+    position: relative;
+    z-index: 20;
+    container: bar / inline-size;
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--s2);
     height: calc(var(--header) + var(--safe-top));
@@ -73,9 +79,16 @@
     background-image: var(--lg-shine);
   }
 
-  h1 {
+  .slot {
+    display: flex;
     flex: 1;
+    min-width: 0;
+  }
+
+  h1 {
+    flex: 0 1 auto;
     min-width: 10ch;
+    max-width: 24ch;
     overflow: hidden;
     font-size: var(--fs-xl);
     text-overflow: ellipsis;
