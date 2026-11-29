@@ -30,7 +30,7 @@ function topLevelRules(css: string): { selector: string; body: string }[] {
   return out;
 }
 
-for (const page of ['Dashboard', 'Activity']) {
+for (const page of ['Dashboard', 'Activity', 'Detail']) {
   test(`${page} page uses the full width like Library`, () => {
     const rules = topLevelRules(style(page)).filter((r) => /(^|[\s,])\.page\b/.test(r.selector));
     assert.ok(rules.length > 0, 'no .page rule found');

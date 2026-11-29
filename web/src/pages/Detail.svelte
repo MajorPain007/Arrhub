@@ -645,7 +645,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--s3);
-    max-width: 1100px;
   }
 
   .back {
