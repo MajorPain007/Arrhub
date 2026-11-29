@@ -284,6 +284,7 @@
   </Menu>
   <Menu label="Filter" icon="filter" iconly>
     {#if items}
+      <input class="input infilter" type="search" placeholder="Search the title" aria-label="Search the title in the filter" bind:value={filter.query} />
       {@render conditionFields(filter)}
       <div class="saved" role="group" aria-label="Saved filters">
         {#each saved as f (f.id)}
@@ -494,9 +495,17 @@
     min-height: calc(var(--tap) - 4px);
   }
 
+  .infilter {
+    display: none;
+  }
+
   @container bar (max-width: 800px) {
     .search {
       display: none;
+    }
+
+    .infilter {
+      display: block;
     }
   }
 

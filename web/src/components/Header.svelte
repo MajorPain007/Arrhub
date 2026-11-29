@@ -14,8 +14,24 @@
   let passwordOpen = $state(false);
   let banner = $state(false);
   let width = $state(0);
-  let compact = $derived(width <= (dock.tools > 0 ? 1032 : 592));
+  let bar: HTMLElement | undefined = $state();
+  let compact = $derived(width <= (dock.tools > 0 ? 1100 : 592));
   let mid = $derived(dock.tools > 0 && width <= 1272);
+
+  $effect(() => {
+    if (!bar) return;
+    const el = bar;
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => (width = el.clientWidth));
+    });
+    watch.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  });
 
   $effect(() => {
     const mode = status.mode;
@@ -38,11 +54,11 @@
 
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
 
-<header bind:clientWidth={width}>
+<header bind:this={bar}>
   <h1>{title}</h1>
   <div class="slot" bind:this={dock.slot}></div>
   <SearchBox {instances} {current} {compact} {mid} />
-  <ActivityBadge />
+  <ActivityBadge tight={mid} />
   {#if status.mode === 'local' && status.username}
     <div class="user">
       <button class="btn ghost" aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}>{status.username}<Icon name="chevron" size={16} /></button>

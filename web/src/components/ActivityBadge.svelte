@@ -3,13 +3,14 @@
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
 
+  let { tight = false }: { tight?: boolean } = $props();
   let text = $derived(live.queue && !live.error ? badgeText(live.queue) : '');
 
   $effect(() => watchQueue());
 </script>
 
 {#if text}
-  <a class="activity" href={hrefFor({ page: 'activity' })} title="Downloads running now"><i class="pulse"></i><span>{text}</span></a>
+  <a class="activity" class:tight href={hrefFor({ page: 'activity' })} title="Downloads running now"><i class="pulse"></i><span>{text}</span></a>
 {/if}
 
 <style>
@@ -64,6 +65,18 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+  }
+
+  .activity.tight {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 112px;
+  }
+
+  .tight span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   @keyframes beat {
