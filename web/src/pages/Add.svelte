@@ -3,15 +3,14 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
-  import Toolbar from '../components/Toolbar.svelte';
-  import { segmentsOf } from '../lib/menu.ts';
-
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import { addCall, addUrls, availabilities, lookupResults, monitorOptions, seriesTypes, type AddForm, type Folder, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import type { Named, Tag } from '../lib/library.ts';
+  import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 

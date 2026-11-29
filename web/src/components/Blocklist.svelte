@@ -1,15 +1,14 @@
 <script lang="ts">
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
-  import Toolbar from './Toolbar.svelte';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { parseHash } from '../lib/router.ts';
-
   import Skeleton from './Skeleton.svelte';
+  import Toolbar from './Toolbar.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { toast } from '../lib/toast.svelte.ts';
+  import { segmentsOf } from '../lib/menu.ts';
+  import { parseHash } from '../lib/router.ts';
   import { apiBase, blocklistPath, blocklistRemove, whenText } from '../lib/system.ts';
+  import { toast } from '../lib/toast.svelte.ts';
 
   type Entry = { id: number; sourceTitle: string; date: string; protocol?: string; indexer?: string; message?: string; series?: { title: string }; movie?: { title: string } };
 

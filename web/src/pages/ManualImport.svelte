@@ -2,16 +2,15 @@
   import { onDestroy } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Notice from '../components/Notice.svelte';
-  import Toolbar from '../components/Toolbar.svelte';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { parseHash } from '../lib/router.ts';
-
   import Skeleton from '../components/Skeleton.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, base, commandStatusUrl, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
   import { assignEpisodes, assignItem, canImport, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
+  import { segmentsOf } from '../lib/menu.ts';
+  import { parseHash } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
