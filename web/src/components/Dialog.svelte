@@ -71,7 +71,10 @@
     border: 1px solid var(--line);
     border-top: 3px solid var(--acc);
     border-radius: var(--radius-lg);
-    background: var(--panel);
+    background: var(--glass-side);
+    background-image: var(--lg-shine);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge), var(--float-shadow);
     color: var(--txt);
   }
 
@@ -126,8 +129,9 @@
     margin-bottom: calc(-1 * var(--s5));
     margin-left: calc(-1 * var(--s5));
     padding: var(--s3) var(--s5) var(--s5);
-    border-top: 1px solid var(--line);
-    background: var(--panel);
+    border-top: 1px solid var(--line2);
+    background: var(--glass-bar);
+    backdrop-filter: var(--lg-filter);
   }
 
   @media (max-width: 768px) {
