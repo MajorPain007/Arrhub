@@ -3,6 +3,7 @@
   import AppStrip from './components/AppStrip.svelte';
   import Blocklist from './components/Blocklist.svelte';
   import BottomNav from './components/BottomNav.svelte';
+  import Guard from './components/Guard.svelte';
   import Header from './components/Header.svelte';
   import PageTabs from './components/PageTabs.svelte';
   import LogView from './components/LogView.svelte';
@@ -98,6 +99,7 @@
       {/if}
       {#key hrefFor(route)}
       <div class="enter">
+      <Guard>
       {#if route.page === 'app'}
         {#if instance && page}
           {#if page === 'detail' && route.item}
@@ -151,6 +153,7 @@
       {:else}
         <Placeholder text="This section is not built yet." />
       {/if}
+      </Guard>
       </div>
       {/key}
     </main>

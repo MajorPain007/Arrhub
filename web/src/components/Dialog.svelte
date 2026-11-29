@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Guard from './Guard.svelte';
   import Icon from './Icon.svelte';
   import { isOutside } from '../lib/dialog.ts';
 
@@ -57,7 +58,7 @@
       <h2 id="dialog-title">{title}</h2>
       <button class="btn ghost close" aria-label="Close" disabled={busy} onclick={onclosebutton ?? request}><Icon name="close" size={20} /></button>
     </header>
-    <div class="body">{@render children()}</div>
+    <div class="body"><Guard>{@render children()}</Guard></div>
   {/if}
 </dialog>
 
