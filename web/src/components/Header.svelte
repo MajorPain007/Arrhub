@@ -7,17 +7,21 @@
   import type { Instance } from '../lib/instances.ts';
   import { bannerShown, dismissBanner } from '../lib/banner.ts';
   import { dock } from '../lib/dock.svelte.ts';
+  import { barMode, slotNeed } from '../lib/toolbar.ts';
+  import { narrow } from '../lib/narrow.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
 
   let { title, status, instances, onlogout, current }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void; current: string } = $props();
   let userOpen = $state(false);
   let passwordOpen = $state(false);
   let banner = $state(false);
-  let width = $state(0);
   let bar: HTMLElement | undefined = $state();
-  let compact = $derived(width <= (dock.tools > 0 ? 1100 : 592));
-  let mid = $derived(dock.tools > 0 && width <= 1272);
-  let tiny = $derived(dock.tools > 0 && width <= 640);
+  let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
+  let compact = $derived(mode.search === 'icon');
+  let mid = $derived(!narrow.on && mode.search !== 'full');
+  let tiny = $derived(!narrow.on && mode.tiny);
+  let squeeze = $derived(!narrow.on && mode.squeeze);
+  let slotMin = $derived(slotNeed(mode, dock.seg, dock.rest));
 
   $effect(() => {
     if (!bar) return;
@@ -25,7 +29,7 @@
     let frame = 0;
     const watch = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => (width = el.clientWidth));
+      frame = requestAnimationFrame(() => (dock.barWidth = el.clientWidth));
     });
     watch.observe(el);
     return () => {
@@ -55,14 +59,14 @@
 
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
 
-<header class="float" bind:this={bar}>
+<header class="float" class:squeeze bind:this={bar}>
   <h1>{title}</h1>
-  <div class="slot" bind:this={dock.slot}></div>
+  <div class="slot" style:min-width="{slotMin}px" bind:this={dock.slot}></div>
   <SearchBox {instances} {current} {compact} {mid} />
   <ActivityBadge tight={mid} {tiny} />
   {#if status.mode === 'local' && status.username}
     <div class="user">
-      <button class="btn ghost" aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}>{status.username}<Icon name="chevron" size={16} /></button>
+      <button class="btn ghost" aria-label={status.username} aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}><span class="name">{status.username}</span><Icon name="chevron" size={16} /></button>
       {#if userOpen}
         <div class="dropdown" role="menu">
           <button role="menuitem" onclick={() => (passwordOpen = true)}>Change password</button>
@@ -126,6 +130,24 @@
 
   .user {
     position: relative;
+  }
+
+  .user .name {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 769px) {
+    .squeeze .user .name {
+      display: none;
+    }
+
+    .squeeze h1 {
+      min-width: 0;
+      max-width: 40px;
+    }
   }
 
   .dropdown {

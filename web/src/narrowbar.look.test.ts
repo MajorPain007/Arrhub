@@ -18,11 +18,16 @@ test('library table hides profile, tags, size and added in narrow containers on 
 
 test('the downloads badge shrinks to a count on a narrow bar with tools', () => {
   const header = read('components/Header.svelte');
-  assert.match(header, /let tiny = \$derived\(dock\.tools > 0 && width <= \d+\)/);
+  assert.match(header, /let tiny = \$derived\(!narrow\.on && mode\.tiny\)/);
   assert.match(header, /<ActivityBadge[^>]*\{tiny\}/);
   const badge = read('components/ActivityBadge.svelte');
   assert.match(badge, /badgeCount\(live\.queue\)/);
   assert.match(badge, /aria-label=\{text\}/);
+});
+
+test('the phone keeps its own header: squeeze, tiny and mid only apply on the desktop', () => {
+  const header = read('components/Header.svelte');
+  for (const n of ['mid', 'tiny', 'squeeze']) assert.match(header, new RegExp(`let ${n} = \\$derived\\(!narrow\\.on && mode\\.`));
 });
 
 test('the collapsed search is an icon button without extra padding', () => {

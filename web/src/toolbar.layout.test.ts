@@ -12,7 +12,7 @@ test('the toolbar is one line: no wrapping, overflow goes through fitCount into 
   assert.match(styleOf(toolbar), /\.toolbar\s*\{[^}]*flex-wrap\s*:\s*nowrap/);
   assert.match(toolbar, /fitCount\(/);
   assert.match(markupOf(toolbar), /<Menu label="More" icon="more"/);
-  assert.match(toolbar, /new ResizeObserver\(measure\)/);
+  assert.match(toolbar, /new ResizeObserver\(/);
 });
 
 test('the toolbar starts flush at the left edge of the content', () => {

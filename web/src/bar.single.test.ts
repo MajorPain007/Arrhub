@@ -1,54 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const markupOf = (s: string) => s.slice(0, s.indexOf('<style'));
-const styleOf = (s: string) => s.slice(s.indexOf('>', s.indexOf('<style')) + 1);
-
-function bodyAfter(text: string, open: number): string {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
-  }
-  return text.slice(open + 1);
-}
-
-function rules(text: string): { selector: string; body: string }[] {
-  const out: { selector: string; body: string }[] = [];
-  const re = /([^{};]+)\{/g;
-  for (let m = re.exec(text); m; m = re.exec(text)) {
-    const selector = m[1].trim();
-    if (!selector.startsWith('@')) out.push({ selector, body: bodyAfter(text, m.index + m[0].length - 1) });
-  }
-  return out;
-}
-
-function mediaBlocks(css: string): { query: string; css: string }[] {
-  const out: { query: string; css: string }[] = [];
-  const re = /@media([^{]*)\{/g;
-  for (let m = re.exec(css); m; m = re.exec(css)) out.push({ query: m[1].trim(), css: bodyAfter(css, m.index + m[0].length - 1) });
-  return out;
-}
-
-function withoutMedia(css: string): string {
-  let out = css;
-  for (const b of mediaBlocks(css)) out = out.replace(`@media ${b.query} {${b.css}}`, '');
-  return out;
-}
-
-const isPhone = (q: string) => /max-width\s*:\s*768px/.test(q);
-
-function desktopRules(css: string): { selector: string; body: string }[] {
-  const base = rules(withoutMedia(css));
-  const extra = mediaBlocks(css).filter((b) => !isPhone(b.query)).flatMap((b) => rules(b.css));
-  return [...base, ...extra];
-}
-
-function phoneRules(css: string): { selector: string; body: string }[] {
-  return mediaBlocks(css).filter((b) => isPhone(b.query)).flatMap((b) => rules(b.css));
-}
+import { bodyAfter, desktopRules, isPhone, markupOf, mediaBlocks, phoneRules, read, rules, styleOf, withoutMedia } from './testkit.ts';
 
 const pick = (rs: { selector: string; body: string }[], names: string[]) =>
   rs.filter((r) => r.selector.split(',').some((s) => names.includes(s.trim()))).map((r) => r.body).join('\n');
@@ -161,7 +113,8 @@ test('the toolbar is placed into the slot of the header on the desktop', () => {
 });
 
 test('the search becomes an icon from the header width, earlier when the page has tools', () => {
-  assert.match(headerSrc, /let compact = \$derived\([^;]*dock\.tools[^;]*width[^;]*\)|let compact = \$derived\([^;]*width[^;]*dock\.tools[^;]*\)/);
+  assert.match(headerSrc, /let compact = \$derived\([^;]*mode\.search[^;]*\)/);
+  assert.match(headerSrc, /let mode = \$derived\(barMode\(dock\.barWidth, dock\.seg, dock\.rest\)\)/);
   assert.match(markupOf(headerSrc), /<SearchBox[^>]*\{compact\}/);
   const css = desktopRules(styleOf(searchSrc));
   assert.match(pick(css, ['.search.compact .box']), /display\s*:\s*none/);

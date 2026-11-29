@@ -489,13 +489,13 @@
 
   .foot {
     position: sticky;
-    bottom: 0;
+    bottom: calc(var(--float-gap) - var(--s4));
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--s1) var(--s3);
-    margin: auto 0 0;
+    margin: auto 0 calc(var(--s4) * -1);
     padding: var(--s2) var(--s4);
     font-size: var(--fs-m);
   }

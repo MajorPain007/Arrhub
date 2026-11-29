@@ -1,6 +1,8 @@
 class Dock {
   slot = $state.raw<HTMLElement | null>(null);
-  tools = $state(0);
+  seg = $state(0);
+  rest = $state(0);
+  barWidth = $state(0);
 }
 
 export const dock = new Dock();

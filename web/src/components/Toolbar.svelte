@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import Segment from './Segment.svelte';
   import { dock } from '../lib/dock.svelte.ts';
   import type { SideLink } from '../lib/menu.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
-  import { fitCount, roomFor } from '../lib/toolbar.ts';
+  import { barMode, fitCount, roomFor } from '../lib/toolbar.ts';
 
   type Action = { label: string; icon: 'refresh' | 'rss' | 'search' | 'select' | 'check'; onclick: () => void; pressed?: boolean; disabled?: boolean };
 
@@ -24,11 +24,16 @@
   let shown = $derived(actions.slice(0, fit));
   let rest = $derived(actions.slice(fit));
 
+  let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
+  let collapsed = $derived(!narrow.on && mode.segments === 'menu');
+  let frame = 0;
+
   function measure() {
     if (!bar || !trail) return;
     const cs = getComputedStyle(bar);
     const tap = parseFloat(cs.getPropertyValue('--tap')) || 34;
     const gap = parseFloat(cs.columnGap) || 8;
+    const natural = seg?.querySelector('nav')?.offsetWidth ?? 0;
     const room = roomFor(bar.clientWidth, parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), seg?.offsetWidth ?? 0, trail.offsetWidth, gap);
     fit = fitCount(
       actions.map(() => tap),
@@ -36,12 +41,18 @@
       gap,
       tap,
     );
+    if (!narrow.on) {
+      dock.seg = natural;
+      dock.rest = trail.offsetWidth + (actions.length ? tap + gap : 0);
+    }
   }
 
   $effect(() => {
     if (narrow.on) return;
-    untrack(() => dock.tools++);
-    return () => untrack(() => dock.tools--);
+    return () => {
+      dock.seg = 0;
+      dock.rest = 0;
+    };
   });
 
   $effect(() => {
@@ -49,16 +60,22 @@
     void segments.length;
     measure();
     if (!bar) return;
-    const watch = new ResizeObserver(measure);
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     watch.observe(bar);
-    return () => watch.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
   });
 </script>
 
 {#key narrow.on}
-<div class="toolbar" class:docked={!narrow.on} class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={narrow.on ? null : dock.slot}>
+<div class="toolbar {narrow.on ? 'float' : ''}" class:docked={!narrow.on} class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={narrow.on ? null : dock.slot}>
   <div class="lead">
-    <span class="segments" class:phone bind:this={seg}><Segment {segments} label="{label} sections" /></span>
+    <span class="segments" class:phone bind:this={seg}><Segment {segments} {collapsed} label="{label} sections" /></span>
     {#each shown as a (a.label)}
       <button class="btn tool ghost" class:on={a.pressed} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /></button>
     {/each}
@@ -117,12 +134,7 @@
       top: calc(var(--s4) * -1);
       z-index: 6;
       height: calc(var(--tap) + var(--s2));
-      border: 1px solid var(--line2);
-      border-radius: var(--float-radius);
-      background: var(--glass);
-      backdrop-filter: var(--lg-filter);
-      box-shadow: var(--lg-edge);
-      background-image: var(--lg-shine);
+      margin-top: var(--float-gap);
     }
 
     .toolbar.quiet {

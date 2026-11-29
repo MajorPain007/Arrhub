@@ -16,6 +16,7 @@
   let failure = $state('');
   let input: HTMLInputElement | undefined = $state();
   let root: HTMLElement | undefined = $state();
+  let lupe: HTMLButtonElement | undefined = $state();
 
   const cachedLists = libraryCache(async () => {
     const loadedLists = await loadLists(instances ?? [], (url) => request<never[]>('GET', url));
@@ -62,6 +63,7 @@
       close();
     } else if (e.key === 'Escape') {
       close();
+      lupe?.focus();
     }
   }
 
@@ -77,7 +79,7 @@
 <svelte:window onkeydown={window_} onclick={(e) => !root?.contains(e.target as Node) && (open = false)} />
 
 <div class="search" class:open class:compact class:mid bind:this={root}>
-  <button class="btn ghost lupe" aria-label="Search" onclick={() => { open = true; queueMicrotask(() => input?.focus()); }}><Icon name="search" size={20} /></button>
+  <button class="btn ghost lupe" aria-label="Search" bind:this={lupe} onclick={() => { open = true; queueMicrotask(() => input?.focus()); }}><Icon name="search" size={20} /></button>
   <div class="box" role="search">
     <input
       class="input"
@@ -268,8 +270,9 @@
       display: flex;
       align-items: center;
       gap: var(--s2);
-      height: calc(var(--header) + var(--safe-top));
-      padding: var(--safe-top) calc(var(--s2) + var(--safe-right)) 0 calc(var(--s2) + var(--safe-left));
+      height: var(--header);
+      padding: 0 var(--s2);
+      border-radius: var(--float-radius-phone);
       background: var(--panel);
     }
 
@@ -285,7 +288,7 @@
 
     .results {
       position: fixed;
-      top: calc(var(--header) + var(--safe-top));
+      top: calc(var(--header) + var(--float-gap));
       right: var(--s2);
       left: var(--s2);
       width: auto;
