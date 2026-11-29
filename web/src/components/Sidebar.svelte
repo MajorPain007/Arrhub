@@ -171,6 +171,10 @@
     color: var(--app, var(--acc));
   }
 
+  .row[aria-current='page'] .icon {
+    color: #fff;
+  }
+
   .label {
     min-width: 0;
     overflow: hidden;
