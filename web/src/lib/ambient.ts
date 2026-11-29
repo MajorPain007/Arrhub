@@ -9,7 +9,7 @@ export type Backdrop = { src: string; tint: string };
 const fanart = (instance: string, id: number) => coverUrl(instance, id, 'fanart-1280.jpg');
 
 export function ambientFor(route: Route, instances: Instance[] | null, latest: Latest[], rand: number): Backdrop {
-  if (route.page === 'overview' || route.page === 'activity' || route.page === 'calendar' || route.page === 'logs') {
+  if (route.page !== 'app' && route.page !== 'notfound') {
     return { src: latest[0] ? fanart(latest[0].instance, latest[0].id) : '', tint: '' };
   }
   if (route.page !== 'app') return { src: '', tint: '' };
@@ -17,7 +17,6 @@ export function ambientFor(route: Route, instances: Instance[] | null, latest: L
   if (!instance) return { src: '', tint: '' };
   const page = pageOf(instance.type, route);
   if (page === 'detail' && route.item) return { src: fanart(instance.id, route.item), tint: instance.type };
-  if (page === 'settings' || page === 'system') return { src: '', tint: instance.type };
   const own = latest.filter((l) => l.instance === instance.id);
   const pick = own[Math.min(Math.floor(rand * own.length), own.length - 1)];
   return { src: pick ? fanart(pick.instance, pick.id) : '', tint: instance.type };

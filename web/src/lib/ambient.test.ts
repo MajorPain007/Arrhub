@@ -34,10 +34,11 @@ test('overview does not depend on the instances being loaded', () => {
   assert.deepEqual(ambientFor({ page: 'overview' }, null, latest, 0), { src: fan('radarr', 11), tint: '' });
 });
 
-test('instances, settings, diagnostics, api and notfound have no picture and no tint', () => {
-  for (const page of ['instances', 'settings', 'diagnostics', 'api', 'notfound'] as const) {
-    assert.deepEqual(ambientFor({ page } as Route, instances, latest, 0.5), plain, page);
+test('instances, settings, diagnostics and api show the newest fanart without tint, notfound has no picture', () => {
+  for (const page of ['instances', 'settings', 'diagnostics', 'api'] as const) {
+    assert.deepEqual(ambientFor({ page } as Route, instances, latest, 0.5), { src: fan('radarr', 11), tint: '' }, page);
   }
+  assert.deepEqual(ambientFor({ page: 'notfound' }, instances, latest, 0.5), plain);
 });
 
 test('an unknown instance has no picture and no tint', () => {
@@ -51,9 +52,9 @@ test('a detail page shows exactly that title in the tint of its instance', () =>
   assert.deepEqual(ambientFor({ page: 'app', id: 'radarr', area: 'library', item: 5 }, instances, [], 0), { src: fan('radarr', 5), tint: 'radarr' });
 });
 
-test('settings and system pages of an instance only carry the tint', () => {
-  assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area: 'settings' }, instances, latest, 0), { src: '', tint: 'sonarr' });
-  assert.deepEqual(ambientFor({ page: 'app', id: 'radarr', area: 'system' }, instances, latest, 0), { src: '', tint: 'radarr' });
+test('settings and system pages of an instance pick among its own latest and carry the tint', () => {
+  assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area: 'settings' }, instances, latest, 0), { src: fan('sonarr', 21), tint: 'sonarr' });
+  assert.deepEqual(ambientFor({ page: 'app', id: 'radarr', area: 'system' }, instances, latest, 0.9), { src: fan('radarr', 12), tint: 'radarr' });
   assert.deepEqual(ambientFor({ page: 'app', id: 'sab', area: 'system' }, instances, latest, 0), { src: '', tint: 'sabnzbd' });
 });
 
