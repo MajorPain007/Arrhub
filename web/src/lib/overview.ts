@@ -18,6 +18,7 @@ export type OverviewInstance = Totals & {
   reachable: boolean;
   version: string;
   errors: string[];
+  hideDashboard?: boolean;
   health: Health[];
   paused: boolean;
   disks: Disk[];

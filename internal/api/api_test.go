@@ -313,7 +313,7 @@ func TestListShowsExactFieldsSortedByIDWithoutKey(t *testing.T) {
 			keys = append(keys, k)
 		}
 		slices.Sort(keys)
-		if want := []string{"id", "locked", "name", "short", "source", "type", "url"}; !slices.Equal(keys, want) {
+		if want := []string{"hideCalendar", "hideDashboard", "id", "locked", "name", "short", "source", "type", "url"}; !slices.Equal(keys, want) {
 			t.Errorf("fields = %v, want %v", keys, want)
 		}
 	}

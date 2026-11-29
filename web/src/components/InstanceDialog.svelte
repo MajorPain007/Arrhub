@@ -12,6 +12,8 @@
   let short = $state('');
   let url = $state('');
   let apiKey = $state('');
+  let hideCalendar = $state(false);
+  let hideDashboard = $state(false);
   let stored = $state<{ id: string; url: string } | null>(null);
   let check = $state<InstanceCheck | null>(null);
   let error = $state('');
@@ -24,6 +26,8 @@
     name = editing?.name ?? '';
     short = editing?.short ?? '';
     url = editing?.url ?? '';
+    hideCalendar = editing?.hideCalendar ?? false;
+    hideDashboard = editing?.hideDashboard ?? false;
     apiKey = error = '';
     stored = editing ? { id: editing.id, url: editing.url } : null;
     check = null;
@@ -36,7 +40,7 @@
     error = '';
     check = null;
     try {
-      const body = { id, type, name, short, url, apiKey };
+      const body = { id, type, name, short, url, apiKey, hideCalendar, hideDashboard };
       if (stored) await request('PUT', `/api/instances/${stored.id}`, body);
       else await request('POST', '/api/instances', body);
       id = stored?.id ?? id.toLowerCase();

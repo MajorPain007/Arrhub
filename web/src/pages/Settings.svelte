@@ -42,6 +42,21 @@
     formOpen = true;
   }
 
+  let shownBusy = $state(false);
+
+  async function setShown(i: Instance, key: 'hideCalendar' | 'hideDashboard', shown: boolean) {
+    shownBusy = true;
+    try {
+      await request('PUT', `/api/instances/${i.id}`, { ...i, apiKey: '', [key]: !shown });
+      await onchange();
+    } catch (e) {
+      toast(messageOf(e));
+      await onchange();
+    } finally {
+      shownBusy = false;
+    }
+  }
+
   function askDelete(i: Instance) {
     deleting = i;
     deleteOpen = true;
@@ -107,7 +122,7 @@
     <p class="dim">No instances yet. Add Sonarr, Radarr, SABnzbd, Prowlarr or Seerr with “Add instance”.</p>
   {:else}
     <table class="list">
-      <thead><tr><th>Name</th><th>ID</th><th>Type</th><th>URL</th><th>Source</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>ID</th><th>Type</th><th>URL</th><th>Source</th><th>Calendar</th><th>Dashboard</th><th></th></tr></thead>
       <tbody>
         {#each sorted as i (i.id)}
           <tr>
@@ -116,6 +131,14 @@
             <td data-label="Type">{typeLabels[i.type]}</td>
             <td data-label="URL">{i.url}</td>
             <td data-label="Source">{#if i.locked}<span class="badge" title="Set by environment variables, change it there">env</span>{:else}<span class="badge">arrhub.json</span>{/if}</td>
+            <td data-label="Calendar">
+              {#if i.type === 'sonarr' || i.type === 'radarr'}
+                <label class="check" title={i.locked ? `Set by ARRHUB_${i.id.toUpperCase()}_CALENDAR in the environment` : ''}><input type="checkbox" checked={!i.hideCalendar} disabled={i.locked || shownBusy} aria-label="Show {i.name} in the calendar" onchange={(e) => setShown(i, 'hideCalendar', e.currentTarget.checked)} />Show</label>
+              {:else}<span class="dim">–</span>{/if}
+            </td>
+            <td data-label="Dashboard">
+              <label class="check" title={i.locked ? `Set by ARRHUB_${i.id.toUpperCase()}_DASHBOARD in the environment` : ''}><input type="checkbox" checked={!i.hideDashboard} disabled={i.locked || shownBusy} aria-label="Show {i.name} on the dashboard" onchange={(e) => setShown(i, 'hideDashboard', e.currentTarget.checked)} />Show</label>
+            </td>
             <td class="end">
               {#if i.locked}
                 <span class="dim">Change in the environment</span>

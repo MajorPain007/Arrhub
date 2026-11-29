@@ -960,6 +960,15 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "instance",
+            "in": "query",
+            "required": false,
+            "description": "ID of one Sonarr or Radarr instance. Without it the answer covers all instances that are not hidden in the calendar; with it exactly this instance, hidden or not. 404 for an unknown ID, 400 for another type.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -981,6 +990,16 @@
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
+          },
+          "404": {
+            "description": "The instance parameter names no instance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -1262,6 +1281,14 @@
           "locked": {
             "type": "boolean",
             "description": "true for instances from environment variables, which cannot be changed by the API."
+          },
+          "hideCalendar": {
+            "type": "boolean",
+            "description": "true hides the instance in the mixed calendar and in Coming up (its own calendar keeps it). ARRHUB_<ID>_CALENDAR=false sets it for environment instances. Default false."
+          },
+          "hideDashboard": {
+            "type": "boolean",
+            "description": "true hides the instance on the dashboard: totals, tiles, recently added, needs attention. It stays in the sidebar and its own pages. ARRHUB_<ID>_DASHBOARD=false sets it for environment instances. Default false."
           }
         }
       },
@@ -1303,6 +1330,14 @@
           "apiKey": {
             "type": "string",
             "description": "API key of the instance."
+          },
+          "hideCalendar": {
+            "type": "boolean",
+            "description": "true hides the instance in the mixed calendar and in Coming up (its own calendar keeps it). ARRHUB_<ID>_CALENDAR=false sets it for environment instances. Default false."
+          },
+          "hideDashboard": {
+            "type": "boolean",
+            "description": "true hides the instance on the dashboard: totals, tiles, recently added, needs attention. It stays in the sidebar and its own pages. ARRHUB_<ID>_DASHBOARD=false sets it for environment instances. Default false."
           }
         },
         "example": {
@@ -1345,6 +1380,14 @@
           "apiKey": {
             "type": "string",
             "description": "New API key; empty keeps the stored one if the host stays the same."
+          },
+          "hideCalendar": {
+            "type": "boolean",
+            "description": "true hides the instance in the mixed calendar and in Coming up (its own calendar keeps it). ARRHUB_<ID>_CALENDAR=false sets it for environment instances. Default false."
+          },
+          "hideDashboard": {
+            "type": "boolean",
+            "description": "true hides the instance on the dashboard: totals, tiles, recently added, needs attention. It stays in the sidebar and its own pages. ARRHUB_<ID>_DASHBOARD=false sets it for environment instances. Default false."
           }
         },
         "example": {
@@ -2248,6 +2291,10 @@
           "speed": {
             "type": "integer",
             "description": "Download speed of SABnzbd in bytes per second."
+          },
+          "hideDashboard": {
+            "type": "boolean",
+            "description": "true if the instance is hidden on the dashboard; totals and the top-level latest list leave it out."
           }
         }
       },

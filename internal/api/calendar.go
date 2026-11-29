@@ -86,11 +86,21 @@ func (a *api) calendar(w http.ResponseWriter, r *http.Request) {
 	}
 	to = to.Add(24*time.Hour - time.Second)
 
+	only := q.Get("instance")
 	var results []*calendarResult
 	for _, in := range a.cfg.Instances() {
-		if in.Type == "sonarr" || in.Type == "radarr" {
+		isArr := in.Type == "sonarr" || in.Type == "radarr"
+		switch {
+		case only != "" && in.ID == only && !isArr:
+			respond.Error(w, http.StatusBadRequest, "the calendar exists for Sonarr and Radarr instances only")
+			return
+		case only != "" && in.ID == only, only == "" && isArr && !in.HideCalendar:
 			results = append(results, &calendarResult{in: in})
 		}
+	}
+	if only != "" && len(results) == 0 {
+		respond.Error(w, http.StatusNotFound, fmt.Sprintf("instance %q not found", only))
+		return
 	}
 	var wg sync.WaitGroup
 	for _, c := range results {

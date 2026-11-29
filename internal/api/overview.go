@@ -37,17 +37,18 @@ type ovTotals struct {
 }
 
 type ovInstance struct {
-	ID        string     `json:"id"`
-	Type      string     `json:"type"`
-	Name      string     `json:"name"`
-	Short     string     `json:"short"`
-	Reachable bool       `json:"reachable"`
-	Version   string     `json:"version"`
-	Errors    []string   `json:"errors"`
-	Health    []ovHealth `json:"health"`
-	Paused    bool       `json:"paused"`
-	Disks     []ovDisk   `json:"disks"`
-	Latest    []ovLatest `json:"latest"`
+	ID            string     `json:"id"`
+	Type          string     `json:"type"`
+	Name          string     `json:"name"`
+	Short         string     `json:"short"`
+	Reachable     bool       `json:"reachable"`
+	Version       string     `json:"version"`
+	Errors        []string   `json:"errors"`
+	Health        []ovHealth `json:"health"`
+	Paused        bool       `json:"paused"`
+	Disks         []ovDisk   `json:"disks"`
+	Latest        []ovLatest `json:"latest"`
+	HideDashboard bool       `json:"hideDashboard"`
 	ovTotals
 }
 
@@ -235,7 +236,7 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 	var total ovTotals
 	for i, in := range instances {
 		f := fetches[i]
-		v := ovInstance{ID: in.ID, Type: in.Type, Name: in.Name, Short: in.Short, Reachable: f.errs[0] == "", Errors: appendNew([]string{}, append(f.errs, f.slow.errs...)...), Health: []ovHealth{}, Disks: []ovDisk{}, Latest: []ovLatest{}}
+		v := ovInstance{ID: in.ID, Type: in.Type, Name: in.Name, Short: in.Short, Reachable: f.errs[0] == "", Errors: appendNew([]string{}, append(f.errs, f.slow.errs...)...), Health: []ovHealth{}, Disks: []ovDisk{}, Latest: []ovLatest{}, HideDashboard: in.HideDashboard}
 		if f.health != nil {
 			v.Health = f.health
 		}
@@ -256,16 +257,20 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 				v.Movies = f.slow.items
 			}
 			v.Latest = append(v.Latest, f.slow.latest...)
-			latest = append(latest, f.slow.latest...)
+			if !in.HideDashboard {
+				latest = append(latest, f.slow.latest...)
+			}
 		default:
 			v.Version = f.status.Version
 		}
-		total.Series += v.Series
-		total.Episodes += v.Episodes
-		total.Movies += v.Movies
-		total.Size += v.Size
-		total.Queue += v.Queue
-		total.Speed += v.Speed
+		if !in.HideDashboard {
+			total.Series += v.Series
+			total.Episodes += v.Episodes
+			total.Movies += v.Movies
+			total.Size += v.Size
+			total.Queue += v.Queue
+			total.Speed += v.Speed
+		}
 		out = append(out, v)
 	}
 	respond.JSON(w, http.StatusOK, struct {

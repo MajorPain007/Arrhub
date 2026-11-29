@@ -13,7 +13,7 @@
   import { heroUrl } from '../lib/detail.ts';
   import { health } from '../lib/health.svelte.ts';
   import { breathes } from '../lib/health.ts';
-  import { typeLabels, type Instance } from '../lib/instances.ts';
+  import { onDashboard, typeLabels, type Instance } from '../lib/instances.ts';
   import { latestHead } from '../lib/library.ts';
   import { attention, freeText, latestStatus, overviewInterval, tilesOf, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
   import { canCustomize, defaultLayout, moveBy, moveByKey, moveTo, resolveLayout, same, toggle, visible, type Layout } from '../lib/layout.ts';
@@ -29,7 +29,8 @@
   let soon = $state<Calendar | null>(null);
   let soonError = $state('');
   let added = $derived(data?.latest ?? []);
-  let tiles = $derived(tilesOf(data, instances, health));
+  let onBoard = $derived(instances ? onDashboard(instances) : null);
+  let tiles = $derived(tilesOf(data, onBoard, health));
 
   let head = $derived(latestHead(latestStatus(data), added[0]?.title));
   let needs = $derived(data ? attention(data, live.queue?.items ?? []) : []);
@@ -52,7 +53,7 @@
   async function load() {
     const [overview, calendar] = await Promise.allSettled([request<Overview>('GET', '/api/overview'), request<Calendar>('GET', upcomingUrl(new Date())), reloadQueue()]);
     if (overview.status === 'fulfilled') {
-      data = overview.value;
+      data = { ...overview.value, instances: onDashboard(overview.value.instances) };
       error = '';
     } else {
       error = messageOf(overview.reason);
@@ -66,7 +67,7 @@
   }
 
   const titles: Record<string, string> = { recent: 'Recently added', coming: 'Coming up', needs: 'Needs attention', stats: 'Totals', apps: 'Apps' };
-  let hasArr = $derived(!!instances?.some((i) => i.type === 'sonarr' || i.type === 'radarr'));
+  let hasArr = $derived(!!onBoard?.some((i) => i.type === 'sonarr' || i.type === 'radarr'));
   let layout = $state<Layout | null>(null);
   let draft = $state<Layout | null>(null);
   let editing = $state(false);

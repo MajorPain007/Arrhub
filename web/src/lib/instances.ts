@@ -6,6 +6,8 @@ export type Instance = {
   url: string;
   source: 'env' | 'file';
   locked: boolean;
+  hideCalendar: boolean;
+  hideDashboard: boolean;
 };
 
 export type InstanceCheck = {
@@ -31,6 +33,8 @@ export type Diag = {
   client: { address: string; peer: string };
   trustedProxies: string[];
 };
+
+export const onDashboard = <T extends { hideDashboard?: boolean }>(list: T[]): T[] => list.filter((i) => !i.hideDashboard);
 
 export type Group = { type: string; label: string; instances: Instance[] };
 

@@ -49,9 +49,9 @@ function shifted(day: string, by: number): string {
   return dayKey(new Date(y, m - 1, d + by));
 }
 
-export function calendarUrl(grid: Cell[][]): string {
+export function calendarUrl(grid: Cell[][], only?: string): string {
   const days = grid.flat();
-  return `/api/calendar?start=${shifted(days[0].day, -1)}&end=${shifted(days[days.length - 1].day, 1)}`;
+  return `/api/calendar?start=${shifted(days[0].day, -1)}&end=${shifted(days[days.length - 1].day, 1)}${only ? `&instance=${encodeURIComponent(only)}` : ''}`;
 }
 
 export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
@@ -83,7 +83,3 @@ export const kindLabels: Record<CalendarItem['kind'], string> = {
   digital: 'Digital release',
   physical: 'Physical release',
 };
-
-export function calendarFor(c: Calendar, id: string): Calendar {
-  return { items: c.items.filter((i) => i.instance === id), errors: c.errors.filter((e) => e.instance === id) };
-}

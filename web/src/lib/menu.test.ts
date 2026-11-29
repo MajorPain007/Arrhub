@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { queueFor, type Queue } from './activity.ts';
 import { pageOf } from './apps.ts';
-import { calendarFor, type Calendar } from './calendar.ts';
 import { appMenu, barOf, isActive, overviewSidebar, place, routeOf } from './menu.ts';
 import { hrefFor, parseHash } from './router.ts';
 
@@ -80,13 +79,6 @@ test('in an app the queue shows only its rows and its downloader, with the SAB p
   assert.deepEqual(sab.items.map((i) => i.key), ['s/1', 'sab/n2']);
   assert.deepEqual(sab.downloaders.map((d) => d.instance), ['sab']);
   assert.deepEqual(sab.errors, [{ instance: 'sab', error: 'sab slow' }]);
-});
-
-test('in an app the calendar shows only its items and errors', () => {
-  const c = { items: [{ key: '1', instance: 's' }, { key: '2', instance: 'r' }], errors: [{ instance: 'r', error: 'x' }] } as unknown as Calendar;
-  assert.deepEqual(calendarFor(c, 's').items.map((i) => i.instance), ['s']);
-  assert.deepEqual(calendarFor(c, 's').errors, []);
-  assert.deepEqual(calendarFor(c, 'r').errors, [{ instance: 'r', error: 'x' }]);
 });
 
 test('the bottom bar of an app has its four main points and More for the rest', () => {

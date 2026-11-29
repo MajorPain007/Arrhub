@@ -65,6 +65,8 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_<ID>_APIKEY` | – | API key of the instance |
 | `ARRHUB_<ID>_NAME` | ID | Display name |
 | `ARRHUB_<ID>_SHORT` | from the name | Short label in the app bar, up to 3 letters or digits, e.g. `Ani` |
+| `ARRHUB_<ID>_CALENDAR` | `true` | `false` hides the instance in the mixed calendar and in Coming up; its own calendar keeps it. For instances defined by variables only; instances in `arrhub.json` have the switch under Settings → Instances |
+| `ARRHUB_<ID>_DASHBOARD` | `true` | `false` hides the instance on the dashboard (totals, tiles, recently added, needs attention); it stays in the sidebar and keeps its own pages |
 
 `<ID>` becomes the instance ID in lower case: `ARRHUB_SONARR_4K_TYPE` defines the instance `sonarr_4k`. IDs may contain `a-z`, `0-9`, `_` and `-`, up to 32 characters.
 

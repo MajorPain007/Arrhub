@@ -62,6 +62,9 @@ type instanceView struct {
 	URL    string `json:"url"`
 	Source string `json:"source"`
 	Locked bool   `json:"locked"`
+
+	HideCalendar  bool `json:"hideCalendar"`
+	HideDashboard bool `json:"hideDashboard"`
 }
 
 type instanceDiag struct {
@@ -99,7 +102,7 @@ func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender fu
 func (a *api) list(w http.ResponseWriter, _ *http.Request) {
 	out := []instanceView{}
 	for _, in := range a.cfg.Instances() {
-		v := instanceView{ID: in.ID, Type: in.Type, Name: in.Name, Short: in.Short, URL: in.URL, Source: "file", Locked: in.FromEnv}
+		v := instanceView{ID: in.ID, Type: in.Type, Name: in.Name, Short: in.Short, URL: in.URL, Source: "file", Locked: in.FromEnv, HideCalendar: in.HideCalendar, HideDashboard: in.HideDashboard}
 		if in.FromEnv {
 			v.Source = "env"
 		}

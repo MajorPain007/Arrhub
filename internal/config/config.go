@@ -64,6 +64,9 @@ type Instance struct {
 	URL     string `json:"url"`
 	APIKey  string `json:"apiKey"`
 	FromEnv bool   `json:"-"`
+
+	HideCalendar  bool `json:"hideCalendar,omitempty"`
+	HideDashboard bool `json:"hideDashboard,omitempty"`
 }
 
 type Auth struct {
@@ -210,14 +213,24 @@ func envInstances(env map[string]string) ([]Instance, error) {
 		if !strings.HasSuffix(k, "_TYPE") {
 			continue
 		}
+		hideCalendar, err := envShown(env, prefix+"CALENDAR")
+		if err != nil {
+			return nil, err
+		}
+		hideDashboard, err := envShown(env, prefix+"DASHBOARD")
+		if err != nil {
+			return nil, err
+		}
 		in := Instance{
-			ID:      strings.ToLower(raw),
-			Type:    env[prefix+"TYPE"],
-			Name:    env[prefix+"NAME"],
-			Short:   env[prefix+"SHORT"],
-			URL:     env[prefix+"URL"],
-			APIKey:  env[prefix+"APIKEY"],
-			FromEnv: true,
+			HideCalendar:  hideCalendar,
+			HideDashboard: hideDashboard,
+			ID:            strings.ToLower(raw),
+			Type:          env[prefix+"TYPE"],
+			Name:          env[prefix+"NAME"],
+			Short:         env[prefix+"SHORT"],
+			URL:           env[prefix+"URL"],
+			APIKey:        env[prefix+"APIKEY"],
+			FromEnv:       true,
 		}
 		if other, ok := seen[in.ID]; ok {
 			return nil, fmt.Errorf("ARRHUB_%s_TYPE and ARRHUB_%s_TYPE both define instance %q, remove one of them", other, raw, in.ID)
@@ -239,12 +252,24 @@ func envInstances(env map[string]string) ([]Instance, error) {
 	return out, nil
 }
 
+func envShown(env map[string]string, key string) (hidden bool, err error) {
+	v := env[key]
+	if v == "" {
+		return false, nil
+	}
+	shown, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, fmt.Errorf("%s=%q is not valid, allowed: true, false", key, v)
+	}
+	return !shown, nil
+}
+
 func envID(key string) (string, bool) {
 	rest, ok := strings.CutPrefix(key, "ARRHUB_")
 	if !ok {
 		return "", false
 	}
-	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME", "_SHORT"} {
+	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME", "_SHORT", "_CALENDAR", "_DASHBOARD"} {
 		if raw, ok := strings.CutSuffix(rest, suffix); ok {
 			return raw, true
 		}
@@ -497,6 +522,9 @@ func (c *Config) Update(in Instance) error {
 	}
 	if err := in.validate(strings.ToLower); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	if c.file.Instances[i] == in {
+		return nil
 	}
 	f := c.file
 	f.Instances = slices.Clone(f.Instances)
