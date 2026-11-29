@@ -88,3 +88,8 @@ test('the newest titles are loading, ready or unreachable when every library app
   assert.equal(latestStatus(overview([inst({ id: 'a', reachable: false }), inst({ id: 'p', type: 'prowlarr' })])), 'unreachable');
   assert.equal(latestStatus(overview([inst({ id: 'p', type: 'prowlarr' })])), 'ready');
 });
+
+test('failed downloads of an app that is not in the overview are not listed', () => {
+  const list = attention(overview([inst({ id: 'shown' })]), [download({ instance: 'hidden', title: 'Bad', status: 'failed' }), download({ key: 'j', instance: 'shown', title: 'Worse', status: 'failed' })]);
+  assert.deepEqual(list.map((a) => a.text), ['Sonarr: download failed, Worse']);
+});

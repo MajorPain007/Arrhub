@@ -69,8 +69,8 @@ export function attention(o: Overview, queue: QueueItem[]): Attention[] {
       list.push({ key: `${i.id}/health/${n}`, level: h.type.toLowerCase() === 'error' ? 'err' : 'warn', text: `${name}: ${h.message}`, href: hrefFor(i.type === 'prowlarr' ? { page: 'app', id: i.id } : { page: 'app', id: i.id, area: 'system', sub: 'status' }) });
     });
   }
-  for (const d of queue.filter(failed)) {
-    list.push({ key: `${d.key}/failed`, level: 'err', text: `${names.get(d.instance) ?? d.instance}: download failed, ${d.title}`, href: hrefFor({ page: 'app', id: d.instance, area: 'activity' }) });
+  for (const d of queue.filter((q) => failed(q) && names.has(q.instance))) {
+    list.push({ key: `${d.key}/failed`, level: 'err', text: `${names.get(d.instance)}: download failed, ${d.title}`, href: hrefFor({ page: 'app', id: d.instance, area: 'activity' }) });
   }
   return list.sort((a, b) => (a.level === b.level ? 0 : a.level === 'err' ? -1 : 1));
 }
