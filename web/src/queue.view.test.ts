@@ -11,11 +11,11 @@ test('the queue page links titles, keeps priority and category to SABnzbd rows a
   assert.match(src, /if \(library && tab === 'history'\) loadAdded\(\)/);
   const priority = src.indexOf('aria-label="Priority of');
   const before = src.lastIndexOf('{#if', priority);
-  assert.match(src.slice(before, priority), /sabOnly\(item\)/);
+  assert.match(src.slice(before, priority), /sabControls\(item, inSab\)/);
   const move = src.indexOf('to another category');
-  assert.match(src.slice(src.lastIndexOf('{#if', move), move), /sabOnly\(item\)/);
+  assert.match(src.slice(src.lastIndexOf('{#if', move), move), /sabControls\(item, inSab\)/);
   assert.match(src, /<label class="pick">/);
-  assert.match(src.slice(src.lastIndexOf('{#if', src.indexOf('<label class="pick">')), src.indexOf('<label class="pick">')), /sabOnly\(item\)/);
+  assert.match(src.slice(src.lastIndexOf('{#if', src.indexOf('<label class="pick">')), src.indexOf('<label class="pick">')), /sabControls\(item, inSab\)/);
 });
 
 test('the navigation shows the queue count where the menu data asks for it', () => {

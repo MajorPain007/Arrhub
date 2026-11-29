@@ -31,7 +31,12 @@ function episodeLabel(eps: FileEpisode[]): string {
 }
 
 export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpisode[] = []): FileRow[] {
-  const first = (id: number) => episodes.filter((e) => e.episodeFileId === id).sort(newestFirst)[0];
+  const newest = new Map<number, FileEpisode>();
+  for (const e of episodes) {
+    const best = e.episodeFileId === undefined ? undefined : newest.get(e.episodeFileId);
+    if (e.episodeFileId !== undefined && (!best || newestFirst(e, best) < 0)) newest.set(e.episodeFileId, e);
+  }
+  const first = (id: number) => newest.get(id);
   return raw
     .filter((r) => season === undefined || r.seasonNumber === season)
     .map((r) => ({

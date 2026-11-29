@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemRoute, queueCount, sabOnly, type Queue, type QueueItem } from './activity.ts';
+import { itemRoute, queueCount, sabControls, type Queue, type QueueItem } from './activity.ts';
 import { barOf, overviewSidebar, segmentsOf, sidebarOf } from './menu.ts';
 import { hrefFor } from './router.ts';
 
@@ -19,10 +19,11 @@ test('rows without a series or movie have no link', () => {
   assert.equal(itemRoute(sabRow), null);
 });
 
-test('only plain SABnzbd rows can be moved to a category or get a priority', () => {
-  assert.equal(sabOnly(sabRow), true);
-  assert.equal(sabOnly({ ...base, sab: sabRow.sab }), false);
-  assert.equal(sabOnly(base), false);
+test('priority and category show on SABnzbd rows everywhere, and on Sonarr or Radarr rows only in the queue of a SABnzbd instance', () => {
+  assert.equal(sabControls(sabRow, false), true);
+  assert.equal(sabControls({ ...base, sab: sabRow.sab }, false), false);
+  assert.equal(sabControls({ ...base, sab: sabRow.sab }, true), true);
+  assert.equal(sabControls(base, true), false);
 });
 
 test('the queue badge counts all entries, or those of one instance', () => {

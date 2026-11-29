@@ -22,8 +22,9 @@
     queueFor,
     removeArr,
     removeDefaults,
+    arrOwned,
     itemRoute,
-    sabOnly,
+    sabControls,
     attentionCount,
     canImport,
     needsImport,
@@ -64,6 +65,7 @@
     return [{ label: 'Queue', href: tabHref('queue'), active: tab === 'queue', queue: '' }, { label: 'History', href: tabHref('history'), active: tab === 'history' }];
   });
   let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
+  let inSab = $derived(instances?.some((i) => i.id === only && i.type === 'sabnzbd') ?? false);
   let library = $derived(!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr')));
   let error = $derived(live.error);
   let actionError = $state('');
@@ -89,6 +91,7 @@
 
   let selected = $state<Record<string, boolean>>({});
   let moving = $state<QueueItem[]>([]);
+  let warnOpen = $state(false);
   let moveOpen = $state(false);
   let categories = $state<string[]>([]);
   let category = $state('');
@@ -170,7 +173,8 @@
 
   function askMove(items: QueueItem[]) {
     moving = items;
-    void openMove();
+    if (arrOwned(items).length) warnOpen = true;
+    else void openMove();
   }
 
   let latestCategories = 0;
@@ -273,7 +277,7 @@
       <div class="downloaders">
         {#each queue.downloaders as d (d.instance)}
           {@const key = `all/${d.instance}`}
-          {@const own = shown.filter((i) => sabOnly(i) && i.sab?.instance === d.instance)}
+          {@const own = shown.filter((i) => sabControls(i, inSab) && i.sab?.instance === d.instance)}
           {@const picked = selectedOf(own, selected, d.instance)}
           <div class="downloader">
             <span class="badge">{name(d.instance)}</span>
@@ -313,7 +317,7 @@
         {@const problem = needsImport(item)}
         {@const route = itemRoute(item)}
         <div class="row rise" class:problem style:--i={i}>
-          {#if sabOnly(item)}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
+          {#if sabControls(item, inSab)}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
           <Poster src={posterUrl(item)} title={item.title} width="40px" />
           <div class="meta">
             <span class="name">
@@ -358,7 +362,7 @@
               >
                 <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
               </button>
-              {#if sabOnly(item)}
+              {#if sabControls(item, inSab)}
                 <select
                   class="input priority"
                   aria-label="Priority of {item.title}"
@@ -402,6 +406,18 @@
     <p>{name(removing?.sab?.instance ?? '')} deletes the download from its queue.</p>
     <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
   {/if}
+</ConfirmDialog>
+
+<ConfirmDialog
+  bind:open={warnOpen}
+  title="Downloads of Sonarr or Radarr"
+  label="Move"
+  danger
+  onconfirm={async () => {
+    void openMove();
+  }}
+>
+  <p>{arrOwned(moving).length === 1 ? '1 download came' : `${arrOwned(moving).length} downloads came`} from Sonarr or Radarr and may not be imported there after moving.</p>
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={moveOpen} title="Move to category" label="Move" onconfirm={move}>

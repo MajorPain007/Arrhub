@@ -16,7 +16,7 @@
       <div class="text">
         <h2>Something went wrong on this page</h2>
         <p class="dim">{textOf(error)}</p>
-        <p class="dim">The header and the menu still work. Reload the page, or open another one.</p>
+        <p class="dim">The rest of arrhub still works. Reload the page, or open another one.</p>
       </div>
       <button class="btn primary" onclick={() => location.reload()}>Reload</button>
     </div>

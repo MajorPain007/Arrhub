@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeCount, badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeCount, badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -146,6 +146,12 @@ const dl = (key: string, instance: string, extra: Partial<QueueItem> = {}): Queu
 test('categories are read with get_cats and a download changes its category with change_cat', () => {
   assert.deepEqual(sabCategories('sab'), { method: 'GET', path: '/api/i/sab/api?output=json&mode=get_cats' });
   assert.deepEqual(sabChangeCategory('sab', 'n1', 'my cat'), { method: 'GET', path: `${sab}change_cat&value=n1&value2=my%20cat` });
+});
+
+test('only downloads that belong to Sonarr or Radarr need the warning', () => {
+  const owned = dl('b', 'sonarr', { type: 'sonarr', queueIds: [4] });
+  assert.deepEqual(arrOwned([dl('a', 'sab'), owned]), [owned]);
+  assert.deepEqual(arrOwned([dl('a', 'sab')]), []);
 });
 
 test('selection works per SABnzbd instance and ignores rows that are gone', () => {

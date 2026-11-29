@@ -139,7 +139,11 @@ export function sabChangeCategory(instance: string, nzoId: string, category: str
   return sabCall(instance, [['mode', 'change_cat'], ['value', nzoId], ['value2', category]]);
 }
 
-export const sabOnly = (i: QueueItem): boolean => i.type === 'sabnzbd' && i.sab !== undefined;
+export const sabControls = (i: QueueItem, inSab: boolean): boolean => i.sab !== undefined && (i.type === 'sabnzbd' || inSab);
+
+export function arrOwned(items: QueueItem[]): QueueItem[] {
+  return items.filter((i) => i.queueIds?.length);
+}
 
 export function itemRoute(i: QueueItem): AppRoute | null {
   const item = i.type === 'sonarr' ? i.seriesId : i.type === 'radarr' ? i.movieId : undefined;
