@@ -1,5 +1,5 @@
 import type { Call } from './activity.ts';
-import { base } from './detail.ts';
+import { base, newestFirst } from './detail.ts';
 import { command, type ArrType } from './wanted.ts';
 
 export type Named = { id?: number; name?: string };
@@ -8,7 +8,7 @@ export type FileRecord = { id: number; seasonNumber?: number; relativePath: stri
 export type FileEpisode = { id: number; seasonNumber: number; episodeNumber: number; title: string; episodeFileId?: number };
 export type FileRow = { id: number; name: string; path: string; episode: string; quality: string; languages: string; releaseGroup: string; size: number; record: FileRecord };
 export type FileEdit = { languages?: { id: number; name: string }[]; quality?: QualityValue; releaseGroup?: string };
-export type RenameRecord = { episodeFileId?: number; movieFileId?: number; existingPath: string; newPath: string };
+export type RenameRecord = { episodeFileId?: number; movieFileId?: number; seasonNumber?: number; episodeNumbers?: number[]; existingPath: string; newPath: string };
 export type RenameRow = { fileId: number; before: string; after: string };
 
 export const filesUrl = (type: ArrType, instance: string, id: number) => (type === 'sonarr' ? `${base(instance)}/episodefile?seriesId=${id}` : `${base(instance)}/moviefile?movieId=${id}`);
@@ -31,6 +31,7 @@ function episodeLabel(eps: FileEpisode[]): string {
 }
 
 export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpisode[] = []): FileRow[] {
+  const first = (id: number) => episodes.filter((e) => e.episodeFileId === id).sort(newestFirst)[0];
   return raw
     .filter((r) => season === undefined || r.seasonNumber === season)
     .map((r) => ({
@@ -44,7 +45,13 @@ export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpiso
       size: r.size,
       record: r,
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    .sort((a, b) => {
+      const x = first(a.id);
+      const y = first(b.id);
+      if (x && y) return newestFirst(x, y);
+      if (x || y) return x ? -1 : 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
 }
 
 export function bulkFilesCall(type: ArrType, instance: string, records: FileRecord[], edit: FileEdit): Call {
@@ -71,6 +78,7 @@ export function languageChoices(raw: { id: number; name: string }[]): { id: numb
 export function renameRows(type: ArrType, raw: RenameRecord[]): RenameRow[] {
   return raw
     .filter((r) => r.existingPath !== r.newPath)
+    .sort((a, b) => newestFirst({ seasonNumber: a.seasonNumber ?? 0, episodeNumber: Math.max(0, ...(a.episodeNumbers ?? [])) }, { seasonNumber: b.seasonNumber ?? 0, episodeNumber: Math.max(0, ...(b.episodeNumbers ?? [])) }))
     .map((r) => ({ fileId: (type === 'sonarr' ? r.episodeFileId : r.movieFileId) ?? 0, before: r.existingPath, after: r.newPath }));
 }
 

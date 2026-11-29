@@ -66,7 +66,7 @@ test('seasons come newest first with their episodes in order, Specials last', ()
   const episodes = [ep({ id: 3, seasonNumber: 1, episodeNumber: 2 }), ep({ id: 1, seasonNumber: 1, episodeNumber: 1 }), ep({ id: 9, seasonNumber: 0, episodeNumber: 1 })];
   const groups = groupSeasons(seasons, episodes);
   assert.deepEqual(groups.map((g) => g.number), [2, 1, 0]);
-  assert.deepEqual(groups[1].episodes.map((e) => e.id), [1, 3]);
+  assert.deepEqual(groups[1].episodes.map((e) => e.id), [3, 1]);
   assert.deepEqual(groups[0].episodes, []);
   assert.equal(groups[1].summary, '1/2 episodes');
   assert.equal(groups[0].summary, '0/0 episodes');

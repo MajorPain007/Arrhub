@@ -72,6 +72,8 @@ export function episodeStatus(e: Episode, now: Date): string {
 
 export const seasonLabel = (n: number) => (n === 0 ? 'Specials' : `Season ${n}`);
 
+export const newestFirst = (a: { seasonNumber: number; episodeNumber: number }, b: { seasonNumber: number; episodeNumber: number }): number => b.seasonNumber - a.seasonNumber || b.episodeNumber - a.episodeNumber;
+
 export function groupSeasons(seasons: Season[], episodes: Episode[]): SeasonGroup[] {
   return [...seasons]
     .sort((a, b) => b.seasonNumber - a.seasonNumber)
@@ -79,7 +81,7 @@ export function groupSeasons(seasons: Season[], episodes: Episode[]): SeasonGrou
       number: s.seasonNumber,
       monitored: s.monitored,
       summary: `${s.statistics?.episodeFileCount ?? 0}/${s.statistics?.totalEpisodeCount ?? 0} episodes`,
-      episodes: episodes.filter((e) => e.seasonNumber === s.seasonNumber).sort((a, b) => a.episodeNumber - b.episodeNumber),
+      episodes: episodes.filter((e) => e.seasonNumber === s.seasonNumber).sort(newestFirst),
     }));
 }
 

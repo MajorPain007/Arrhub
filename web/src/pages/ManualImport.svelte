@@ -6,7 +6,7 @@
   import Toolbar from '../components/Toolbar.svelte';
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { awaitCommand, base, commandStatusUrl, type Episode } from '../lib/detail.ts';
+  import { awaitCommand, base, commandStatusUrl, newestFirst, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
   import { assignEpisodes, assignItem, canImport, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
   import { segmentsOf } from '../lib/menu.ts';
@@ -60,7 +60,7 @@
     if (type !== 'sonarr' || id <= 0 || episodes[id]) return;
     try {
       const list = await request<Episode[]>('GET', `${base(instance.id)}/episode?seriesId=${id}`);
-      if (!leave.signal.aborted) episodes[id] = list.sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
+      if (!leave.signal.aborted) episodes[id] = list.sort(newestFirst);
     } catch (e) {
       error = `The episodes could not be loaded: ${messageOf(e)}`;
     }
