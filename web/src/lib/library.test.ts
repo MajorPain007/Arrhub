@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { addedDate, bulkDeleteCall, clampTile, pinchTile, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, ...o,
@@ -438,4 +438,26 @@ test('addedDate of an empty string is empty', () => {
 test('addedDate matches the medium date format of Intl', () => {
   const iso = '2026-11-05T13:45:00Z';
   assert.equal(addedDate(iso), new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso)));
+});
+
+test('the tile size is clamped to a range and a bad stored value gives the default', () => {
+  assert.equal(clampTile(1), tileRange.min);
+  assert.equal(clampTile(9999), tileRange.max);
+  assert.equal(clampTile(150.4), 150);
+  assert.equal(storedTile('200', 130), 200);
+  assert.equal(storedTile('5', 130), tileRange.min);
+  assert.equal(storedTile('abc', 130), 130);
+  assert.equal(storedTile(null, 104), 104);
+});
+
+test('wheel and pinch change the size in the right direction and stay in range', () => {
+  assert.ok(wheelTile(130, -100, 0) > 130);
+  assert.ok(wheelTile(130, 100, 0) < 130);
+  assert.equal(wheelTile(130, 0, 0), 130);
+  assert.equal(wheelTile(tileRange.max, -500, 0), tileRange.max);
+  assert.equal(wheelTile(tileRange.min, 500, 0), tileRange.min);
+  assert.ok(wheelTile(130, -3, 1) > wheelTile(130, -3, 0));
+  assert.equal(pinchTile(100, 100, 200), 200);
+  assert.equal(pinchTile(100, 100, 50), tileRange.min);
+  assert.equal(pinchTile(300, 100, 900), tileRange.max);
 });

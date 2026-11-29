@@ -6,7 +6,7 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('poster cards show the status bar under the poster and one click opens the title', () => {
   const lib = read('pages/Library.svelte');
-  const grid = lib.slice(lib.indexOf('<div class="grid">'), lib.indexOf('class="tablewrap"'));
+  const grid = lib.slice(lib.indexOf('<div class="grid"'), lib.indexOf('class="tablewrap"'));
   assert.match(grid, /<StatusBar\b/);
   assert.match(grid, /statusBar\(type, i\)/);
   assert.ok(grid.indexOf('<Poster') < grid.indexOf('<StatusBar') && grid.indexOf('<StatusBar') < grid.indexOf('class="title"'));

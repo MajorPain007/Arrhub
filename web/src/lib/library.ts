@@ -185,3 +185,18 @@ export const hasChange = (c: BulkChange): boolean => c.monitored !== undefined |
 export const bulkEditDefaults = () => ({ moveFiles: false });
 
 export const bulkDeleteDefaults = () => ({ exclusion: false });
+
+export const tileRange = { min: 80, max: 320 };
+
+const limitTile = (n: number): number => Math.min(tileRange.max, Math.max(tileRange.min, n));
+
+export const clampTile = (n: number): number => Math.round(limitTile(n));
+
+export function storedTile(raw: string | null, fallback: number): number {
+  const n = Number(raw);
+  return raw !== null && raw.trim() !== '' && Number.isFinite(n) ? clampTile(n) : fallback;
+}
+
+export const wheelTile = (tile: number, deltaY: number, deltaMode: number): number => limitTile(tile * Math.exp((-deltaY * (deltaMode === 1 ? 16 : 1)) / 600));
+
+export const pinchTile = (start: number, startDistance: number, distance: number): number => limitTile((start * distance) / startDistance);

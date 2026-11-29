@@ -7,12 +7,13 @@
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import StatusBar from '../components/StatusBar.svelte';
-  import { posterUrl, size, type Call } from '../lib/activity.ts';
+  import { posterUrl, shelfPosterUrl, size, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, storedTile, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
@@ -21,6 +22,7 @@
   import { searchAll, type ArrType } from '../lib/wanted.ts';
 
   const viewKey = 'arrhub.library.view';
+  const tileKey = 'arrhub.library.tile';
 
   let { instance }: { instance: Instance } = $props();
   let type = $derived(instance.type as ArrType);
@@ -32,6 +34,7 @@
   let sortKey = $state<SortKey>('title');
   let direction = $state<'asc' | 'desc'>('asc');
   let view = $state<'table' | 'grid'>(stored());
+  let tile = $state(storedTile(readTile(), narrow.on ? 104 : 130));
 
   let saved = $state<CustomFilter[]>(readFilters());
   let naming = $state(false);
@@ -62,6 +65,20 @@
   const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
   const href = (i: LibItem) => hrefFor({ page: 'app', id: instance.id, area: 'library', item: i.id });
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
+
+  let hires = $derived(tile > 170);
+  let sized = $derived(view === 'grid');
+  const sizer = { get: () => tile, set: (n: number) => (tile = n) };
+
+  $effect(() => {
+    const value = String(clampTile(tile));
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(tileKey, value);
+      } catch {}
+    }, 300);
+    return () => clearTimeout(timer);
+  });
 
   let busy = $state(false);
   let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
@@ -209,6 +226,14 @@
     }
   }
 
+  function readTile() {
+    try {
+      return localStorage.getItem(tileKey);
+    } catch {
+      return null;
+    }
+  }
+
   function show(v: 'table' | 'grid') {
     view = v;
     try {
@@ -269,10 +294,12 @@
     { label: 'Select mode', icon: 'select', pressed: selecting, onclick: toggleSelecting },
   ]}
 >
+  {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Poster size" title="Poster size" bind:value={tile} />{/if}
   {#if !narrow.on}<input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />{/if}
   <Menu label="View" icon="view" iconly>
     <button class="btn" class:primary={view === 'table'} aria-pressed={view === 'table'} onclick={() => show('table')}>Table</button>
     <button class="btn" class:primary={view === 'grid'} aria-pressed={view === 'grid'} onclick={() => show('grid')}>Posters</button>
+    {#if sized}<input class="insizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Poster size in the menu" bind:value={tile} />{/if}
   </Menu>
   <Menu label="Sort" icon="sort" iconly>
     {#each sortOptions as o (o.key)}
@@ -311,7 +338,7 @@
     {/each}
   </nav>
 {/if}
-<div class="page">
+<div class="page" style:--tile="{tile}px">
   {#if error}
     <Notice>The library could not be loaded: {error}</Notice>
   {/if}
@@ -338,12 +365,12 @@
     {:else if shown.length === 0}
       <p class="dim">No {noun} match these filters</p>
     {:else if view === 'grid'}
-      <div class="grid">
+      <div class="grid" use:zoom={sizer}>
         {#each shown as i (i.id)}
           {@const st = statusBar(type, i)}
           <div class="card" id="item-{i.id}">
             <div class="cover">
-              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id }) : cover(i)} title={i.title} lift /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : st.kind === 'running' ? 'Not released' : i.info}{i.monitored ? '' : ', not monitored'}" />
@@ -505,8 +532,14 @@
     min-height: calc(var(--tap) - 4px);
   }
 
-  .infilter {
+  .infilter,
+  .insizer {
     display: none;
+  }
+
+  .sizer {
+    width: 96px;
+    accent-color: var(--acc);
   }
 
   @container bar (max-width: 800px) {
@@ -514,7 +547,12 @@
       display: none;
     }
 
-    .infilter {
+    .sizer {
+      display: none;
+    }
+
+    .infilter,
+    .insizer {
       display: block;
     }
   }
@@ -594,7 +632,9 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fill, min(var(--tile), 100%));
+    justify-content: space-between;
+    touch-action: pan-x pan-y;
     gap: var(--s4) var(--s3);
   }
 
@@ -691,8 +731,8 @@
       width: 100%;
     }
 
-    .grid {
-      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    .insizer {
+      display: block;
     }
 
     .tablewrap tr {
