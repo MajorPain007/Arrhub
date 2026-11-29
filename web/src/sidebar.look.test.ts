@@ -1,29 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const styleOf = (s: string) => s.slice(s.indexOf('>', s.indexOf('<style')) + 1);
-const markupOf = (s: string) => s.slice(0, s.indexOf('<style'));
-
-function bodyAfter(text: string, open: number): string {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
-  }
-  return text.slice(open + 1);
-}
-
-function rules(text: string): { selector: string; body: string }[] {
-  const out: { selector: string; body: string }[] = [];
-  const re = /([^{};]+)\{/g;
-  for (let m = re.exec(text); m; m = re.exec(text)) {
-    const selector = m[1].trim();
-    if (!selector.startsWith('@')) out.push({ selector, body: bodyAfter(text, m.index + m[0].length - 1) });
-  }
-  return out;
-}
+import { bodyAfter, markupOf, read, rules, styleOf } from './testkit.ts';
 
 function withoutMedia(css: string): string {
   let out = css;

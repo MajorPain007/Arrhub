@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { bodyAfter } from './testkit.ts';
 
 const srcDir = new URL('.', import.meta.url).pathname;
 const css = readFileSync(join(srcDir, 'app.css'), 'utf8');
@@ -18,15 +19,6 @@ const sources: { file: string; css: string }[] = [{ file: 'app.css', css }];
 for (const file of svelteFiles(srcDir)) {
   const text = readFileSync(file, 'utf8');
   for (const m of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) sources.push({ file: file.slice(srcDir.length), css: m[1] });
-}
-
-function bodyAfter(text: string, open: number): string {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
-  }
-  return text.slice(open + 1);
 }
 
 function blocks(text: string, header: RegExp): { head: string; body: string }[] {

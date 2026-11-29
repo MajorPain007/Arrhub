@@ -1,19 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyAfter } from './testkit.ts';
 
 function style(page: string): string {
   const src = readFileSync(new URL(`pages/${page}.svelte`, import.meta.url), 'utf8');
   return src.slice(src.indexOf('<style'));
-}
-
-function bodyAfter(text: string, open: number): string {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
-  }
-  return text.slice(open + 1);
 }
 
 function topLevelRules(css: string): { selector: string; body: string }[] {

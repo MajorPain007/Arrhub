@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { bodyAfter } from './testkit.ts';
 
 const srcDir = new URL('.', import.meta.url).pathname;
 const read = (rel: string) => readFileSync(join(srcDir, rel), 'utf8');
@@ -16,15 +17,6 @@ function walk(dir: string, ext: string): string[] {
   });
 }
 const rel = (p: string) => p.slice(srcDir.length);
-
-function bodyAfter(text: string, open: number): string {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
-  }
-  return text.slice(open + 1);
-}
 
 function blocks(text: string, header: RegExp): { head: string; body: string }[] {
   const re = new RegExp(header.source, 'g');

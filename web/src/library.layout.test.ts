@@ -1,30 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { rules } from './testkit.ts';
 
 const source = readFileSync(new URL('pages/Library.svelte', import.meta.url), 'utf8');
 const css = source.slice(source.indexOf('>', source.indexOf('<style')) + 1);
 const markup = source.slice(0, source.indexOf('<style'));
-
-function bodyAfter(text: string, open: number): string {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
-  }
-  return text.slice(open + 1);
-}
-
-function rules(text: string): { selector: string; body: string }[] {
-  const out: { selector: string; body: string }[] = [];
-  const re = /([^{};]+)\{/g;
-  for (let m = re.exec(text); m; m = re.exec(text)) {
-    const body = bodyAfter(text, m.index + m[0].length - 1);
-    const selector = m[1].trim();
-    if (!selector.startsWith('@')) out.push({ selector, body });
-  }
-  return out;
-}
 
 const all = rules(css);
 const rule = (selector: string) => all.filter((r) => r.selector === selector);
