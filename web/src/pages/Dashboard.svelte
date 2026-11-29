@@ -7,10 +7,10 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { posterUrl, rate, size } from '../lib/activity.ts';
+  import { rate, shelfPosterUrl, size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { kindLabels, type Calendar } from '../lib/calendar.ts';
-  import { coverUrl } from '../lib/detail.ts';
+  import { heroUrl } from '../lib/detail.ts';
   import { health } from '../lib/health.svelte.ts';
   import { breathes } from '../lib/health.ts';
   import { typeLabels, type Instance } from '../lib/instances.ts';
@@ -136,7 +136,7 @@
   {#if notice}
     <Notice kind="info">{notice}</Notice>
   {/if}
-  <Backdrop src={added[0] ? coverUrl(added[0].instance, added[0].id, 'fanart-1280.jpg') : ''}>
+  <Backdrop src={added[0] ? heroUrl(added[0].instance, added[0].id) : ''}>
     <p class="eyebrow">{head.eyebrow}</p>
     <h2>{head.title}</h2>
   </Backdrop>
@@ -249,7 +249,7 @@
           <div class="rise" style:--i={i}>
             {#if a}
               <a class="cover" href={hrefFor({ page: 'app', id: a.instance, area: 'library', item: a.id })}>
-                <Poster lift src={posterUrl({ instance: a.instance, seriesId: a.id })} title={a.title} />
+                <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id })} title={a.title} />
                 <span class="caption">{a.title}</span>
               </a>
             {:else}

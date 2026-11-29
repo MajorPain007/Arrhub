@@ -33,6 +33,8 @@ export function coverUrl(instance: string, id: number, file: string): string {
   return `/api/i/${encodeURIComponent(instance)}/MediaCover/${id}/${file}`;
 }
 
+export const heroUrl = (instance: string, id: number) => coverUrl(instance, id, 'fanart.jpg');
+
 export function searchCommand(type: ArrType, instance: string, id: number, target: Target): Call {
   if (target.kind === 'season') return command(instance, { name: 'SeasonSearch', seriesId: id, seasonNumber: target.season });
   if (target.kind === 'episode') return command(instance, { name: 'EpisodeSearch', episodeIds: [target.id] });

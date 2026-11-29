@@ -74,6 +74,11 @@ export function posterUrl(item: { instance: string; seriesId?: number; movieId?:
   return id ? `/api/i/${encodeURIComponent(item.instance)}/MediaCover/${id}/poster-250.jpg` : '';
 }
 
+export function shelfPosterUrl(item: { instance: string; seriesId?: number; movieId?: number }): string {
+  const id = item.seriesId || item.movieId;
+  return id ? `/api/i/${encodeURIComponent(item.instance)}/MediaCover/${id}/poster-500.jpg` : '';
+}
+
 export type Call = { method: string; path: string; body?: unknown };
 
 export const priorities = [
