@@ -6,7 +6,7 @@
   import Skeleton from './Skeleton.svelte';
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { filterReleases, grabCall, sortReleases, type ReleaseRow, type ReleaseSort } from '../lib/releases.ts';
+  import { filterReleases, formatsTip, grabCall, sortReleases, type ReleaseRow, type ReleaseSort } from '../lib/releases.ts';
   import { closeSearch, minimizeSearch, searches } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -30,6 +30,7 @@
   let confirming = $state(false);
   let busy = $state(false);
   let failure = $state('');
+  let tip = $state<{ guid: string; text: string; x: number; y: number } | null>(null);
   let shownRows = $derived(entry ? sortReleases(filterReleases(entry.rows, text, hideRejected), sort, direction) : []);
 
   $effect(() => {
@@ -37,6 +38,13 @@
     text = '';
     failure = '';
   });
+
+  function showTip(row: ReleaseRow, el: HTMLElement) {
+    const box = el.getBoundingClientRect();
+    tip = { guid: row.guid, text: formatsTip(row), x: Math.min(box.right, innerWidth - 16), y: box.bottom + 6 };
+  }
+
+  const toggleTip = (row: ReleaseRow, el: HTMLElement) => (tip?.guid === row.guid ? (tip = null) : showTip(row, el));
 
   function sortBy(key: ReleaseSort) {
     if (sort === key) direction = direction === 'asc' ? 'desc' : 'asc';
@@ -122,12 +130,25 @@
               <td data-label="Size">{size(r.size)}</td>
               <td data-label="Age">{r.age}</td>
               <td data-label="Peers">{r.seeders === null ? '–' : `${r.seeders} / ${r.leechers ?? 0}`}</td>
-              <td data-label="Score">{r.score}</td>
+              <td data-label="Score">
+                <button
+                  class="score"
+                  aria-label="Score {r.score}, show custom formats"
+                  aria-expanded={tip?.guid === r.guid}
+                  onmouseenter={(e) => showTip(r, e.currentTarget)}
+                  onmouseleave={() => (tip = null)}
+                  onclick={(e) => toggleTip(r, e.currentTarget)}
+                  onblur={() => (tip = null)}
+                >{r.score}</button>
+              </td>
               <td class="end"><button class="btn small" class:danger={r.rejected} disabled={busy} aria-label="Download {r.title}" onclick={() => askGrab(r)}>{r.rejected ? 'Download…' : 'Download'}</button></td>
             </tr>
           {/each}
         </tbody>
       </table>
+    {/if}
+    {#if tip}
+      <div class="tip" role="tooltip" style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}</div>
     {/if}
   {/if}
 </Dialog>
@@ -188,6 +209,32 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+  }
+
+  .score {
+    padding: 0 var(--s1);
+    border: 0;
+    border-bottom: 1px dotted var(--dim);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: help;
+  }
+
+  .tip {
+    position: fixed;
+    z-index: 10;
+    max-width: min(320px, calc(100vw - 32px));
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--line3);
+    border-radius: var(--radius);
+    background: var(--panel2);
+    color: var(--txt);
+    font-size: var(--fs-s);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    transform: translateX(-100%);
+    pointer-events: none;
   }
 
   .why {

@@ -1,5 +1,5 @@
 import { request, ApiError, messageOf } from './api.ts';
-import { releaseRows, releasesUrl, type ReleaseRecord, type ReleaseTarget } from './releases.ts';
+import { profileScores, releaseRows, releasesUrl, type ReleaseRecord, type ReleaseTarget } from './releases.ts';
 import { addSearch, canStart, doneText, failSearch, finishSearch, removeSearch, searchError, type SearchEntry } from './searches.ts';
 import { toast } from './toast.svelte.ts';
 import type { ArrType } from './wanted.ts';
@@ -28,7 +28,11 @@ export function closeSearch(id: number) {
 
 async function run(id: number, instance: string, target: ReleaseTarget, stop: AbortController) {
   try {
-    const rows = releaseRows(await request<ReleaseRecord[]>('GET', releasesUrl(instance, target), undefined, stop.signal));
+    const [raw, scores] = await Promise.all([
+      request<ReleaseRecord[]>('GET', releasesUrl(instance, target), undefined, stop.signal),
+      profileScores((url) => request('GET', url, undefined, stop.signal), instance, target).catch(() => undefined),
+    ]);
+    const rows = releaseRows(raw, scores);
     if (stop.signal.aborted) return;
     searches.list = finishSearch(searches.list, id, rows);
     const entry = searches.list.find((s) => s.id === id);

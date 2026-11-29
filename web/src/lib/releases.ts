@@ -15,6 +15,7 @@ export type ReleaseRecord = {
   quality?: { quality?: { name?: string } };
   languages?: { name?: string }[];
   customFormatScore?: number;
+  customFormats?: { id?: number; name?: string }[];
   rejected?: boolean;
   rejections?: string[];
 };
@@ -32,6 +33,7 @@ export type ReleaseRow = {
   seeders: number | null;
   leechers: number | null;
   score: number;
+  formats: { name: string; score: number | null }[];
   rejected: boolean;
   rejections: string[];
 };
@@ -53,7 +55,33 @@ export function ageLabel(minutes: number): string {
   return `${(minutes / 525600).toFixed(1)} y`;
 }
 
-export function releaseRows(raw: ReleaseRecord[]): ReleaseRow[] {
+export function scoresOf(profile: { formatItems?: { format: number; score: number }[] } | undefined): Map<number, number> {
+  return new Map((profile?.formatItems ?? []).map((f) => [f.format, f.score]));
+}
+
+function formatsOf(r: ReleaseRecord, scores: Map<number, number>): ReleaseRow['formats'] {
+  return (r.customFormats ?? [])
+    .filter((f): f is { id?: number; name: string } => !!f.name)
+    .map((f) => ({ name: f.name, score: f.id === undefined ? null : (scores.get(f.id) ?? null) }))
+    .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.name.localeCompare(b.name));
+}
+
+export async function profileScores(get: (url: string) => Promise<unknown>, instance: string, target: ReleaseTarget): Promise<Map<number, number>> {
+  const api = base(instance);
+  let owner: string;
+  if (target.kind === 'movie') owner = `${api}/movie/${target.id}`;
+  else if (target.kind === 'season') owner = `${api}/series/${target.seriesId}`;
+  else owner = `${api}/series/${((await get(`${api}/episode/${target.id}`)) as { seriesId: number }).seriesId}`;
+  const { qualityProfileId } = (await get(owner)) as { qualityProfileId: number };
+  return scoresOf((await get(`${api}/qualityprofile/${qualityProfileId}`)) as Parameters<typeof scoresOf>[0]);
+}
+
+export function formatsTip(row: ReleaseRow): string {
+  if (!row.formats.length) return 'No custom formats';
+  return row.formats.map((f) => (f.score === null ? f.name : `${f.name}: ${f.score > 0 ? '+' : ''}${f.score}`)).join('\n');
+}
+
+export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = new Map()): ReleaseRow[] {
   return raw.map((r) => ({
     guid: r.guid,
     indexerId: r.indexerId,
@@ -67,6 +95,7 @@ export function releaseRows(raw: ReleaseRecord[]): ReleaseRow[] {
     seeders: r.seeders ?? null,
     leechers: r.leechers ?? null,
     score: r.customFormatScore ?? 0,
+    formats: formatsOf(r, scores),
     rejected: r.rejected ?? false,
     rejections: r.rejections ?? [],
   }));
