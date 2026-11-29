@@ -8,7 +8,7 @@
   import { hrefFor } from '../lib/router.ts';
   import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from '../lib/search.ts';
 
-  let { instances, current }: { instances: Instance[] | null; current: string } = $props();
+  let { instances, current, compact = false, mid = false }: { instances: Instance[] | null; current: string; compact?: boolean; mid?: boolean } = $props();
   let term = $state('');
   let open = $state(false);
   let active = $state(-1);
@@ -76,7 +76,7 @@
 
 <svelte:window onkeydown={window_} onclick={(e) => !root?.contains(e.target as Node) && (open = false)} />
 
-<div class="search" class:open bind:this={root}>
+<div class="search" class:open class:compact class:mid bind:this={root}>
   <button class="btn ghost lupe" aria-label="Search" onclick={() => { open = true; queueMicrotask(() => input?.focus()); }}><Icon name="search" size={20} /></button>
   <div class="box" role="search">
     <input
@@ -205,57 +205,53 @@
       width: 100%;
     }
 
-    @container bar (max-width: 1240px) {
-      .search {
-        flex-basis: 180px;
-      }
+    .search.mid {
+      flex-basis: 180px;
     }
 
-    @container bar (max-width: 1000px) {
-      .lupe {
-        display: inline-flex;
-        min-width: var(--tap);
-        min-height: var(--tap);
-      }
+    .search.compact .lupe {
+      display: inline-flex;
+      min-width: var(--tap);
+      min-height: var(--tap);
+    }
 
-      .search {
-        flex: none;
-        min-width: 0;
-      }
+    .search.compact {
+      flex: none;
+      min-width: 0;
+    }
 
-      .box {
-        display: none;
-      }
+    .search.compact .box {
+      display: none;
+    }
 
-      .search.open .box {
-        position: fixed;
-        top: 0;
-        right: 0;
-        z-index: 40;
-        display: flex;
-        align-items: center;
-        gap: var(--s2);
-        width: min(420px, 100%);
-        height: var(--header);
-        padding: 0 var(--s3);
-        background: var(--panel);
-      }
+    .search.compact.open .box {
+      position: fixed;
+      top: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      width: min(420px, 100%);
+      height: var(--header);
+      padding: 0 var(--s3);
+      background: var(--panel);
+    }
 
-      .search.open .close {
-        display: inline-flex;
-      }
+    .search.compact.open .close {
+      display: inline-flex;
+    }
 
-      .search.open .input {
-        flex: 1;
-        width: auto;
-        min-width: 0;
-      }
+    .search.compact.open .input {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
 
-      .results {
-        position: fixed;
-        top: var(--header);
-        right: var(--s3);
-      }
+    .search.compact .results {
+      position: fixed;
+      top: var(--header);
+      right: var(--s3);
     }
   }
 

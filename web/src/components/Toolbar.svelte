@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import Segment from './Segment.svelte';
@@ -37,6 +37,12 @@
       tap,
     );
   }
+
+  $effect(() => {
+    if (narrow.on) return;
+    untrack(() => dock.tools++);
+    return () => untrack(() => dock.tools--);
+  });
 
   $effect(() => {
     void actions.length;

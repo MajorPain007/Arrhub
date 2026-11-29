@@ -52,6 +52,20 @@
     }
   }
 
+  @container bar (max-width: 700px) {
+    .activity {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 112px;
+    }
+
+    .activity span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
   @keyframes beat {
     50% {
       opacity: 0.35;

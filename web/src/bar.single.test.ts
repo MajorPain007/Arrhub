@@ -154,3 +154,21 @@ test('the pages keep using the Toolbar component with label and segments', () =>
     assert.match(m, /<Toolbar\b[\s\S]{0,400}?\{segments\}/, f);
   }
 });
+
+test('the toolbar is placed into the slot of the header on the desktop', () => {
+  assert.match(markupOf(toolbarSrc), /use:place=\{[^}]*dock\.slot[^}]*\}/);
+  assert.match(markupOf(headerSrc), /bind:this=\{dock\.slot\}/);
+});
+
+test('the search becomes an icon from the header width, earlier when the page has tools', () => {
+  assert.match(headerSrc, /let compact = \$derived\([^;]*dock\.tools[^;]*width[^;]*\)|let compact = \$derived\([^;]*width[^;]*dock\.tools[^;]*\)/);
+  assert.match(markupOf(headerSrc), /<SearchBox[^>]*\{compact\}/);
+  const css = desktopRules(styleOf(searchSrc));
+  assert.match(pick(css, ['.search.compact .box']), /display\s*:\s*none/);
+  assert.match(pick(css, ['.search.compact .lupe']), /display\s*:\s*inline-flex/);
+});
+
+test('the title search of the library gives way on narrow bars', () => {
+  const css = styleOf(read('pages/Library.svelte'));
+  assert.match(css, /@container bar \(max-width:\s*\d+px\)\s*\{\s*\.search\s*\{[^}]*display\s*:\s*none/);
+});

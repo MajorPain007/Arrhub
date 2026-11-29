@@ -13,6 +13,9 @@
   let userOpen = $state(false);
   let passwordOpen = $state(false);
   let banner = $state(false);
+  let width = $state(0);
+  let compact = $derived(width <= (dock.tools > 0 ? 1032 : 592));
+  let mid = $derived(dock.tools > 0 && width <= 1272);
 
   $effect(() => {
     const mode = status.mode;
@@ -35,10 +38,10 @@
 
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
 
-<header>
+<header bind:clientWidth={width}>
   <h1>{title}</h1>
   <div class="slot" bind:this={dock.slot}></div>
-  <SearchBox {instances} {current} />
+  <SearchBox {instances} {current} {compact} {mid} />
   <ActivityBadge />
   {#if status.mode === 'local' && status.username}
     <div class="user">
@@ -93,6 +96,12 @@
     font-size: var(--fs-xl);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  @container bar (max-width: 700px) {
+    h1 {
+      min-width: 6ch;
+    }
   }
 
   .user {

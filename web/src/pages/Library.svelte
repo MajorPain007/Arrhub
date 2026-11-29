@@ -477,12 +477,9 @@
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
-    margin-top: auto;
     justify-content: space-between;
     gap: var(--s1) var(--s3);
-    margin-right: calc(var(--s4) * -1);
-    margin-bottom: calc(var(--s4) * -1);
-    margin-left: calc(var(--s4) * -1);
+    margin: auto calc(var(--s4) * -1) calc(var(--s4) * -1);
     padding: var(--s2) var(--s4);
     border-top: 1px solid var(--line2);
     background: var(--glass);
@@ -495,6 +492,12 @@
   .search {
     width: clamp(110px, 14vw, 200px);
     min-height: calc(var(--tap) - 4px);
+  }
+
+  @container bar (max-width: 800px) {
+    .search {
+      display: none;
+    }
   }
 
   .tablewrap :global(.list th),
