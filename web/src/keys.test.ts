@@ -20,3 +20,16 @@ test('texts and release ids from the apps are not used alone as keys', () => {
     }
   }
 });
+
+test('warnings, disk paths and tag numbers from the apps are keyed by position, never by their own value', () => {
+  const files: [string, RegExp][] = [
+    ['pages/Activity.svelte', /\(w\)/],
+    ['components/SystemInfo.svelte', /\(d\.path\)/],
+    ['components/RecordArea.svelte', /as t \(t\)/],
+  ];
+  for (const [file, bad] of files) {
+    const src = readFileSync(join(srcDir, file), 'utf8');
+    assert.doesNotMatch(src, new RegExp(`\\{#each [^\\n]*${bad.source}`), file);
+  }
+  assert.equal(keysOf('pages/Activity.svelte').filter((k) => k.includes('warnings')).length, 2);
+});

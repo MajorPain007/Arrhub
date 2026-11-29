@@ -81,7 +81,7 @@
     <table class="list">
       <thead><tr><th>Path</th><th>Free</th><th>Total</th></tr></thead>
       <tbody>
-        {#each disks as d (d.path)}
+        {#each disks as d, n (n)}
           <tr>
             <td data-label="Path">{d.path}{d.label ? ` (${d.label})` : ''}</td>
             <td data-label="Free">{bytesText(d.freeSpace)}</td>

@@ -121,7 +121,7 @@
             <td data-label="Details">
               {def.summary(r)}
               {#if def.usage}{used[r.id as number] ? `Used ${used[r.id as number]} times` : 'Not used'}{/if}
-              {#each (r.tags as number[] | undefined) ?? [] as t (t)}<span class="badge">{tags.find((x) => x.id === t)?.label ?? t}</span>{/each}
+              {#each (r.tags as number[] | undefined) ?? [] as t, n (n)}<span class="badge">{tags.find((x) => x.id === t)?.label ?? t}</span>{/each}
             </td>
             <td class="end">
               {#if def.editable}<button class="btn small" onclick={() => edit(r)}>Edit</button>{/if}

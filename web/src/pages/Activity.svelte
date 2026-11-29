@@ -334,10 +334,10 @@
             {#if problem && item.warnings.length}
               <details class="messages">
                 <summary>Import problem ({item.warnings.length} message{item.warnings.length === 1 ? '' : 's'})</summary>
-                {#each item.warnings as w (w)}<span class="warning">{w}</span>{/each}
+                {#each item.warnings as w, n (n)}<span class="warning">{w}</span>{/each}
               </details>
             {:else}
-              {#each item.warnings as w (w)}<span class="warning">{w}</span>{/each}
+              {#each item.warnings as w, n (n)}<span class="warning">{w}</span>{/each}
             {/if}
           </div>
           <div class="buttons">
