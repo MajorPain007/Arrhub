@@ -6,19 +6,40 @@
   import Skeleton from './Skeleton.svelte';
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { deleteFileCall, fileRows, filesUrl, type FileRecord, type FileRow } from '../lib/files.ts';
+  import { base } from '../lib/detail.ts';
+  import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, qualityChoices, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
-  let { open = $bindable(false), type, instance, id, season, title, ondeleted }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; ondeleted: () => void } = $props();
+  let {
+    open = $bindable(false),
+    type,
+    instance,
+    id,
+    season,
+    title,
+    episodes = [],
+    onchanged,
+  }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; episodes?: FileEpisode[]; onchanged: () => void } = $props();
   let files = $state<FileRow[] | null>(null);
+  let chosen = $state<number[]>([]);
   let error = $state('');
-  let doomed = $state<FileRow | null>(null);
   let deleting = $state(false);
+  let editOpen = $state(false);
+  let editing = $state<'language' | 'quality' | 'group' | null>(null);
+  let languages = $state<{ id: number; name: string }[]>([]);
+  let qualities = $state<ReturnType<typeof qualityChoices>>([]);
+  let pickedLanguages = $state<number[]>([]);
+  let pickedQuality = $state('');
+  let group = $state('');
+
+  let picked = $derived((files ?? []).filter((f) => chosen.includes(f.id)));
+  let all = $derived(!!files?.length && chosen.length === files.length);
 
   async function load() {
     try {
-      files = fileRows(await request<FileRecord[]>('GET', filesUrl(type, instance, id)), season);
+      files = fileRows(await request<FileRecord[]>('GET', filesUrl(type, instance, id)), season, episodes);
+      chosen = chosen.filter((c) => files!.some((f) => f.id === c));
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -28,84 +49,181 @@
   $effect(() => {
     if (!open) return;
     files = null;
+    chosen = [];
     error = '';
     void load();
   });
 
-  function ask(f: FileRow) {
-    doomed = f;
+  const toggle = (fileId: number) => (chosen = chosen.includes(fileId) ? chosen.filter((c) => c !== fileId) : [...chosen, fileId]);
+  const toggleAll = () => (chosen = all ? [] : files!.map((f) => f.id));
+
+  async function edit(kind: 'language' | 'quality' | 'group') {
+    error = '';
+    try {
+      if (kind === 'language' && !languages.length) languages = languageChoices(await request<{ id: number; name: string }[]>('GET', `${base(instance)}/language`));
+      if (kind === 'quality' && !qualities.length) qualities = qualityChoices(await request<Parameters<typeof qualityChoices>[0]>('GET', `${base(instance)}/qualitydefinition`));
+    } catch (e) {
+      error = `The choices could not be loaded: ${messageOf(e)}`;
+      return;
+    }
+    if (kind === 'language') pickedLanguages = [];
+    if (kind === 'quality') pickedQuality = qualities[0]?.key ?? '';
+    if (kind === 'group') group = '';
+    editing = kind;
+    editOpen = true;
+  }
+
+  async function save() {
+    if (editing === 'language' && !pickedLanguages.length) throw new Error('Choose at least one language');
+    const change: FileEdit =
+      editing === 'language'
+        ? { languages: languages.filter((l) => pickedLanguages.includes(l.id)) }
+        : editing === 'quality'
+          ? { quality: qualities.find((q) => q.key === pickedQuality)!.value }
+          : { releaseGroup: group.trim() };
+    const call = bulkFilesCall(type, instance, picked.map((f) => f.record), change);
+    await request(call.method, call.path, call.body);
+    toast(`${picked.length} file${picked.length === 1 ? '' : 's'} updated`);
+    await load();
+    onchanged();
+  }
+
+  function ask() {
     deleting = true;
   }
 
   async function remove() {
-    const call = deleteFileCall(type, instance, doomed!.id);
-    try {
-      await request(call.method, call.path);
-    } catch (e) {
-      await load();
-      throw e;
+    const doomed = picked;
+    let failed = 0;
+    for (const f of doomed) {
+      const call = deleteFileCall(type, instance, f.id);
+      try {
+        await request(call.method, call.path);
+      } catch {
+        failed++;
+      }
     }
-    toast(`${doomed!.name} was deleted`);
     await load();
-    ondeleted();
+    onchanged();
+    if (failed) throw new Error(`${failed} of ${doomed.length} files could not be deleted`);
+    toast(`${doomed.length} file${doomed.length === 1 ? '' : 's'} deleted`);
   }
 </script>
 
-<Dialog bind:open title="Files · {title}" wide>
+<Dialog bind:open title={type === 'sonarr' ? `Manage episodes · ${title}` : `Manage files · ${title}`} wide>
   {#if error}
-    <Notice>The files could not be loaded: {error}</Notice>
-  {:else if !files}
+    <Notice>{error}</Notice>
+  {/if}
+  {#if !files && !error}
     <Skeleton rows={3} label="Loading…" />
-  {:else}
-    <div class="rows">
-      {#each files as f (f.id)}
-        <div class="row">
-          <span class="name">{f.name}</span>
-          <span class="badge">{f.quality}</span>
-          {#if f.language}<span class="dim small">{f.language}</span>{/if}
-          <span class="dim small">{size(f.size)}</span>
-          <button class="btn small ghost danger" aria-label="Delete {f.name}" onclick={() => ask(f)}><Icon name="trash" size={16} /></button>
-        </div>
-      {:else}
-        <p class="dim">No files</p>
-      {/each}
-    </div>
+  {:else if files}
+    {#if files.length === 0}
+      <p class="dim">No files</p>
+    {:else}
+      <table class="list">
+        <thead>
+          <tr>
+            <th class="pick"><input type="checkbox" checked={all} onchange={toggleAll} aria-label="Select all files" /></th>
+            {#if type === 'sonarr'}<th>Episode</th>{/if}
+            <th>Path</th>
+            <th>Language</th>
+            <th>Quality</th>
+            <th>Release group</th>
+            <th>Size</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each files as f (f.id)}
+            <tr class:picked={chosen.includes(f.id)}>
+              <td class="pick"><input type="checkbox" checked={chosen.includes(f.id)} onchange={() => toggle(f.id)} aria-label="Select {f.name}" /></td>
+              {#if type === 'sonarr'}<td data-label="Episode">{f.episode}</td>{/if}
+              <td data-label="Path" class="path">{f.name}</td>
+              <td data-label="Language">{f.languages}</td>
+              <td data-label="Quality"><span class="badge">{f.quality}</span></td>
+              <td data-label="Release group">{f.releaseGroup}</td>
+              <td data-label="Size">{size(f.size)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <div class="actions">
+        <span class="dim count" role="status">{chosen.length} of {files.length} selected</span>
+        <button class="btn" disabled={!chosen.length} onclick={() => edit('language')}>Language</button>
+        <button class="btn" disabled={!chosen.length} onclick={() => edit('quality')}>Quality</button>
+        <button class="btn" disabled={!chosen.length} onclick={() => edit('group')}>Release group</button>
+        <button class="btn danger" disabled={!chosen.length} onclick={ask}><Icon name="trash" size={16} /> Delete</button>
+      </div>
+    {/if}
   {/if}
 </Dialog>
 
-<ConfirmDialog bind:open={deleting} title="Delete this file?" label="Delete file" danger onconfirm={remove}>
-  <p class="long"><strong>{doomed?.name ?? ''}</strong></p>
-  <p class="long dim">{doomed?.path ?? ''}{doomed ? ` (${size(doomed.size)})` : ''}</p>
-  <p>The file will be deleted from the disk and cannot be restored. {title} stays in {instance}.</p>
+<ConfirmDialog
+  bind:open={editOpen}
+  title={editing === 'language' ? 'Set language' : editing === 'quality' ? 'Set quality' : 'Set release group'}
+  label="Save"
+  onconfirm={save}
+>
+  <p class="dim">Applies to {picked.length} selected file{picked.length === 1 ? '' : 's'}.</p>
+  {#if editing === 'language'}
+    <fieldset class="langs">
+      <legend class="dim">Languages</legend>
+      {#each languages as l (l.id)}
+        <label class="check"><input type="checkbox" checked={pickedLanguages.includes(l.id)} onchange={() => (pickedLanguages = pickedLanguages.includes(l.id) ? pickedLanguages.filter((x) => x !== l.id) : [...pickedLanguages, l.id])} />{l.name}</label>
+      {/each}
+    </fieldset>
+  {:else if editing === 'quality'}
+    <label class="field"><span>Quality</span>
+      <select class="input" bind:value={pickedQuality}>
+        {#each qualities as q (q.key)}<option value={q.key}>{q.label}</option>{/each}
+      </select>
+    </label>
+  {:else if editing === 'group'}
+    <label class="field"><span>Release group</span><input class="input" type="text" bind:value={group} placeholder="Empty clears the release group" /></label>
+  {/if}
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={deleting} title="Delete {picked.length} file{picked.length === 1 ? '' : 's'}?" label="Delete {picked.length} file{picked.length === 1 ? '' : 's'}" danger onconfirm={remove}>
+  <ul class="doomed">
+    {#each picked.slice(0, 5) as f (f.id)}<li>{f.name} <span class="dim">({size(f.size)})</span></li>{/each}
+    {#if picked.length > 5}<li class="dim">and {picked.length - 5} more</li>{/if}
+  </ul>
+  <p>The files will be deleted from the disk and cannot be restored. {title} stays in {instance}.</p>
 </ConfirmDialog>
 
 <style>
-  .rows {
-    display: flex;
-    flex-direction: column;
+  .path,
+  .doomed {
+    overflow-wrap: anywhere;
   }
 
-  .row {
-    display: flex;
+  .pick {
+    width: 2.5rem;
+  }
+
+  tr.picked {
+    background: color-mix(in srgb, var(--acc) 14%, transparent);
+  }
+
+  .actions {
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s3);
-    padding: var(--s2) 0;
-    border-bottom: 1px solid var(--line2);
   }
 
-  .name {
-    flex: 1 1 240px;
-    min-width: 0;
-    overflow-wrap: anywhere;
+  .count {
+    margin-right: auto;
   }
 
-  .small {
-    flex: none;
-    font-size: var(--fs-s);
+  .langs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 
-  .long {
-    overflow-wrap: anywhere;
+  .doomed {
+    margin: 0 0 var(--s3);
+    padding-left: var(--s4);
   }
 </style>

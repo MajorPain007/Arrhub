@@ -2,8 +2,12 @@ import type { Call } from './activity.ts';
 import { base } from './detail.ts';
 import { command, type ArrType } from './wanted.ts';
 
-export type FileRecord = { id: number; seasonNumber?: number; relativePath: string; path: string; size: number; quality?: { quality?: { name?: string } }; languages?: { name?: string }[] };
-export type FileRow = { id: number; name: string; path: string; quality: string; language: string; size: number };
+export type Named = { id?: number; name?: string };
+export type QualityValue = { quality?: { id?: number; name?: string; source?: string; resolution?: number }; revision?: { version: number; real: number; isRepack: boolean } };
+export type FileRecord = { id: number; seasonNumber?: number; relativePath: string; path: string; size: number; quality?: QualityValue; languages?: Named[]; releaseGroup?: string };
+export type FileEpisode = { id: number; seasonNumber: number; episodeNumber: number; title: string; episodeFileId?: number };
+export type FileRow = { id: number; name: string; path: string; episode: string; quality: string; languages: string; releaseGroup: string; size: number; record: FileRecord };
+export type FileEdit = { languages?: { id: number; name: string }[]; quality?: QualityValue; releaseGroup?: string };
 export type RenameRecord = { episodeFileId?: number; movieFileId?: number; existingPath: string; newPath: string };
 export type RenameRow = { fileId: number; before: string; after: string };
 
@@ -18,11 +22,48 @@ export function renameCall(type: ArrType, instance: string, id: number, fileIds:
   return command(instance, type === 'sonarr' ? { name: 'RenameFiles', seriesId: id, files: fileIds } : { name: 'RenameFiles', movieId: id, files: fileIds });
 }
 
-export function fileRows(raw: FileRecord[], season?: number): FileRow[] {
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function episodeLabel(eps: FileEpisode[]): string {
+  if (eps.length === 0) return '';
+  const code = (e: FileEpisode) => `S${pad(e.seasonNumber)}E${pad(e.episodeNumber)}`;
+  return eps.length === 1 ? `${code(eps[0])} ${eps[0].title}` : eps.map(code).join(', ');
+}
+
+export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpisode[] = []): FileRow[] {
   return raw
     .filter((r) => season === undefined || r.seasonNumber === season)
-    .map((r) => ({ id: r.id, name: r.relativePath, path: r.path, quality: r.quality?.quality?.name ?? 'Unknown', language: (r.languages ?? []).map((l) => l.name).join(', '), size: r.size }))
+    .map((r) => ({
+      id: r.id,
+      name: r.relativePath,
+      path: r.path,
+      episode: episodeLabel(episodes.filter((e) => e.episodeFileId === r.id)),
+      quality: r.quality?.quality?.name ?? 'Unknown',
+      languages: (r.languages ?? []).map((l) => l.name).join(', '),
+      releaseGroup: r.releaseGroup ?? '',
+      size: r.size,
+      record: r,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+export function bulkFilesCall(type: ArrType, instance: string, records: FileRecord[], edit: FileEdit): Call {
+  if (records.length === 0 || Object.keys(edit).length === 0) throw new Error('Nothing to change');
+  return { method: 'PUT', path: `${base(instance)}/${type === 'sonarr' ? 'episodefile' : 'moviefile'}/bulk`, body: records.map((r) => ({ ...r, ...edit })) };
+}
+
+export function qualityChoices(defs: { quality: { id: number; name: string; source: string; resolution: number } }[]): { key: string; label: string; value: QualityValue }[] {
+  const seen = new Set<number>();
+  return defs
+    .filter((d) => !seen.has(d.quality.id) && seen.add(d.quality.id))
+    .map((d) => ({ key: String(d.quality.id), label: d.quality.name, value: { quality: d.quality, revision: { version: 1, real: 0, isRepack: false } } }));
+}
+
+export function languageChoices(raw: { id: number; name: string }[]): { id: number; name: string }[] {
+  const last = (l: { name: string }) => (l.name === 'Any' ? 1 : l.name === 'Unknown' ? 2 : 0);
+  return raw
+    .filter((l) => l.id > 0 || l.name === 'Any' || l.name === 'Unknown')
+    .sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
 }
 
 export function renameRows(type: ArrType, raw: RenameRecord[]): RenameRow[] {

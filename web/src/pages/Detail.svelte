@@ -301,7 +301,7 @@
 </div>
 
 <RenameDialog bind:open={renaming} {type} instance={instance.id} {id} season={scope} title={scopeTitle} onrenamed={load} />
-<FilesDialog bind:open={showFiles} {type} instance={instance.id} {id} season={scope} title={scopeTitle} ondeleted={load} />
+<FilesDialog bind:open={showFiles} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} onchanged={load} />
 <HistoryDialog bind:open={showHistory} {type} instance={instance.id} {id} season={scope} {episodes} title={scopeTitle} />
 <MonitoringDialog bind:open={monitoring} instance={instance.id} {id} title={item?.title ?? ''} onsaved={load} />
 

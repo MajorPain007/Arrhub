@@ -15,6 +15,7 @@ export type Episode = {
   airDateUtc?: string;
   hasFile: boolean;
   monitored: boolean;
+  episodeFileId?: number;
   episodeFile?: { quality?: { quality?: { name?: string } } };
 };
 

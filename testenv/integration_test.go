@@ -1181,7 +1181,21 @@ func TestFilesCanBeListedRenamedAndDeletedThroughTheProxy(t *testing.T) {
 	}
 }
 
-func checkFileLifecycle(t *testing.T, fc fileCase) {
+type dummyFile struct {
+	c        *http.Client
+	base     string
+	id       int
+	path     string
+	relative string
+	files    func() []fileRecord
+}
+
+type fileRecord struct {
+	ID           int
+	RelativePath string
+}
+
+func setupDummyFile(t *testing.T, fc fileCase) dummyFile {
 	c := session(t)
 	base := fc.title.base()
 	id, path, _ := fc.title.add(t, c)
@@ -1190,16 +1204,8 @@ func checkFileLifecycle(t *testing.T, fc fileCase) {
 
 	relative := fc.subdir + fc.original
 	inContainer(t, fc.container, "mkdir -p '"+path+"/"+fc.subdir+"' && echo dummy > '"+path+"/"+relative+"'")
-	exists := func(rel string) bool {
-		return strings.TrimSpace(inContainer(t, fc.container, "[ -e '"+path+"/"+rel+"' ] && echo yes; true")) == "yes"
-	}
-
-	type file struct {
-		ID           int
-		RelativePath string
-	}
-	files := func() []file {
-		var list []file
+	files := func() []fileRecord {
+		var list []fileRecord
 		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%s%s?%s=%d", base, fc.filesPath, fc.idKey, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &list) != nil {
 			t.Fatalf("%s answered %d %s", fc.filesPath, a.status, a.body)
 		}
@@ -1208,6 +1214,15 @@ func checkFileLifecycle(t *testing.T, fc fileCase) {
 	runCommand(t, c, base, fc.rescan(id))
 	if list := files(); len(list) != 1 || list[0].RelativePath != relative {
 		t.Fatalf("after the rescan there are files %+v", list)
+	}
+	return dummyFile{c, base, id, path, relative, files}
+}
+
+func checkFileLifecycle(t *testing.T, fc fileCase) {
+	d := setupDummyFile(t, fc)
+	c, base, id, path, relative, files := d.c, d.base, d.id, d.path, d.relative, d.files
+	exists := func(rel string) bool {
+		return strings.TrimSpace(inContainer(t, fc.container, "[ -e '"+path+"/"+rel+"' ] && echo yes; true")) == "yes"
 	}
 
 	var naming map[string]any
@@ -2877,5 +2892,49 @@ func TestHangingImportShowsInTheQueueAndImportsFromThere(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the queue row still needs attention after the import: %+v", after)
 		}
+	}
+}
+
+func TestFileLanguageQualityAndReleaseGroupAreEditedInBulkThroughTheProxy(t *testing.T) {
+	for _, fc := range []fileCase{
+		{testTitles[1], "arrhubtest-radarr-1", "", "Casablanca.1942.1080p.BluRay.x264-TEST.mkv", "movieId", "moviefile", "renameMovies", "movieFileId", func(id int) map[string]any { return map[string]any{"name": "RescanMovie", "movieIds": []int{id}} }},
+		{testTitles[0], "arrhubtest-sonarr-1", "Season 1/", "Seinfeld.S01E02.720p.HDTV.x264-TEST.mkv", "seriesId", "episodefile", "renameEpisodes", "episodeFileId", func(id int) map[string]any { return map[string]any{"name": "RescanSeries", "seriesId": id} }},
+	} {
+		t.Run(fc.title.id, func(t *testing.T) {
+			d := setupDummyFile(t, fc)
+			list := listOf(t, d.c, fmt.Sprintf("%s%s?%s=%d", d.base, fc.filesPath, fc.idKey, d.id))
+			languages := listOf(t, d.c, d.base+"language")
+			definitions := listOf(t, d.c, d.base+"qualitydefinition")
+			var german, bluray map[string]any
+			for _, l := range languages {
+				if l["name"] == "German" {
+					german = map[string]any{"id": l["id"], "name": l["name"]}
+				}
+			}
+			for _, q := range definitions {
+				if quality, _ := q["quality"].(map[string]any); quality["name"] == "Bluray-1080p" {
+					bluray = map[string]any{"quality": quality, "revision": map[string]any{"version": 1, "real": 0, "isRepack": false}}
+				}
+			}
+			if german == nil || bluray == nil {
+				t.Fatalf("no German in %d languages or no Bluray-1080p in %d definitions", len(languages), len(definitions))
+			}
+			list[0]["languages"] = []any{german}
+			list[0]["quality"] = bluray
+			list[0]["releaseGroup"] = "ARRHUBTEST"
+			if a := fetch(t, d.c, http.MethodPut, fmt.Sprintf("%s%s/bulk", d.base, fc.filesPath), list, nil); a.status >= 300 {
+				t.Fatalf("%s/bulk answered %d %s", fc.filesPath, a.status, a.body)
+			}
+			got := listOf(t, d.c, fmt.Sprintf("%s%s?%s=%d", d.base, fc.filesPath, fc.idKey, d.id))
+			if len(got) != 1 || got[0]["releaseGroup"] != "ARRHUBTEST" {
+				t.Fatalf("after the bulk edit the file is %v", got)
+			}
+			if langs, _ := got[0]["languages"].([]any); len(langs) != 1 || langs[0].(map[string]any)["name"] != "German" {
+				t.Errorf("languages after the edit %v", got[0]["languages"])
+			}
+			if q := got[0]["quality"].(map[string]any)["quality"].(map[string]any); q["name"] != "Bluray-1080p" {
+				t.Errorf("quality after the edit %v", q)
+			}
+		})
 	}
 }

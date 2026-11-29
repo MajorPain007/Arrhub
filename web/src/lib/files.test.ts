@@ -19,7 +19,7 @@ test('instance ids with special characters are encoded in every URL and call', (
 
 test('file rows map name, path, quality, language and size', () => {
   const raw: FileRecord[] = [{ id: 3, relativePath: 'Season 1/a.mkv', path: '/tv/X/Season 1/a.mkv', size: 1234, quality: { quality: { name: 'WEBDL-1080p' } }, languages: [{ name: 'English' }] }];
-  assert.deepEqual(fileRows(raw), [{ id: 3, name: 'Season 1/a.mkv', path: '/tv/X/Season 1/a.mkv', quality: 'WEBDL-1080p', language: 'English', size: 1234 }]);
+  assert.deepEqual(fileRows(raw), [{ id: 3, name: 'Season 1/a.mkv', path: '/tv/X/Season 1/a.mkv', episode: '', quality: 'WEBDL-1080p', languages: 'English', releaseGroup: '', size: 1234, record: raw[0] }]);
 });
 
 test('file rows fall back to Unknown quality and empty language when missing', () => {
@@ -30,12 +30,12 @@ test('file rows fall back to Unknown quality and empty language when missing', (
   ];
   const rows = fileRows(raw);
   assert.deepEqual(rows.map((r) => r.quality), ['Unknown', 'Unknown', 'Unknown']);
-  assert.deepEqual(rows.slice(0, 2).map((r) => r.language), ['', '']);
+  assert.deepEqual(rows.slice(0, 2).map((r) => r.languages), ['', '']);
 });
 
 test('file rows join several languages with a comma and a space', () => {
   const raw: FileRecord[] = [{ id: 1, relativePath: 'a.mkv', path: '/m/a.mkv', size: 1, languages: [{ name: 'English' }, { name: 'German' }, { name: 'French' }] }];
-  assert.equal(fileRows(raw)[0].language, 'English, German, French');
+  assert.equal(fileRows(raw)[0].languages, 'English, German, French');
 });
 
 test('file rows are sorted by name with numbers compared numerically', () => {
