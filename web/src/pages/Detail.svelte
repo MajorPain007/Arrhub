@@ -17,6 +17,7 @@
     awaitCommand,
     commandStatusUrl,
     coverUrl,
+    heroUrl,
     day,
     deleteCall,
     deleteDefaults,
@@ -225,7 +226,7 @@
   {/if}
 
   {#if item}
-    <Backdrop src={coverUrl(instance.id, id, 'fanart-1280.jpg')} height="clamp(240px, 36vw, 380px)">
+    <Backdrop src={heroUrl(instance.id, id)} height="clamp(240px, 36vw, 380px)">
       <div class="head">
         <Poster src={coverUrl(instance.id, id, 'poster-500.jpg')} title={item.title} width="clamp(80px, 14vw, 130px)" />
         <div class="titles">
