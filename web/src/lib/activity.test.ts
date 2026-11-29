@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeCount, badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -111,6 +111,11 @@ test('badge text counts only running downloads and adds up the speed of all down
   assert.equal(badgeText({ items: [running], downloaders: [dl(2 * 1024 * 1024)], errors: [] }), '1 download · 2.0 MB/s');
   assert.equal(badgeText({ items: [running, running, running], downloaders: [dl(1024 * 1024), dl(1024 * 1024)], errors: [] }), '3 downloads · 2.0 MB/s');
   assert.equal(badgeText({ items: [running], downloaders: [], errors: [] }), '1 download · 0 KB/s');
+});
+
+test('badge count is the number of running downloads', () => {
+  assert.equal(badgeCount({ items: [], downloaders: [], errors: [] }), 0);
+  assert.equal(badgeCount({ items: [running, running, { ...base, status: 'paused' }], downloaders: [], errors: [] }), 2);
 });
 
 test('paused, queued, failed and finished rows are not running and the badge stays hidden without a running one', () => {

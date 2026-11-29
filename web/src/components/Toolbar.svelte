@@ -117,7 +117,8 @@
       top: calc(var(--s4) * -1);
       z-index: 6;
       height: calc(var(--tap) + var(--s2));
-      border-bottom: 1px solid var(--line2);
+      border: 1px solid var(--line2);
+      border-radius: var(--float-radius);
       background: var(--glass);
       backdrop-filter: var(--lg-filter);
       box-shadow: var(--lg-edge);

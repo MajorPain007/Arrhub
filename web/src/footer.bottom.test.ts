@@ -55,6 +55,5 @@ test('the library footer stays sticky at the bottom and glassy', () => {
   const foot = bodies(library, '.foot');
   assert.match(foot, /position\s*:\s*sticky/);
   assert.match(foot, /bottom\s*:/);
-  assert.match(foot, /background\s*:\s*var\(--glass\)/);
-  assert.match(foot, /backdrop-filter/);
+  assert.match(read('pages/Library.svelte'), /<footer class="foot float"/);
 });

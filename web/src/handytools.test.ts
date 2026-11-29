@@ -63,5 +63,5 @@ test('menu and icon know more', () => {
 test('the bottom bar does not take the global .bar class, whose bottom margin left a gap below it', () => {
   const nav = read('components/BottomNav.svelte');
   assert.doesNotMatch(markupOf(nav), /class="bar"/);
-  assert.match(markupOf(nav), /class="dock"/);
+  assert.match(markupOf(nav), /class="dock float"/);
 });

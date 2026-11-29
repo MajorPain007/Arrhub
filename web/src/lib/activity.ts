@@ -224,8 +224,10 @@ export function errorOutdated(items: QueueItem[], errorKey: string): boolean {
   return errorKey !== '' && !items.some((i) => i.key === errorKey);
 }
 
+export const badgeCount = (q: Queue): number => q.items.filter(isRunning).length;
+
 export function badgeText(q: Queue): string {
-  const n = q.items.filter(isRunning).length;
+  const n = badgeCount(q);
   if (n === 0) return '';
   const speed = q.downloaders.reduce((sum, d) => sum + d.speed, 0);
   return `${n} ${n === 1 ? 'download' : 'downloads'} · ${rate(speed)}`;

@@ -17,6 +17,7 @@
   let bar: HTMLElement | undefined = $state();
   let compact = $derived(width <= (dock.tools > 0 ? 1100 : 592));
   let mid = $derived(dock.tools > 0 && width <= 1272);
+  let tiny = $derived(dock.tools > 0 && width <= 640);
 
   $effect(() => {
     if (!bar) return;
@@ -54,11 +55,11 @@
 
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
 
-<header bind:this={bar}>
+<header class="float" bind:this={bar}>
   <h1>{title}</h1>
   <div class="slot" bind:this={dock.slot}></div>
   <SearchBox {instances} {current} {compact} {mid} />
-  <ActivityBadge tight={mid} />
+  <ActivityBadge tight={mid} {tiny} />
   {#if status.mode === 'local' && status.username}
     <div class="user">
       <button class="btn ghost" aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}>{status.username}<Icon name="chevron" size={16} /></button>
@@ -89,13 +90,10 @@
     flex-wrap: nowrap;
     align-items: center;
     gap: var(--s2);
-    height: calc(var(--header) + var(--safe-top));
-    padding: var(--safe-top) calc(var(--s4) + var(--safe-right)) 0 calc(var(--s4) + var(--safe-left));
-    border-bottom: 1px solid var(--line2);
-    background: var(--glass);
-    backdrop-filter: var(--lg-filter);
-    box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
+    flex: none;
+    height: var(--header);
+    margin: calc(var(--float-gap) + var(--safe-top)) calc(var(--float-gap) + var(--safe-right)) 0 var(--float-gap);
+    padding: 0 var(--s4);
   }
 
   .slot {
@@ -117,6 +115,12 @@
   @container bar (max-width: 700px) {
     h1 {
       min-width: 6ch;
+    }
+  }
+
+  @container bar (max-width: 540px) {
+    h1 {
+      min-width: 3ch;
     }
   }
 
@@ -191,9 +195,9 @@
     }
 
     header {
-      height: calc(var(--header) + var(--s2));
-      padding: 0 calc(var(--s2) + var(--safe-right)) 0 calc(var(--s4) + var(--safe-left));
-      border-bottom: 0;
+      margin: var(--float-gap) calc(var(--float-gap) + var(--safe-right)) 0 calc(var(--float-gap) + var(--safe-left));
+      padding: 0 var(--s2) 0 var(--s4);
+      border-radius: var(--float-radius-phone);
     }
 
     h1 {

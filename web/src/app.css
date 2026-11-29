@@ -43,6 +43,10 @@
   --lg-filter: blur(16px) saturate(170%);
   --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   --lg-shine: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 45%);
+  --float-gap: 8px;
+  --float-radius: 14px;
+  --float-radius-phone: 26px;
+  --float-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
   --shade: rgba(0, 0, 0, 0.5);
   --shade-strong: rgba(0, 0, 0, 0.6);
   --s1: 4px;
@@ -251,6 +255,15 @@ a:focus-visible {
 .bar h2 {
   flex: 1;
   font-size: var(--fs-l);
+}
+
+.float {
+  border: 1px solid var(--line2);
+  border-radius: var(--float-radius);
+  background: var(--float-bg, var(--glass));
+  backdrop-filter: var(--lg-filter);
+  box-shadow: var(--lg-edge), var(--float-shadow);
+  background-image: var(--lg-shine);
 }
 
 .list {

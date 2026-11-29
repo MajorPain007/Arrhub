@@ -191,7 +191,7 @@
 
   @media (max-width: 768px) {
     .content {
-      padding-bottom: calc(var(--s4) + var(--bottom-nav) + var(--safe-bottom));
+      padding-bottom: calc(var(--s4) + var(--bottom-nav) + var(--safe-bottom) + var(--float-gap) * 2);
     }
   }
 </style>

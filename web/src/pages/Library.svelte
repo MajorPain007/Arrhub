@@ -356,7 +356,7 @@
       <div class="tablewrap">
         <table class="list">
           <thead>
-            <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th class="nw">Year</th><th class="nw">Status</th><th class="nw">{type === 'sonarr' ? 'Episodes' : 'File'}</th><th>Profile</th><th>Tags</th><th class="nw">Size</th><th class="nw">Added</th></tr>
+            <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th class="nw">Year</th><th class="nw">Status</th><th class="nw">{type === 'sonarr' ? 'Episodes' : 'File'}</th><th class="opt">Profile</th><th class="opt">Tags</th><th class="nw opt">Size</th><th class="nw late">Added</th></tr>
           </thead>
           <tbody>
             {#each shown as i (i.id)}
@@ -367,17 +367,17 @@
                 <td class="nw" data-label="Year">{i.year || ''}</td>
                 <td class="nw" data-label="Status">{i.status}</td>
                 <td class="nw" data-label={type === 'sonarr' ? 'Episodes' : 'File'}><span class:warn={i.missing}>{i.info}</span></td>
-                <td data-label="Profile">{profileName.get(i.profileId) ?? ''}</td>
-                <td data-label="Tags">{i.tagIds.map((t) => tagName.get(t) ?? t).join(', ')}</td>
-                <td class="nw" data-label="Size">{i.size ? size(i.size) : ''}</td>
-                <td class="nw" data-label="Added">{addedDate(i.added)}</td>
+                <td class="opt" data-label="Profile">{profileName.get(i.profileId) ?? ''}</td>
+                <td class="opt" data-label="Tags">{i.tagIds.map((t) => tagName.get(t) ?? t).join(', ')}</td>
+                <td class="nw opt" data-label="Size">{i.size ? size(i.size) : ''}</td>
+                <td class="nw late" data-label="Added">{addedDate(i.added)}</td>
               </tr>
             {/each}
           </tbody>
         </table>
       </div>
     {/if}
-    <footer class="foot"><span>{shown.length} of {items.length} {noun}</span><span class="dim">{statsText(type, libraryStats(shown))}</span></footer>
+    <footer class="foot float"><span>{shown.length} of {items.length} {noun}</span><span class="dim">{statsText(type, libraryStats(shown))}</span></footer>
   {/if}
 </div>
 </div>
@@ -469,24 +469,34 @@
   }
 
   .tablewrap {
+    container: lib / inline-size;
     overflow-x: auto;
+  }
+
+  @media (min-width: 769px) {
+    @container lib (max-width: 640px) {
+      .opt {
+        display: none;
+      }
+    }
+
+    @container lib (max-width: 520px) {
+      .late {
+        display: none;
+      }
+    }
   }
 
   .foot {
     position: sticky;
-    bottom: calc(var(--s4) * -1);
+    bottom: 0;
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--s1) var(--s3);
-    margin: auto calc(var(--s4) * -1) calc(var(--s4) * -1);
+    margin: auto 0 0;
     padding: var(--s2) var(--s4);
-    border-top: 1px solid var(--line2);
-    background: var(--glass);
-    backdrop-filter: var(--lg-filter);
-    box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
     font-size: var(--fs-m);
   }
 

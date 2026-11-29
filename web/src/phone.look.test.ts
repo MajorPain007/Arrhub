@@ -18,8 +18,8 @@ test('the strip carries the top safe area and the bottom bar the bottom one', ()
   assert.match(phoneStyle(read('components/AppStrip.svelte')), /padding:\s*var\(--safe-top\)/);
   assert.doesNotMatch(phoneStyle(read('components/Header.svelte')), /safe-top/);
   const nav = phoneStyle(read('components/BottomNav.svelte'));
-  assert.match(nav, /\.dock\s*\{[^}]*padding:[^;]*var\(--safe-bottom\)/);
-  assert.match(nav, /\.dock\s*\{[^}]*height:\s*calc\(var\(--bottom-nav\) \+ var\(--safe-bottom\)\)/);
+  assert.match(nav, /nav\s*\{[^}]*bottom:[^;]*var\(--safe-bottom\)/);
+  assert.match(nav, /\.dock\s*\{[^}]*height:\s*var\(--bottom-nav\)/);
 });
 
 test('the active item of the bottom bar is marked by colour, not by a heavy border', () => {

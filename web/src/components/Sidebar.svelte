@@ -43,7 +43,7 @@
   </a>
 {/snippet}
 
-<nav class="side" class:shut aria-label="Main">
+<nav class="side float" class:shut aria-label="Main">
   <div class="scroll">
     <p class="head">arrhub</p>
     {#each side.arrhub as e (e.href)}{@render entry(e)}{/each}
@@ -84,14 +84,9 @@
     flex: none;
     flex-direction: column;
     width: var(--side-open);
-    margin: var(--s2) 0 var(--s2) var(--s2);
+    margin: var(--float-gap) 0 var(--float-gap) var(--float-gap);
     padding: var(--s2);
-    border: 1px solid var(--line2);
-    border-radius: var(--radius-lg);
-    background: var(--glass-side);
-    backdrop-filter: var(--lg-filter);
-    box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
+    --float-bg: var(--glass-side);
     transition: width var(--dur-fast) var(--ease);
   }
 

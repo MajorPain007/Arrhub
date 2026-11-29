@@ -135,9 +135,10 @@ test('the allowlist has no stale entries', () => {
 });
 
 test('the bars and menus use a glass variable as background', () => {
-  for (const f of ['Header', 'Sidebar', 'BottomNav', 'AppStrip']) {
-    assert.match(styleOf(read(`components/${f}.svelte`)), /background\s*:\s*var\(--glass[\w-]*\)/, f);
+  for (const f of ['Sidebar', 'BottomNav', 'AppStrip']) {
+    assert.match(styleOf(read(`components/${f}.svelte`)), /(background|--float-bg)\s*:\s*var\(--glass[\w-]*\)/, f);
   }
+  assert.match(read('components/Header.svelte'), /<header class="float"/);
 });
 
 test('the list table and its mobile rows use glass', () => {

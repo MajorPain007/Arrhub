@@ -70,21 +70,19 @@ test('sidebar floats with at least 8px margin to the window edge', () => {
 });
 
 test('sidebar has rounded corners of at least 12px', () => {
-  const r = prop(rule('.side'), 'border-radius');
-  assert.ok(r, 'border-radius on .side');
-  assert.ok((px(r.split(/\s+/)[0]) ?? 0) >= 12, `radius ${r}`);
+  assert.match(markup, /<nav class="side float"/);
+  const r = token('--float-radius');
+  assert.ok((px(r ?? '') ?? 0) >= 12, `radius ${r}`);
 });
 
 test('sidebar has a fine line all around', () => {
-  const body = rule('.side');
-  assert.match(body, /(^|[;\s])border\s*:\s*1px solid/);
-  assert.doesNotMatch(body, /border-right\s*:/);
+  assert.match(appCss, /\.float\s*\{[^}]*border\s*:\s*1px solid/);
+  assert.doesNotMatch(rule('.side'), /border-right\s*:/);
 });
 
 test('sidebar is glass with a light edge', () => {
-  const body = rule('.side');
-  assert.match(body, /background(-color)?\s*:\s*var\(--glass[\w-]*\)/);
-  assert.match(body, /var\(--lg-edge\)|var\(--lg-shine\)/);
+  assert.match(rule('.side'), /--float-bg\s*:\s*var\(--glass[\w-]*\)/);
+  assert.match(appCss, /\.float\s*\{[^}]*var\(--lg-edge\)/);
 });
 
 test('sidebar height accounts for the margin', () => {

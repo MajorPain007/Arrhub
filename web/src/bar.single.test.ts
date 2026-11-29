@@ -88,20 +88,20 @@ test('the toolbar content is shown inside the single header bar, between title a
   assert.ok(tools > h1 && tools < search, 'toolbar content sits after the title and before the search');
 });
 
-test('there is exactly one header bar with a border at the bottom', () => {
+test('there is exactly one header bar and it floats without a bottom border', () => {
   const sources = [markupOf(read('Shell.svelte')), markupOf(headerSrc), markupOf(toolbarSrc), markupOf(read('components/PageTabs.svelte'))];
   const count = sources.map((s) => (s.match(/<header\b/g) ?? []).length).reduce((a, b) => a + b, 0);
   assert.equal(count, 1);
   const desk = pick(desktopRules(styleOf(headerSrc)), headerSelectors);
-  assert.match(desk, /border-bottom\s*:\s*1px\s+solid/);
+  assert.match(markupOf(headerSrc), /<header class="float"/);
+  assert.doesNotMatch(desk, /border-bottom/);
 });
 
 test('the header bar is one line of fixed height and stays glass', () => {
   const desk = pick(desktopRules(styleOf(headerSrc)), headerSelectors);
   assert.match(desk, /flex-wrap\s*:\s*nowrap/);
   assert.match(desk, /height\s*:[^;]*var\(--header\)/);
-  assert.match(desk, /background\s*:\s*var\(--glass\)/);
-  assert.match(desk, /backdrop-filter/);
+  assert.match(markupOf(headerSrc), /<header class="float"/);
 });
 
 test('overflow in the header goes through fitCount and roomFor and follows the size', () => {

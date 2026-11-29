@@ -211,8 +211,10 @@
 
     .search.compact .lupe {
       display: inline-flex;
+      width: var(--tap);
       min-width: var(--tap);
       min-height: var(--tap);
+      padding: 0;
     }
 
     .search.compact {
@@ -235,6 +237,7 @@
       width: min(420px, 100%);
       height: var(--header);
       padding: 0 var(--s3);
+      border-radius: var(--float-radius);
       background: var(--panel);
     }
 

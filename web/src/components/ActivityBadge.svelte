@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { badgeText } from '../lib/activity.ts';
+  import { badgeCount, badgeText } from '../lib/activity.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
 
-  let { tight = false }: { tight?: boolean } = $props();
+  let { tight = false, tiny = false }: { tight?: boolean; tiny?: boolean } = $props();
   let text = $derived(live.queue && !live.error ? badgeText(live.queue) : '');
 
   $effect(() => watchQueue());
 </script>
 
 {#if text}
-  <a class="activity" class:tight href={hrefFor({ page: 'activity' })} title="Downloads running now"><i class="pulse"></i><span>{text}</span></a>
+  <a class="activity" class:tight class:tiny href={hrefFor({ page: 'activity' })} title={tiny ? text : 'Downloads running now'} aria-label={text}><i class="pulse"></i><span>{tiny && live.queue ? badgeCount(live.queue) : text}</span></a>
 {/if}
 
 <style>
@@ -71,6 +71,12 @@
     flex: 0 1 auto;
     min-width: 0;
     max-width: 112px;
+  }
+
+  .activity.tiny {
+    gap: var(--s1);
+    max-width: none;
+    padding: var(--s1) var(--s2);
   }
 
   .tight span {

@@ -24,7 +24,7 @@
       {/each}
     </div>
   {/if}
-  <div class="dock">
+  <div class="dock float">
     {#each bar.items as e (e.label)}
       <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span></a>
     {/each}
@@ -42,28 +42,24 @@
   @media (max-width: 768px) {
     nav {
       position: fixed;
-      right: 0;
-      bottom: 0;
-      left: 0;
+      right: calc(var(--float-gap) + var(--safe-right));
+      bottom: calc(var(--float-gap) + var(--safe-bottom));
+      left: calc(var(--float-gap) + var(--safe-left));
       z-index: 20;
       display: block;
     }
 
     .dock {
       display: flex;
-      height: calc(var(--bottom-nav) + var(--safe-bottom));
-      padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
-      border-top: 1px solid var(--line2);
-      background: var(--glass-bar);
-      backdrop-filter: var(--lg-filter);
-      box-shadow: var(--lg-edge);
-      background-image: var(--lg-shine);
+      height: var(--bottom-nav);
+      border-radius: var(--float-radius-phone);
+      --float-bg: var(--glass-bar);
     }
 
     .sheet {
       position: absolute;
-      right: var(--s2);
-      bottom: calc(var(--bottom-nav) + var(--safe-bottom) + var(--s2));
+      right: 0;
+      bottom: calc(var(--bottom-nav) + var(--float-gap));
       display: flex;
       flex-direction: column;
       min-width: 180px;

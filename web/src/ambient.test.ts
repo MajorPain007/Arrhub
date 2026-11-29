@@ -113,10 +113,11 @@ test('the fanart stays visible: the shade is at most 0.8 opaque and the picture 
   assert.ok(Number(rootVar('--ambient-blur')!.replace('px', '')) <= 16);
 });
 
-test('the bottom bar is glass that reaches the screen edge, safe area included', () => {
+test('the bottom bar is a floating glass bar above the safe area', () => {
   assert.match(rootVar('--glass-bar') ?? '', /,\s*0\.[6-9]\d*\)$/);
   const nav = readFileSync(join(srcDir, 'components', 'BottomNav.svelte'), 'utf8');
-  assert.match(nav, /bottom:\s*0/);
-  assert.match(nav, /height:\s*calc\(var\(--bottom-nav\) \+ var\(--safe-bottom\)\)/);
-  assert.match(nav, /backdrop-filter:\s*var\(--lg-filter\)/);
+  assert.match(nav, /bottom:\s*calc\(var\(--float-gap\) \+ var\(--safe-bottom\)\)/);
+  assert.match(nav, /height:\s*var\(--bottom-nav\)/);
+  assert.match(nav, /class="dock float"/);
+  assert.match(nav, /--float-bg:\s*var\(--glass-bar\)/);
 });
