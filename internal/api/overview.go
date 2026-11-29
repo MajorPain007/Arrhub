@@ -49,6 +49,9 @@ type ovInstance struct {
 	Disks         []ovDisk   `json:"disks"`
 	Latest        []ovLatest `json:"latest"`
 	HideDashboard bool       `json:"hideDashboard"`
+	Missing       int        `json:"missing"`
+	Downloading   int        `json:"downloading"`
+	TimeLeft      int64      `json:"timeLeft"`
 	ovTotals
 }
 
@@ -74,10 +77,14 @@ type ovFetch struct {
 			Paused   bool   `json:"paused"`
 			KBPerSec string `json:"kbpersec"`
 			Slots    int    `json:"noofslots_total"`
-			Free1    string `json:"diskspace1"`
-			Total1   string `json:"diskspacetotal1"`
-			Free2    string `json:"diskspace2"`
-			Total2   string `json:"diskspacetotal2"`
+			TimeLeft string `json:"timeleft"`
+			List     []struct {
+				Status string `json:"status"`
+			} `json:"slots"`
+			Free1  string `json:"diskspace1"`
+			Total1 string `json:"diskspacetotal1"`
+			Free2  string `json:"diskspace2"`
+			Total2 string `json:"diskspacetotal2"`
 		} `json:"queue"`
 	}
 	errs []string
@@ -91,6 +98,7 @@ type ovSlow struct {
 	disks      []ovDisk
 	items      int
 	episodes   int
+	missing    int
 	size       int64
 	latest     []ovLatest
 	errs       []string
@@ -135,14 +143,20 @@ func (a *api) fetchSlow(ctx context.Context, in config.Instance) ovSlow {
 	if in.Type == "radarr" {
 		path, what = "api/v3/movie", "movie list"
 	}
-	errs := make([]string, 2)
+	var wanted struct {
+		TotalRecords int `json:"totalRecords"`
+	}
+	errs := make([]string, 3)
 	var wg sync.WaitGroup
 	wg.Go(func() { errs[0] = a.getJSON(ctx, in, "api/v3/rootfolder", "", &roots, "root folder list") })
 	wg.Go(func() {
 		errs[1] = a.fetchJSON(ctx, in, path, "", &library, what, func(b []byte) []byte { return b })
 	})
+	wg.Go(func() {
+		errs[2] = a.getJSON(ctx, in, "api/v3/wanted/missing", "page=1&pageSize=1&monitored=true", &wanted, "missing list")
+	})
 	wg.Wait()
-	s := ovSlow{url: in.URL, typ: in.Type, at: time.Now(), disks: []ovDisk{}, items: len(library), latest: []ovLatest{}}
+	s := ovSlow{url: in.URL, typ: in.Type, at: time.Now(), disks: []ovDisk{}, items: len(library), missing: wanted.TotalRecords, latest: []ovLatest{}}
 	for _, e := range errs {
 		if e != "" {
 			s.errs = append(s.errs, e)
@@ -207,6 +221,15 @@ func (a *api) storeSlow(in config.Instance, s ovSlow) {
 }
 
 func (a *api) overview(w http.ResponseWriter, r *http.Request) {
+	out, total, latest := a.gather(r.Context())
+	respond.JSON(w, http.StatusOK, struct {
+		Instances []ovInstance `json:"instances"`
+		Totals    ovTotals     `json:"totals"`
+		Latest    []ovLatest   `json:"latest"`
+	}{out, total, newest(latest)})
+}
+
+func (a *api) gather(ctx context.Context) ([]ovInstance, ovTotals, []ovLatest) {
 	instances := a.cfg.Instances()
 	fetches := make([]*ovFetch, len(instances))
 	var wg sync.WaitGroup
@@ -216,17 +239,17 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 		parts := f.parts(in.Type)
 		f.errs = make([]string, len(parts))
 		for j, p := range parts {
-			wg.Go(func() { f.errs[j] = a.getJSON(r.Context(), in, p.path, p.query, p.target, p.what) })
+			wg.Go(func() { f.errs[j] = a.getJSON(ctx, in, p.path, p.query, p.target, p.what) })
 		}
 		if in.Type != "sonarr" && in.Type != "radarr" {
 			continue
 		}
-		if s, ok := a.slowOf(r.Context(), in); ok {
+		if s, ok := a.slowOf(ctx, in); ok {
 			f.slow = s
 			continue
 		}
 		wg.Go(func() {
-			f.slow = a.fetchSlow(r.Context(), in)
+			f.slow = a.fetchSlow(ctx, in)
 			a.storeSlow(in, f.slow)
 		})
 	}
@@ -244,12 +267,17 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 		case "sabnzbd":
 			q := f.sab.Queue
 			kb, _ := strconv.ParseFloat(q.KBPerSec, 64)
-			v.Version, v.Paused, v.Queue, v.Speed = q.Version, q.Paused, q.Slots, int64(kb*1024)
+			v.Version, v.Paused, v.Queue, v.Speed, v.TimeLeft = q.Version, q.Paused, q.Slots, int64(kb*1024), parseTimeLeft(q.TimeLeft)
+			for _, slot := range q.List {
+				if slot.Status == "Downloading" {
+					v.Downloading++
+				}
+			}
 			if v.Reachable {
 				v.Disks = []ovDisk{{"incomplete", gbToBytes(q.Free1), gbToBytes(q.Total1)}, {"complete", gbToBytes(q.Free2), gbToBytes(q.Total2)}}
 			}
 		case "sonarr", "radarr":
-			v.Version, v.Queue, v.Episodes, v.Size = f.status.Version, f.queue.TotalCount, f.slow.episodes, f.slow.size
+			v.Version, v.Queue, v.Episodes, v.Size, v.Missing = f.status.Version, f.queue.TotalCount, f.slow.episodes, f.slow.size, f.slow.missing
 			v.Disks = append(v.Disks, f.slow.disks...)
 			if in.Type == "sonarr" {
 				v.Series = f.slow.items
@@ -273,11 +301,24 @@ func (a *api) overview(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, v)
 	}
-	respond.JSON(w, http.StatusOK, struct {
-		Instances []ovInstance `json:"instances"`
-		Totals    ovTotals     `json:"totals"`
-		Latest    []ovLatest   `json:"latest"`
-	}{out, total, newest(latest)})
+	return out, total, latest
+}
+
+func parseTimeLeft(s string) int64 {
+	units := [...]int64{1, 60, 3600, 86400}
+	parts := strings.Split(s, ":")
+	if len(parts) > len(units) {
+		return 0
+	}
+	var seconds int64
+	for i, part := range slices.Backward(parts) {
+		n, err := strconv.ParseInt(part, 10, 64)
+		if err != nil {
+			return 0
+		}
+		seconds += n * units[len(parts)-1-i]
+	}
+	return seconds
 }
 
 func gbToBytes(s string) int64 {

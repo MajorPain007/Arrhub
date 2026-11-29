@@ -92,6 +92,73 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
 
 The page API in the web interface lists all endpoints with parameters, answers, access levels and curl examples. The same description is available as OpenAPI 3.1 at `GET /api/openapi.json` (login or token needed), for tools that generate clients or import it.
 
+## Homepage
+
+[Homepage](https://gethomepage.dev) (gethomepage) shows arrhub with its `customapi` widget. `GET /api/widget` gives one flat JSON object for it: `downloadsActive`, `downloadsTotal`, `downloadSpeed` (bytes per second), `downloadTimeLeft` (seconds), `series`, `episodes`, `episodesMissing`, `movies`, `moviesMissing`, `healthWarnings`, `healthErrors`, `instancesOnline`, `instancesTotal`, `nextTitle` and `nextDate`. It uses the same 5 minute memory as the overview and leaves out instances that are hidden on the dashboard (the next appointment leaves out instances hidden in the calendar). Create a `read` token under Settings → API tokens and put it in `services.yaml`:
+
+```yaml
+- Media:
+    - arrhub:
+        icon: mdi-television-play
+        href: https://arrhub.example.com
+        description: Sonarr, Radarr and SABnzbd
+        widget:
+          type: customapi
+          url: http://arrhub:9797/api/widget
+          headers:
+            Authorization: Bearer <read-token>
+          mappings:
+            - field: downloadsActive
+              label: Downloading
+              format: number
+            - field: downloadSpeed
+              label: Speed
+              format: bytes
+              suffix: /s
+            - field: episodesMissing
+              label: Missing
+              format: number
+            - field: nextDate
+              label: Next
+              format: relativeDate
+    - arrhub details:
+        icon: mdi-television-play
+        href: https://arrhub.example.com
+        widget:
+          type: customapi
+          url: http://arrhub:9797/api/widget
+          display: list
+          headers:
+            Authorization: Bearer <read-token>
+          mappings:
+            - field: instancesOnline
+              label: Instances online
+              format: number
+            - field: series
+              label: Series
+              format: number
+            - field: movies
+              label: Movies
+              format: number
+            - field: moviesMissing
+              label: Movies missing
+              format: number
+            - field: healthWarnings
+              label: Health warnings
+              format: number
+            - field: healthErrors
+              label: Health errors
+              format: number
+            - field: downloadTimeLeft
+              label: Time left
+              format: duration
+            - field: nextTitle
+              label: Next appointment
+              format: text
+```
+
+The block view of Homepage shows only the first four fields, the `list` view shows all of them. Use the address under which Homepage reaches arrhub (the container name in the same Docker network, or the host name); a request with a token needs no allowed host name. `Time left` stays empty while nothing downloads. Tested with Homepage v2.8.0.
+
 ## Reverse proxy
 
 - Pass the `Host` header through unchanged and add the host name to `ARRHUB_HOSTS`, see [Host names](#host-names). arrhub answers 403 to changing requests (POST, PUT, DELETE) from other origins; for browsers that do not send `Sec-Fetch-Site` it compares `Origin` with `Host`. Traefik keeps the header by default; with nginx use `proxy_set_header Host $host;`.

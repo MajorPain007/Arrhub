@@ -100,6 +100,8 @@ func ovSonarr(t *testing.T, health, rootfolder string) *upstream {
 		"/api/v3/queue/status":  `{"totalCount":3,"count":3,"unknownCount":0}`,
 		"/api/v3/rootfolder":    rootfolder,
 		"/api/v3/series":        ovSonarrSeries,
+
+		"/api/v3/wanted/missing": `{"totalRecords":0}`,
 	}))
 }
 
@@ -110,6 +112,8 @@ func ovRadarr(t *testing.T) *upstream {
 		"/api/v3/queue/status":  `{"totalCount":2}`,
 		"/api/v3/rootfolder":    `[{"path":"/movies","freeSpace":456}]`,
 		"/api/v3/movie":         ovRadarrMovies,
+
+		"/api/v3/wanted/missing": `{"totalRecords":0}`,
 	}))
 }
 
@@ -235,11 +239,11 @@ func TestOverviewAsksAppsWithTheDocumentedReadOnlyRequests(t *testing.T) {
 	addInstance(t, e, "sab", "sabnzbd", "SABnzbd", sab.URL, sabKey)
 	ovGet(t, e)
 
-	wantSon := []string{"GET /api/v3/health", "GET /api/v3/queue/status", "GET /api/v3/rootfolder", "GET /api/v3/series", "GET /api/v3/system/status"}
+	wantSon := []string{"GET /api/v3/health", "GET /api/v3/queue/status", "GET /api/v3/rootfolder", "GET /api/v3/series", "GET /api/v3/system/status", "GET /api/v3/wanted/missing"}
 	if got := ovPaths(son); !slices.Equal(got, wantSon) {
 		t.Errorf("sonarr requests = %v, want %v", got, wantSon)
 	}
-	wantRad := []string{"GET /api/v3/health", "GET /api/v3/movie", "GET /api/v3/queue/status", "GET /api/v3/rootfolder", "GET /api/v3/system/status"}
+	wantRad := []string{"GET /api/v3/health", "GET /api/v3/movie", "GET /api/v3/queue/status", "GET /api/v3/rootfolder", "GET /api/v3/system/status", "GET /api/v3/wanted/missing"}
 	if got := ovPaths(rad); !slices.Equal(got, wantRad) {
 		t.Errorf("radarr requests = %v, want %v", got, wantRad)
 	}
@@ -503,6 +507,8 @@ func ovLive(t *testing.T, typ string, st *ovState) *upstream {
 			body = `{"totalCount":1}`
 		case "/api/v3/rootfolder":
 			body = `[{"path":"/data","freeSpace":7}]`
+		case "/api/v3/wanted/missing":
+			body = `{"totalRecords":0}`
 		case libPath:
 			time.Sleep(libDelay)
 			if code != 0 {

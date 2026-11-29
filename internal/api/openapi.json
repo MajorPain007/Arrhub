@@ -1094,6 +1094,34 @@
           }
         }
       }
+    },
+    "/api/widget": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "Flat numbers for dashboard widgets",
+        "description": "One flat JSON object for dashboards such as gethomepage (widget customapi, see Homepage in the README): downloads, library and missing counts, health, instances online and the next appointment. Uses the same numbers and the same 5 minute memory as the overview, so repeated calls are cheap. Read only, also for read tokens.",
+        "x-arrhub-access": "read",
+        "responses": {
+          "200": {
+            "description": "The numbers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Widget"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2295,6 +2323,18 @@
           "hideDashboard": {
             "type": "boolean",
             "description": "true if the instance is hidden on the dashboard; totals and the top-level latest list leave it out."
+          },
+          "missing": {
+            "type": "integer",
+            "description": "Monitored episodes (Sonarr) or movies (Radarr) that are missing, 0 for other types. Kept in memory like the library numbers."
+          },
+          "downloading": {
+            "type": "integer",
+            "description": "SABnzbd: number of downloads in state Downloading, 0 for other types."
+          },
+          "timeLeft": {
+            "type": "integer",
+            "description": "SABnzbd: seconds until the queue is done, 0 for other types or an empty queue."
           }
         }
       },
@@ -2379,6 +2419,106 @@
               ]
             }
           }
+        }
+      },
+      "Widget": {
+        "type": "object",
+        "description": "Flat numbers for dashboards such as gethomepage (widget customapi). Instances hidden on the dashboard are left out of everything except nextTitle and nextDate, which leave out instances hidden in the calendar.",
+        "required": [
+          "downloadsActive",
+          "downloadsTotal",
+          "downloadSpeed",
+          "downloadTimeLeft",
+          "series",
+          "episodes",
+          "episodesMissing",
+          "movies",
+          "moviesMissing",
+          "healthWarnings",
+          "healthErrors",
+          "instancesOnline",
+          "instancesTotal",
+          "nextTitle",
+          "nextDate"
+        ],
+        "properties": {
+          "downloadsActive": {
+            "type": "integer",
+            "description": "SABnzbd downloads in state Downloading."
+          },
+          "downloadsTotal": {
+            "type": "integer",
+            "description": "Downloads in the SABnzbd queues (all slots)."
+          },
+          "downloadSpeed": {
+            "type": "integer",
+            "description": "Download speed in bytes per second, summed over all SABnzbd instances."
+          },
+          "downloadTimeLeft": {
+            "type": "integer",
+            "description": "Seconds until the queue is done, the largest value of the SABnzbd instances, 0 without downloads."
+          },
+          "series": {
+            "type": "integer",
+            "description": "Number of series."
+          },
+          "episodes": {
+            "type": "integer",
+            "description": "Episode files on disk."
+          },
+          "episodesMissing": {
+            "type": "integer",
+            "description": "Monitored episodes without a file (Sonarr)."
+          },
+          "movies": {
+            "type": "integer",
+            "description": "Number of movies."
+          },
+          "moviesMissing": {
+            "type": "integer",
+            "description": "Monitored movies without a file (Radarr)."
+          },
+          "healthWarnings": {
+            "type": "integer",
+            "description": "Health messages of type warning (Sonarr, Radarr, Prowlarr)."
+          },
+          "healthErrors": {
+            "type": "integer",
+            "description": "Health messages of type error."
+          },
+          "instancesOnline": {
+            "type": "integer",
+            "description": "Reachable instances."
+          },
+          "instancesTotal": {
+            "type": "integer",
+            "description": "All instances."
+          },
+          "nextTitle": {
+            "type": "string",
+            "description": "Title of the next appointment in the calendar within 30 days, for episodes with the episode code (Show S01E02), empty if there is none."
+          },
+          "nextDate": {
+            "type": "string",
+            "description": "Date of that appointment, RFC 3339, empty if there is none."
+          }
+        },
+        "example": {
+          "downloadsActive": 2,
+          "downloadsTotal": 5,
+          "downloadSpeed": 1572864,
+          "downloadTimeLeft": 605,
+          "series": 120,
+          "episodes": 4800,
+          "episodesMissing": 12,
+          "movies": 300,
+          "moviesMissing": 4,
+          "healthWarnings": 1,
+          "healthErrors": 0,
+          "instancesOnline": 5,
+          "instancesTotal": 5,
+          "nextTitle": "Show S02E04",
+          "nextDate": "2026-12-01T20:00:00Z"
         }
       }
     }

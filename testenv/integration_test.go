@@ -2938,3 +2938,33 @@ func TestFileLanguageQualityAndReleaseGroupAreEditedInBulkThroughTheProxy(t *tes
 		})
 	}
 }
+
+func TestWidgetAnswersWithAReadTokenForAllInstances(t *testing.T) {
+	c := session(t)
+	var created struct{ ID, Token string }
+	if a := fetch(t, c, http.MethodPost, arrhub+"/api/tokens", map[string]string{"name": "widget-test", "scope": "read"}, nil); a.status >= 300 || json.Unmarshal(a.body, &created) != nil {
+		t.Fatalf("token creation answered %d %s", a.status, a.body)
+	}
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, arrhub+"/api/tokens/"+created.ID, nil, nil) })
+
+	listed := listOf(t, c, arrhub+"/api/instances")
+	a := fetch(t, http.DefaultClient, http.MethodGet, arrhub+"/api/widget", nil, http.Header{"Authorization": {"Bearer " + created.Token}})
+	if a.status != http.StatusOK {
+		t.Fatalf("/api/widget with a read token answered %d %s", a.status, a.body)
+	}
+	var w map[string]any
+	if err := json.Unmarshal(a.body, &w); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"downloadsActive", "downloadsTotal", "downloadSpeed", "downloadTimeLeft", "series", "episodes", "episodesMissing", "movies", "moviesMissing", "healthWarnings", "healthErrors", "instancesOnline", "instancesTotal", "nextTitle", "nextDate"} {
+		if _, ok := w[key]; !ok {
+			t.Errorf("/api/widget has no %s: %s", key, a.body)
+		}
+	}
+	if total := int(w["instancesTotal"].(float64)); total != len(listed) {
+		t.Errorf("instancesTotal = %d, want the %d instances", total, len(listed))
+	}
+	if strings.Contains(string(a.body), "apikey") || strings.Contains(string(a.body), "http://") {
+		t.Errorf("/api/widget carries an address or a key: %s", a.body)
+	}
+}
