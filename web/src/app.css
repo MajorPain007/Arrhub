@@ -226,7 +226,6 @@ a:focus-visible {
 
 .btn.danger {
   border-color: var(--err);
-  background: transparent;
   color: var(--err);
 }
 
