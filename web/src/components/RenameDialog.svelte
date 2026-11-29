@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, commandStatusUrl } from '../lib/detail.ts';
-  import { renameCall, renameRows, renameUrl, type RenameRecord, type RenameRow } from '../lib/files.ts';
+  import { diffName, renameCall, renameRows, renameUrl, type RenameRecord, type RenameRow } from '../lib/files.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -63,10 +63,14 @@
   {:else if rows}
     <ul class="renames">
       {#each rows as r (r.fileId)}
+        {@const d = diffName(r.before, r.after)}
         <li>
           <label class="check">
             <input type="checkbox" checked={chosen.includes(r.fileId)} onchange={() => toggle(r.fileId)} />
-            <span><span class="dim">{r.before}</span> → <strong>{r.after}</strong></span>
+            <span class="pair">
+              <span class="line old"><span class="tag">Old</span><span class="name">{#each d.before as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>
+              <span class="line new"><span class="tag">New</span><span class="name">{#each d.after as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>
+            </span>
           </label>
         </li>
       {/each}
@@ -88,5 +92,49 @@
     flex-direction: column;
     gap: var(--s2);
     overflow-wrap: anywhere;
+  }
+
+  .pair {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--fs-s);
+  }
+
+  .line {
+    display: flex;
+    gap: var(--s2);
+  }
+
+  .tag {
+    flex: none;
+    width: 3ch;
+    color: var(--dim);
+  }
+
+  .old {
+    color: var(--dim);
+  }
+
+  .new {
+    color: var(--txt);
+  }
+
+  mark {
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+  }
+
+  .old mark {
+    background: color-mix(in srgb, var(--err) 28%, transparent);
+    text-decoration: line-through;
+  }
+
+  .new mark {
+    background: color-mix(in srgb, var(--ok) 30%, transparent);
+    font-weight: 600;
   }
 </style>
