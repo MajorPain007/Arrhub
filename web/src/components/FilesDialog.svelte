@@ -7,7 +7,7 @@
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { base } from '../lib/detail.ts';
-  import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, qualityChoices, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
+  import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, qualityChoices, withRevision, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -31,6 +31,8 @@
   let qualities = $state<ReturnType<typeof qualityChoices>>([]);
   let pickedLanguages = $state<number[]>([]);
   let pickedQuality = $state('');
+  let proper = $state(false);
+  let real = $state(false);
   let group = $state('');
 
   let picked = $derived((files ?? []).filter((f) => chosen.includes(f.id)));
@@ -67,7 +69,11 @@
       return;
     }
     if (kind === 'language') pickedLanguages = [];
-    if (kind === 'quality') pickedQuality = qualities[0]?.key ?? '';
+    if (kind === 'quality') {
+      pickedQuality = qualities[0]?.key ?? '';
+      proper = false;
+      real = false;
+    }
     if (kind === 'group') group = '';
     editing = kind;
     editOpen = true;
@@ -79,7 +85,7 @@
       editing === 'language'
         ? { languages: languages.filter((l) => pickedLanguages.includes(l.id)) }
         : editing === 'quality'
-          ? { quality: qualities.find((q) => q.key === pickedQuality)!.value }
+          ? { quality: withRevision(qualities.find((q) => q.key === pickedQuality)!.value, proper, real) }
           : { releaseGroup: group.trim() };
     const call = bulkFilesCall(type, instance, picked.map((f) => f.record), change);
     await request(call.method, call.path, call.body);
@@ -120,10 +126,11 @@
     {#if files.length === 0}
       <p class="dim">No files</p>
     {:else}
+      <label class="check selectall"><input type="checkbox" checked={all} onchange={toggleAll} />Select all</label>
       <table class="list">
         <thead>
           <tr>
-            <th class="pick"><input type="checkbox" checked={all} onchange={toggleAll} aria-label="Select all files" /></th>
+            <th class="pick"></th>
             {#if type === 'sonarr'}<th>Episode</th>{/if}
             <th>Path</th>
             <th>Language</th>
@@ -177,6 +184,8 @@
         {#each qualities as q (q.key)}<option value={q.key}>{q.label}</option>{/each}
       </select>
     </label>
+    <label class="check"><input type="checkbox" bind:checked={proper} />Proper</label>
+    <label class="check"><input type="checkbox" bind:checked={real} />Real</label>
   {:else if editing === 'group'}
     <label class="field"><span>Release group</span><input class="input" type="text" bind:value={group} placeholder="Empty clears the release group" /></label>
   {/if}
@@ -198,6 +207,10 @@
 
   .pick {
     width: 2.5rem;
+  }
+
+  .selectall {
+    margin-bottom: var(--s2);
   }
 
   tr.picked {

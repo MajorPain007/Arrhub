@@ -59,6 +59,8 @@ export function qualityChoices(defs: { quality: { id: number; name: string; sour
     .map((d) => ({ key: String(d.quality.id), label: d.quality.name, value: { quality: d.quality, revision: { version: 1, real: 0, isRepack: false } } }));
 }
 
+export const withRevision = (value: QualityValue, proper: boolean, real: boolean): QualityValue => ({ ...value, revision: { version: proper ? 2 : 1, real: real ? 1 : 0, isRepack: false } });
+
 export function languageChoices(raw: { id: number; name: string }[]): { id: number; name: string }[] {
   const last = (l: { name: string }) => (l.name === 'Any' ? 1 : l.name === 'Unknown' ? 2 : 0);
   return raw
