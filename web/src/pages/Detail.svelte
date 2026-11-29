@@ -440,7 +440,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   .facts {
@@ -468,7 +467,6 @@
     border-radius: var(--radius);
     background: var(--glass);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   .season-head {

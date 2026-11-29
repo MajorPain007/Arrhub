@@ -52,7 +52,7 @@ test('backdrop-filter is only ever the one shared variable and it is defined onc
   assert.ok(v, '--lg-filter is missing');
   assert.match(v, /^blur\([\d.]+px\)( saturate\([\d.]+%\))?$/);
   assert.ok(Number(v.match(/blur\(([\d.]+)px/)![1]) <= 16, v);
-  assert.ok(rootVar('--lg-edge') && rootVar('--lg-shine'));
+  assert.ok(rootVar('--lg-edge'));
 });
 
 test('only Ambient.svelte uses filter: blur', () => {
@@ -60,14 +60,10 @@ test('only Ambient.svelte uses filter: blur', () => {
   assert.deepEqual(files.map((f) => f.slice(srcDir.length)), ['components/Ambient.svelte']);
 });
 
-test('Ambient.svelte has exactly one endless animation and one keyframes block, both for aurora', () => {
+test('Ambient.svelte has no endless animation and no keyframes', () => {
   const text = readFileSync(ambientPath, 'utf8');
-  assert.equal((text.match(/\binfinite\b/g) ?? []).length, 1);
-  assert.equal((text.match(/@keyframes/g) ?? []).length, 1);
-  assert.match(text, /@keyframes\s+aurora\s*\{/);
-  const rule = text.match(/([^{}]*)\{[^{}]*\binfinite\b[^{}]*\}/)?.[0] ?? '';
-  assert.match(rule, /\.aurora\b/);
-  assert.match(rule, /animation\s*:[^;}]*\baurora\b/);
+  assert.equal((text.match(/\binfinite\b/g) ?? []).length, 0);
+  assert.equal((text.match(/@keyframes/g) ?? []).length, 0);
 });
 
 test('--dur-ambient is at least one second on :root and zero under reduced motion', () => {

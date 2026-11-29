@@ -53,10 +53,9 @@ test('glass opacity falls from off over subtle, medium and strong to liquid', ()
   assert.ok(a[2] < a[1] && a[2] > a[4] && a[3] < a[2] && a[3] > a[4]);
 });
 
-test('off draws no blur and no shine', () => {
+test('off draws no blur', () => {
   const v = levelVars('off');
   assert.equal(v['--lg-filter'], 'none');
-  assert.equal(v['--lg-shine'], 'none');
 });
 
 test('blur grows from subtle over medium to strong', () => {

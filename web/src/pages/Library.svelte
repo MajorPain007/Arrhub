@@ -615,7 +615,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   @keyframes unhide {
@@ -742,7 +741,6 @@
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--glass);
-    background-image: var(--lg-shine);
     box-shadow: var(--lg-edge);
     content-visibility: auto;
     contain-intrinsic-size: auto 150px;
@@ -851,7 +849,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   .small {

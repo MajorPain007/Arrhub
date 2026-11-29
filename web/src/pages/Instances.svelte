@@ -67,7 +67,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
     color: var(--txt);
   }
 

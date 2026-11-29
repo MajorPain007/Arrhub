@@ -42,7 +42,6 @@
   --glass-bar: rgba(16, 16, 18, 0.74);
   --lg-filter: blur(16px) saturate(170%);
   --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --lg-shine: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 45%);
   --float-gap: 8px;
   --float-radius: 14px;
   --float-radius-phone: 26px;
@@ -72,7 +71,6 @@
   --dur-pulse: 1600ms;
   --dur-kenburns: 24000ms;
   --dur-ambient: 1600ms;
-  --dur-aurora: 90s;
   --dur-confetti: 1400ms;
   --dur-skeleton: 1200ms;
   --dur-spin: 800ms;
@@ -99,7 +97,6 @@ html[data-glass="off"] {
   --glass-bar: rgba(20, 20, 22, 0.95);
   --lg-filter: none;
   --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --lg-shine: none;
   --float-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
@@ -110,7 +107,6 @@ html[data-glass="medium"] {
   --glass-bar: rgba(16, 16, 18, 0.64);
   --lg-filter: blur(22px) saturate(180%);
   --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  --lg-shine: linear-gradient(to bottom, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 45%);
 }
 
 html[data-glass="strong"] {
@@ -120,7 +116,6 @@ html[data-glass="strong"] {
   --glass-bar: rgba(16, 16, 18, 0.54);
   --lg-filter: blur(30px) saturate(200%);
   --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  --lg-shine: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 50%);
 }
 
 html[data-glass="liquid"] {
@@ -130,7 +125,6 @@ html[data-glass="liquid"] {
   --glass-bar: rgba(16, 16, 18, 0.44);
   --lg-filter: blur(20px) saturate(190%);
   --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.12), inset 1px 0 0 rgba(255, 255, 255, 0.18), inset -1px 0 0 rgba(255, 255, 255, 0.18), inset 0 0 18px rgba(255, 255, 255, 0.08);
-  --lg-shine: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 40%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.1));
   --float-radius: 20px;
   --float-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
 }
@@ -310,7 +304,6 @@ a:focus-visible {
   background: var(--float-bg, var(--glass));
   backdrop-filter: var(--lg-filter);
   box-shadow: var(--lg-edge), var(--float-shadow);
-  background-image: var(--lg-shine);
 }
 
 .list {
@@ -321,7 +314,6 @@ a:focus-visible {
   background: var(--glass);
   backdrop-filter: var(--lg-filter);
   box-shadow: var(--lg-edge);
-  background-image: var(--lg-shine);
 }
 
 .list th,
@@ -481,7 +473,6 @@ a:focus-visible {
     border-radius: var(--radius);
     background: var(--glass);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   .list td {
@@ -521,7 +512,6 @@ a:focus-visible {
     --dur-pulse: 0ms;
     --dur-kenburns: 0ms;
     --dur-ambient: 0ms;
-    --dur-aurora: 0ms;
     --dur-confetti: 0ms;
     --dur-skeleton: 0ms;
     --dur-spin: 0ms;

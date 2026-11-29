@@ -322,7 +322,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   .edit li.off .what {
@@ -393,7 +392,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   .stat b {
@@ -439,7 +437,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
     color: var(--txt);
     text-decoration: none;
   }
@@ -514,7 +511,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
     color: var(--txt);
     overflow-wrap: anywhere;
     text-decoration: none;

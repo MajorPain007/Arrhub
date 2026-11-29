@@ -14,7 +14,7 @@ test('the dialog frame is glass from the shared variables, like the sidebar, and
   assert.ok(defined(glass[1]), `${glass[1]} is not defined on :root, so the contrast test cannot cover it`);
   assert.match(frame, /backdrop-filter:\s*var\(--lg-filter\)/);
   assert.match(frame, /box-shadow:[^;]*var\(--lg-edge\)/);
-  assert.match(frame, /background-image:\s*var\(--lg-shine\)/);
+  assert.doesNotMatch(frame, /--lg-shine/);
   assert.doesNotMatch(frame, /var\(--panel2?\)/);
 });
 

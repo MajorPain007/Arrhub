@@ -93,7 +93,7 @@
     {#if route.page === 'app' && instance && page}
       <PageTabs {instance} {route} />
     {/if}
-    <main class="content" class:tint={instance} style={instance ? `--app: var(--app-${instance.type})` : undefined}>
+    <main class="content">
       {#if error && route.page === 'overview'}
         <Notice>Instances could not be loaded: {error}</Notice>
       {/if}
@@ -186,10 +186,6 @@
   .enter {
     flex: 1 0 auto;
     min-width: 0;
-  }
-
-  .content.tint {
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--app) 16%, transparent), transparent 180px) top / 100% 180px no-repeat local;
   }
 
   @media (max-width: 768px) {

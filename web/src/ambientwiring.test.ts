@@ -63,39 +63,10 @@ test('Ambient.svelte knows a tint prop in its script', () => {
   assert.match(script, /\btint\b/);
 });
 
-test('the colour washes use the tint', () => {
+test('Ambient.svelte tints only the plain base and draws no colour spots, endless animation or keyframes', () => {
   const markup = ambient.slice(ambient.indexOf('</script>'), ambient.indexOf('<style'));
   assert.match(markup, /tint/);
-  assert.match(markup, /class="[^"]*\bwash\b/);
-});
-
-test('Ambient.svelte has one aurora keyframes block that moves only transform and opacity', () => {
-  const ks = blocks(ambient, /@keyframes\s+[\w-]+\s*\{/);
-  assert.equal(ks.length, 1);
-  assert.match(ks[0].head, /@keyframes\s+aurora\b/);
-  const props = [...ks[0].body.matchAll(/([\w-]+)\s*:\s*[^;{}]+/g)].map((m) => m[1]);
-  assert.ok(props.length > 0);
-  for (const p of props) assert.ok(p === 'transform' || p === 'opacity', p);
-});
-
-test('the one endless animation of Ambient.svelte is on .aurora and runs on --dur-aurora', () => {
-  assert.equal((ambient.match(/\binfinite\b/g) ?? []).length, 1);
-  const rule = ambient.match(/([^{};]+)\{([^{}]*\binfinite\b[^{}]*)\}/);
-  assert.ok(rule, 'no rule with infinite');
-  assert.match(rule[1], /\.aurora\b/);
-  assert.match(rule[2], /animation\s*:[^;]*var\(\s*--dur-aurora\s*\)[^;]*\binfinite\b/);
-});
-
-test('--dur-aurora is at least 60 seconds on :root and zero under reduced motion', () => {
-  const v = rootVar('--dur-aurora');
-  assert.ok(v, '--dur-aurora is missing in :root');
-  assert.ok(ms(v) >= 60000, `--dur-aurora is ${v}`);
-  assert.match(reduced, /(?<![\w-])--dur-aurora\s*:\s*0ms/);
-});
-
-test('Ambient.svelte pauses the aurora while the tab is hidden', () => {
-  assert.match(ambient, /visibilitychange/);
-  assert.match(ambient, /animation-play-state/);
+  assert.doesNotMatch(ambient, /radial-gradient|linear-gradient|\binfinite\b|@keyframes|aurora|wash/);
 });
 
 test('Ambient.svelte still has exactly one filter and it is a blur, used nowhere else', () => {

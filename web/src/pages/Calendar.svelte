@@ -235,7 +235,6 @@
     border: 0;
     background: var(--glass);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
     color: var(--txt);
     font: inherit;
     text-align: left;
@@ -308,7 +307,6 @@
     border-radius: var(--radius);
     background: var(--glass);
     box-shadow: var(--lg-edge);
-    background-image: var(--lg-shine);
   }
 
   .meta {

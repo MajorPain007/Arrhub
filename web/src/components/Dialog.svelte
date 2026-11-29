@@ -72,7 +72,6 @@
     border-top: 3px solid var(--acc);
     border-radius: var(--radius-lg);
     background: var(--glass-side);
-    background-image: var(--lg-shine);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge), var(--float-shadow);
     color: var(--txt);

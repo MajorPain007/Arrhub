@@ -53,7 +53,6 @@
     background: var(--glass);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge), var(--float-shadow);
-    background-image: var(--lg-shine);
   }
 
   .pill.err {

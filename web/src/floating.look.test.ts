@@ -101,7 +101,7 @@ test('K1: --float-shadow is a real drop shadow with blur', () => {
   assert.ok(layer && Number(layer[1]) > 0, `no blurred outer shadow in ${shadow}`);
 });
 
-test('K1: global .float class sets border, radius, glass, blur, edge, shine and shadow', () => {
+test('K1: global .float class sets border, radius, glass, blur, edge and shadow', () => {
   const body = bodies(withoutMedia(appCss), '.float');
   assert.ok(body, '.float rule missing');
   assert.match(body, /border\s*:\s*1px\s+solid/);
@@ -110,7 +110,7 @@ test('K1: global .float class sets border, radius, glass, blur, edge, shine and 
   assert.match(body, /backdrop-filter\s*:/);
   assert.match(body, /box-shadow\s*:[^;]*var\(--lg-edge\)/);
   assert.match(body, /box-shadow\s*:[^;]*var\(--float-shadow\)/);
-  assert.match(body, /background-image\s*:[^;]*var\(--lg-shine\)/);
+  assert.doesNotMatch(body, /--lg-shine/);
 });
 
 test('K1: sidebar carries the float class', () => {
