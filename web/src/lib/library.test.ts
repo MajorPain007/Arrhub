@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedDate, bulkDeleteCall, clampTile, pinchTile, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { addedDate, bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
-  id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, ...o,
+  id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, overview: '', maker: '', seasons: 0, ...o,
 });
 
 const list: LibItem[] = [
@@ -24,7 +24,7 @@ test('series become items with size, missing episodes and a summary', () => {
     { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', qualityProfileId: 3, tags: [7], statistics: { sizeOnDisk: 1234, episodeCount: 10, episodeFileCount: 8, seasonCount: 2 } },
     { id: 6, title: 'Done', year: 2011, status: 'ended', monitored: false, added: '', qualityProfileId: 3, tags: [], statistics: { sizeOnDisk: 0, episodeCount: 4, episodeFileCount: 4, seasonCount: 1 } },
   ]);
-  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '8/10', episodes: 10, files: 8 });
+  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '8/10', episodes: 10, files: 8, overview: '', maker: '', seasons: 2 });
   assert.equal(b.missing, false);
   assert.equal(b.info, '4/4');
 });
@@ -460,4 +460,42 @@ test('wheel and pinch change the size in the right direction and stay in range',
   assert.equal(pinchTile(100, 100, 200), 200);
   assert.equal(pinchTile(100, 100, 50), tileRange.min);
   assert.equal(pinchTile(300, 100, 900), tileRange.max);
+});
+
+test('overview, network or studio and season count come from the list', () => {
+  const [s] = libraryItems('sonarr', [{ id: 1, title: 'X', year: 0, status: 'ended', monitored: true, added: '', qualityProfileId: 1, tags: [], overview: 'Plot', network: 'HBO', statistics: { seasonCount: 3 } }]);
+  assert.deepEqual([s.overview, s.maker, s.seasons], ['Plot', 'HBO', 3]);
+  const [m] = libraryItems('radarr', [{ id: 2, title: 'Y', year: 1999, status: 'released', monitored: true, added: '', qualityProfileId: 1, tags: [], overview: 'Plot', studio: 'Warner' }]);
+  assert.deepEqual([m.overview, m.maker, m.seasons], ['Plot', 'Warner', 0]);
+});
+
+test('a long overview is cut so a large library stays small', () => {
+  const [s] = libraryItems('radarr', [{ id: 2, title: 'Y', year: 1999, status: 'released', monitored: true, added: '', qualityProfileId: 1, tags: [], overview: 'x'.repeat(5000) }]);
+  assert.ok(s.overview.length <= 400);
+});
+
+test('the views are table, posters, overview and fanart; anything else falls back to table', () => {
+  assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart']);
+  assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart']);
+  for (const v of views) assert.equal(storedView(v.key), v.key);
+  assert.equal(storedView('x'), 'table');
+  assert.equal(storedView(null), 'table');
+});
+
+test('fanart comes from the MediaCover proxy in the 360 size', () => {
+  assert.equal(fanartUrl('s 1', 7), '/api/i/s%201/MediaCover/7/fanart-360.jpg');
+});
+
+test('overview facts list studio, seasons, year, profile and size and skip empty ones', () => {
+  const s = item({ maker: 'HBO', seasons: 3, year: 2008, size: 2 * 1024 ** 3 });
+  assert.deepEqual(factsOf('sonarr', s, 'HD-1080p').slice(0, 4), ['HBO', '3 seasons', '2008', 'HD-1080p']);
+  assert.equal(factsOf('sonarr', s, 'HD-1080p').length, 5);
+  assert.deepEqual(factsOf('sonarr', item({ seasons: 1, year: 0 })), ['1 season']);
+  assert.deepEqual(factsOf('radarr', item({ maker: 'Warner', seasons: 4, year: 1999 }), undefined), ['Warner', '1999']);
+  assert.deepEqual(factsOf('radarr', item({ year: 0 })), []);
+});
+
+test('overview progress says episodes for series and the file quality for movies', () => {
+  assert.equal(progressOf('sonarr', item({ files: 8, episodes: 10 })), '8 of 10 episodes');
+  assert.equal(progressOf('radarr', item({ info: 'Bluray-1080p' })), 'Bluray-1080p');
 });

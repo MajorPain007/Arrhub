@@ -1,4 +1,5 @@
 import { size, type Call } from './activity.ts';
+import { coverUrl } from './detail.ts';
 import { command, type ArrType } from './wanted.ts';
 
 export type LibItem = {
@@ -15,6 +16,9 @@ export type LibItem = {
   info: string;
   episodes: number;
   files: number;
+  overview: string;
+  maker: string;
+  seasons: number;
 };
 
 export type Named = { id: number; name: string };
@@ -29,6 +33,9 @@ type RawItem = {
   added: string;
   qualityProfileId: number;
   tags: number[];
+  overview?: string;
+  network?: string;
+  studio?: string;
   statistics?: { sizeOnDisk?: number; episodeCount?: number; episodeFileCount?: number; seasonCount?: number };
   sizeOnDisk?: number;
   hasFile?: boolean;
@@ -60,18 +67,20 @@ const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export const addedDate = (iso: string): string => (iso ? dateOnly.format(new Date(iso)) : '');
 
+const overviewLimit = 400;
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
   return raw.map((r) => {
-    const base = { id: r.id, title: r.title, year: r.year, status: r.status, monitored: r.monitored, added: r.added, profileId: r.qualityProfileId, tagIds: r.tags };
+    const base = { id: r.id, title: r.title, year: r.year, status: r.status, monitored: r.monitored, added: r.added, profileId: r.qualityProfileId, tagIds: r.tags, overview: (r.overview ?? '').slice(0, overviewLimit) };
     if (type === 'radarr') {
-      return { ...base, size: r.sizeOnDisk ?? 0, episodes: 0, files: r.hasFile ? 1 : 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? 'File') : 'Missing' };
+      return { ...base, size: r.sizeOnDisk ?? 0, episodes: 0, seasons: 0, maker: r.studio ?? '', files: r.hasFile ? 1 : 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? 'File') : 'Missing' };
     }
     const s = r.statistics ?? {};
     const have = s.episodeFileCount ?? 0;
     const all = s.episodeCount ?? 0;
-    return { ...base, size: s.sizeOnDisk ?? 0, episodes: all, files: have, missing: have < all, info: `${have}/${all}` };
+    return { ...base, size: s.sizeOnDisk ?? 0, seasons: s.seasonCount ?? 0, maker: r.network ?? '', episodes: all, files: have, missing: have < all, info: `${have}/${all}` };
   });
 }
 
@@ -200,3 +209,23 @@ export function storedTile(raw: string | null, fallback: number): number {
 export const wheelTile = (tile: number, deltaY: number, deltaMode: number): number => limitTile(tile * Math.exp((-deltaY * (deltaMode === 1 ? 16 : 1)) / 600));
 
 export const pinchTile = (start: number, startDistance: number, distance: number): number => limitTile((start * distance) / startDistance);
+
+export type View = 'table' | 'grid' | 'overview' | 'fanart';
+
+export const views: { key: View; label: string }[] = [
+  { key: 'table', label: 'Table' },
+  { key: 'grid', label: 'Posters' },
+  { key: 'overview', label: 'Overview' },
+  { key: 'fanart', label: 'Fanart' },
+];
+
+export const storedView = (raw: string | null): View => views.find((v) => v.key === raw)?.key ?? 'table';
+
+export const fanartUrl = (instance: string, id: number): string => coverUrl(instance, id, 'fanart-360.jpg');
+
+export function factsOf(type: ArrType, i: LibItem, profile?: string): string[] {
+  const seasons = type === 'sonarr' && i.seasons ? plural(i.seasons, 'season') : '';
+  return [i.maker, seasons, i.year ? String(i.year) : '', profile ?? '', i.size ? size(i.size) : ''].filter(Boolean);
+}
+
+export const progressOf = (type: ArrType, i: LibItem): string => (type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : i.info);

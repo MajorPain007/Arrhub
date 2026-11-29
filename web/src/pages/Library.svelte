@@ -12,7 +12,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, storedTile, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, factsOf, fanartUrl, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
@@ -33,7 +33,7 @@
   let filter = $state<Filter>({ ...noFilter });
   let sortKey = $state<SortKey>('title');
   let direction = $state<'asc' | 'desc'>('asc');
-  let view = $state<'table' | 'grid'>(stored());
+  let view = $state<View>(stored());
   let tile = $state(storedTile(readTile(), narrow.on ? 104 : 130));
 
   let saved = $state<CustomFilter[]>(readFilters());
@@ -67,7 +67,7 @@
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
 
   let hires = $derived(tile > 170);
-  let sized = $derived(view === 'grid');
+  let sized = $derived(view === 'grid' || view === 'fanart');
   const sizer = { get: () => tile, set: (n: number) => (tile = n) };
 
   $effect(() => {
@@ -218,14 +218,6 @@
     await load();
   }
 
-  function stored(): 'table' | 'grid' {
-    try {
-      return localStorage.getItem(viewKey) === 'grid' ? 'grid' : 'table';
-    } catch {
-      return 'table';
-    }
-  }
-
   function readTile() {
     try {
       return localStorage.getItem(tileKey);
@@ -234,7 +226,15 @@
     }
   }
 
-  function show(v: 'table' | 'grid') {
+  function stored(): View {
+    try {
+      return storedView(localStorage.getItem(viewKey));
+    } catch {
+      return 'table';
+    }
+  }
+
+  function show(v: View) {
     view = v;
     try {
       localStorage.setItem(viewKey, v);
@@ -294,12 +294,13 @@
     { label: 'Select mode', icon: 'select', pressed: selecting, onclick: toggleSelecting },
   ]}
 >
-  {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Poster size" title="Poster size" bind:value={tile} />{/if}
+  {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size" title="Size" bind:value={tile} />{/if}
   {#if !narrow.on}<input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />{/if}
   <Menu label="View" icon="view" iconly>
-    <button class="btn" class:primary={view === 'table'} aria-pressed={view === 'table'} onclick={() => show('table')}>Table</button>
-    <button class="btn" class:primary={view === 'grid'} aria-pressed={view === 'grid'} onclick={() => show('grid')}>Posters</button>
-    {#if sized}<input class="insizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Poster size in the menu" bind:value={tile} />{/if}
+    {#each views as v (v.key)}
+      <button class="btn" class:primary={view === v.key} aria-pressed={view === v.key} onclick={() => show(v.key)}>{v.label}</button>
+    {/each}
+    {#if sized}<input class="insizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size in the menu" bind:value={tile} />{/if}
   </Menu>
   <Menu label="Sort" icon="sort" iconly>
     {#each sortOptions as o (o.key)}
@@ -376,6 +377,38 @@
             <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : st.kind === 'running' ? 'Not released' : i.info}{i.monitored ? '' : ', not monitored'}" />
             <a class="title" href={href(i)}>{i.title}</a>
             <span class="dim small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
+          </div>
+        {/each}
+      </div>
+    {:else if view === 'overview'}
+      <div class="rows">
+        {#each shown as i (i.id)}
+          {@const st = statusBar(type, i)}
+          <article class="row" id="item-{i.id}">
+            <div class="cover">
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} /></a>
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            </div>
+            <div class="body">
+              <div class="head"><a class="title" href={href(i)}>{i.title}</a>{#if !i.monitored}<span class="badge">not monitored</span>{/if}</div>
+              {#if i.overview}<p class="plot">{i.overview}</p>{/if}
+              <p class="facts dim small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</p>
+              <div class="prog"><StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}" /><span class="small" class:warn={i.missing}>{progressOf(type, i)}</span></div>
+            </div>
+          </article>
+        {/each}
+      </div>
+    {:else if view === 'fanart'}
+      <div class="grid fan" use:zoom={sizer}>
+        {#each shown as i (i.id)}
+          {@const st = statusBar(type, i)}
+          <div class="card fcard" id="item-{i.id}">
+            <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id)} title={i.title} ratio="16 / 9" lift /></a>
+            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            <div class="cap">
+              <a class="title" href={href(i)}>{i.title}</a>
+              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+            </div>
           </div>
         {/each}
       </div>
@@ -646,6 +679,89 @@
     color: var(--txt);
   }
 
+  .fan {
+    grid-template-columns: repeat(auto-fill, min(calc(var(--tile) * 2), 100%));
+  }
+
+  .fcard {
+    position: relative;
+  }
+
+  .fcard .cap {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s4) var(--s2) var(--s2);
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: linear-gradient(to bottom, transparent, var(--glass-bar));
+  }
+
+  .fcard .pick {
+    top: var(--s1);
+    left: var(--s1);
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--s3);
+    padding: var(--s3);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--glass);
+    background-image: var(--lg-shine);
+    box-shadow: var(--lg-edge);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 150px;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s2);
+    min-width: 0;
+    font-size: var(--fs-l);
+  }
+
+  .plot,
+  .facts {
+    margin: 0;
+  }
+
+  .plot {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .prog {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    max-width: 280px;
+    margin-top: auto;
+  }
+
   .title {
     display: block;
     white-space: nowrap;
@@ -729,6 +845,17 @@
   @media (max-width: 768px) {
     .search {
       width: 100%;
+    }
+
+    .row {
+      grid-template-columns: 72px minmax(0, 1fr);
+      gap: var(--s2);
+      padding: var(--s2);
+    }
+
+    .plot {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
 
     .insizer {

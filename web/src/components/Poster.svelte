@@ -1,12 +1,12 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
 
-  let { src = '', title = '', width = '100%', lift = false }: { src?: string; title?: string; width?: string; lift?: boolean } = $props();
+  let { src = '', title = '', width = '100%', ratio = '', lift = false }: { src?: string; title?: string; width?: string; ratio?: string; lift?: boolean } = $props();
   let failedSrc = $state('');
   let loadedSrc = $state('');
 </script>
 
-<div class="poster" class:lift style:width role="img" aria-label={title || 'No poster'}>
+<div class="poster" class:lift style:width style:aspect-ratio={ratio || undefined} role="img" aria-label={title || 'No poster'}>
   <span class="placeholder"><Icon name="film" size={24} /></span>
   {#if src && failedSrc !== src}
     <img {src} alt="" loading="lazy" class:loaded={loadedSrc === src} onload={() => (loadedSrc = src)} onerror={() => (failedSrc = src)} />
