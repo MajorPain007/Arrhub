@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGroup, cutoffChoices, groupError, itemId, itemName, moveItem, nextGroupId, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Profile, type QItem } from './qualityprofile.ts';
+import { createGroup, cutoffChoices, groupError, itemId, itemKey, itemName, moveTo, nextGroupId, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Profile, type QItem } from './qualityprofile.ts';
 
 const single = (id: number, name: string, allowed: boolean): QItem => ({
   quality: { id, name },
@@ -39,31 +39,30 @@ test('a group is identified and named by its own id and name, a single quality b
   assert.equal(itemName(single(2, 'DVD', true)), 'DVD');
 });
 
-test('moving up goes one place towards the end of the array, moving down towards the start', () => {
-  const up = moveItem(items(), 1, 'up');
-  assert.deepEqual(up.map(itemId), [0, 1000, 1, 2, 13]);
-  const down = moveItem(items(), 3, 'down');
-  assert.deepEqual(down.map(itemId), [0, 1, 2, 1000, 13]);
+test('moving puts the entry at the target place and shifts the ones in between', () => {
+  assert.deepEqual(moveTo(items(), 1, 3).map(itemId), [0, 1000, 2, 1, 13]);
+  assert.deepEqual(moveTo(items(), 4, 0).map(itemId), [13, 0, 1, 1000, 2]);
+  assert.deepEqual(moveTo(items(), 3, 2).map(itemId), [0, 1, 2, 1000, 13]);
 });
 
 test('a group moves as a whole with its sub qualities', () => {
-  const moved = moveItem(items(), 2, 'up');
+  const moved = moveTo(items(), 2, 3);
   assert.deepEqual(moved.map(itemId), [0, 1, 2, 1000, 13]);
   assert.deepEqual(moved[3], web480);
-  assert.equal(moved[3]!.items.length, 2);
 });
 
-test('moving at the border leaves the list as it is', () => {
-  assert.deepEqual(moveItem(items(), 4, 'up'), items());
-  assert.deepEqual(moveItem(items(), 0, 'down'), items());
+test('moving outside the list or onto itself leaves the order as it is', () => {
+  assert.deepEqual(moveTo(items(), 4, 5), items());
+  assert.deepEqual(moveTo(items(), -1, 0), items());
+  assert.deepEqual(moveTo(items(), 2, 2), items());
 });
 
 test('moving never changes the input and returns a new array', () => {
   const input = items();
-  const out = moveItem(input, 1, 'up');
+  const out = moveTo(input, 1, 3);
   assert.deepEqual(input, items());
   assert.notEqual(out, input);
-  assert.notEqual(moveItem(input, 4, 'up'), input);
+  assert.notEqual(moveTo(input, 4, 9), input);
 });
 
 test('allowing changes only the entry at the index and not the input', () => {
@@ -220,4 +219,12 @@ test('allowing a group allows all its members and disallowing clears them', () =
   assert.ok(on[2].allowed && on[2].items.every((m) => m.allowed));
   const off = setAllowed(items(), 2, false);
   assert.ok(!off[2].allowed && off[2].items.every((m) => !m.allowed));
+});
+
+test('a group and a quality with the same number get different keys, also after taking that quality out of the group', () => {
+  const low: QItem = { id: 3, name: 'Merged', items: [single(3, 'WEBDL-1080p', true), single(7, 'Bluray-1080p', true), single(5, 'WEBDL-720p', true)], allowed: true };
+  const p: Profile = { ...profile(), cutoff: 3, items: [single(1, 'SDTV', false), low] };
+  assert.notEqual(itemKey(low), itemKey(single(3, 'WEBDL-1080p', true)));
+  const keys = takeOut(p, 3, 3).items.map(itemKey);
+  assert.equal(new Set(keys).size, keys.length);
 });

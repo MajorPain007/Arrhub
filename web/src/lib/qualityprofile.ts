@@ -1,4 +1,5 @@
 export type QItem = { id?: number; name?: string; quality?: { id: number; name: string }; items: QItem[]; allowed: boolean };
+export type Language = { id: number; name: string };
 export type FormatItem = { format: number; name: string; score: number };
 export type Profile = {
   id?: number;
@@ -10,6 +11,7 @@ export type Profile = {
   minFormatScore?: number;
   cutoffFormatScore?: number;
   minUpgradeFormatScore?: number;
+  language?: Language;
   [key: string]: unknown;
 };
 
@@ -17,11 +19,12 @@ export const itemId = (item: QItem): number => (item.items.length > 0 ? (item.id
 
 export const itemName = (item: QItem): string => (item.items.length > 0 ? (item.name as string) : (item.quality as { name: string }).name);
 
-export function moveItem(items: QItem[], index: number, direction: 'up' | 'down'): QItem[] {
-  const target = direction === 'up' ? index + 1 : index - 1;
+export const itemKey = (item: QItem): string => (item.items.length > 0 ? `g${item.id}` : `q${itemId(item)}`);
+
+export function moveTo(items: QItem[], from: number, to: number): QItem[] {
   const next = [...items];
-  if (index < 0 || index >= items.length || target < 0 || target >= items.length) return next;
-  [next[index], next[target]] = [next[target], next[index]];
+  if (from < 0 || from >= items.length || to < 0 || to >= items.length) return next;
+  next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }
 

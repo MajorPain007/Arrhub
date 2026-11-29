@@ -155,7 +155,7 @@
           {#each rows as r, i (r.path)}
             <tr>
               <td class="end"><input type="checkbox" aria-label="Import {r.name}" disabled={!canImport(type, r)} bind:checked={r.selected} /></td>
-              <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({size(r.size)})</span>{#each r.rejections as why (why)}<span class="why">{why}</span>{/each}</div></td>
+              <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({size(r.size)})</span>{#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}</div></td>
               <td data-label={noun === 'series' ? 'Series' : 'Movie'}>
                 <select class="input" aria-label="{noun === 'series' ? 'Series' : 'Movie'} for {r.name}" value={r.itemId} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
                   <option value={0}>Choose…</option>

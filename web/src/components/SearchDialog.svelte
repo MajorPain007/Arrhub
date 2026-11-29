@@ -114,12 +114,12 @@
           </tr>
         </thead>
         <tbody>
-          {#each shownRows as r (r.guid)}
+          {#each shownRows as r (`${r.indexerId}/${r.guid}`)}
             <tr>
               <td data-label="Title">
                 <div class="titlebox">
                   {r.title}
-                  {#each r.rejections as why (why)}<span class="why">{why}</span>{/each}
+                  {#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}
                 </div>
               </td>
               <td data-label="Indexer">{r.indexer}</td>
@@ -155,7 +155,7 @@
   <p class="long"><strong>{grabbing?.title ?? ''}</strong></p>
   <p>This release was rejected:</p>
   <ul class="reasons">
-    {#each grabbing?.rejections ?? [] as why (why)}<li>{why}</li>{/each}
+    {#each grabbing?.rejections ?? [] as why, n (n)}<li>{why}</li>{/each}
   </ul>
 </ConfirmDialog>
 

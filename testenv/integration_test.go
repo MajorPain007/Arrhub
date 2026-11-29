@@ -2016,6 +2016,53 @@ func checkQualityGroupLifecycle(t *testing.T, app string) {
 	if int(final["cutoff"].(float64)) != itemKey(second) {
 		t.Errorf("%s cutoff after ungrouping = %v, want %d", app, final["cutoff"], itemKey(second))
 	}
+
+	low := itemKey(first)
+	trio := []int{itemKey(first), itemKey(second), itemKey(items[singles[2]].(map[string]any))}
+	var kept, outer []any
+	for _, it := range final["items"].([]any) {
+		m := it.(map[string]any)
+		switch k := itemKey(m); {
+		case k == low:
+			outer = append(outer, m)
+		case slices.Contains(trio, k):
+			m["allowed"] = true
+			kept = append(kept, m)
+		default:
+			outer = append(outer, m)
+		}
+	}
+	at := slices.IndexFunc(outer, func(it any) bool { return itemKey(it.(map[string]any)) == low })
+	final["items"] = slices.Insert(outer, at+1, any(map[string]any{"id": low, "name": "Low " + name, "items": kept, "allowed": true}))
+	spare := outer[slices.IndexFunc(outer, func(it any) bool { return itemKey(it.(map[string]any)) != low })].(map[string]any)
+	spare["allowed"] = true
+	final["cutoff"] = itemKey(spare)
+	if lang, ok := final["language"].(map[string]any); ok {
+		for _, l := range listOf(t, c, base+"language") {
+			if numberID(l) > 0 && numberID(l) != numberID(lang) {
+				final["language"] = map[string]any{"id": l["id"], "name": l["name"]}
+				break
+			}
+		}
+	}
+	send(t, c, http.MethodPut, url, final)
+
+	twins := sendMap(t, c, http.MethodGet, url, nil)
+	var groupLow, qualityLow int
+	for _, it := range twins["items"].([]any) {
+		m := it.(map[string]any)
+		if len(m["items"].([]any)) > 0 && numberID(m) == low {
+			groupLow++
+		} else if len(m["items"].([]any)) == 0 && itemKey(m) == low {
+			qualityLow++
+		}
+	}
+	if groupLow != 1 || qualityLow != 1 {
+		t.Errorf("%s keeps a group and a quality that share the number %d: groups %d, qualities %d", app, low, groupLow, qualityLow)
+	}
+	if want, ok := final["language"].(map[string]any); ok && numberID(twins["language"].(map[string]any)) != numberID(want) {
+		t.Errorf("%s language after saving = %v, want %v", app, twins["language"], want)
+	}
 }
 
 func TestSonarrQualityGroupIsCreatedSavedAndDissolvedThroughTheProxy(t *testing.T) {
