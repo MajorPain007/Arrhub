@@ -94,7 +94,7 @@ The page API in the web interface lists all endpoints with parameters, answers, 
 
 ## Homepage
 
-[Homepage](https://gethomepage.dev) (gethomepage) shows arrhub with its `customapi` widget. `GET /api/widget` gives one flat JSON object for it: `downloadsActive`, `downloadsTotal`, `downloadSpeed` (bytes per second), `downloadTimeLeft` (seconds), `series`, `episodes`, `episodesMissing`, `movies`, `moviesMissing`, `healthWarnings`, `healthErrors`, `instancesOnline`, `instancesTotal`, `nextTitle` and `nextDate`. It uses the same 5 minute memory as the overview and leaves out instances that are hidden on the dashboard (the next appointment leaves out instances hidden in the calendar). Create a `read` token under Settings → API tokens and put it in `services.yaml`:
+[Homepage](https://gethomepage.dev) (gethomepage) shows arrhub with its `customapi` widget. `GET /api/widget` gives one flat JSON object for it: `downloadsActive`, `downloadsTotal`, `downloadSpeed` (bytes per second), `downloadTimeLeft` (seconds), `series`, `episodes`, `episodesMissing`, `movies`, `moviesMissing`, `healthWarnings`, `healthErrors`, `instancesOnline`, `instancesTotal`, `nextTitle` and `nextDate`. Library numbers and missing counts come from the 5 minute memory of the overview, health, queue and calendar are asked from the instances on every call, so let Homepage poll once a minute (`refreshInterval: 60000`). The widget leaves out instances that are hidden on the dashboard (the next appointment leaves out instances hidden in the calendar). Create a `read` token under Settings → API tokens and put it in `services.yaml`:
 
 ```yaml
 - Media:
@@ -105,6 +105,7 @@ The page API in the web interface lists all endpoints with parameters, answers, 
         widget:
           type: customapi
           url: http://arrhub:9797/api/widget
+          refreshInterval: 60000
           headers:
             Authorization: Bearer <read-token>
           mappings:
@@ -127,6 +128,7 @@ The page API in the web interface lists all endpoints with parameters, answers, 
         widget:
           type: customapi
           url: http://arrhub:9797/api/widget
+          refreshInterval: 60000
           display: list
           headers:
             Authorization: Bearer <read-token>

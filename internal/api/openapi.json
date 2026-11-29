@@ -1101,7 +1101,7 @@
           "Activity"
         ],
         "summary": "Flat numbers for dashboard widgets",
-        "description": "One flat JSON object for dashboards such as gethomepage (widget customapi, see Homepage in the README): downloads, library and missing counts, health, instances online and the next appointment. Uses the same numbers and the same 5 minute memory as the overview, so repeated calls are cheap. Read only, also for read tokens.",
+        "description": "One flat JSON object for dashboards such as gethomepage (widget customapi, see Homepage in the README): downloads, library and missing counts, health, instances online and the next appointment. The library, root folders and missing counts come from the 5 minute memory of the overview; health, queue and the calendar are asked from the instances on every call, so poll it every minute rather than every 10 seconds. Read only, also for read tokens.",
         "x-arrhub-access": "read",
         "responses": {
           "200": {

@@ -77,7 +77,7 @@ func (a *api) widget(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) nextAppointment(r *http.Request) *calendarItem {
-	now := time.Now()
+	now := time.Now().UTC()
 	var results []*calendarResult
 	for _, in := range a.cfg.Instances() {
 		if (in.Type == "sonarr" || in.Type == "radarr") && !in.HideCalendar {
