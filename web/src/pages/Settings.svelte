@@ -8,6 +8,7 @@
   import Notice from '../components/Notice.svelte';
   import TokenDialog from '../components/TokenDialog.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { applyGlass, GLASS_LEVELS, glassOf, saveGlass, supportsRefraction, type Glass } from '../lib/glass.ts';
   import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
@@ -15,7 +16,14 @@
   import { when, type ApiToken } from '../lib/tokens.ts';
 
   let { status, instances, error, onchange, onstatus }: { status: AuthStatus; instances: Instance[] | null; error: string; onchange: () => Promise<void>; onstatus: () => Promise<void> } = $props();
+  function pickGlass(level: Glass) {
+    glass = level;
+    saveGlass(localStorage, level);
+    applyGlass(document.documentElement, level, supportsRefraction(navigator));
+  }
+
   let sorted = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
+  let glass = $state<Glass>(glassOf(localStorage));
   let formOpen = $state(false);
   let editing = $state<Instance | null>(null);
   let deleting = $state<Instance | null>(null);
@@ -124,6 +132,17 @@
 </section>
 
 <section>
+  <h2>Appearance</h2>
+  <fieldset class="glass">
+    <legend class="dim">Glass effect</legend>
+    {#each GLASS_LEVELS as g (g)}
+      <button class="btn" class:primary={glass === g} aria-pressed={glass === g} onclick={() => pickGlass(g)}>{ { off: 'Off', subtle: 'Subtle', medium: 'Medium', strong: 'Strong', liquid: 'Liquid glass' }[g] }</button>
+    {/each}
+  </fieldset>
+  <p class="dim">Saved in this browser only. Liquid glass bends the background at the edges in Chrome, Edge and Brave.</p>
+</section>
+
+<section>
   <div class="bar">
     <h2>Login</h2>
     {#if status.modeLocked}
@@ -214,6 +233,17 @@
 
   .gap {
     margin-bottom: var(--s3);
+  }
+
+  .glass {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin: var(--s2) 0;
   }
 
   .intro {
