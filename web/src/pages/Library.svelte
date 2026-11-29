@@ -34,7 +34,7 @@
   let sortKey = $state<SortKey>('title');
   let direction = $state<'asc' | 'desc'>('asc');
   let view = $state<View>(stored());
-  let tile = $state(storedTile(readTile(), narrow.on ? 104 : 130));
+  let tile = $state(storedTile(readTile(), narrow.on ? 140 : 130));
 
   let saved = $state<CustomFilter[]>(readFilters());
   let naming = $state(false);
@@ -672,6 +672,8 @@
   }
 
   .card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--tile) * 1.5 + 56px);
     display: flex;
     flex-direction: column;
     gap: var(--s1);
@@ -685,6 +687,7 @@
 
   .fcard {
     position: relative;
+    contain-intrinsic-size: auto calc(var(--tile) * 1.125);
   }
 
   .fcard .cap {
