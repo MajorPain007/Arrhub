@@ -1,0 +1,56 @@
+import { request, ApiError, messageOf } from './api.ts';
+import { releaseRows, releasesUrl, type ReleaseRecord, type ReleaseTarget } from './releases.ts';
+import { addSearch, canStart, doneText, failSearch, finishSearch, removeSearch, searchError, type SearchEntry } from './searches.ts';
+import { toast } from './toast.svelte.ts';
+import type { ArrType } from './wanted.ts';
+
+export const searches = $state<{ list: SearchEntry[]; shown: number | null }>({ list: [], shown: null });
+
+const stops = new Map<number, AbortController>();
+let next = 1;
+
+const same = (a: ReleaseTarget, b: ReleaseTarget) => JSON.stringify(a) === JSON.stringify(b);
+
+export function openSearch(id: number) {
+  searches.shown = id;
+}
+
+export function minimizeSearch() {
+  searches.shown = null;
+}
+
+export function closeSearch(id: number) {
+  stops.get(id)?.abort();
+  stops.delete(id);
+  searches.list = removeSearch(searches.list, id);
+  if (searches.shown === id) searches.shown = null;
+}
+
+async function run(id: number, instance: string, target: ReleaseTarget, stop: AbortController) {
+  try {
+    const rows = releaseRows(await request<ReleaseRecord[]>('GET', releasesUrl(instance, target), undefined, stop.signal));
+    if (stop.signal.aborted) return;
+    searches.list = finishSearch(searches.list, id, rows);
+    const entry = searches.list.find((s) => s.id === id);
+    if (entry && searches.shown !== id) toast(doneText(entry), true, { label: 'Open', run: () => openSearch(id) });
+  } catch (e) {
+    if (stop.signal.aborted) return;
+    searches.list = failSearch(searches.list, id, searchError(e instanceof ApiError ? e : { message: messageOf(e) }));
+    if (searches.shown !== id) toast('A release search failed, open it from the bottom right', false, { label: 'Open', run: () => openSearch(id) });
+  } finally {
+    stops.delete(id);
+  }
+}
+
+export function startSearch(instance: string, type: ArrType, target: ReleaseTarget, title: string) {
+  const old = searches.list.find((s) => s.instance === instance && same(s.target, target));
+  if (old?.state === 'running') return openSearch(old.id);
+  if (old) closeSearch(old.id);
+  if (!canStart(searches.list)) return toast('Five searches are already running, wait for one to finish or close it');
+  const id = next++;
+  const stop = new AbortController();
+  stops.set(id, stop);
+  searches.list = addSearch(searches.list, { id, instance, type, target, title, state: 'running', rows: [], error: '' });
+  searches.shown = id;
+  void run(id, instance, target, stop);
+}

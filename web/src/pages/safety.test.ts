@@ -47,8 +47,8 @@ test('Detail deletes without files and exclusion and edits without moving by def
     'function askEdit() {',
     '({ moveFiles } = editDefaults());',
     'const call = editCall(type, instance.id, item!, form, pathChanged(item!, form) && moveFiles);',
-    'onclick={askEdit}',
-    'onclick={askDelete}',
+    'edit: askEdit,',
+    'delete: askDelete,',
     'bind:checked={moveFiles}',
     "label={deleteFiles ? 'Delete with files' : 'Delete'}",
     '{#if deleteFiles}',
@@ -82,6 +82,7 @@ test('Detail locks its buttons until a command ends', () => {
     'busy = true;',
     'busy = false;',
     'busy = false;',
+    "detailActions(type).map((a) => ({ label: a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
@@ -89,14 +90,7 @@ test('Detail locks its buttons until a command ends', () => {
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
-    'disabled={busy}',
-    'disabled={busy}',
-    'disabled={busy}',
-    'disabled={busy}',
-    'disabled={busy}',
-    'disabled={busy}',
-    'disabled={busy}',
-  ], why);
+], why);
 });
 
 test('Detail and ManualImport stop after a command when the page is left', () => {

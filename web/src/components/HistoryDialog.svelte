@@ -1,0 +1,72 @@
+<script lang="ts">
+  import Dialog from './Dialog.svelte';
+  import Notice from './Notice.svelte';
+  import Skeleton from './Skeleton.svelte';
+  import { messageOf, request } from '../lib/api.ts';
+  import { day, historyRows, historyUrl, type Episode, type HistoryRecord } from '../lib/detail.ts';
+  import type { ArrType } from '../lib/wanted.ts';
+
+  let { open = $bindable(false), type, instance, id, season, episodes, title }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; episodes: Episode[]; title: string } = $props();
+  let records = $state<HistoryRecord[] | null>(null);
+  let error = $state('');
+  let rows = $derived(records && historyRows(records, episodes));
+
+  $effect(() => {
+    if (!open) return;
+    records = null;
+    error = '';
+    const stop = new AbortController();
+    request<HistoryRecord[]>('GET', historyUrl(type, instance, id, season), undefined, stop.signal).then(
+      (r) => (records = r),
+      (e) => !stop.signal.aborted && (error = messageOf(e)),
+    );
+    return () => stop.abort();
+  });
+</script>
+
+<Dialog bind:open title="History · {title}" wide>
+  {#if error}
+    <Notice>The history could not be loaded: {error}</Notice>
+  {:else if !rows}
+    <Skeleton rows={3} label="Loading…" />
+  {:else}
+    <div class="rows">
+      {#each rows as h (h.id)}
+        <div class="row">
+          <span class="badge" class:err={h.event === 'Failed'}>{h.event}</span>
+          <span class="name">{h.title}{#if h.detail} <span class="dim">{h.detail}</span>{/if}</span>
+          <span class="dim date">{day(h.date)}</span>
+        </div>
+      {:else}
+        <p class="dim">No history</p>
+      {/each}
+    </div>
+  {/if}
+</Dialog>
+
+<style>
+  .rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--line2);
+  }
+
+  .name {
+    flex: 1 1 240px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .date {
+    flex: none;
+    font-size: var(--fs-s);
+  }
+</style>

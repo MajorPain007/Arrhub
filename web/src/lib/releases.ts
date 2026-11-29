@@ -101,3 +101,12 @@ export const grabCall = (instance: string, row: ReleaseRow, target: ReleaseTarge
   path: `${base(instance)}/release`,
   body: { guid: row.guid, indexerId: row.indexerId, ...targetPayload(target) },
 });
+
+export function filterReleases(rows: ReleaseRow[], filter: string, hideRejected: boolean): ReleaseRow[] {
+  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    if (hideRejected && r.rejected) return false;
+    const hay = `${r.title} ${r.indexer} ${r.quality} ${r.language}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}

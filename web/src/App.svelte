@@ -1,6 +1,8 @@
 <script lang="ts">
   import Shell from './Shell.svelte';
   import Loading from './components/Loading.svelte';
+  import SearchDialog from './components/SearchDialog.svelte';
+  import SearchPills from './components/SearchPills.svelte';
   import Toasts from './components/Toasts.svelte';
   import Notice from './components/Notice.svelte';
   import Login from './pages/Login.svelte';
@@ -48,6 +50,8 @@
   <Shell {status} onlogout={logout} onstatus={refresh} />
 {/if}
 
+<SearchDialog />
+<SearchPills />
 <Toasts />
 
 <style>

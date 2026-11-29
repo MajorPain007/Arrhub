@@ -33,6 +33,10 @@
     user: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 20a8 8 0 0 1 16 0',
     inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5',
     panel: 'M4 4h16v16H4zM9 4v16',
+    bookmark: 'M6 4h12v17l-6-4-6 4z',
+    sitemap: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+    file: 'M6 3h8l5 5v13H6zM14 3v5h5',
+    history: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5M12 8v4l3 2',
   } as const;
 
   let { name, size = 18 }: { name: keyof typeof paths; size?: number } = $props();

@@ -17,6 +17,7 @@
     <div class="toast">
       <span class="tick"><Icon name="check" />{#if t.burst}<span class="burst" aria-hidden="true">{#each pieces as n (n)}<i style:--n={n}></i>{/each}</span>{/if}</span>
       <span>{t.text}</span>
+      {#if t.action}<button class="btn small" onclick={() => (t.action?.run(), dismiss(t.id))}>{t.action.label}</button>{/if}
       <button class="btn ghost small dismiss" aria-label="Dismiss" onclick={() => dismiss(t.id)}><Icon name="close" size={16} /></button>
     </div>
   {/each}
@@ -33,7 +34,7 @@
     background: none;
     color: inherit;
     right: calc(var(--s4) + var(--safe-right));
-    bottom: calc(var(--s4) + var(--safe-bottom));
+    bottom: calc(var(--s4) + var(--safe-bottom) + var(--pill-lift, 0px));
     display: flex;
     flex-direction: column;
     gap: var(--s2);

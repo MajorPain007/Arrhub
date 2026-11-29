@@ -1,0 +1,92 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import Dialog from './Dialog.svelte';
+  import Notice from './Notice.svelte';
+  import Skeleton from './Skeleton.svelte';
+  import { messageOf, request } from '../lib/api.ts';
+  import { awaitCommand, commandStatusUrl } from '../lib/detail.ts';
+  import { renameCall, renameRows, renameUrl, type RenameRecord, type RenameRow } from '../lib/files.ts';
+  import { toast } from '../lib/toast.svelte.ts';
+  import type { ArrType } from '../lib/wanted.ts';
+
+  let { open = $bindable(false), type, instance, id, season, title, onrenamed }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; onrenamed: () => void } = $props();
+  let rows = $state<RenameRow[] | null>(null);
+  let chosen = $state<number[]>([]);
+  let error = $state('');
+  let busy = $state(false);
+  const leave = new AbortController();
+
+  onDestroy(() => leave.abort());
+
+  $effect(() => {
+    if (!open) return;
+    rows = null;
+    error = '';
+    const stop = new AbortController();
+    request<RenameRecord[]>('GET', renameUrl(type, instance, id, season), undefined, stop.signal).then(
+      (r) => {
+        rows = renameRows(type, r);
+        chosen = rows.map((x) => x.fileId);
+      },
+      (e) => !stop.signal.aborted && (error = `The rename preview could not be loaded: ${messageOf(e)}`),
+    );
+    return () => stop.abort();
+  });
+
+  const toggle = (fileId: number) => (chosen = chosen.includes(fileId) ? chosen.filter((x) => x !== fileId) : [...chosen, fileId]);
+
+  async function rename() {
+    error = '';
+    busy = true;
+    try {
+      const call = renameCall(type, instance, id, chosen);
+      const started = await request<{ id: number }>(call.method, call.path, call.body);
+      const end = await awaitCommand(() => request('GET', commandStatusUrl(instance, started.id)), 1000, 60, leave.signal);
+      if (end.state === 'stopped') return;
+      if (end.state === 'failed') throw new Error(`Rename failed: ${end.message}`);
+      toast(end.state === 'completed' ? 'Files were renamed' : 'Rename is still running, see Activity');
+      open = false;
+      onrenamed();
+    } catch (e) {
+      error = messageOf(e);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<Dialog bind:open title="Preview rename · {title}" wide {busy}>
+  {#if !rows && !error}
+    <Skeleton rows={3} label="Loading…" />
+  {:else if rows && rows.length === 0}
+    <p class="dim">All files already have the right names.</p>
+  {:else if rows}
+    <ul class="renames">
+      {#each rows as r (r.fileId)}
+        <li>
+          <label class="check">
+            <input type="checkbox" checked={chosen.includes(r.fileId)} onchange={() => toggle(r.fileId)} />
+            <span><span class="dim">{r.before}</span> → <strong>{r.after}</strong></span>
+          </label>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#if error}<Notice>{error}</Notice>{/if}
+  <div class="actions">
+    <button class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
+    <button class="btn primary" disabled={busy || chosen.length === 0 || !rows?.length} onclick={rename}>Rename {chosen.length || ''} file{chosen.length === 1 ? '' : 's'}</button>
+  </div>
+</Dialog>
+
+<style>
+  .renames {
+    margin: 0 0 var(--s3);
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    overflow-wrap: anywhere;
+  }
+</style>

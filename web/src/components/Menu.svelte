@@ -73,6 +73,8 @@
       right: var(--s4);
       left: var(--s4);
       width: auto;
+      max-height: calc(100dvh - 430px);
+      overflow-y: auto;
     }
   }
 </style>

@@ -11,17 +11,11 @@ test('the detail page shows a large fanart header', () => {
   assert.ok(m && Number(m[1]) >= 240);
 });
 
-test('the action row, the facts and the overview are glass cards through the shared variables', () => {
-  for (const sel of ['.buttons', '.facts,']) {
+test('the facts and the overview are glass cards through the shared variables', () => {
+  for (const sel of ['.facts,']) {
     const r = rule(sel);
     assert.match(r, /background:\s*var\(--glass\)/, sel);
     assert.match(r, /backdrop-filter:\s*var\(--lg-filter\)/, sel);
     assert.match(r, /border-radius:\s*var\(--radius-lg\)/, sel);
   }
-});
-
-test('Search is the one blue main action of the action row', () => {
-  const row = detail.slice(detail.indexOf('<div class="buttons">'), detail.indexOf('</div>', detail.indexOf('<div class="buttons">')));
-  assert.equal((row.match(/class="btn small primary"/g) ?? []).length, 1);
-  assert.match(row, /primary"[^>]*onclick=\{\(\) => search\(/);
 });

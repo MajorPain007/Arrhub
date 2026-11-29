@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { ComponentProps, Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import Segment from './Segment.svelte';
@@ -8,9 +8,9 @@
   import { narrow } from '../lib/narrow.svelte.ts';
   import { barMode, fitCount, roomFor } from '../lib/toolbar.ts';
 
-  type Action = { label: string; icon: 'refresh' | 'rss' | 'search' | 'select' | 'check'; onclick: () => void; pressed?: boolean; disabled?: boolean };
+  type Action = { label: string; icon: ComponentProps<typeof Icon>['name']; onclick: () => void; pressed?: boolean; disabled?: boolean; group?: number; danger?: boolean };
 
-  let { label, segments = [], actions = [], phone = false, children }: { label: string; segments?: SideLink[]; actions?: Action[]; phone?: boolean; children?: Snippet } = $props();
+  let { label, segments = [], actions = [], phone = false, menuOnly = false, children }: { label: string; segments?: SideLink[]; actions?: Action[]; phone?: boolean; menuOnly?: boolean; children?: Snippet } = $props();
 
   function place(node: HTMLElement, into: HTMLElement | null) {
     into?.append(node);
@@ -21,8 +21,9 @@
   let seg: HTMLElement | undefined = $state();
   let trail: HTMLElement | undefined = $state();
   let fit = $state(Number.MAX_SAFE_INTEGER);
-  let shown = $derived(actions.slice(0, fit));
-  let rest = $derived(actions.slice(fit));
+  let cut = $derived(menuOnly && narrow.on ? 0 : fit);
+  let shown = $derived(actions.slice(0, cut));
+  let rest = $derived(actions.slice(cut));
 
   let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
   let collapsed = $derived(!narrow.on && mode.segments === 'menu');
@@ -76,13 +77,13 @@
 <div class="toolbar {narrow.on ? 'float' : ''}" class:docked={!narrow.on} class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={narrow.on ? null : dock.slot}>
   <div class="lead">
     <span class="segments" class:phone bind:this={seg}><Segment {segments} {collapsed} label="{label} sections" /></span>
-    {#each shown as a (a.label)}
-      <button class="btn tool ghost" class:on={a.pressed} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /></button>
+    {#each shown as a, i (a.label)}
+      <button class="btn tool ghost" class:on={a.pressed} class:sep={i > 0 && a.group !== shown[i - 1].group} class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /></button>
     {/each}
     {#if rest.length}
       <Menu label="More" icon="more" align="left" iconly>
         {#each rest as a (a.label)}
-          <button class="btn" class:primary={a.pressed} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} />{a.label}</button>
+          <button class="btn" class:primary={a.pressed} class:danger={a.danger} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} />{a.label}</button>
         {/each}
       </Menu>
     {/if}
@@ -121,6 +122,10 @@
     width: var(--tap);
     min-width: var(--tap);
     padding: 0;
+  }
+
+  .tool.sep {
+    margin-left: var(--s3);
   }
 
   .tool.on {

@@ -9,8 +9,9 @@
     busy = false,
     wide = false,
     onrequestclose,
+    onclosebutton,
     children,
-  }: { open?: boolean; title: string; busy?: boolean; wide?: boolean; onrequestclose?: () => void; children: Snippet } = $props();
+  }: { open?: boolean; title: string; busy?: boolean; wide?: boolean; onrequestclose?: () => void; onclosebutton?: () => void; children: Snippet } = $props();
   let dialog: HTMLDialogElement;
   let pressedOutside = false;
 
@@ -54,7 +55,7 @@
   {#if open}
     <header>
       <h2 id="dialog-title">{title}</h2>
-      <button class="btn ghost close" aria-label="Close" disabled={busy} onclick={request}><Icon name="close" size={20} /></button>
+      <button class="btn ghost close" aria-label="Close" disabled={busy} onclick={onclosebutton ?? request}><Icon name="close" size={20} /></button>
     </header>
     <div class="body">{@render children()}</div>
   {/if}

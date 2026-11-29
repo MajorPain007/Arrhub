@@ -183,8 +183,9 @@ const eventLabels: Record<string, string> = {
   movieFileRenamed: 'Renamed',
 };
 
-export function historyUrl(type: ArrType, instance: string, id: number): string {
-  return type === 'sonarr' ? `${base(instance)}/history/series?seriesId=${id}` : `${base(instance)}/history/movie?movieId=${id}`;
+export function historyUrl(type: ArrType, instance: string, id: number, season?: number): string {
+  if (type === 'radarr') return `${base(instance)}/history/movie?movieId=${id}`;
+  return `${base(instance)}/history/series?seriesId=${id}${season === undefined ? '' : `&seasonNumber=${season}`}`;
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -209,3 +210,49 @@ export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): His
 export const deleteDefaults = () => ({ deleteFiles: false, exclusion: false });
 
 export const editDefaults = () => ({ moveFiles: false });
+
+export type DetailAction = { key: string; label: string; group: number };
+
+export function detailActions(type: ArrType): DetailAction[] {
+  const file = type === 'sonarr' ? 'Manage Episodes' : 'Manage Files';
+  const head: DetailAction[] =
+    type === 'sonarr'
+      ? [
+          { key: 'refresh', label: 'Refresh & Scan', group: 0 },
+          { key: 'search', label: 'Search Monitored', group: 0 },
+        ]
+      : [
+          { key: 'refresh', label: 'Refresh & Scan', group: 0 },
+          { key: 'search', label: 'Search Movie', group: 0 },
+          { key: 'interactive', label: 'Interactive Search', group: 0 },
+        ];
+  const tail: DetailAction[] = [
+    { key: 'rename', label: 'Preview Rename', group: 1 },
+    { key: 'files', label: file, group: 1 },
+    { key: 'history', label: 'History', group: 1 },
+    ...(type === 'sonarr' ? [{ key: 'monitoring', label: 'Series Monitoring', group: 2 }] : []),
+    { key: 'edit', label: 'Edit', group: 2 },
+    { key: 'delete', label: 'Delete', group: 2 },
+  ];
+  return [...head, ...tail];
+}
+
+export const monitorOptions = [
+  { value: 'all', label: 'All Episodes' },
+  { value: 'future', label: 'Future Episodes' },
+  { value: 'missing', label: 'Missing Episodes' },
+  { value: 'existing', label: 'Existing Episodes' },
+  { value: 'recent', label: 'Recent Episodes' },
+  { value: 'pilot', label: 'Pilot Episode' },
+  { value: 'firstSeason', label: 'First Season' },
+  { value: 'lastSeason', label: 'Last Season' },
+  { value: 'monitorSpecials', label: 'Monitor Specials' },
+  { value: 'unmonitorSpecials', label: 'Unmonitor Specials' },
+  { value: 'none', label: 'None' },
+];
+
+export const seasonPassCall = (instance: string, seriesId: number, monitor: string): Call => ({
+  method: 'POST',
+  path: `${base(instance)}/seasonpass`,
+  body: { series: [{ id: seriesId }], monitoringOptions: { monitor } },
+});
