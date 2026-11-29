@@ -50,7 +50,7 @@
   import type { ArrType } from '../lib/wanted.ts';
   import type { Call } from '../lib/activity.ts';
 
-  let { instance, id }: { instance: Instance; id: number } = $props();
+  let { instance, id, episode }: { instance: Instance; id: number; episode?: number } = $props();
   let type = $derived(instance.type as ArrType);
   let item = $state<DetailItem | null>(null);
   let episodes = $state<Episode[]>([]);
@@ -81,6 +81,10 @@
   const now = new Date();
   let back = $derived(hrefFor({ page: 'app', id: instance.id, area: 'library' }));
 
+  function reveal(node: HTMLElement, wanted: boolean) {
+    if (wanted) node.scrollIntoView({ block: 'center' });
+  }
+
   onDestroy(() => leave.abort());
 
   async function load() {
@@ -100,7 +104,9 @@
       profiles = p;
       tags = t;
       error = '';
-      if (first && fresh.seasons?.length) open = [Math.max(...fresh.seasons.map((s) => s.seasonNumber))];
+      const target = eps.find((e) => e.id === episode)?.seasonNumber;
+      if (first && target !== undefined) open = [target];
+      else if (first && fresh.seasons?.length) open = [Math.max(...fresh.seasons.map((s) => s.seasonNumber))];
     } catch (e) {
       error = messageOf(e);
     }
@@ -275,7 +281,7 @@
         {#if open.includes(g.number)}
           <div class="episodes">
             {#each g.episodes as e (e.id)}
-              <div class="episode">
+              <div class="episode" class:target={e.id === episode} aria-current={e.id === episode ? 'true' : undefined} use:reveal={e.id === episode}>
                 <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label="{e.monitored ? 'Unmonitor' : 'Monitor'} episode {e.episodeNumber}" onclick={() => change(monitorEpisodes(instance.id, [e.id], !e.monitored))}><Icon name="bookmark" size={16} /></button>
                 <span class="num dim">{e.episodeNumber}</span>
                 <span class="etitle">{e.title}</span>
@@ -501,6 +507,13 @@
     gap: var(--s3);
     padding: var(--s1) var(--s3);
     border-bottom: 1px solid var(--line2);
+  }
+
+  .episode.target {
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--acc) 22%, transparent);
+    outline: 2px solid var(--acc);
+    outline-offset: -2px;
   }
 
   .episode:last-child {

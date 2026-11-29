@@ -9,7 +9,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { rate, shelfPosterUrl, size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { kindLabels, type Calendar } from '../lib/calendar.ts';
+  import { calendarRoute, kindLabels, type Calendar } from '../lib/calendar.ts';
   import { heroUrl } from '../lib/detail.ts';
   import { health } from '../lib/health.svelte.ts';
   import { breathes } from '../lib/health.ts';
@@ -272,7 +272,7 @@
         <ul class="coming">
           {#each coming as c, n (c.key)}
             <li class="rise" style:--i={n}>
-              <a href={hrefFor({ page: 'app', id: c.instance, area: 'calendar' })}>
+              <a href={hrefFor(calendarRoute(c))}>
                 <span class="when dim">{new Date(c.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                 <span class="what">{c.title}{#if c.episode} <span class="dim">{c.episode}</span>{/if}</span>
                 <span class="badge">{name(c.instance)}</span>

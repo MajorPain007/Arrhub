@@ -5,8 +5,9 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { posterUrl } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { byDay, calendarFor, calendarUrl, colorOf, dayKey, kindLabels, monthGrid, statusLabels, type Calendar, type CalendarItem } from '../lib/calendar.ts';
+  import { byDay, calendarFor, calendarRoute, calendarUrl, colorOf, dayKey, kindLabels, monthGrid, statusLabels, type Calendar, type CalendarItem } from '../lib/calendar.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { hrefFor } from '../lib/router.ts';
 
   let { instances, only }: { instances: Instance[] | null; only?: string } = $props();
   const today = new Date();
@@ -67,7 +68,7 @@
 </script>
 
 {#snippet entry(item: CalendarItem)}
-  <div class="entry">
+  <a class="entry" href={hrefFor(calendarRoute(item))}>
     <Poster src={posterUrl(item)} title={item.title} width="40px" />
     <div class="meta">
       <span class="name">
@@ -82,7 +83,7 @@
       </span>
     </div>
     <span class="badge" class:ok={item.status === 'downloaded'} class:err={item.status === 'missing'}>{statusLabels[item.status]}</span>
-  </div>
+  </a>
 {/snippet}
 
 <div class="page">
@@ -299,6 +300,8 @@
   .entry {
     display: flex;
     align-items: center;
+    color: inherit;
+    text-decoration: none;
     gap: var(--s3);
     padding: var(--s2) var(--s3);
     border: 1px solid var(--line2);

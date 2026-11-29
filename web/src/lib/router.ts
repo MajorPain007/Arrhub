@@ -4,7 +4,7 @@ export type Section = 'activity' | 'calendar' | 'instances' | 'logs' | 'settings
 
 export type Area = 'library' | 'calendar' | 'activity' | 'wanted' | 'settings' | 'system';
 
-export type AppRoute = { page: 'app'; id: string; area?: Area; sub?: string; item?: number; term?: string };
+export type AppRoute = { page: 'app'; id: string; area?: Area; sub?: string; item?: number; episode?: number; term?: string };
 
 export type Route = { page: 'overview' } | { page: Exclude<Section, 'activity'> } | { page: 'activity'; sub?: 'history' } | AppRoute | { page: 'notfound' };
 
@@ -37,11 +37,17 @@ export function parseHash(hash: string): Route {
   if (!isArea(area)) return { page: 'notfound' };
   if (sub === undefined) return query === undefined ? { page: 'app', id, area } : { page: 'notfound' };
   if (area === 'library' && sub === 'add') {
-    const term = query === undefined ? '' : new URLSearchParams(query).get('q');
+    const params = new URLSearchParams(query ?? '');
+    if ([...params.keys()].some((k) => k !== 'q')) return { page: 'notfound' };
+    const term = params.get('q');
     return term ? { page: 'app', id, area, sub, term } : { page: 'app', id, area, sub };
   }
+  if (area === 'library' && itemID.test(sub)) {
+    if (query === undefined) return { page: 'app', id, area, item: Number(sub) };
+    const ep = /^episode=([1-9][0-9]{0,8})$/.exec(query);
+    return ep ? { page: 'app', id, area, item: Number(sub), episode: Number(ep[1]) } : { page: 'notfound' };
+  }
   if (query !== undefined) return { page: 'notfound' };
-  if (area === 'library' && itemID.test(sub)) return { page: 'app', id, area, item: Number(sub) };
   return subAreas[area].includes(sub) ? { page: 'app', id, area, sub } : { page: 'notfound' };
 }
 
@@ -50,7 +56,8 @@ export function hrefFor(route: Route): string {
   if (route.page === 'activity' && route.sub) return `#/activity/${route.sub}`;
   if (route.page !== 'app') return `#/${route.page}`;
   const tail = [route.area, route.sub, route.item].filter((p) => p !== undefined).join('/');
-  return `#/app/${route.id}${tail ? `/${tail}` : ''}${route.term ? `?q=${encodeURIComponent(route.term)}` : ''}`;
+  const query = route.term ? `?q=${encodeURIComponent(route.term)}` : route.episode ? `?episode=${route.episode}` : '';
+  return `#/app/${route.id}${tail ? `/${tail}` : ''}${query}`;
 }
 
 const movedSettings = new Map([['blocklist', 'activity/blocklist'], ['system', 'system/status'], ...systemSections.map((s): [string, string] => [s.key, `system/${s.key}`])]);

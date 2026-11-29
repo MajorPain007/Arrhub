@@ -1,3 +1,5 @@
+import type { AppRoute } from './router.ts';
+
 export type CalendarItem = {
   key: string;
   instance: string;
@@ -12,6 +14,11 @@ export type CalendarItem = {
   movieId?: number;
   id: number;
 };
+
+export function calendarRoute(item: CalendarItem): AppRoute {
+  const route: AppRoute = { page: 'app', id: item.instance, area: 'library', item: item.type === 'sonarr' ? item.seriesId : item.movieId };
+  return item.type === 'sonarr' ? { ...route, episode: item.id } : route;
+}
 
 export type Calendar = { items: CalendarItem[]; errors: { instance: string; error: string }[] };
 

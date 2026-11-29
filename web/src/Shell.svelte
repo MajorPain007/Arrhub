@@ -101,7 +101,7 @@
       {#if route.page === 'app'}
         {#if instance && page}
           {#if page === 'detail' && route.item}
-            <Detail {instance} id={route.item} />
+            <Detail {instance} id={route.item} episode={route.episode} />
           {:else if page === 'add'}
             <Add {instance} term={route.term} />
           {:else if page === 'import'}
