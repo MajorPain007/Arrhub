@@ -133,7 +133,6 @@
   }
 
   .row {
-    --app: var(--acc);
     position: relative;
     display: flex;
     align-items: center;
@@ -174,7 +173,7 @@
   }
 
   .icon.tinted {
-    color: var(--app);
+    color: var(--app, var(--acc));
   }
 
   .label {

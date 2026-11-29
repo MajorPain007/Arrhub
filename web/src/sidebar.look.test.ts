@@ -171,3 +171,7 @@ test('bottom entries use the same row class as the top', () => {
 test('bottom area has no background of its own', () => {
   assert.doesNotMatch(rule('.foot'), /background/);
 });
+
+test('the row does not overwrite the app colour that the app wrapper sets', () => {
+  assert.doesNotMatch(rule('.row'), /--app\s*:/);
+});
