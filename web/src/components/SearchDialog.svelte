@@ -44,8 +44,6 @@
     tip = { guid: row.guid, text: formatsTip(row), x: Math.min(box.right, innerWidth - 16), y: box.bottom + 6 };
   }
 
-  const toggleTip = (row: ReleaseRow, el: HTMLElement) => (tip?.guid === row.guid ? (tip = null) : showTip(row, el));
-
   function sortBy(key: ReleaseSort) {
     if (sort === key) direction = direction === 'asc' ? 'desc' : 'asc';
     else {
@@ -137,7 +135,7 @@
                   aria-expanded={tip?.guid === r.guid}
                   onmouseenter={(e) => showTip(r, e.currentTarget)}
                   onmouseleave={() => (tip = null)}
-                  onclick={(e) => toggleTip(r, e.currentTarget)}
+                  onclick={(e) => showTip(r, e.currentTarget)}
                   onblur={() => (tip = null)}
                 >{r.score}</button>
               </td>
