@@ -173,9 +173,16 @@
   }
 
   .content {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     padding: var(--s4) calc(var(--s4) + var(--safe-right)) calc(var(--s4) + var(--safe-bottom)) calc(var(--s4) + var(--safe-left));
     overflow: auto;
+  }
+
+  .enter {
+    flex: 1 0 auto;
+    min-width: 0;
   }
 
   .content.tint {

@@ -258,6 +258,7 @@
   <label class="check"><input type="checkbox" bind:checked={c.missing} />Missing only</label>
 {/snippet}
 
+<div class="lib">
 <Toolbar
   label="Library"
   {segments}
@@ -379,6 +380,7 @@
   {/if}
 </div>
 </div>
+</div>
 
 <ConfirmDialog bind:open={naming} title={draftId ? 'Edit filter' : 'Save custom filter'} label="Save" onconfirm={keepFilter}>
   <label class="field">
@@ -445,10 +447,16 @@
 </ConfirmDialog>
 
 <style>
+  .lib {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
   .frame {
     display: flex;
+    flex: 1;
     gap: var(--s3);
-    align-items: flex-start;
   }
 
   .page {
@@ -469,9 +477,12 @@
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
+    margin-top: auto;
     justify-content: space-between;
     gap: var(--s1) var(--s3);
-    margin: 0 calc(var(--s4) * -1) calc(var(--s4) * -1);
+    margin-right: calc(var(--s4) * -1);
+    margin-bottom: calc(var(--s4) * -1);
+    margin-left: calc(var(--s4) * -1);
     padding: var(--s2) var(--s4);
     border-top: 1px solid var(--line2);
     background: var(--glass);
@@ -497,6 +508,7 @@
   }
 
   .jumpcol {
+    align-self: flex-start;
     position: sticky;
     top: var(--s4);
     order: 2;
