@@ -51,8 +51,9 @@
     {#each side.apps as a (a.id)}
       <div class="app" style="--app: var(--app-{a.type})">
         <a class="row" href={a.href} title={tipOf(a.name, health[a.id])} aria-current={a.active && !a.items.some((i) => i.active) ? 'page' : undefined} class:open={a.open}>
-          <span class="icon tinted"><Icon name={appIcons[a.type as keyof typeof appIcons] ?? 'server'} size={18} /><b class="dot {stateOf(health[a.id])}" class:breathe={breathes(stateOf(health[a.id]))}></b></span>
+          <span class="icon tinted"><Icon name={appIcons[a.type as keyof typeof appIcons] ?? 'server'} size={18} /></span>
           <span class="label">{a.name}</span>
+          <b class="dot {stateOf(health[a.id])}" class:breathe={breathes(stateOf(health[a.id]))}></b>
         </a>
         {#if a.open && !shut}
           <div class="outline" aria-label="{a.name} menu">
@@ -83,9 +84,10 @@
     flex: none;
     flex-direction: column;
     width: var(--side-open);
-    height: 100%;
+    margin: var(--s2) 0 var(--s2) var(--s2);
     padding: var(--s2);
-    border-right: 1px solid var(--line2);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius-lg);
     background: var(--glass-side);
     backdrop-filter: var(--lg-filter);
     box-shadow: var(--lg-edge);
@@ -120,8 +122,6 @@
     color: var(--dim);
     font-size: var(--fs-s);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .shut .head {
@@ -134,6 +134,7 @@
 
   .row {
     --app: var(--acc);
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--s3);
@@ -158,8 +159,8 @@
   }
 
   .row[aria-current='page'] {
-    background: color-mix(in srgb, var(--app) 30%, transparent);
-    color: var(--txt);
+    background: var(--acc);
+    color: #fff;
   }
 
   .icon {
@@ -193,14 +194,19 @@
   }
 
   .dot {
-    position: absolute;
-    top: -1px;
-    right: -1px;
+    flex: none;
     width: 9px;
     height: 9px;
-    border: 2px solid var(--bg);
+    margin-left: auto;
     border-radius: 50%;
     background: var(--dim);
+  }
+
+  .shut .dot {
+    position: absolute;
+    top: 4px;
+    right: 10px;
+    border: 2px solid var(--bg);
   }
 
   .dot.ok {
@@ -219,14 +225,13 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
-    margin: 2px 0 var(--s2) 22px;
-    padding-left: var(--s2);
-    border-left: 1px solid var(--line);
+    margin: 2px 0 var(--s2);
   }
 
   .sub {
     display: block;
     padding: 4px var(--s3);
+    padding-left: 40px;
     overflow: hidden;
     border-radius: var(--radius);
     color: var(--dim);
@@ -236,7 +241,7 @@
   }
 
   .sub.deep {
-    margin-left: var(--s3);
+    padding-left: 56px;
   }
 
   .sub:hover {
@@ -250,7 +255,7 @@
   }
 
   .sub[aria-current='page'] {
-    background: color-mix(in srgb, var(--app) 30%, transparent);
+    background: color-mix(in srgb, var(--acc) 38%, transparent);
     color: var(--txt);
   }
 
