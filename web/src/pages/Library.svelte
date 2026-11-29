@@ -671,7 +671,26 @@
     gap: var(--s4) var(--s3);
   }
 
+  .title::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  .fcard .title::after {
+    display: none;
+  }
+
+  .fcard .cap {
+    pointer-events: none;
+  }
+
+  .fcard .title {
+    pointer-events: auto;
+  }
+
   .card {
+    position: relative;
     content-visibility: auto;
     contain-intrinsic-size: auto calc(var(--tile) * 1.5 + 56px);
     display: flex;
@@ -715,6 +734,7 @@
   }
 
   .row {
+    position: relative;
     display: grid;
     grid-template-columns: 96px minmax(0, 1fr);
     gap: var(--s3);
@@ -786,6 +806,7 @@
   }
 
   .pick {
+    z-index: 1;
     position: absolute;
     top: 0;
     left: 0;
