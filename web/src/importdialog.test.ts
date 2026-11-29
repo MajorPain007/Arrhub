@@ -39,8 +39,8 @@ test('Activity shows Import only for canImport rows and hints at Manual Import w
 test('Activity switches Needs attention off when nothing needs attention and selects only shown rows', () => {
   const src = read('pages/Activity.svelte');
   assert.match(src, /if \(needs === 0\) onlyAttention = false/);
-  assert.match(src, /selectedOf\(shown,/);
-  assert.match(src, /toggleAll\(selected, shown,/);
+  assert.match(src, /selectedOf\(own,/);
+  assert.match(src, /toggleAll\(selected, own,/);
   assert.match(src, /const own = shown\.filter/);
   assert.doesNotMatch(src, /queue\.items\.filter\(\(i\) => i\.sab\?\.instance === d\.instance\)/);
 });

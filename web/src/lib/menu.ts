@@ -41,7 +41,7 @@ export function isActive(m: MenuItem, at: { area?: Area; sub: string }, group = 
 
 export type BarIcon = 'tv' | 'film' | 'calendar' | 'activity' | 'search' | 'settings' | 'server' | 'home' | 'logs' | 'diagnostics' | 'api';
 
-export type BarEntry = { label: string; icon: BarIcon; href: string; active: boolean };
+export type BarEntry = { label: string; icon: BarIcon; href: string; active: boolean; queue?: string };
 
 export type Bar = { items: BarEntry[]; more: BarEntry[]; moreActive: boolean };
 
@@ -58,7 +58,7 @@ function split(entries: BarEntry[]): Bar {
 export function barOf(route: Route, app?: { id: string; type: string }): Bar {
   if (app) {
     const at = place(app.type, route);
-    return split(appMenu(app.type).map((m) => ({ label: m.label, icon: m.area === 'library' && app.type === 'radarr' ? 'film' : areaIcons[m.area], href: hrefFor(routeOf(app.id, m)), active: isActive(m, at, true) })));
+    return split(appMenu(app.type).map((m) => ({ label: m.label, icon: m.area === 'library' && app.type === 'radarr' ? 'film' : areaIcons[m.area], href: hrefFor(routeOf(app.id, m)), active: isActive(m, at, true), ...(m.area === 'activity' ? { queue: app.id } : {}) })));
   }
   const { top, bottom } = overviewSidebar(route);
   return split([...top, ...bottom]);
@@ -66,14 +66,14 @@ export function barOf(route: Route, app?: { id: string; type: string }): Bar {
 
 export function overviewSidebar(route: Route): { top: BarEntry[]; bottom: BarEntry[] } {
   const page = route.page;
-  const entry = (label: string, icon: BarIcon, to: Route): BarEntry => ({ label, icon, href: hrefFor(to), active: to.page === page });
+  const entry = (label: string, icon: BarIcon, to: Route, queue?: string): BarEntry => ({ label, icon, href: hrefFor(to), active: to.page === page, ...(queue === undefined ? {} : { queue }) });
   return {
-    top: [entry('Dashboard', 'home', { page: 'overview' }), entry('Activity', 'activity', { page: 'activity' }), entry('Calendar', 'calendar', { page: 'calendar' }), entry('Logs', 'logs', { page: 'logs' })],
+    top: [entry('Dashboard', 'home', { page: 'overview' }), entry('Activity', 'activity', { page: 'activity' }, ''), entry('Calendar', 'calendar', { page: 'calendar' }), entry('Logs', 'logs', { page: 'logs' })],
     bottom: [entry('Settings', 'settings', { page: 'settings' }), entry('Diagnostics', 'diagnostics', { page: 'diagnostics' }), entry('API', 'api', { page: 'api' })],
   };
 }
 
-export type SideLink = { label: string; href: string; active: boolean };
+export type SideLink = { label: string; href: string; active: boolean; queue?: string };
 
 export type SideItem = SideLink & { children: SideLink[] };
 
@@ -90,7 +90,7 @@ export function sidebarOf(route: Route, apps: { id: string; type: string; name: 
       const items = open
         ? appMenu(a.type).map((m) => {
             const on = isActive(m, at, true);
-            return { label: m.label, href: hrefFor(routeOf(a.id, m)), active: on, children: on ? (m.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(a.id, c)), active: isActive(c, at) })) : [] };
+            return { label: m.label, href: hrefFor(routeOf(a.id, m)), active: on, ...(m.area === 'activity' && !on ? { queue: a.id } : {}), children: on ? (m.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(a.id, c)), active: isActive(c, at), ...(queueItem(c) ? { queue: a.id } : {}) })) : [] };
           })
         : [];
       return { ...a, href: hrefFor({ page: 'app', id: a.id }), active: open, open, items };
@@ -98,9 +98,11 @@ export function sidebarOf(route: Route, apps: { id: string; type: string; name: 
   };
 }
 
+const queueItem = (m: MenuItem): boolean => m.area === 'activity' && !m.sub;
+
 export function segmentsOf(type: string, route: Route, id: string): SideLink[] {
   if (route.page !== 'app') return [];
   const at = place(type, route);
   const group = appMenu(type).find((m) => isActive(m, at, true) && m.children && m.area !== 'settings' && m.area !== 'system');
-  return (group?.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(id, c)), active: isActive(c, at) }));
+  return (group?.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(id, c)), active: isActive(c, at), ...(queueItem(c) ? { queue: id } : {}) }));
 }

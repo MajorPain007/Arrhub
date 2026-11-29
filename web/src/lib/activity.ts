@@ -1,4 +1,5 @@
 import { messageOf, request } from './api.ts';
+import type { AppRoute } from './router.ts';
 
 export type QueueItem = {
   key: string;
@@ -138,8 +139,11 @@ export function sabChangeCategory(instance: string, nzoId: string, category: str
   return sabCall(instance, [['mode', 'change_cat'], ['value', nzoId], ['value2', category]]);
 }
 
-export function arrOwned(items: QueueItem[]): QueueItem[] {
-  return items.filter((i) => i.queueIds?.length);
+export const sabOnly = (i: QueueItem): boolean => i.type === 'sabnzbd' && i.sab !== undefined;
+
+export function itemRoute(i: QueueItem): AppRoute | null {
+  const item = i.type === 'sonarr' ? i.seriesId : i.type === 'radarr' ? i.movieId : undefined;
+  return item ? { page: 'app', id: i.instance, area: 'library', item } : null;
 }
 
 export function selectedOf(items: QueueItem[], selected: Record<string, boolean>, instance: string): QueueItem[] {
@@ -227,6 +231,10 @@ export function errorRowKey(items: QueueItem[] | undefined, key: string): string
 
 export function errorOutdated(items: QueueItem[], errorKey: string): boolean {
   return errorKey !== '' && !items.some((i) => i.key === errorKey);
+}
+
+export function queueCount(q: Queue | null, id?: string): number {
+  return q ? (id ? queueFor(q, id) : q).items.length : 0;
 }
 
 export const badgeCount = (q: Queue): number => q.items.filter(isRunning).length;

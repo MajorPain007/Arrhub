@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import QueueCount from './QueueCount.svelte';
   import type { Instance } from '../lib/instances.ts';
   import { barOf } from '../lib/menu.ts';
   import type { Route } from '../lib/router.ts';
@@ -20,13 +21,13 @@
   {#if open}
     <div class="sheet">
       {#each bar.more as e (e.label)}
-        <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span></a>
+        <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span>{#if e.queue !== undefined}<QueueCount id={e.queue} />{/if}</a>
       {/each}
     </div>
   {/if}
   <div class="dock float">
     {#each bar.items as e (e.label)}
-      <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span></a>
+      <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span>{#if e.queue !== undefined}<QueueCount id={e.queue} />{/if}</a>
     {/each}
     {#if bar.more.length}
       <button class:active={bar.moreActive} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}><Icon name="view" /><span>More</span></button>
@@ -83,6 +84,7 @@
 
     a,
     button {
+      position: relative;
       display: flex;
       flex: 1;
       flex-direction: column;
@@ -107,6 +109,13 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .dock :global(.qc) {
+      position: absolute;
+      top: 6px;
+      left: calc(50% + 6px);
+      margin: 0;
     }
 
     a.active,

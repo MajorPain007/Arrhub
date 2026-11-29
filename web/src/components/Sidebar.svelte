@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
+  import QueueCount from './QueueCount.svelte';
   import { appIcons } from '../lib/apps.ts';
   import { health, watchHealth } from '../lib/health.svelte.ts';
   import { breathes, stateOf, tipOf } from '../lib/health.ts';
@@ -36,10 +37,11 @@
   $effect(() => watchHealth($state.snapshot(instances ?? [])));
 </script>
 
-{#snippet entry(e: { label: string; icon: ComponentProps<typeof Icon>['name']; href: string; active: boolean })}
+{#snippet entry(e: { label: string; icon: ComponentProps<typeof Icon>['name']; href: string; active: boolean; queue?: string })}
   <a class="row" href={e.href} title={e.label} aria-current={e.active ? 'page' : undefined}>
     <span class="icon"><Icon name={e.icon} size={18} /></span>
     <span class="label">{e.label}</span>
+    {#if e.queue !== undefined}<QueueCount id={e.queue} />{/if}
   </a>
 {/snippet}
 
@@ -58,9 +60,9 @@
         {#if a.open && !shut}
           <div class="outline" aria-label="{a.name} menu">
             {#each a.items as m (m.label)}
-              <a class="sub" href={m.href} aria-current={m.active && !m.children.length ? 'page' : undefined} class:on={m.active}>{m.label}</a>
+              <a class="sub" href={m.href} aria-current={m.active && !m.children.length ? 'page' : undefined} class:on={m.active}>{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}</a>
               {#each m.children as c (c.label)}
-                <a class="sub deep" href={c.href} aria-current={c.active ? 'page' : undefined}>{c.label}</a>
+                <a class="sub deep" href={c.href} aria-current={c.active ? 'page' : undefined}>{c.label}{#if c.queue !== undefined}<QueueCount id={c.queue} />{/if}</a>
               {/each}
             {/each}
             {#if a.items.length === 0}<p class="hint">{types.get(a.id)} has no pages yet.</p>{/if}
@@ -200,6 +202,17 @@
     background: var(--dim);
   }
 
+  .row[aria-current='page'] :global(.qc) {
+    background: #fff;
+    color: var(--acc);
+  }
+
+  .shut :global(.qc) {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+  }
+
   .shut .dot {
     position: absolute;
     top: 4px;
@@ -227,7 +240,9 @@
   }
 
   .sub {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
     padding: 4px var(--s3);
     padding-left: 40px;
     overflow: hidden;
@@ -236,6 +251,10 @@
     font-size: var(--fs-m);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .sub :global(.qc) {
+    margin-right: var(--s1);
   }
 
   .sub.deep {

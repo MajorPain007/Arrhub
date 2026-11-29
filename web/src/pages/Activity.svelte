@@ -22,7 +22,8 @@
     queueFor,
     removeArr,
     removeDefaults,
-    arrOwned,
+    itemRoute,
+    sabOnly,
     attentionCount,
     canImport,
     needsImport,
@@ -60,7 +61,7 @@
   let segments = $derived.by(() => {
     const app = instances?.find((i) => i.id === only);
     if (app) return segmentsOf(app.type, parseHash(location.hash), app.id);
-    return [{ label: 'Queue', href: tabHref('queue'), active: tab === 'queue' }, { label: 'History', href: tabHref('history'), active: tab === 'history' }];
+    return [{ label: 'Queue', href: tabHref('queue'), active: tab === 'queue', queue: '' }, { label: 'History', href: tabHref('history'), active: tab === 'history' }];
   });
   let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
   let library = $derived(!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr')));
@@ -88,7 +89,6 @@
 
   let selected = $state<Record<string, boolean>>({});
   let moving = $state<QueueItem[]>([]);
-  let warnOpen = $state(false);
   let moveOpen = $state(false);
   let categories = $state<string[]>([]);
   let category = $state('');
@@ -111,7 +111,7 @@
   });
 
   $effect(() => {
-    if (library) loadAdded();
+    if (library && tab === 'history') loadAdded();
   });
 
   async function loadAdded() {
@@ -170,8 +170,7 @@
 
   function askMove(items: QueueItem[]) {
     moving = items;
-    if (arrOwned(items).length) warnOpen = true;
-    else openMove();
+    void openMove();
   }
 
   let latestCategories = 0;
@@ -230,7 +229,7 @@
 <div class="page">
   <Toolbar label="Activity" phone={!only} {segments} />
 
-  {#if library}
+  {#if library && tab === 'history'}
   <Backdrop src={added[0] ? heroUrl(added[0].instance, added[0].id) : ''}>
     <p class="eyebrow">{head.eyebrow}</p>
     <h2>{head.title}</h2>
@@ -274,15 +273,15 @@
       <div class="downloaders">
         {#each queue.downloaders as d (d.instance)}
           {@const key = `all/${d.instance}`}
-          {@const own = shown.filter((i) => i.sab?.instance === d.instance)}
-          {@const picked = selectedOf(shown, selected, d.instance)}
+          {@const own = shown.filter((i) => sabOnly(i) && i.sab?.instance === d.instance)}
+          {@const picked = selectedOf(own, selected, d.instance)}
           <div class="downloader">
             <span class="badge">{name(d.instance)}</span>
             {#if d.paused}<span class="badge err">Paused</span>{:else}<Count value={d.speed} format={rate} />{/if}
             <span class="dim">Limit: {limitText(d)}</span>
             <span class="buttons">
               {#if own.length}
-                <label class="check"><input type="checkbox" aria-label="Select all in {name(d.instance)}" checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, shown, d.instance))} />Select all</label>
+                <label class="check"><input type="checkbox" aria-label="Select all in {name(d.instance)}" checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, own, d.instance))} />Select all</label>
                 <button class="btn small" disabled={!picked.length} aria-label="Move selected downloads of {name(d.instance)} to category" onclick={() => askMove(picked)}><Icon name="folder" size={16} />Move to category</button>
               {/if}
               <button class="btn small" disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), `${name(d.instance)} ${d.paused ? 'resumed' : 'paused'}`)}>
@@ -312,15 +311,16 @@
       {#each shown as item, i (item.key)}
         {@const sab = item.sab}
         {@const problem = needsImport(item)}
+        {@const route = itemRoute(item)}
         <div class="row rise" class:problem style:--i={i}>
-          {#if sab}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
+          {#if sabOnly(item)}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
           <Poster src={posterUrl(item)} title={item.title} width="40px" />
           <div class="meta">
             <span class="name">
               {#if problem}<span class="alert" title="Needs attention"><Icon name="alert" size={16} /></span>{/if}
               <span class="badge">{name(item.instance)}</span>
               {#if sab && sab.instance !== item.instance}<span class="badge">{name(sab.instance)}</span>{/if}
-              {item.title}
+              {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
               {#if item.episodes}<span class="dim">{item.episodes.join(', ')}</span>{/if}
             </span>
             <span class="facts dim">
@@ -358,23 +358,25 @@
               >
                 <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
               </button>
-              <select
-                class="input priority"
-                aria-label="Priority of {item.title}"
-                disabled={busy[item.key]}
-                value={priorityValue(item)}
-                onchange={async (e) => {
-                  const select = e.currentTarget;
-                  await act(item.key, sabPriority(sab.instance, sab.nzoId, Number(select.value)), `Priority of ${item.title} changed`);
-                  const fresh = queue?.items.find((i) => i.key === item.key);
-                  if (fresh) select.value = String(priorityValue(fresh));
-                }}
-              >
-                {#each priorities as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
-              </select>
-              <button class="btn small ghost" disabled={busy[item.key]} aria-label="Move {item.title} to another category" title="Move to category" onclick={() => askMove([item])}>
-                <Icon name="folder" size={16} />
-              </button>
+              {#if sabOnly(item)}
+                <select
+                  class="input priority"
+                  aria-label="Priority of {item.title}"
+                  disabled={busy[item.key]}
+                  value={priorityValue(item)}
+                  onchange={async (e) => {
+                    const select = e.currentTarget;
+                    await act(item.key, sabPriority(sab.instance, sab.nzoId, Number(select.value)), `Priority of ${item.title} changed`);
+                    const fresh = queue?.items.find((i) => i.key === item.key);
+                    if (fresh) select.value = String(priorityValue(fresh));
+                  }}
+                >
+                  {#each priorities as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
+                </select>
+                <button class="btn small ghost" disabled={busy[item.key]} aria-label="Move {item.title} to another category" title="Move to category" onclick={() => askMove([item])}>
+                  <Icon name="folder" size={16} />
+                </button>
+              {/if}
             {/if}
             <button class="btn small ghost" disabled={busy[item.key]} aria-label="Remove {item.title}" title="Remove" onclick={() => askRemove(item)}>
               <Icon name="trash" size={16} />
@@ -400,18 +402,6 @@
     <p>{name(removing?.sab?.instance ?? '')} deletes the download from its queue.</p>
     <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
   {/if}
-</ConfirmDialog>
-
-<ConfirmDialog
-  bind:open={warnOpen}
-  title="Downloads of Sonarr or Radarr"
-  label="Move"
-  danger
-  onconfirm={async () => {
-    void openMove();
-  }}
->
-  <p>{arrOwned(moving).length === 1 ? '1 download came' : `${arrOwned(moving).length} downloads came`} from Sonarr or Radarr and may not be imported there after moving.</p>
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={moveOpen} title="Move to category" label="Move" onconfirm={move}>
@@ -524,6 +514,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .link {
+    color: inherit;
+  }
+
+  .link:hover {
+    color: var(--acc-hover);
+    text-decoration: underline;
   }
 
   .facts {

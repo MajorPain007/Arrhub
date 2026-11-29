@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import QueueCount from './QueueCount.svelte';
   import type { SideLink } from '../lib/menu.ts';
 
   let { segments, label, collapsed = false }: { segments: SideLink[]; label: string; collapsed?: boolean } = $props();
@@ -21,7 +22,7 @@
   <div class="wrap" bind:this={root}>
     <nav class="segment" class:ghost={collapsed} aria-label={label} aria-hidden={collapsed ? 'true' : undefined}>
       {#each segments as s (s.label)}
-        <a href={s.href} tabindex={collapsed ? -1 : undefined} aria-current={s.active ? 'page' : undefined}>{s.label}</a>
+        <a href={s.href} tabindex={collapsed ? -1 : undefined} aria-current={s.active ? 'page' : undefined}>{s.label}{#if s.queue !== undefined}<QueueCount id={s.queue} />{/if}</a>
       {/each}
     </nav>
     {#if collapsed}
@@ -110,6 +111,10 @@
     background: color-mix(in srgb, var(--txt) 18%, transparent);
     box-shadow: var(--lg-edge);
     color: var(--txt);
+  }
+
+  a :global(.qc) {
+    margin-left: var(--s2);
   }
 
   .drop a {
