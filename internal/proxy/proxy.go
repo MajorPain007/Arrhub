@@ -35,6 +35,7 @@ const (
 	maxBody        = 10 << 20
 	connectTimeout = 5 * time.Second
 	answerTimeout  = 120 * time.Second
+	searchTimeout  = 15 * time.Minute
 	guidLife       = 30 * time.Minute
 	maxGuids       = 10000
 )
@@ -111,10 +112,16 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		respond.Error(w, status, msg)
 		return
 	}
+	transport := p.transport
+	if isSearch(in.Type, r.Method, rest) {
+		transport = p.transport.Clone()
+		transport.ResponseHeaderTimeout = searchTimeout
+		defer transport.CloseIdleConnections()
+	}
 	urls := auth.ReadOnly(r) || carriesURLs(in.Type, rest) || sabListing(form)
 	buffered := own || urls
 	rp := &httputil.ReverseProxy{
-		Transport: p.transport,
+		Transport: transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			aim(pr.Out, in, rest)
@@ -166,6 +173,7 @@ var (
 	urlSecret   = regexp.MustCompile(`(?i)([?&;]|\\u0026)([a-z0-9_]*(?:key|pass|token|secret|auth)[a-z0-9_]*|r)=[^&;\s"'\\<>]+`)
 	keyInPath   = regexp.MustCompile(`(/api/)[0-9A-Za-z]{16,}/`)
 	urlPath     = regexp.MustCompile(`^/api/v[0-9]+/(history|release)(/|$)`)
+	searchPath  = regexp.MustCompile(`^/api/v[0-9]+/search$`)
 	grabPath    = regexp.MustCompile(`^/api/v[0-9]+/release$`)
 	guidField   = regexp.MustCompile(`(?i)"guid"\s*:\s*("(?:[^"\\]|\\.)*")`)
 	backupFile  = regexp.MustCompile(`(?i)^/backup/(?:manual|scheduled|update)/([A-Za-z0-9._-]+)$`)
@@ -539,6 +547,19 @@ func Explain(err error) string {
 		return "no answer in time, check host and port in the URL and any firewall in between"
 	}
 	return "connection failed, check the URL"
+}
+
+func isSearch(typ, method, rest string) bool {
+	if method != http.MethodGet {
+		return false
+	}
+	switch typ {
+	case "sonarr", "radarr":
+		return grabPath.MatchString(lower(rest))
+	case "prowlarr":
+		return searchPath.MatchString(lower(rest))
+	}
+	return false
 }
 
 func aim(out *http.Request, in config.Instance, rest string) {
