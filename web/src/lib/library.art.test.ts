@@ -6,9 +6,9 @@ const raw = (o: Record<string, unknown> = {}) => ({ id: 1, title: 'X', year: 200
 const one = (type: 'sonarr' | 'radarr', o: Record<string, unknown> = {}) => libraryItems(type, [raw(o)] as never)[0];
 const blank = (o: Partial<LibItem>): LibItem => ({ ...one('sonarr'), ...o });
 
-test('the views end with banner and glass after fanart, in this order', () => {
-  assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart', 'banner', 'glass']);
-  assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart', 'Banner', 'Glass']);
+test('the views end with banner, glass, flip and shelf after fanart, in this order', () => {
+  assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart', 'banner', 'glass', 'flip', 'shelf']);
+  assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart', 'Banner', 'Glass', 'Flip', 'Shelf']);
 });
 
 test('the stored view knows banner and glass and still falls back to table', () => {

@@ -16,12 +16,13 @@
   import StatusBar from '../components/StatusBar.svelte';
   import { posterUrl, shelfPosterUrl, size, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
-  import { paint } from '../lib/lowres.ts';
+  import { paint, pixels } from '../lib/lowres.ts';
+  import { averageRgb, spineOf } from '../lib/spine.ts';
   import { keptThenFresh } from '../lib/kept.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
+  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
@@ -77,7 +78,7 @@
 
   let hires = $derived(tile > 170);
   let logoBad = $state<string[]>([]);
-  let sized = $derived(view === 'grid' || view === 'fanart' || view === 'banner' || view === 'glass');
+  let sized = $derived(view === 'grid' || view === 'fanart' || view === 'banner' || view === 'glass' || view === 'flip' || view === 'shelf');
   const sizer = { get: () => tile, set: (n: number) => (tile = n) };
 
   $effect(() => {
@@ -246,9 +247,48 @@
 
   function show(v: View) {
     view = v;
+    held = null;
     try {
       localStorage.setItem(viewKey, v);
     } catch {}
+  }
+
+  let held = $state<number | null>(null);
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let swallow = false;
+  let touch = false;
+
+  function press(e: PointerEvent, id: number) {
+    swallow = false;
+    touch = e.pointerType !== 'mouse';
+    clearTimeout(holdTimer);
+    if (!touch) return;
+    holdTimer = setTimeout(() => {
+      held = id;
+      swallow = true;
+    }, holdMs);
+  }
+
+  const release = () => clearTimeout(holdTimer);
+
+  function away(e: PointerEvent) {
+    if (held !== null && !(e.target instanceof Element && e.target.closest('.turn.held'))) held = null;
+  }
+
+  function click(e: MouseEvent) {
+    if (!swallow) return;
+    swallow = false;
+    e.preventDefault();
+  }
+
+  function tint(e: Event) {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const book = img.closest<HTMLElement>('.book');
+    if (!book) return;
+    const { bg, fg } = spineOf(averageRgb(pixels(img, 8, 12)));
+    book.style.setProperty('--spine', bg);
+    book.style.setProperty('--ink', fg);
   }
 
   async function load() {
@@ -297,6 +337,8 @@
   </select>
   <label class="check"><input type="checkbox" bind:checked={c.missing} />Missing only</label>
 {/snippet}
+
+<svelte:window onpointerdown={away} />
 
 <div class="lib">
 <Toolbar
@@ -463,6 +505,36 @@
               <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
             </div>
           </article>
+        {/each}
+      </div>
+    {:else if view === 'flip'}
+      <div class="grid" use:zoom={sizer}>
+        {#each shown as i (i.id)}
+          {@const st = statusBar(type, i)}
+          <div class="turn" class:held={held === i.id} id="item-{i.id}" role="presentation" onpointerdown={(e) => press(e, i.id)} onpointerup={release} onpointercancel={release} onpointerleave={release} oncontextmenu={(e) => touch && e.preventDefault()} onclick={click}>
+            <div class="inner">
+              <div class="face front"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id }) : cover(i)} title={i.title} /></div>
+              <div class="face back scrim">
+                <strong class="bname">{i.title}</strong>
+                <span class="small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</span>
+                {#if i.overview}<p class="plot">{i.overview}</p>{/if}
+                <span class="small" class:warn={i.missing}>{progressOf(type, i)}</span>
+              </div>
+            </div>
+            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+            <a class="title" href={href(i)}>{i.title}</a>
+          </div>
+        {/each}
+      </div>
+    {:else if view === 'shelf'}
+      <div class="shelf" use:zoom={sizer} onloadcapture={tint}>
+        {#each shown as i (i.id)}
+          <div class="book" id="item-{i.id}">
+            <a class="spine" href={href(i)}><span class="stitle">{i.title}</span></a>
+            <a class="open" href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} /></a>
+            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+          </div>
         {/each}
       </div>
     {:else}
@@ -899,6 +971,181 @@
 
   .gbody :global(.track) {
     margin-top: auto;
+  }
+
+  .turn {
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--tile) * 1.5 + 32px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+    color: var(--txt);
+    perspective: calc(var(--tile) * 5);
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .turn .title::after {
+    z-index: 0;
+  }
+
+  .turn .inner {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    transform-style: preserve-3d;
+    transition: transform var(--dur) var(--ease);
+  }
+
+  .turn .face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+  }
+
+  .back {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s2);
+    overflow: hidden;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    box-shadow: var(--lg-edge);
+    font-size: var(--fs-s);
+    background: var(--glass);
+    transform: rotateY(180deg);
+  }
+
+  .bname {
+    font-size: var(--fs-m);
+  }
+
+  .back .plot {
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .turn.held .inner,
+  .turn:focus-within .inner {
+    transform: rotateY(180deg);
+  }
+
+  @media (hover: hover) {
+    .turn:hover .inner {
+      transform: rotateY(180deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .turn.held .inner,
+    .turn:focus-within .inner,
+    .turn:hover .inner {
+      transform: none;
+    }
+
+    .turn .back {
+      opacity: 0;
+      transform: none;
+    }
+
+    .turn.held .back,
+    .turn:focus-within .back,
+    .turn:hover .back {
+      opacity: 1;
+    }
+
+    .turn.held .front,
+    .turn:focus-within .front,
+    .turn:hover .front {
+      opacity: 0;
+    }
+  }
+
+  .shelf {
+    --r: 0.3;
+    --t: max(var(--tile), 110px);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s4) 0;
+    padding-inline: calc(var(--t) * 0.35);
+    overflow-x: clip;
+    touch-action: pan-x pan-y;
+  }
+
+  .book {
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--t) calc(var(--t) * 1.5);
+    flex: none;
+    width: var(--t);
+    height: calc(var(--t) * 1.5);
+    margin-inline: calc(var(--t) * -0.35 + 2px);
+    pointer-events: none;
+  }
+
+  .book:hover,
+  .book:focus-within {
+    z-index: 3;
+  }
+
+  .spine {
+    display: flex;
+    justify-content: center;
+    width: calc(var(--t) * var(--r));
+    height: 100%;
+    margin-inline: auto;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--spine, var(--poster-b));
+    box-shadow: var(--lg-edge);
+    color: var(--ink, var(--txt));
+    font-size: var(--fs-m);
+    line-height: 1.3;
+    pointer-events: auto;
+  }
+
+  .stitle {
+    display: block;
+    height: 100%;
+    padding: var(--s2) 0;
+    writing-mode: vertical-rl;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .book .open {
+    position: absolute;
+    inset: 0;
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+    transform: scaleX(var(--r));
+    transition:
+      transform var(--dur) var(--ease),
+      opacity var(--dur) var(--ease);
+  }
+
+  .book:hover .open,
+  .book:focus-within .open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scaleX(1);
+  }
+
+  .book:hover .spine,
+  .book:focus-within .spine {
+    opacity: 0;
+  }
+
+  .book .pick {
+    left: calc(50% - 17px);
+    width: 34px;
+    pointer-events: auto;
   }
 
   .rows {

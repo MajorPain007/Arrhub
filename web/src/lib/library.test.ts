@@ -474,9 +474,9 @@ test('a long overview is cut so a large library stays small', () => {
   assert.ok(s.overview.length <= 400);
 });
 
-test('the views are table, posters, overview, fanart, banner and glass; anything else falls back to table', () => {
-  assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart', 'banner', 'glass']);
-  assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart', 'Banner', 'Glass']);
+test('the views are table, posters, overview, fanart, banner, glass, flip and shelf; anything else falls back to table', () => {
+  assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart', 'banner', 'glass', 'flip', 'shelf']);
+  assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart', 'Banner', 'Glass', 'Flip', 'Shelf']);
   for (const v of views) assert.equal(storedView(v.key), v.key);
   assert.equal(storedView('x'), 'table');
   assert.equal(storedView(null), 'table');

@@ -202,6 +202,8 @@ export const bulkEditDefaults = () => ({ moveFiles: false });
 
 export const bulkDeleteDefaults = () => ({ exclusion: false });
 
+export const holdMs = 450;
+
 export const tileRange = { min: 80, max: 320 };
 
 const limitTile = (n: number): number => Math.min(tileRange.max, Math.max(tileRange.min, n));
@@ -217,7 +219,7 @@ export const wheelTile = (tile: number, deltaY: number, deltaMode: number): numb
 
 export const pinchTile = (start: number, startDistance: number, distance: number): number => limitTile((start * distance) / startDistance);
 
-export type View = 'table' | 'grid' | 'overview' | 'fanart' | 'banner' | 'glass';
+export type View = 'table' | 'grid' | 'overview' | 'fanart' | 'banner' | 'glass' | 'flip' | 'shelf';
 
 export const views: { key: View; label: string }[] = [
   { key: 'table', label: 'Table' },
@@ -226,6 +228,8 @@ export const views: { key: View; label: string }[] = [
   { key: 'fanart', label: 'Fanart' },
   { key: 'banner', label: 'Banner' },
   { key: 'glass', label: 'Glass' },
+  { key: 'flip', label: 'Flip' },
+  { key: 'shelf', label: 'Shelf' },
 ];
 
 export const storedView = (raw: string | null): View => views.find((v) => v.key === raw)?.key ?? 'table';
