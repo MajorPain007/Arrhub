@@ -57,10 +57,11 @@ export type History = {
 
 export const historyEvents = ['grabbed', 'imported', 'failed', 'deleted', 'renamed', 'completed', 'other'];
 
-export function historyUrl(page: number, instance: string, event: string): string {
+export function historyUrl(page: number, instance: string, event: string, fresh = false): string {
   const q = new URLSearchParams({ page: String(page) });
   if (instance) q.set('instance', instance);
   if (event) q.set('type', event);
+  if (fresh) q.set('fresh', '1');
   return `/api/activity/history?${q}`;
 }
 

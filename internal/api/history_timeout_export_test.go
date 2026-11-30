@@ -13,3 +13,10 @@ func SetHistoryTimeout(t *testing.T, d time.Duration) {
 	historyTimeout = d
 	t.Cleanup(func() { historyTimeout = old })
 }
+
+func SetHistoryTTL(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := historyTTL
+	historyTTL = d
+	t.Cleanup(func() { historyTTL = old })
+}

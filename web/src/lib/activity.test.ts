@@ -89,6 +89,7 @@ test('sizes, rates and durations', () => {
 test('history url carries the page and only the filters that are set', () => {
   assert.equal(historyUrl(1, '', ''), '/api/activity/history?page=1');
   assert.equal(historyUrl(3, 'radarr-4k', 'failed'), '/api/activity/history?page=3&instance=radarr-4k&type=failed');
+  assert.equal(historyUrl(2, '', '', true), '/api/activity/history?page=2&fresh=1');
 });
 
 test('history pages round up and are at least one', () => {

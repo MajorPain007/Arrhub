@@ -36,11 +36,11 @@
 
   let latest = 0;
 
-  async function load() {
+  async function load(fresh = false) {
     const mine = ++latest;
     const url = historyUrl(page, instance, event);
     try {
-      await keptThenFresh(kept, url, () => request<History>('GET', url), (h) => {
+      await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh)), (h) => {
         if (mine === latest) history = h;
       });
       if (mine === latest) error = '';
@@ -68,7 +68,7 @@
     } catch (e) {
       actionError = messageOf(e);
     } finally {
-      await load();
+      await load(true);
       delete busy[item.key];
     }
   }
@@ -78,7 +78,7 @@
     actionError = '';
     await send(markFailed(item.instance, item.historyId!));
     toast(`${item.title} marked as failed`);
-    await load();
+    await load(true);
   }
 </script>
 
@@ -98,7 +98,7 @@
         {#each historyEvents as ev (ev)}<option value={ev}>{ev}</option>{/each}
       </select>
     </label>
-    <button class="btn small" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
+    <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />Refresh</button>
   </div>
 
   {#if error}

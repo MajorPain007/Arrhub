@@ -98,16 +98,36 @@ type sabHistory struct {
 }
 
 var historyQueries = map[string]string{
-	"sonarr":  "page=1&pageSize=" + strconv.Itoa(historyWindow) + "&sortKey=date&sortDirection=descending&includeSeries=true&includeEpisode=true",
-	"radarr":  "page=1&pageSize=" + strconv.Itoa(historyWindow) + "&sortKey=date&sortDirection=descending&includeMovie=true",
-	"sabnzbd": "mode=history&output=json&limit=" + strconv.Itoa(historyWindow),
+	"sonarr":  "page=1&pageSize=%d&sortKey=date&sortDirection=descending&includeSeries=true&includeEpisode=true",
+	"radarr":  "page=1&pageSize=%d&sortKey=date&sortDirection=descending&includeMovie=true",
+	"sabnzbd": "mode=history&output=json&limit=%d",
 }
 
 type historyResult struct {
-	in        config.Instance
-	items     []historyItem
-	truncated bool
-	err       string
+	in    config.Instance
+	items []historyItem
+	total int
+	asked int
+	at    time.Time
+	err   string
+}
+
+func (h historyResult) complete() bool {
+	return len(h.items) < h.asked || h.asked == historyWindow || h.total <= len(h.items)
+}
+
+func (h historyResult) count() int {
+	if h.complete() {
+		return len(h.items)
+	}
+	return min(h.total, historyWindow)
+}
+
+func (h historyResult) truncated() bool {
+	if h.complete() {
+		return h.total > len(h.items)
+	}
+	return h.total > historyWindow
 }
 
 func (a *api) history(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +140,11 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		page = n
+	}
+	fresh := q.Get("fresh")
+	if fresh != "" && fresh != "1" {
+		respond.Error(w, http.StatusBadRequest, "fresh must be 1 or left out")
+		return
 	}
 	event := q.Get("type")
 	if event != "" && !slices.Contains(historyEvents, event) {
@@ -137,21 +162,32 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("instance %q is unknown or has no history", only))
 		return
 	}
+	need := min(page*historyPage, historyWindow)
+	if event != "" {
+		need = historyWindow
+	}
 	var wg sync.WaitGroup
 	for _, h := range results {
-		wg.Go(func() { a.fetchHistory(r.Context(), h) })
+		wg.Go(func() { *h = a.historyOf(r.Context(), h.in, need, fresh != "") })
 	}
 	wg.Wait()
+	for _, h := range results {
+		if h.err == "" && !h.complete() {
+			a.fillHistory(r.Context(), h.in)
+		}
+	}
 
 	items := []historyItem{}
 	errs := []queueError{}
 	truncated := false
+	counted := 0
 	for _, h := range results {
 		if h.err != "" {
 			errs = append(errs, queueError{h.in.ID, h.err})
 			continue
 		}
-		truncated = truncated || h.truncated
+		truncated = truncated || h.truncated()
+		counted += h.count()
 		for _, it := range h.items {
 			if event == "" || it.Event == event {
 				items = append(items, it)
@@ -160,6 +196,9 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.SortStableFunc(items, func(x, y historyItem) int { return cmp.Compare(y.at.UnixNano(), x.at.UnixNano()) })
 	total := len(items)
+	if event == "" {
+		total = counted
+	}
 	from := min((page-1)*historyPage, total)
 	items = items[from:min(from+historyPage, total)]
 	respond.JSON(w, http.StatusOK, struct {
@@ -176,14 +215,66 @@ func unchanged(b []byte) []byte { return b }
 
 func (a *api) scrub(s string) string { return string(a.proxy.Scrub([]byte(s))) }
 
-func (a *api) fetchHistory(ctx context.Context, h *historyResult) {
-	in := h.in
+func (a *api) historyOf(ctx context.Context, in config.Instance, need int, fresh bool) historyResult {
+	for waited := fresh; ; waited = true {
+		a.histMu.Lock()
+		h, ok := a.hist[in.ID]
+		done, filling := a.histFill[in.ID]
+		a.histMu.Unlock()
+		if !fresh && ok && h.in.URL == in.URL && time.Since(h.at) < historyTTL && (h.asked >= need || h.complete()) {
+			h.in = in
+			return h
+		}
+		if waited || !filling {
+			break
+		}
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+	}
+	h := a.fetchHistory(ctx, in, need)
+	a.keepHistory(h)
+	return h
+}
+
+func (a *api) fillHistory(ctx context.Context, in config.Instance) {
+	a.histMu.Lock()
+	defer a.histMu.Unlock()
+	if _, busy := a.histFill[in.ID]; busy {
+		return
+	}
+	done := make(chan struct{})
+	a.histFill[in.ID] = done
+	go func() {
+		a.keepHistory(a.fetchHistory(context.WithoutCancel(ctx), in, historyWindow))
+		a.histMu.Lock()
+		delete(a.histFill, in.ID)
+		a.histMu.Unlock()
+		close(done)
+	}()
+}
+
+func (a *api) keepHistory(h historyResult) {
+	if h.err != "" {
+		return
+	}
+	a.histMu.Lock()
+	defer a.histMu.Unlock()
+	if old, ok := a.hist[h.in.ID]; !ok || old.in.URL != h.in.URL || !old.at.After(h.at) {
+		a.hist[h.in.ID] = h
+	}
+}
+
+func (a *api) fetchHistory(ctx context.Context, in config.Instance, n int) historyResult {
+	h := historyResult{in: in, asked: n, at: time.Now()}
+	query := fmt.Sprintf(historyQueries[in.Type], n)
 	if in.Type == "sabnzbd" {
 		var s sabHistory
-		if h.err = a.fetchJSON(ctx, in, "api", historyQueries[in.Type], &s, "history", unchanged, historyTimeout); h.err != "" {
-			return
+		if h.err = a.fetchJSON(ctx, in, "api", query, &s, "history", unchanged, historyTimeout); h.err != "" {
+			return h
 		}
-		h.truncated = s.History.NoOfSlots > len(s.History.Slots)
+		h.total = s.History.NoOfSlots
 		for _, s := range s.History.Slots {
 			event := "other"
 			switch s.Status {
@@ -198,13 +289,13 @@ func (a *api) fetchHistory(ctx context.Context, h *historyResult) {
 				Time: at.Format(time.RFC3339), NzoID: a.scrub(s.NzoID), Category: a.scrub(s.Category), Message: a.scrub(s.FailMessage), at: at,
 			})
 		}
-		return
+		return h
 	}
 	var arr arrHistory
-	if h.err = a.fetchJSON(ctx, in, "api/v3/history", historyQueries[in.Type], &arr, "history", unchanged, historyTimeout); h.err != "" {
-		return
+	if h.err = a.fetchJSON(ctx, in, "api/v3/history", query, &arr, "history", unchanged, historyTimeout); h.err != "" {
+		return h
 	}
-	h.truncated = arr.TotalRecords > len(arr.Records)
+	h.total = arr.TotalRecords
 	for _, rec := range arr.Records {
 		event := arrEvents[rec.EventType]
 		if event == "" {
@@ -225,4 +316,5 @@ func (a *api) fetchHistory(ctx context.Context, h *historyResult) {
 		}
 		h.items = append(h.items, it)
 	}
+	return h
 }

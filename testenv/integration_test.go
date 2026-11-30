@@ -645,12 +645,12 @@ func TestHistoryAsksAllInstancesWithoutErrors(t *testing.T) {
 	if !strings.Contains(string(a.body), `"items":[`) || !strings.Contains(string(a.body), `"errors":[]`) {
 		t.Errorf("items and errors must be lists, got %s", a.body)
 	}
-	for _, q := range []string{"?instance=radarr&type=failed", "?instance=sabnzbd", "?page=2"} {
+	for _, q := range []string{"?instance=radarr&type=failed", "?instance=sabnzbd", "?page=2", "?type=grabbed", "?fresh=1"} {
 		if r := fetch(t, c, http.MethodGet, arrhub+"/api/activity/history"+q, nil, nil); r.status != http.StatusOK || !strings.Contains(string(r.body), `"errors":[]`) {
 			t.Errorf("history%s answered %d %s", q, r.status, r.body)
 		}
 	}
-	for _, q := range []string{"?page=0", "?type=bogus", "?instance=nope", "?instance=prowlarr"} {
+	for _, q := range []string{"?page=0", "?type=bogus", "?instance=nope", "?instance=prowlarr", "?fresh=true"} {
 		if r := fetch(t, c, http.MethodGet, arrhub+"/api/activity/history"+q, nil, nil); r.status != http.StatusBadRequest {
 			t.Errorf("history%s answered %d, want 400", q, r.status)
 		}

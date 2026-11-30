@@ -467,7 +467,7 @@ func TestHistoryAsksAppsWithTheDocumentedRequests(t *testing.T) {
 	if son.method != http.MethodGet || son.path != "/api/v3/history" {
 		t.Errorf("sonarr request = %s %s", son.method, son.path)
 	}
-	for k, v := range map[string]string{"page": "1", "pageSize": "500", "sortKey": "date", "sortDirection": "descending", "includeSeries": "true", "includeEpisode": "true"} {
+	for k, v := range map[string]string{"page": "1", "pageSize": "50", "sortKey": "date", "sortDirection": "descending", "includeSeries": "true", "includeEpisode": "true"} {
 		if got := son.query[k]; len(got) != 1 || got[0] != v {
 			t.Errorf("sonarr query %s = %v, want %s", k, got, v)
 		}
@@ -480,7 +480,7 @@ func TestHistoryAsksAppsWithTheDocumentedRequests(t *testing.T) {
 	if rad.method != http.MethodGet || rad.path != "/api/v3/history" {
 		t.Errorf("radarr request = %s %s", rad.method, rad.path)
 	}
-	for k, v := range map[string]string{"page": "1", "pageSize": "500", "sortKey": "date", "sortDirection": "descending", "includeMovie": "true"} {
+	for k, v := range map[string]string{"page": "1", "pageSize": "50", "sortKey": "date", "sortDirection": "descending", "includeMovie": "true"} {
 		if got := rad.query[k]; len(got) != 1 || got[0] != v {
 			t.Errorf("radarr query %s = %v, want %s", k, got, v)
 		}
@@ -493,7 +493,7 @@ func TestHistoryAsksAppsWithTheDocumentedRequests(t *testing.T) {
 	if sab.method != http.MethodGet || sab.path != "/api" {
 		t.Errorf("sab request = %s %s", sab.method, sab.path)
 	}
-	for k, v := range map[string]string{"mode": "history", "output": "json", "limit": "500", "apikey": sabKey} {
+	for k, v := range map[string]string{"mode": "history", "output": "json", "limit": "50", "apikey": sabKey} {
 		if got := sab.query[k]; len(got) != 1 || got[0] != v {
 			t.Errorf("sab query %s has the wrong value", k)
 		}

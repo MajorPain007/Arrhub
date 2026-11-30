@@ -30,6 +30,7 @@ const (
 var (
 	overviewTTL    = 5 * time.Minute
 	historyTimeout = 15 * time.Second
+	historyTTL     = time.Minute
 )
 
 var dockerNet = netip.MustParsePrefix("172.16.0.0/12")
@@ -55,6 +56,9 @@ type api struct {
 	version       string
 	slowMu        sync.Mutex
 	slow          map[string]ovSlow
+	histMu        sync.Mutex
+	hist          map[string]historyResult
+	histFill      map[string]chan struct{}
 }
 
 type instanceView struct {
@@ -82,7 +86,7 @@ type instanceDiag struct {
 }
 
 func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender func(*http.Request) string, rejectedHosts func() []string, log *slog.Logger, version string) http.Handler {
-	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, rejectedHosts: rejectedHosts, log: log, version: version, slow: map[string]ovSlow{}}
+	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, rejectedHosts: rejectedHosts, log: log, version: version, slow: map[string]ovSlow{}, hist: map[string]historyResult{}, histFill: map[string]chan struct{}{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/instances", a.list)
 	mux.HandleFunc("POST /api/instances", a.create)
