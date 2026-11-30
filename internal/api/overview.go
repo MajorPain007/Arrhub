@@ -150,7 +150,7 @@ func (a *api) fetchSlow(ctx context.Context, in config.Instance) ovSlow {
 	var wg sync.WaitGroup
 	wg.Go(func() { errs[0] = a.getJSON(ctx, in, "api/v3/rootfolder", "", &roots, "root folder list") })
 	wg.Go(func() {
-		errs[1] = a.fetchJSON(ctx, in, path, "", &library, what, func(b []byte) []byte { return b })
+		errs[1] = a.fetchJSON(ctx, in, path, "", &library, what, unchanged, fetchTimeout)
 	})
 	wg.Go(func() {
 		errs[2] = a.getJSON(ctx, in, "api/v3/wanted/missing", "page=1&pageSize=1&monitored=true", &wanted, "missing list")
@@ -172,7 +172,7 @@ func (a *api) fetchSlow(ctx context.Context, in config.Instance) ovSlow {
 	}
 	s.latest = newest(s.latest)
 	for i, l := range s.latest {
-		s.latest[i].Title = string(a.proxy.Scrub([]byte(l.Title)))
+		s.latest[i].Title = a.scrub(l.Title)
 	}
 	return s
 }

@@ -27,7 +27,10 @@ const (
 	proxyHint    = "Requests reach arrhub from %s, an address in a Docker network, and ARRHUB_TRUSTED_PROXIES is not set. If a reverse proxy forwards them, all clients share its address and one failure counter: set ARRHUB_TRUSTED_PROXIES to the proxy network, see Reverse proxy in the README."
 )
 
-var overviewTTL = 5 * time.Minute
+var (
+	overviewTTL    = 5 * time.Minute
+	historyTimeout = 15 * time.Second
+)
 
 var dockerNet = netip.MustParsePrefix("172.16.0.0/12")
 

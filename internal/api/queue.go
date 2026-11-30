@@ -158,11 +158,11 @@ func (a *api) fetchQueue(ctx context.Context, f *fetched) {
 }
 
 func (a *api) getJSON(ctx context.Context, in config.Instance, path, query string, target any, what string) string {
-	return a.fetchJSON(ctx, in, path, query, target, what, a.proxy.Scrub)
+	return a.fetchJSON(ctx, in, path, query, target, what, a.proxy.Scrub, fetchTimeout)
 }
 
-func (a *api) fetchJSON(ctx context.Context, in config.Instance, path, query string, target any, what string, clean func([]byte) []byte) string {
-	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+func (a *api) fetchJSON(ctx context.Context, in config.Instance, path, query string, target any, what string, clean func([]byte) []byte, limit time.Duration) string {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	start := time.Now()
 	resp, err := a.proxy.Get(ctx, in, path, query)

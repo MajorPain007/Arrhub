@@ -866,7 +866,7 @@
           "Activity"
         ],
         "summary": "Merged history",
-        "description": "Reads the newest 500 history events of every Sonarr and Radarr instance and of the SABnzbd history, in parallel, at most 4 s each, mixes them by time (newest first) and returns one page of 50. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
+        "description": "Reads the newest 500 history events of every Sonarr and Radarr instance and of the SABnzbd history, in parallel, at most 15 s each, mixes them by time (newest first) and returns one page of 50. arrhub asks the apps only when this endpoint is called. An instance that cannot be asked appears in errors, the other items are still returned.",
         "x-arrhub-access": "read",
         "parameters": [
           {

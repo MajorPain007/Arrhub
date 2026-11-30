@@ -407,7 +407,6 @@ func TestQueueEmptyQueuesGiveEmptyItems(t *testing.T) {
 func TestActivityEndpointsGiveUpOnAHangingInstanceAfterAShortTimeout(t *testing.T) {
 	for _, path := range []string{
 		"/api/activity/queue",
-		"/api/activity/history",
 		"/api/calendar?" + calendarNovember,
 	} {
 		t.Run(path, func(t *testing.T) {

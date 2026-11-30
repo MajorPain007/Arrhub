@@ -172,11 +172,15 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 	}{items, page, historyPage, total, truncated, errs})
 }
 
+func unchanged(b []byte) []byte { return b }
+
+func (a *api) scrub(s string) string { return string(a.proxy.Scrub([]byte(s))) }
+
 func (a *api) fetchHistory(ctx context.Context, h *historyResult) {
 	in := h.in
 	if in.Type == "sabnzbd" {
 		var s sabHistory
-		if h.err = a.getJSON(ctx, in, "api", historyQueries[in.Type], &s, "history"); h.err != "" {
+		if h.err = a.fetchJSON(ctx, in, "api", historyQueries[in.Type], &s, "history", unchanged, historyTimeout); h.err != "" {
 			return
 		}
 		h.truncated = s.History.NoOfSlots > len(s.History.Slots)
@@ -190,14 +194,14 @@ func (a *api) fetchHistory(ctx context.Context, h *historyResult) {
 			}
 			at := time.Unix(s.Completed, 0).UTC()
 			h.items = append(h.items, historyItem{
-				Key: in.ID + "/" + s.NzoID, Instance: in.ID, Type: in.Type, Event: event, Title: s.Name,
-				Time: at.Format(time.RFC3339), NzoID: s.NzoID, Category: s.Category, Message: s.FailMessage, at: at,
+				Key: in.ID + "/" + a.scrub(s.NzoID), Instance: in.ID, Type: in.Type, Event: event, Title: a.scrub(s.Name),
+				Time: at.Format(time.RFC3339), NzoID: a.scrub(s.NzoID), Category: a.scrub(s.Category), Message: a.scrub(s.FailMessage), at: at,
 			})
 		}
 		return
 	}
 	var arr arrHistory
-	if h.err = a.getJSON(ctx, in, "api/v3/history", historyQueries[in.Type], &arr, "history"); h.err != "" {
+	if h.err = a.fetchJSON(ctx, in, "api/v3/history", historyQueries[in.Type], &arr, "history", unchanged, historyTimeout); h.err != "" {
 		return
 	}
 	h.truncated = arr.TotalRecords > len(arr.Records)
@@ -209,12 +213,12 @@ func (a *api) fetchHistory(ctx context.Context, h *historyResult) {
 		at := rec.Date.UTC()
 		it := historyItem{
 			Key: in.ID + "/" + strconv.Itoa(rec.ID), Instance: in.ID, Type: in.Type, Event: event,
-			Title: rec.Series.Title + rec.Movie.Title, Release: rec.SourceTitle, Quality: rec.Quality.Quality.Name,
+			Title: a.scrub(rec.Series.Title + rec.Movie.Title), Release: a.scrub(rec.SourceTitle), Quality: a.scrub(rec.Quality.Quality.Name),
 			Time: at.Format(time.RFC3339), SeriesID: rec.SeriesID, MovieID: rec.MovieID, HistoryID: rec.ID,
-			Message: rec.Data.Message, at: at,
+			Message: a.scrub(rec.Data.Message), at: at,
 		}
 		if it.Title == "" {
-			it.Title = rec.SourceTitle
+			it.Title = it.Release
 		}
 		if rec.Episode != nil {
 			it.Episode = fmt.Sprintf("S%02dE%02d", rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber)
