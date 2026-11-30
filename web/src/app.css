@@ -10,12 +10,12 @@
   --on-acc: #111111;
   --hover: #303030;
   --txt: #f0f0f0;
-  --dim: #c8c8c8;
-  --acc: #5aa2ff;
-  --acc-hover: #6cadff;
+  --dim: #d4d4d4;
+  --acc: #80bcff;
+  --acc-hover: #96c8ff;
   --stripe: linear-gradient(90deg, #1f6feb, #4493f8);
   --ok: #3fb950;
-  --err: #ff6b64;
+  --err: #ff9a94;
   --warn: #e3b341;
   --hero-a: #16314f;
   --hero-b: #0d1a2b;
@@ -33,7 +33,8 @@
   --app-sabnzbd: #3fb950;
   --app-seerr: #a78bfa;
   --track: #2a2a2a;
-  --ambient-shade: rgba(14, 16, 22, 0.74);
+  --ambient-shade: rgba(14, 16, 22, 0.58);
+  --scrim: rgba(0, 0, 0, 0.24);
   --ambient-blur: 3px;
   --ambient-lift: brightness(1.2) saturate(1.6);
   --glass: rgba(12, 16, 24, 0.58);
@@ -308,6 +309,27 @@ a:focus-visible {
   box-shadow: var(--lg-edge), var(--float-shadow);
 }
 
+.scrim,
+.list {
+  isolation: isolate;
+}
+
+.scrim:not(dialog),
+.list {
+  position: relative;
+}
+
+table.list::before,
+.scrim::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--scrim);
+  content: "";
+  pointer-events: none;
+}
+
 .list {
   width: 100%;
   border: 1px solid var(--line2);
@@ -462,6 +484,25 @@ a:focus-visible {
     background-image: none;
     backdrop-filter: none;
     box-shadow: none;
+  }
+
+  table.list::before {
+    display: none;
+  }
+
+  .list tbody tr {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .list tbody tr::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--scrim);
+    content: "";
+    pointer-events: none;
   }
 
   .list thead {

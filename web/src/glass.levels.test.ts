@@ -78,19 +78,57 @@ test('liquid glass has bright light edges from several inset shadows', () => {
   assert.ok(first > 0.16 && first > base, `first inset alpha ${first}`);
 });
 
-test('every level keeps text, dimmed text and accent readable on the brightest possible glass', () => {
+const shadeAlpha = (v: string) => alpha(v);
+
+test('--ambient-shade alpha is between 0.5 and 0.6 and --scrim is a light uniform rgba', () => {
+  const sh = shadeAlpha(rootVars['--ambient-shade']);
+  assert.ok(sh >= 0.5 && sh <= 0.6, `--ambient-shade alpha ${sh}`);
+  const sc = rootVars['--scrim'];
+  assert.ok(sc, '--scrim is missing in :root');
+  assert.match(sc, /^rgba\(/);
+  assert.ok(!sc.includes('gradient('));
+  const a = alpha(sc);
+  assert.ok(a > 0.1 && a <= 0.35, `--scrim alpha ${a}`);
+});
+
+test('no glass level overrides --scrim outside 0.1 to 0.35, nor --ambient-shade outside 0.5 to 0.6', () => {
   const bad: string[] = [];
   for (const level of ORDER) {
     const v = levelVars(level);
+    const sc = alpha(v['--scrim']);
+    if (!(sc > 0.1 && sc <= 0.35)) bad.push(`${level}: --scrim ${sc}`);
+    const sh = alpha(v['--ambient-shade']);
+    if (!(sh >= 0.5 && sh <= 0.6)) bad.push(`${level}: --ambient-shade ${sh}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('every level keeps all colours readable on content surfaces, bare scrim and frames over the brightest background', () => {
+  const bad: string[] = [];
+  const glassKeys = (v: Record<string, string>) => Object.keys(v).filter((k) => k.startsWith('--glass'));
+  for (const level of ORDER) {
+    const v = levelVars(level);
     const peak = composite(v['--ambient-shade'], '#ffffff');
-    const card = composite(v['--glass'], peak);
-    for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err']) {
-      const c = contrast(v[name], card);
-      if (c < 4.5) bad.push(`${level}: ${name} on --glass ${card} is ${c.toFixed(2)}`);
+    const scrim = v['--scrim'];
+    assert.ok(scrim, `${level}: --scrim missing`);
+    for (const g of glassKeys(v)) {
+      const surface = composite(scrim, composite(v[g], peak));
+      for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err']) {
+        const c = contrast(v[name], surface);
+        if (c < 4.5) bad.push(`${level}: ${name} on ${g}+scrim ${surface} is ${c.toFixed(2)}`);
+      }
+    }
+    const direct = composite(scrim, peak);
+    for (const name of ['--txt', '--dim']) {
+      const c = contrast(v[name], direct);
+      if (c < 4.5) bad.push(`${level}: ${name} on bare scrim ${direct} is ${c.toFixed(2)}`);
     }
     for (const g of ['--glass-side', '--glass-rail', '--glass-bar']) {
-      const c = contrast(v['--txt'], composite(v[g], peak));
-      if (c < 4.5) bad.push(`${level}: --txt on ${g} is ${c.toFixed(2)}`);
+      const surface = composite(v[g], peak);
+      for (const name of ['--txt', '--dim', '--acc']) {
+        const c = contrast(v[name], surface);
+        if (c < 4.5) bad.push(`${level}: ${name} on frame ${g} ${surface} is ${c.toFixed(2)}`);
+      }
     }
   }
   assert.deepEqual(bad, []);

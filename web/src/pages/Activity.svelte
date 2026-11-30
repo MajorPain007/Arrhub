@@ -316,7 +316,7 @@
         {@const sab = item.sab}
         {@const problem = needsImport(item)}
         {@const route = itemRoute(item)}
-        <div class="row rise" class:problem style:--i={i}>
+        <div class="row scrim rise" class:problem style:--i={i}>
           {#if sabControls(item, inSab)}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
           <Poster src={posterUrl(item)} title={item.title} width="40px" />
           <div class="meta">

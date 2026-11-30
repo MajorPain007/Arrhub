@@ -19,7 +19,7 @@
     padding: 0 5px;
     border-radius: 999px;
     background: var(--acc);
-    color: #fff;
+    color: var(--on-acc);
     font-size: 11px;
     font-weight: 600;
     line-height: 18px;

@@ -156,7 +156,7 @@
 
   .row[aria-current='page'] {
     background: var(--acc);
-    color: #fff;
+    color: var(--on-acc);
   }
 
   .icon {
@@ -174,7 +174,7 @@
   }
 
   .row[aria-current='page'] .icon {
-    color: #fff;
+    color: var(--on-acc);
   }
 
   .label {
@@ -203,7 +203,7 @@
   }
 
   .row[aria-current='page'] :global(.qc) {
-    background: #fff;
+    background: var(--on-acc);
     color: var(--acc);
   }
 
@@ -272,7 +272,7 @@
   }
 
   .sub[aria-current='page'] {
-    background: color-mix(in srgb, var(--acc) 38%, transparent);
+    background: color-mix(in srgb, var(--acc) 28%, transparent);
     color: var(--txt);
   }
 

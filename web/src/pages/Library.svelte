@@ -397,7 +397,7 @@
       <div class="rows">
         {#each shown as i (i.id)}
           {@const st = statusBar(type, i)}
-          <article class="row" id="item-{i.id}">
+          <article class="row scrim" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}

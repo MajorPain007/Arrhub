@@ -106,7 +106,7 @@
   {/if}
   <div class="list">
     {#each rows as row, i (row.id)}
-      <label class="row rise" style:--i={i}>
+      <label class="row scrim rise" style:--i={i}>
         <input type="checkbox" checked={selected.includes(row.id)} onchange={() => toggle(row.id)} aria-label="Select {row.title} {row.detail}" />
         <Poster src={posterUrl({ instance: instance.id, seriesId: row.seriesId, movieId: row.movieId })} title={row.title} width="40px" />
         <span class="meta">

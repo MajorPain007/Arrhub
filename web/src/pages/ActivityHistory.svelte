@@ -122,7 +122,7 @@
 
   <div class="list">
     {#each history?.items ?? [] as item, i (item.key)}
-      <div class="row rise" style:--i={i}>
+      <div class="row scrim rise" style:--i={i}>
         <Poster src={posterUrl(item)} title={item.title} width="40px" />
         <div class="meta">
           <span class="name">

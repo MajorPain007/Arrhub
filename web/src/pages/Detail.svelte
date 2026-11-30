@@ -220,7 +220,7 @@
 <Toolbar label="Details" {actions} menuOnly />
 
 <div class="page">
-  <a class="back" href={back}>← Library</a>
+  <a class="back scrim" href={back}>← Library</a>
 
   {#if error}
     <Notice>The details could not be loaded: {error}</Notice>
@@ -249,7 +249,7 @@
       </div>
     </Backdrop>
 
-    <dl class="facts">
+    <dl class="facts scrim">
       <dt>Path</dt><dd>{item.path}</dd>
       <dt>Profile</dt><dd>{profile}</dd>
       <dt>Size</dt><dd>{total ? size(total) : '–'}</dd>
@@ -259,10 +259,10 @@
         <dd>{item.hasFile && item.movieFile ? `${item.movieFile.quality?.quality?.name ?? 'File'} · ${size(item.movieFile.size ?? 0)} · ${item.movieFile.relativePath ?? ''}` : 'No file'}</dd>
       {/if}
     </dl>
-    {#if item.overview}<p class="overview">{item.overview}</p>{/if}
+    {#if item.overview}<p class="overview scrim">{item.overview}</p>{/if}
 
     {#each groups as g (g.number)}
-      <section class="season">
+      <section class="season scrim">
         <div class="season-head">
           <span class="lead">
             <button class="btn ghost small mark" aria-pressed={g.monitored} disabled={busy} aria-label="{g.monitored ? 'Unmonitor' : 'Monitor'} {seasonLabel(g.number)}" onclick={() => change(monitorSeason(instance.id, { ...item!, seasons: item!.seasons ?? [] }, g.number, !g.monitored))}><Icon name="bookmark" size={18} /></button>
@@ -371,6 +371,10 @@
     display: inline-flex;
     align-items: center;
     min-height: var(--tap);
+    padding: 0 var(--s3);
+    border-radius: var(--radius);
+    background: var(--glass);
+    backdrop-filter: var(--lg-filter);
   }
 
   .head {

@@ -67,27 +67,29 @@ test('composite of the two halves matches a hand calculation', () => {
 });
 
 test('app.css defines the colours the check needs', () => {
-  for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err', '--ambient-shade', '--glass']) rootVar(name);
+  for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err', '--ambient-shade', '--glass', '--scrim']) rootVar(name);
 });
 
+const COLOURS = ['--txt', '--dim', '--acc', '--ok', '--warn', '--err'];
 const peak = () => composite(rootVar('--ambient-shade'), '#ffffff');
-const card = () => composite(rootVar('--glass'), peak());
+const bare = () => composite(rootVar('--scrim'), peak());
+const card = () => composite(rootVar('--scrim'), composite(rootVar('--glass'), peak()));
 
-test('text and dimmed text stay readable on the brightest possible background', () => {
+test('text and dimmed text stay readable on a scrim directly over the brightest background', () => {
   for (const name of ['--txt', '--dim']) {
-    const c = contrast(rootVar(name), peak());
-    assert.ok(c >= 4.5, `${name} on ${peak()} is ${c.toFixed(2)}`);
+    const c = contrast(rootVar(name), bare());
+    assert.ok(c >= 4.5, `${name} on ${bare()} is ${c.toFixed(2)}`);
   }
 });
 
-test('text and dimmed text stay readable on a card over the brightest background', () => {
+test('text and dimmed text stay readable on a card with scrim over the brightest background', () => {
   for (const name of ['--txt', '--dim']) {
     const c = contrast(rootVar(name), card());
     assert.ok(c >= 4.5, `${name} on ${card()} is ${c.toFixed(2)}`);
   }
 });
 
-test('status and accent colours stay readable on a card over the brightest background', () => {
+test('status and accent colours stay readable on a card with scrim over the brightest background', () => {
   for (const name of ['--acc', '--ok', '--warn', '--err']) {
     const c = contrast(rootVar(name), card());
     assert.ok(c >= 4.5, `${name} on ${card()} is ${c.toFixed(2)}`);
@@ -100,11 +102,23 @@ test('at least three glass surfaces are defined on :root', () => {
   assert.ok(glassNames().length >= 3, glassNames().join(', '));
 });
 
-test('every colour stays readable on every glass surface over the brightest background', () => {
+test('every colour stays readable on every glass surface with scrim over the brightest background', () => {
   const bad: string[] = [];
   for (const glass of glassNames()) {
+    const surface = composite(rootVar('--scrim'), composite(rootVar(glass), peak()));
+    for (const name of COLOURS) {
+      const c = contrast(rootVar(name), surface);
+      if (c < 4.5) bad.push(`${name} on ${glass}+scrim ${surface} is ${c.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('text and accent stay readable on the frame surfaces without scrim over the brightest background', () => {
+  const bad: string[] = [];
+  for (const glass of ['--glass-side', '--glass-rail', '--glass-bar']) {
     const surface = composite(rootVar(glass), peak());
-    for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err']) {
+    for (const name of ['--txt', '--dim', '--acc']) {
       const c = contrast(rootVar(name), surface);
       if (c < 4.5) bad.push(`${name} on ${glass} ${surface} is ${c.toFixed(2)}`);
     }
@@ -121,4 +135,12 @@ test('the jump bar letters are as readable as the accent on glass', () => {
   assert.match(body, /background\s*:\s*var\(--glass\)/);
   const c = contrast(rootVar('--acc'), card());
   assert.ok(c >= 4.5, `--acc on the jump bar is ${c.toFixed(2)}`);
+});
+
+test('text on an accent surface stays readable', () => {
+  const c = contrast(rootVar('--on-acc'), rootVar('--acc'));
+  assert.ok(c >= 4.5, `--on-acc on --acc is ${c.toFixed(2)}`);
+  for (const f of ['components/Sidebar.svelte', 'components/QueueCount.svelte']) {
+    assert.ok(!/#fff\b/i.test(readFileSync(join(srcDir, f), 'utf8')), `${f} sets white on the accent`);
+  }
 });

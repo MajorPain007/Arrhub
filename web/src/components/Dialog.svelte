@@ -51,6 +51,7 @@
   onpointerdown={press}
   onclick={click}
   aria-labelledby="dialog-title"
+  class="scrim"
   class:wide
 >
   {#if open}
