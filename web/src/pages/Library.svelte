@@ -1,4 +1,11 @@
+<script module lang="ts">
+  import type { LibItem, Named, Tag } from '../lib/library.ts';
+
+  const kept = new Map<string, { items: LibItem[]; profiles: Named[]; tags: Tag[] }>();
+</script>
+
 <script lang="ts">
+  import { untrack } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
@@ -9,10 +16,11 @@
   import StatusBar from '../components/StatusBar.svelte';
   import { posterUrl, shelfPosterUrl, size, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
+  import { keptThenFresh } from '../lib/kept.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, factsOf, fanartUrl, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type LibItem, type Named, type SortKey, type Tag } from '../lib/library.ts';
+  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, factsOf, fanartUrl, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
@@ -243,13 +251,18 @@
 
   async function load() {
     const urls = libraryUrls(type, instance.id);
-    try {
+    const fetch = async () => {
       const [raw, p, t] = await Promise.all([request<never[]>('GET', urls.items), request<Named[]>('GET', urls.profiles), request<Tag[]>('GET', urls.tags)]);
-      items = libraryItems(type, raw);
-      selected = selected.filter((id) => items!.some((i) => i.id === id));
-      profiles = p;
-      tags = t;
-      const names = migrateFilters(saved, p, t);
+      return { items: libraryItems(type, raw), profiles: p, tags: t };
+    };
+    try {
+      await keptThenFresh(kept, instance.id, fetch, (d) => {
+        items = d.items;
+        selected = selected.filter((id) => d.items.some((i) => i.id === id));
+        profiles = d.profiles;
+        tags = d.tags;
+      });
+      const names = migrateFilters(saved, profiles, tags);
       if (JSON.stringify(names) !== JSON.stringify(saved)) persist(names);
       error = '';
     } catch (e) {
@@ -258,7 +271,7 @@
   }
 
   $effect(() => {
-    void load();
+    untrack(load);
   });
 </script>
 

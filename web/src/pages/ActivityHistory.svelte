@@ -1,3 +1,9 @@
+<script module lang="ts">
+  import type { History } from '../lib/activity.ts';
+
+  const kept = new Map<string, History>();
+</script>
+
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Empty from '../components/Empty.svelte';
@@ -5,8 +11,9 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { historyEvents, historyPages, historyUrl, markFailed, posterUrl, sabRetry, send, type Call, type History, type HistoryItem } from '../lib/activity.ts';
+  import { historyEvents, historyPages, historyUrl, markFailed, posterUrl, sabRetry, send, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
+  import { keptThenFresh } from '../lib/kept.ts';
   import type { Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
@@ -31,11 +38,12 @@
 
   async function load() {
     const mine = ++latest;
+    const url = historyUrl(page, instance, event);
     try {
-      const fresh = await request<History>('GET', historyUrl(page, instance, event));
-      if (mine !== latest) return;
-      history = fresh;
-      error = '';
+      await keptThenFresh(kept, url, () => request<History>('GET', url), (h) => {
+        if (mine === latest) history = h;
+      });
+      if (mine === latest) error = '';
     } catch (e) {
       if (mine === latest) error = messageOf(e);
     }
