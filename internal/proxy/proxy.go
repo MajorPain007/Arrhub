@@ -3,6 +3,7 @@ package proxy
 import (
 	"bytes"
 	"cmp"
+	"compress/gzip"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -38,6 +39,7 @@ const (
 	searchTimeout  = 15 * time.Minute
 	guidLife       = 30 * time.Minute
 	maxGuids       = 10000
+	maxList        = 64 << 20
 )
 
 type Proxy struct {
@@ -47,6 +49,15 @@ type Proxy struct {
 	transport *http.Transport
 	mu        sync.Mutex
 	guids     map[string]guid
+	lists     map[string]list
+	listGen   uint64
+}
+
+type list struct {
+	url, path, ctype string
+	body             []byte
+	gen              uint64
+	refreshing       bool
 }
 
 type guid struct {
@@ -61,7 +72,7 @@ func New(cfg *config.Config, log *slog.Logger) *Proxy {
 	t.DialContext = d.DialContext
 	t.TLSHandshakeTimeout = connectTimeout
 	t.ResponseHeaderTimeout = answerTimeout
-	return &Proxy{cfg: cfg, log: log, dialer: d, transport: t, guids: map[string]guid{}}
+	return &Proxy{cfg: cfg, log: log, dialer: d, transport: t, guids: map[string]guid{}, lists: map[string]list{}}
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -69,6 +80,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	id, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, prefix), "/")
 	rec := &recorder{ResponseWriter: w, status: http.StatusOK}
 	p.serve(rec, r, id, rest)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && rec.status < 400 {
+		p.mu.Lock()
+		delete(p.lists, id)
+		p.mu.Unlock()
+	}
 	level := slog.LevelDebug
 	if rec.status >= 400 {
 		level = slog.LevelWarn
@@ -120,6 +136,10 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	}
 	urls := auth.ReadOnly(r) || carriesURLs(in.Type, rest) || sabListing(form)
 	buffered := own || urls
+	cached := !urls && r.Method == http.MethodGet && r.URL.RawQuery == "" && r.Header.Get("Range") == "" && rest != "" && rest == listPath(in.Type)
+	if cached && p.serveList(w, r, in) {
+		return
+	}
 	rp := &httputil.ReverseProxy{
 		Transport: transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
@@ -142,6 +162,9 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 			}
 			if backup != "" && resp.StatusCode == http.StatusOK {
 				resp.Header.Set("Content-Disposition", `attachment; filename="`+backup+`"`)
+			}
+			if cached {
+				p.keepAnswer(in, resp)
 			}
 			params := writes && (resp.StatusCode >= 400 || testsProvider(rest))
 			if (params || buffered) && !media(resp.Header.Get("Content-Type")) {
@@ -517,6 +540,134 @@ func (p *Proxy) hideKeys(b []byte) []byte {
 
 func (p *Proxy) Scrub(b []byte) []byte {
 	return p.hideKeys(hideURLs(b))
+}
+
+func listPath(typ string) string {
+	switch typ {
+	case "sonarr":
+		return "api/v3/series"
+	case "radarr":
+		return "api/v3/movie"
+	}
+	return ""
+}
+
+func (p *Proxy) serveList(w http.ResponseWriter, r *http.Request, in config.Instance) bool {
+	p.mu.Lock()
+	l, ok := p.lists[in.ID]
+	ok = ok && l.url == in.URL && l.path == listPath(in.Type)
+	if ok && !l.refreshing {
+		l.refreshing = true
+		p.lists[in.ID] = l
+		go p.refreshList(context.WithoutCancel(r.Context()), in, l.gen)
+	}
+	p.mu.Unlock()
+	if !ok {
+		return false
+	}
+	p.log.Debug("library list from memory", "instance", in.ID, "gzipBytes", len(l.body))
+	w.Header().Set("Content-Type", l.ctype)
+	w.Header().Set("Vary", "Accept-Encoding")
+	if acceptsGzip(r) {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Content-Length", strconv.Itoa(len(l.body)))
+		_, _ = w.Write(l.body)
+		return true
+	}
+	if zr, err := gzip.NewReader(bytes.NewReader(l.body)); err == nil {
+		_, _ = io.Copy(w, io.LimitReader(zr, 16*maxList))
+	}
+	return true
+}
+
+func acceptsGzip(r *http.Request) bool {
+	for part := range strings.SplitSeq(r.Header.Get("Accept-Encoding"), ",") {
+		name, q, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if strings.EqualFold(strings.TrimSpace(name), "gzip") && strings.ReplaceAll(q, " ", "") != "q=0" {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Proxy) refreshList(ctx context.Context, in config.Instance, gen uint64) {
+	ctx, cancel := context.WithTimeout(ctx, answerTimeout)
+	defer cancel()
+	var body []byte
+	var ctype string
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "", nil)
+	if err == nil {
+		aim(req, in, listPath(in.Type))
+		req.Header.Set("Accept-Encoding", "gzip")
+		var resp *http.Response
+		if resp, err = p.transport.RoundTrip(req); err == nil {
+			body, ctype = storable(resp)
+			_ = resp.Body.Close()
+		}
+	}
+	if err != nil {
+		p.log.Debug("library list refresh failed", "instance", in.ID, "error", Explain(err))
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	l, ok := p.lists[in.ID]
+	if !ok || l.gen != gen {
+		return
+	}
+	l.refreshing = false
+	if body != nil {
+		p.listGen++
+		l.body, l.ctype, l.gen = body, ctype, p.listGen
+	}
+	p.lists[in.ID] = l
+}
+
+func (p *Proxy) keepAnswer(in config.Instance, resp *http.Response) {
+	body, ctype := storable(resp)
+	if body == nil {
+		return
+	}
+	p.keep(in, body, ctype)
+}
+
+func storable(resp *http.Response) ([]byte, string) {
+	ctype := resp.Header.Get("Content-Type")
+	t, _, _ := mime.ParseMediaType(ctype)
+	enc := strings.ToLower(resp.Header.Get("Content-Encoding"))
+	if resp.StatusCode != http.StatusOK || t != "application/json" || enc != "" && enc != "gzip" || resp.ContentLength > maxList {
+		return nil, ""
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxList+1))
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(body), resp.Body), resp.Body}
+	if err != nil || len(body) == 0 || len(body) > maxList {
+		return nil, ""
+	}
+	if enc == "" {
+		body = compress(body)
+	}
+	return body, ctype
+}
+
+func compress(b []byte) []byte {
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	_, _ = zw.Write(b)
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
+func (p *Proxy) KeepList(in config.Instance, body []byte) {
+	p.keep(in, compress(body), "application/json; charset=utf-8")
+}
+
+func (p *Proxy) keep(in config.Instance, body []byte, ctype string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.listGen++
+	p.lists[in.ID] = list{url: in.URL, path: listPath(in.Type), ctype: ctype, body: body, gen: p.listGen}
 }
 
 func (p *Proxy) Get(ctx context.Context, in config.Instance, rest, query string) (*http.Response, error) {

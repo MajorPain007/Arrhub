@@ -844,6 +844,34 @@ func TestLibraryListsProfilesAndTagsThroughTheProxy(t *testing.T) {
 	}
 }
 
+func TestLibraryListFromMemoryFollowsTitlesAddedAndRemovedThroughTheProxy(t *testing.T) {
+	c := session(t)
+	for _, tc := range testTitles {
+		t.Run(tc.id, func(t *testing.T) {
+			has := func(id int) bool {
+				t.Helper()
+				var items []struct{ ID int }
+				if a := fetch(t, c, http.MethodGet, tc.base()+tc.list, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &items) != nil {
+					t.Fatalf("%s %s answered %d %s", tc.id, tc.list, a.status, a.body)
+				}
+				return slices.ContainsFunc(items, func(i struct{ ID int }) bool { return i.ID == id })
+			}
+			has(0)
+			has(0)
+			id, _, _ := tc.add(t, c)
+			if !has(id) {
+				t.Errorf("%s: the list right after adding lacks %d", tc.id, id)
+			}
+			if a := tc.remove(t, c, id, false); a.status >= 300 {
+				t.Fatalf("%s delete answered %d %s", tc.id, a.status, a.body)
+			}
+			if has(id) {
+				t.Errorf("%s: the list right after removing still has %d", tc.id, id)
+			}
+		})
+	}
+}
+
 func TestCommandsCanBeFollowedAndMonitoringEndpointsAnswer(t *testing.T) {
 	c := session(t)
 	base := arrhub + "/api/i/sonarr/api/v3/"

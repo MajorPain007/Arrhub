@@ -147,15 +147,19 @@ func (a *api) fetchSlow(ctx context.Context, in config.Instance) ovSlow {
 		TotalRecords int `json:"totalRecords"`
 	}
 	errs := make([]string, 3)
+	var raw []byte
 	var wg sync.WaitGroup
 	wg.Go(func() { errs[0] = a.getJSON(ctx, in, "api/v3/rootfolder", "", &roots, "root folder list") })
 	wg.Go(func() {
-		errs[1] = a.fetchJSON(ctx, in, path, "", &library, what, unchanged, fetchTimeout)
+		errs[1] = a.fetchJSON(ctx, in, path, "", &library, what, func(b []byte) []byte { raw = b; return b }, fetchTimeout)
 	})
 	wg.Go(func() {
 		errs[2] = a.getJSON(ctx, in, "api/v3/wanted/missing", "page=1&pageSize=1&monitored=true", &wanted, "missing list")
 	})
 	wg.Wait()
+	if errs[1] == "" {
+		a.proxy.KeepList(in, raw)
+	}
 	s := ovSlow{url: in.URL, typ: in.Type, at: time.Now(), disks: []ovDisk{}, items: len(library), missing: wanted.TotalRecords, latest: []ovLatest{}}
 	for _, e := range errs {
 		if e != "" {
