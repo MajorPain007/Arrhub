@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addedDate, bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
-  id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, overview: '', maker: '', seasons: 0, ...o,
+  id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, overview: '', maker: '', seasons: 0, banner: false, logo: false, next: '', ...o,
 });
 
 const list: LibItem[] = [
@@ -24,7 +24,7 @@ test('series become items with size, missing episodes and a summary', () => {
     { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', qualityProfileId: 3, tags: [7], statistics: { sizeOnDisk: 1234, episodeCount: 10, episodeFileCount: 8, seasonCount: 2 } },
     { id: 6, title: 'Done', year: 2011, status: 'ended', monitored: false, added: '', qualityProfileId: 3, tags: [], statistics: { sizeOnDisk: 0, episodeCount: 4, episodeFileCount: 4, seasonCount: 1 } },
   ]);
-  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '8/10', episodes: 10, files: 8, overview: '', maker: '', seasons: 2 });
+  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '8/10', episodes: 10, files: 8, overview: '', maker: '', seasons: 2, banner: false, logo: false, next: '' });
   assert.equal(b.missing, false);
   assert.equal(b.info, '4/4');
 });
@@ -474,9 +474,9 @@ test('a long overview is cut so a large library stays small', () => {
   assert.ok(s.overview.length <= 400);
 });
 
-test('the views are table, posters, overview and fanart; anything else falls back to table', () => {
-  assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart']);
-  assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart']);
+test('the views are table, posters, overview, fanart, banner and glass; anything else falls back to table', () => {
+  assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart', 'banner', 'glass']);
+  assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart', 'Banner', 'Glass']);
   for (const v of views) assert.equal(storedView(v.key), v.key);
   assert.equal(storedView('x'), 'table');
   assert.equal(storedView(null), 'table');

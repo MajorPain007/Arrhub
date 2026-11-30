@@ -19,6 +19,9 @@ export type LibItem = {
   overview: string;
   maker: string;
   seasons: number;
+  banner: boolean;
+  logo: boolean;
+  next: string;
 };
 
 export type Named = { id: number; name: string };
@@ -33,6 +36,8 @@ type RawItem = {
   added: string;
   qualityProfileId: number;
   tags: number[];
+  images?: { coverType: string }[];
+  nextAiring?: string;
   overview?: string;
   network?: string;
   studio?: string;
@@ -71,9 +76,11 @@ const overviewLimit = 400;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+const hasImage = (r: RawItem, kind: string): boolean => !!r.images?.some((x) => x.coverType === kind);
+
 export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
   return raw.map((r) => {
-    const base = { id: r.id, title: r.title, year: r.year, status: r.status, monitored: r.monitored, added: r.added, profileId: r.qualityProfileId, tagIds: r.tags, overview: (r.overview ?? '').slice(0, overviewLimit) };
+    const base = { id: r.id, title: r.title, year: r.year, status: r.status, monitored: r.monitored, added: r.added, profileId: r.qualityProfileId, tagIds: r.tags, overview: (r.overview ?? '').slice(0, overviewLimit), banner: hasImage(r, 'banner'), logo: hasImage(r, 'clearlogo'), next: r.nextAiring ?? '' };
     if (type === 'radarr') {
       return { ...base, size: r.sizeOnDisk ?? 0, episodes: 0, seasons: 0, maker: r.studio ?? '', files: r.hasFile ? 1 : 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? 'File') : 'Missing' };
     }
@@ -210,18 +217,28 @@ export const wheelTile = (tile: number, deltaY: number, deltaMode: number): numb
 
 export const pinchTile = (start: number, startDistance: number, distance: number): number => limitTile((start * distance) / startDistance);
 
-export type View = 'table' | 'grid' | 'overview' | 'fanart';
+export type View = 'table' | 'grid' | 'overview' | 'fanart' | 'banner' | 'glass';
 
 export const views: { key: View; label: string }[] = [
   { key: 'table', label: 'Table' },
   { key: 'grid', label: 'Posters' },
   { key: 'overview', label: 'Overview' },
   { key: 'fanart', label: 'Fanart' },
+  { key: 'banner', label: 'Banner' },
+  { key: 'glass', label: 'Glass' },
 ];
 
 export const storedView = (raw: string | null): View => views.find((v) => v.key === raw)?.key ?? 'table';
 
 export const fanartUrl = (instance: string, id: number): string => coverUrl(instance, id, 'fanart-360.jpg');
+
+export const bannerUrl = (instance: string, id: number): string => coverUrl(instance, id, 'banner.jpg');
+
+export const logoUrl = (instance: string, id: number): string => coverUrl(instance, id, 'clearlogo.png');
+
+export const blurUrl = (instance: string, id: number): string => coverUrl(instance, id, 'fanart-180.jpg');
+
+export const nextOf = (i: LibItem): string => (i.next ? `Next episode ${addedDate(i.next)}` : '');
 
 export function factsOf(type: ArrType, i: LibItem, profile?: string): string[] {
   const seasons = type === 'sonarr' && i.seasons ? plural(i.seasons, 'season') : '';

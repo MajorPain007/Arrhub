@@ -16,11 +16,12 @@
   import StatusBar from '../components/StatusBar.svelte';
   import { posterUrl, shelfPosterUrl, size, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
+  import { paint } from '../lib/lowres.ts';
   import { keptThenFresh } from '../lib/kept.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, factsOf, fanartUrl, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
+  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
@@ -75,7 +76,8 @@
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
 
   let hires = $derived(tile > 170);
-  let sized = $derived(view === 'grid' || view === 'fanart');
+  let logoBad = $state<string[]>([]);
+  let sized = $derived(view === 'grid' || view === 'fanart' || view === 'banner' || view === 'glass');
   const sizer = { get: () => tile, set: (n: number) => (tile = n) };
 
   $effect(() => {
@@ -419,10 +421,48 @@
             <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id)} title={i.title} ratio="16 / 9" lift /></a>
             {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             <div class="cap">
-              <a class="title" href={href(i)}>{i.title}</a>
+              <a class="title" href={href(i)}>{#if i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="logo" src={logoUrl(instance.id, i.id)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} /><span class="sr">{i.title}</span>{:else}{i.title}{/if}</a>
               <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
             </div>
           </div>
+        {/each}
+      </div>
+    {:else if view === 'banner'}
+      <div class="brows">
+        {#each shown as i (i.id)}
+          {@const st = statusBar(type, i)}
+          <article class="bcard scrim" id="item-{i.id}">
+            <div class="cover">
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={i.banner ? bannerUrl(instance.id, i.id) : fanartUrl(instance.id, i.id)} title={i.title} ratio="758 / 140" /></a>
+              {#if !i.banner && i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="blogo" src={logoUrl(instance.id, i.id)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} />{/if}
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            </div>
+            <div class="binfo">
+              <a class="title" href={href(i)}>{i.title}</a>
+              <span class="small">{factsOf(type, i).join(' · ')}</span>
+              <span class="small">{progressOf(type, i)}{nextOf(i) ? ` · ${nextOf(i)}` : ''}</span>
+              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+            </div>
+          </article>
+        {/each}
+      </div>
+    {:else if view === 'glass'}
+      <div class="grid gl" use:zoom={sizer}>
+        {#each shown as i (i.id)}
+          {@const st = statusBar(type, i)}
+          <article class="gcard scrim" id="item-{i.id}">
+            <img class="gsrc" src={blurUrl(instance.id, i.id)} alt="" loading="lazy" onload={paint} /><canvas class="gbg" aria-hidden="true"></canvas>
+            <div class="cover">
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            </div>
+            <div class="gbody">
+              <a class="title" href={href(i)}>{i.title}</a>
+              <span class="small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
+              <span class="small" class:warn={i.missing}>{progressOf(type, i)}</span>
+              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+            </div>
+          </article>
         {/each}
       </div>
     {:else}
@@ -737,6 +777,128 @@
   .fcard .pick {
     top: var(--s1);
     left: var(--s1);
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .logo {
+    display: block;
+    max-width: 100%;
+    height: calc(var(--tile) * 0.36);
+    object-fit: contain;
+    object-position: left center;
+  }
+
+  .brows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .bcard {
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--tile) * 1.4);
+    width: 100%;
+    max-width: calc(var(--tile) * 6);
+    overflow: hidden;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--glass);
+    box-shadow: var(--lg-edge);
+  }
+
+  .bcard .cover :global(.poster) {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .blogo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    max-width: 70%;
+    max-height: 70%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .binfo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s2) var(--s3) var(--s3);
+  }
+
+  .gl {
+    grid-template-columns: repeat(auto-fill, min(calc(var(--tile) * 2.4), 100%));
+  }
+
+  .gcard {
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--tile) * 1.5 + 24px);
+    display: grid;
+    grid-template-columns: calc(var(--tile) * 0.9) minmax(0, 1fr);
+    gap: var(--s3);
+    padding: var(--s3);
+    overflow: hidden;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    box-shadow: var(--lg-edge);
+  }
+
+  .gcard::after {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    background: linear-gradient(var(--ambient-shade), var(--ambient-shade)), var(--glass);
+    content: '';
+    pointer-events: none;
+  }
+
+  .gsrc {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .gbg {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease);
+  }
+
+  .gbg:global(.ready) {
+    opacity: 1;
+  }
+
+  .gbody {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .gbody :global(.track) {
+    margin-top: auto;
   }
 
   .rows {
