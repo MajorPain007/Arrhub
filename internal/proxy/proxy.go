@@ -145,8 +145,11 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			aim(pr.Out, in, rest)
-			if writes || buffered {
+			if writes || buffered || cached {
 				pr.Out.Header.Del("Accept-Encoding")
+			}
+			if cached && acceptsGzip(r) {
+				pr.Out.Header.Set("Accept-Encoding", "gzip")
 			}
 			if buffered {
 				pr.Out.Header.Del("Range")
