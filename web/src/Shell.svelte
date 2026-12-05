@@ -20,6 +20,7 @@
   import Instances from './pages/Instances.svelte';
   import Logs from './pages/Logs.svelte';
   import Library from './pages/Library.svelte';
+  import LibraryImport from './pages/LibraryImport.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
   import ArrSettings from './pages/ArrSettings.svelte';
@@ -106,6 +107,8 @@
             <Detail {instance} id={route.item} episode={route.episode} />
           {:else if page === 'add'}
             <Add {instance} term={route.term} />
+          {:else if page === 'libimport'}
+            <LibraryImport {instance} />
           {:else if page === 'import'}
             <ManualImport {instance} />
           {:else if page === 'blocklist'}

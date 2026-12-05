@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addCall, addUrls, lookupResults, type AddForm } from './add.ts';
 
-const form: AddForm = { rootFolder: '/tv', profile: 4, seriesType: 'anime', seasonFolder: false, monitor: 'future', availability: 'inCinemas', tags: [2, 3], search: true };
+const form: AddForm = { rootFolder: '/tv', profile: 4, seriesType: 'anime', seasonFolder: false, monitor: 'future', monitorNewItems: 'none', movieMonitor: 'movieAndCollection', searchCutoff: false, availability: 'inCinemas', tags: [2, 3], search: true };
 
 test('urls ask the instance for the lookup, root folders, profiles and tags', () => {
   assert.deepEqual(addUrls('sonarr', 'sonarr-4k'), { lookup: '/api/i/sonarr-4k/api/v3/series/lookup?term=', rootFolders: '/api/i/sonarr-4k/api/v3/rootfolder', profiles: '/api/i/sonarr-4k/api/v3/qualityprofile', tags: '/api/i/sonarr-4k/api/v3/tag', create: '/api/i/sonarr-4k/api/v3/series' });
@@ -27,7 +27,7 @@ test('a series is added with exactly the chosen values and without the suggested
   assert.equal(c.path, '/api/i/sonarr/api/v3/series');
   assert.deepEqual(c.body, {
     title: 'Show', tvdbId: 7, seasons: [{ seasonNumber: 1 }],
-    qualityProfileId: 4, rootFolderPath: '/tv', seasonFolder: false, seriesType: 'anime', monitored: true, tags: [2, 3],
+    qualityProfileId: 4, rootFolderPath: '/tv', seasonFolder: false, seriesType: 'anime', monitorNewItems: 'none', monitored: true, tags: [2, 3],
     addOptions: { monitor: 'future', searchForMissingEpisodes: true, searchForCutoffUnmetEpisodes: false },
   });
 });
@@ -39,6 +39,6 @@ test('a movie is added with the minimum availability and without a search when o
   assert.deepEqual(c.body, {
     title: 'Film', tmdbId: 9,
     qualityProfileId: 4, rootFolderPath: '/tv', minimumAvailability: 'inCinemas', monitored: true, tags: [2, 3],
-    addOptions: { monitor: 'movieOnly', searchForMovie: false },
+    addOptions: { monitor: 'movieAndCollection', searchForMovie: false },
   });
 });
