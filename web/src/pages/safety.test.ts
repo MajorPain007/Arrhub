@@ -2,9 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+function source(page: string): string {
+  return readFileSync(new URL(`${page.includes('/') ? '../' : ''}${page}.svelte`, import.meta.url), 'utf8');
+}
+
 function uses(page: string, names: string[]): string[] {
   const word = new RegExp(`\\b(${names.join('|')})\\b`);
-  const src = readFileSync(new URL(`${page}.svelte`, import.meta.url), 'utf8');
+  const src = source(page);
   return src.split('\n').filter((l) => word.test(l)).flatMap((l) => {
     const parts = l.match(/[\w:]+=\{[^{}]*\}|\{#if [^{}]*\}/g)?.filter((p) => word.test(p));
     return parts?.length ? parts : [l.trim()];
@@ -93,8 +97,8 @@ test('Detail locks its buttons until a command ends', () => {
 ], why);
 });
 
-test('Detail and ManualImport stop after a command when the page is left', () => {
-  for (const page of ['Detail', 'ManualImport']) {
+test('Detail, ManualImport and RenameDialog stop after a command when the page is left', () => {
+  for (const page of ['Detail', 'ManualImport', 'components/RenameDialog']) {
     const lines = uses(page, ['awaitCommand', 'stopped']).filter((l) => !l.startsWith('import') && l !== 'awaitCommand,');
     assert.ok(lines.length >= 2, page);
     for (let i = 0; i < lines.length; i += 2) {
@@ -102,6 +106,55 @@ test('Detail and ManualImport stop after a command when the page is left', () =>
       assert.equal(lines[i + 1], "if (end.state === 'stopped') return;", page);
     }
   }
+});
+
+test('Detail, ManualImport and RenameDialog abort their commands in onDestroy', () => {
+  for (const page of ['Detail', 'ManualImport', 'components/RenameDialog']) {
+    assert.match(source(page), /onDestroy\(\(\) => (leave\.abort\(\)|\{\s*leave\.abort\(\);\s*\})\)/, page);
+  }
+});
+
+test('RenameDialog locks its rename button while a request runs', () => {
+  assert.deepEqual(source('components/RenameDialog').split('\n').map((l) => l.trim()).filter((l) => l.startsWith('<button class="btn primary"')), [
+    '<button class="btn primary" disabled={busy || chosen.length === 0 || !rows?.length} onclick={rename}>Rename {chosen.length || \'\'} file{chosen.length === 1 ? \'\' : \'s\'}</button>',
+  ], why);
+});
+
+function guarded(page: string, name: string, opener: RegExp) {
+  const src = source(page);
+  assert.match(src, new RegExp(`function ${name}\\(`), `${page}: ${name} is defined`);
+  assert.match(src, opener, `${page}: the confirmation is opened by this line`);
+  const tags = src.match(/<ConfirmDialog\b[^\n]*>/g) ?? [];
+  const mine = tags.filter((t) => t.includes(`onconfirm={${name}}`));
+  assert.equal(mine.length, 1, `${page}: ${name} is wired to exactly one ConfirmDialog`);
+  assert.match(mine[0], /\sdanger(?=[\s>=])/, `${page}: the ConfirmDialog for ${name} is danger`);
+  let rest = src;
+  for (const t of mine) rest = rest.replace(t, '');
+  rest = rest.replace(new RegExp(`function ${name}\\(`), '');
+  assert.doesNotMatch(rest, new RegExp(`\\b${name}\\b`), `${page}: ${name} is only reachable through its ConfirmDialog`);
+}
+
+test('destructive actions run only through a danger ConfirmDialog', () => {
+  guarded('components/FilesDialog', 'remove', /onclick=\{ask\}/);
+  guarded('components/Blocklist', 'remove', /onclick=\{\(\) => \(open = true\)\}/);
+  guarded('ActivityHistory', 'markAsFailed', /onclick=\{\(\) => \{ failing = item; failOpen = true; \}\}/);
+  guarded('ManualImport', 'run', /onclick=\{\(\) => \(confirming = true\)\}/);
+  guarded('Detail', 'remove', /delete: askDelete,/);
+  guarded('components/ProviderArea', 'remove', /\(removeOpen = true\)/);
+  guarded('components/CustomFormats', 'remove', /\(removeOpen = true\)/);
+  guarded('components/QualityProfiles', 'remove', /removeOpen = true;/);
+  guarded('components/RecordArea', 'remove', /\(removeOpen = true\)/);
+  guarded('pages/Settings', 'remove', /deleteOpen = true;/);
+  guarded('pages/Settings', 'revoke', /revokeOpen = true;/);
+  guarded('pages/Library', 'removeSelected', /deleting = true;/);
+  guarded('pages/Activity', 'remove', /removeOpen = true;/);
+});
+
+test('a rejected release is downloaded only after a danger confirmation', () => {
+  const src = source('components/SearchDialog');
+  assert.match(src, /if \(!row\.rejected\) return void grabNow\(row\);\n\s+grabbing = row;\n\s+confirming = true;/);
+  assert.match(src, /<ConfirmDialog bind:open=\{confirming\}[^\n]* danger onconfirm=\{\(\) => grab\(grabbing!\)\}>/);
+  assert.equal(src.match(/\bgrab\(/g)?.length, 3);
 });
 
 test('ManualImport copies by default', () => {
