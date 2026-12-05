@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, deleteDefaults, detailUrls, editCall, editDefaults, editForm, episodeStatus, groupSeasons, historyRows, historyUrl, monitorEpisodes, monitorItem, monitorSeason, pathChanged, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
+import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, deleteDefaults, detailUrls, editCall, editDefaults, editForm, episodeHistoryUrl, episodeMarker, episodeState, groupSeasons, historyRows, historyUrl, markFailedCall, mediaSummary, monitorEpisodes, monitorItem, monitorSeason, neighbours, pathChanged, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
 
 test('search commands carry the ids the apps expect', () => {
   const cmd = (body: unknown) => ({ method: 'POST', path: '/api/i/s/api/v3/command', body });
@@ -51,31 +51,77 @@ test('urls of the detail page and covers go through the proxy of the instance', 
 const ep = (o: Partial<Episode>): Episode => ({ id: 1, seasonNumber: 1, episodeNumber: 1, title: 'T', airDateUtc: '2020-01-01T00:00:00Z', hasFile: false, monitored: true, ...o });
 const now = new Date('2026-11-21T12:00:00Z');
 
-test('episode status: file quality, missing, unaired or unmonitored', () => {
-  assert.equal(episodeStatus(ep({ hasFile: true, episodeFile: { quality: { quality: { name: 'WEBDL-1080p' } } } }), now), 'WEBDL-1080p');
-  assert.equal(episodeStatus(ep({ hasFile: true }), now), 'File');
-  assert.equal(episodeStatus(ep({}), now), 'Missing');
-  assert.equal(episodeStatus(ep({ airDateUtc: '2027-01-01T00:00:00Z' }), now), 'Unaired');
-  assert.equal(episodeStatus(ep({ airDateUtc: undefined }), now), 'Unaired');
-  assert.equal(episodeStatus(ep({ monitored: false }), now), 'Unmonitored');
-  assert.equal(episodeStatus(ep({ monitored: false, hasFile: true, episodeFile: { quality: { quality: { name: 'HDTV-720p' } } } }), now), 'HDTV-720p');
+test('a file wins over everything and shows its quality', () => {
+  const dl = { status: 'downloading', progress: 0.5 };
+  assert.deepEqual(episodeState(ep({ hasFile: true, episodeFile: { quality: { quality: { name: 'WEBDL-1080p' } } } }), now), { kind: 'downloaded', label: 'WEBDL-1080p' });
+  assert.deepEqual(episodeState(ep({ hasFile: true }), now, dl), { kind: 'downloaded', label: 'File' });
+  assert.deepEqual(episodeState(ep({ monitored: false, hasFile: true, episodeFile: { quality: { quality: { name: 'HDTV-720p' } } } }), now), { kind: 'downloaded', label: 'HDTV-720p' });
+});
+
+test('a running download shows its label and progress even if unmonitored', () => {
+  assert.deepEqual(episodeState(ep({}), now, { status: 'downloading', progress: 0.25 }), { kind: 'downloading', label: 'Downloading', progress: 0.25 });
+  assert.deepEqual(episodeState(ep({}), now, { status: 'paused', progress: 0.5 }), { kind: 'downloading', label: 'Paused', progress: 0.5 });
+  assert.deepEqual(episodeState(ep({}), now, { status: 'queued', progress: 0 }), { kind: 'downloading', label: 'Queued', progress: 0 });
+  assert.equal(episodeState(ep({ monitored: false }), now, { status: 'downloading', progress: 0.1 }).kind, 'downloading');
+});
+
+test('without file or download an episode is unmonitored, missing or unaired', () => {
+  assert.deepEqual(episodeState(ep({ monitored: false }), now), { kind: 'unmonitored', label: 'Unmonitored' });
+  assert.deepEqual(episodeState(ep({}), now), { kind: 'missing', label: 'Missing' });
+  assert.deepEqual(episodeState(ep({ airDateUtc: '2027-01-01T00:00:00Z' }), now), { kind: 'unaired', label: 'Unaired' });
+  assert.deepEqual(episodeState(ep({ airDateUtc: undefined }), now), { kind: 'unaired', label: 'Unaired' });
+  assert.deepEqual(episodeState(ep({ airDateUtc: '2026-11-21T12:00:00Z' }), now), { kind: 'missing', label: 'Missing' });
+});
+
+test('the episode marker names the finale kinds', () => {
+  assert.equal(episodeMarker({ finaleType: 'midseason' }), 'Midseason Finale');
+  assert.equal(episodeMarker({ finaleType: 'season' }), 'Season Finale');
+  assert.equal(episodeMarker({ finaleType: 'series' }), 'Series Finale');
+  assert.equal(episodeMarker({ finaleType: 'premiere' }), '');
+  assert.equal(episodeMarker({}), '');
 });
 
 test('seasons come newest first with their episodes in order, Specials last', () => {
   const seasons = [
-    { seasonNumber: 0, monitored: false, statistics: { episodeFileCount: 0, totalEpisodeCount: 2 } },
-    { seasonNumber: 1, monitored: true, statistics: { episodeFileCount: 1, totalEpisodeCount: 2 } },
+    { seasonNumber: 0, monitored: false, statistics: { episodeFileCount: 0, episodeCount: 0, totalEpisodeCount: 74 } },
+    { seasonNumber: 1, monitored: true, statistics: { episodeFileCount: 1, episodeCount: 2, totalEpisodeCount: 2, sizeOnDisk: 1000 } },
     { seasonNumber: 2, monitored: true },
   ];
   const episodes = [ep({ id: 3, seasonNumber: 1, episodeNumber: 2 }), ep({ id: 1, seasonNumber: 1, episodeNumber: 1 }), ep({ id: 9, seasonNumber: 0, episodeNumber: 1 })];
   const groups = groupSeasons(seasons, episodes);
   assert.deepEqual(groups.map((g) => g.number), [2, 1, 0]);
   assert.deepEqual(groups[1].episodes.map((e) => e.id), [3, 1]);
-  assert.deepEqual(groups[0].episodes, []);
-  assert.equal(groups[1].summary, '1/2 episodes');
-  assert.equal(groups[0].summary, '0/0 episodes');
+  assert.deepEqual(groups[2].episodes.map((e) => e.id), [9]);
+  assert.equal(groups[1].summary, '1 / 2');
+  assert.equal(groups[0].summary, '0 / 0');
+  assert.equal(groups[2].summary, '0 / 0');
+  assert.equal(groups[1].size, 1000);
+  assert.equal(groups[0].size, 0);
   assert.equal(seasonLabel(0), 'Specials');
   assert.equal(seasonLabel(4), 'Season 4');
+});
+
+test('a season summary counts running downloads of episodes without a file', () => {
+  const seasons = [{ seasonNumber: 1, monitored: true, statistics: { episodeFileCount: 0, episodeCount: 9 } }];
+  const episodes = [ep({ id: 1, episodeNumber: 1 }), ep({ id: 2, episodeNumber: 2 }), ep({ id: 3, seasonNumber: 2, episodeNumber: 1 }), ep({ id: 4, episodeNumber: 3, hasFile: true })];
+  const downloads = new Map([['S01E01', { status: 'downloading', progress: 0.5 }], ['S01E03', { status: 'downloading', progress: 1 }], ['S02E01', { status: 'downloading', progress: 0 }]]);
+  const [group] = groupSeasons(seasons, episodes, downloads);
+  assert.equal(group.summary, '0 + 1 / 9');
+  assert.equal(group.tone, 'info');
+});
+
+test('the season tone is ok when complete, info when downloading, err when missing and none otherwise', () => {
+  const stat = (have: number, all: number) => ({ episodeFileCount: have, episodeCount: all });
+  const tone = (monitored: boolean, have: number, all: number, downloads = new Map<string, { status: string; progress: number }>(), episodes: Episode[] = []) => groupSeasons([{ seasonNumber: 1, monitored, statistics: stat(have, all) }], episodes, downloads)[0].tone;
+  assert.equal(tone(true, 10, 10), 'ok');
+  assert.equal(tone(false, 10, 10), 'ok');
+  assert.equal(tone(true, 3, 10), 'err');
+  assert.equal(tone(false, 3, 10), 'none');
+  assert.equal(tone(false, 0, 0), 'none');
+  assert.equal(tone(true, 0, 0), 'none');
+  assert.equal(tone(true, 3, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
+  assert.equal(tone(false, 3, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
+  assert.equal(tone(true, 10, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'ok');
 });
 
 class FakeDoc {
@@ -132,11 +178,11 @@ const sonarrItem = { id: 7, title: 'X', year: 2020, status: 'continuing', monito
 const radarrItem = { id: 5, title: 'M', year: 2021, status: 'released', monitored: false, path: '/movies/M', qualityProfileId: 6, tags: [3], minimumAvailability: 'inCinemas', extra: 'keep' };
 
 test('the edit form is filled from a Sonarr series', () => {
-  assert.deepEqual(editForm('sonarr', sonarrItem), { monitored: true, profile: 4, path: '/tv/X', tags: [1, 2], seriesType: 'anime', seasonFolder: false, availability: 'announced' });
+  assert.deepEqual(editForm('sonarr', sonarrItem), { monitored: true, profile: 4, path: '/tv/X', tags: [1, 2], seriesType: 'anime', seasonFolder: false, availability: 'announced', monitorNew: 'all' });
 });
 
 test('the edit form is filled from a Radarr movie', () => {
-  assert.deepEqual(editForm('radarr', radarrItem), { monitored: false, profile: 6, path: '/movies/M', tags: [3], seriesType: 'standard', seasonFolder: true, availability: 'inCinemas' });
+  assert.deepEqual(editForm('radarr', radarrItem), { monitored: false, profile: 6, path: '/movies/M', tags: [3], seriesType: 'standard', seasonFolder: true, availability: 'inCinemas', monitorNew: 'all' });
 });
 
 test('the edit form copies the tags instead of sharing the array', () => {
@@ -162,7 +208,7 @@ test('saving a series puts the whole object with moveFiles in the url', () => {
   const call = editCall('sonarr', 's', sonarrItem, form, true);
   assert.equal(call.method, 'PUT');
   assert.equal(call.path, '/api/i/s/api/v3/series/7?moveFiles=true');
-  assert.deepEqual(call.body, { ...sonarrItem, monitored: false, qualityProfileId: 9, path: '/tv/Y', tags: [5], seriesType: 'daily', seasonFolder: true });
+  assert.deepEqual(call.body, { ...sonarrItem, monitored: false, qualityProfileId: 9, path: '/tv/Y', tags: [5], seriesType: 'daily', seasonFolder: true, monitorNewItems: 'all' });
 });
 
 test('saving a movie puts the whole object with moveFiles in the url', () => {
@@ -284,4 +330,48 @@ test('a hidden tab is not asked about the command and the wait goes on when it i
   assert.deepEqual(await end, { state: 'completed', message: '' });
   assert.equal(calls, 2);
   assert.equal(doc.listeners.size, 0);
+});
+
+test('the edit form takes the monitor-new setting of the series and defaults to all', () => {
+  assert.equal(editForm('sonarr', { ...sonarrItem, monitorNewItems: 'none' }).monitorNew, 'none');
+  assert.equal(editForm('sonarr', sonarrItem).monitorNew, 'all');
+  assert.equal(editForm('radarr', { ...radarrItem, monitorNewItems: 'none' }).monitorNew, 'all');
+});
+
+test('saving a series sends monitorNewItems and saving a movie does not', () => {
+  const sForm = { ...editForm('sonarr', sonarrItem), monitorNew: 'none' };
+  assert.equal((editCall('sonarr', 's', sonarrItem, sForm, false).body as Record<string, unknown>).monitorNewItems, 'none');
+  const rBody = editCall('radarr', 'r', radarrItem, editForm('radarr', radarrItem), false).body as Record<string, unknown>;
+  assert.equal('monitorNewItems' in rBody, false);
+});
+
+test('the history of one episode is asked newest first and the instance is encoded', () => {
+  assert.equal(episodeHistoryUrl('sonarr-4k', 12), '/api/i/sonarr-4k/api/v3/history?episodeId=12&pageSize=50&sortKey=date&sortDirection=descending');
+  assert.equal(episodeHistoryUrl('a b', 3), '/api/i/a%20b/api/v3/history?episodeId=3&pageSize=50&sortKey=date&sortDirection=descending');
+});
+
+test('marking a history entry as failed posts to its failed endpoint without a body', () => {
+  const call = markFailedCall('a b', 44);
+  assert.deepEqual(call, { method: 'POST', path: '/api/i/a%20b/api/v3/history/failed/44' });
+  assert.equal('body' in call, false);
+});
+
+test('neighbours wrap around the list', () => {
+  assert.deepEqual(neighbours([1, 2, 3], 2), { prev: 1, next: 3 });
+  assert.deepEqual(neighbours([1, 2, 3], 1), { prev: 3, next: 2 });
+  assert.deepEqual(neighbours([1, 2, 3], 3), { prev: 2, next: 1 });
+  assert.deepEqual(neighbours([5, 9], 5), { prev: 9, next: 9 });
+});
+
+test('neighbours are empty for short lists or unknown ids', () => {
+  assert.deepEqual(neighbours([], 1), {});
+  assert.deepEqual(neighbours([1], 1), {});
+  assert.deepEqual(neighbours([1, 2, 3], 9), {});
+});
+
+test('the media summary joins audio, video and dynamic range and skips what is missing', () => {
+  assert.equal(mediaSummary({ audioCodec: 'EAC3', audioChannels: 5.1, videoCodec: 'h265', videoDynamicRangeType: 'HDR10' }), 'EAC3 5.1 · h265 · HDR10');
+  assert.equal(mediaSummary({ videoCodec: 'h264', videoDynamicRange: 'SDR' }), 'h264 · SDR');
+  assert.equal(mediaSummary(undefined), '');
+  assert.equal(mediaSummary({}), '');
 });

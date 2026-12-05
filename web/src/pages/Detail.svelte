@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import EpisodeDialog from '../components/EpisodeDialog.svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import FilesDialog from '../components/FilesDialog.svelte';
@@ -12,6 +13,8 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { size } from '../lib/activity.ts';
+  import { downloadsOf, linksOf, runtimeText, seriesRating, sizeText, yearSpan } from '../lib/facts.ts';
+  import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { messageOf, request } from '../lib/api.ts';
   import {
     awaitCommand,
@@ -26,11 +29,13 @@
     editCall,
     editDefaults,
     editForm,
-    episodeStatus,
+    episodeMarker,
+    episodeState,
     groupSeasons,
     monitorEpisodes,
     monitorItem,
     monitorSeason,
+    neighbours,
     pathChanged,
     refreshCommand,
     searchCommand,
@@ -44,7 +49,9 @@
   import type { ReleaseTarget } from '../lib/releases.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
   import { availabilities, seriesTypes } from '../lib/add.ts';
-  import { libraryUrls, type Named, type Tag } from '../lib/library.ts';
+  import { libraryOrder, libraryUrls, type Named, type Tag } from '../lib/library.ts';
+  import { when } from '../lib/tokens.ts';
+  import { episodeCode } from '../lib/wanted.ts';
   import { hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
@@ -72,8 +79,16 @@
   let showHistory = $state(false);
   let monitoring = $state(false);
   let scope = $state<number | undefined>(undefined);
+  let order = $state<number[]>([]);
+  let shown = $state<number | null>(null);
+  let showEpisode = $state(false);
 
-  let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes) : []);
+  let downloads = $derived(type === 'sonarr' ? downloadsOf(live.queue?.items ?? [], instance.id, id) : new Map());
+  let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes, downloads) : []);
+  let around = $derived(neighbours(order, id));
+  let links = $derived(item ? linksOf(type, item) : []);
+  let current = $derived(episodes.find((e) => e.id === shown) ?? null);
+  let allOpen = $derived(groups.length > 0 && groups.every((g) => open.includes(g.number)));
   let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
   let tagNames = $derived((item?.tags ?? []).map((t) => tags.find((x) => x.id === t)?.label ?? String(t)).join(', '));
   let total = $derived(item?.statistics?.sizeOnDisk ?? item?.sizeOnDisk ?? 0);
@@ -86,6 +101,15 @@
   }
 
   onDestroy(() => leave.abort());
+
+  $effect(() => watchQueue());
+
+  $effect(() => {
+    request<{ id: number; title: string }[]>('GET', libraryUrls(type, instance.id).items, undefined, leave.signal).then(
+      (list) => !leave.signal.aborted && (order = libraryOrder(list)),
+      () => {},
+    );
+  });
 
   async function load() {
     const urls = detailUrls(type, instance.id, id);
@@ -198,7 +222,7 @@
     else showHistory = true;
   }
 
-  const icons = { refresh: 'refresh', search: 'search', interactive: 'user', rename: 'sitemap', files: 'file', history: 'history', monitoring: 'bookmark', edit: 'edit', delete: 'trash' } as const;
+  const icons = { refresh: 'refresh', search: 'search', interactive: 'user', rename: 'sitemap', files: 'file', history: 'history', monitoring: 'bookmark', edit: 'edit', delete: 'trash', expand: 'chevron' } as const;
 
   const doing: Record<string, () => void> = {
     refresh: () => void run(refreshCommand(type, instance.id, id), 'Refresh & scan'),
@@ -210,10 +234,11 @@
     monitoring: () => (monitoring = true),
     edit: askEdit,
     delete: askDelete,
+    expand: () => (open = allOpen ? [] : groups.map((g) => g.number)),
   };
 
   let actions = $derived(
-    detailActions(type).map((a) => ({ label: a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),
+    detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? 'Collapse All' : 'Expand All') : a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),
   );
 </script>
 
@@ -245,14 +270,31 @@
             {#if item.network || item.studio}<span class="badge">{item.network ?? item.studio}</span>{/if}
             {#if !item.monitored}<span class="badge">not monitored</span>{/if}
           </span>
+          <span class="line">
+            {#if runtimeText(item.runtime)}<span>{runtimeText(item.runtime)}</span>{/if}
+            {#if type === 'sonarr' && seriesRating(item.ratings as { value?: number })}<span>{seriesRating(item.ratings as { value?: number })}</span>{/if}
+            {#if item.genres?.length}<span>{item.genres.join(', ')}</span>{/if}
+            {#if type === 'sonarr' && yearSpan(item)}<span>{yearSpan(item)}</span>{/if}
+          </span>
         </div>
+        {#if around.prev !== undefined && around.next !== undefined}
+          <nav class="steps" aria-label="Series in the library">
+            <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.prev })} aria-label="Previous {type === 'sonarr' ? 'series' : 'movie'}">←</a>
+            <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.next })} aria-label="Next {type === 'sonarr' ? 'series' : 'movie'}">→</a>
+          </nav>
+        {/if}
       </div>
     </Backdrop>
 
     <dl class="facts scrim">
       <dt>Path</dt><dd>{item.path}</dd>
       <dt>Profile</dt><dd>{profile}</dd>
-      <dt>Size</dt><dd>{total ? size(total) : '–'}</dd>
+      <dt>Size</dt><dd>{sizeText(total)}</dd>
+      {#if item.originalLanguage?.name}<dt>Original language</dt><dd>{item.originalLanguage.name}</dd>{/if}
+      {#if links.length}
+        <dt>Links</dt>
+        <dd class="links">{#each links as l (l.name)}<a href={l.url} target="_blank" rel="noopener noreferrer">{l.name}</a>{/each}</dd>
+      {/if}
       {#if tagNames}<dt>Tags</dt><dd>{tagNames}</dd>{/if}
       {#if type === 'radarr'}
         <dt>File</dt>
@@ -260,6 +302,12 @@
       {/if}
     </dl>
     {#if item.overview}<p class="overview scrim">{item.overview}</p>{/if}
+    {#if item.alternateTitles?.length}
+      <details class="alt scrim">
+        <summary>Alternative titles ({item.alternateTitles.length})</summary>
+        <ul>{#each [...new Set(item.alternateTitles.map((a) => a.title))] as t (t)}<li>{t}</li>{/each}</ul>
+      </details>
+    {/if}
 
     {#each groups as g (g.number)}
       <section class="season scrim">
@@ -267,7 +315,7 @@
           <span class="lead">
             <button class="btn ghost small mark" aria-pressed={g.monitored} disabled={busy} aria-label="{g.monitored ? 'Unmonitor' : 'Monitor'} {seasonLabel(g.number)}" onclick={() => change(monitorSeason(instance.id, { ...item!, seasons: item!.seasons ?? [] }, g.number, !g.monitored))}><Icon name="bookmark" size={18} /></button>
             <button class="btn ghost toggle" aria-expanded={open.includes(g.number)} onclick={() => toggle(g.number)}>
-              <Icon name="chevron" size={16} />{seasonLabel(g.number)} <span class="dim">{g.summary}</span>
+              <Icon name="chevron" size={16} />{seasonLabel(g.number)} <span class="badge tone {g.tone}">{g.summary}</span>{#if g.size}<span class="dim size">{sizeText(g.size)}</span>{/if}
             </button>
           </span>
           <span class="icons">
@@ -281,12 +329,13 @@
         {#if open.includes(g.number)}
           <div class="episodes">
             {#each g.episodes as e (e.id)}
+              {@const st = episodeState(e, now, downloads.get(episodeCode(e.seasonNumber, e.episodeNumber)))}
               <div class="episode" class:target={e.id === episode} aria-current={e.id === episode ? 'true' : undefined} use:reveal={e.id === episode}>
                 <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label="{e.monitored ? 'Unmonitor' : 'Monitor'} episode {e.episodeNumber}" onclick={() => change(monitorEpisodes(instance.id, [e.id], !e.monitored))}><Icon name="bookmark" size={16} /></button>
                 <span class="num dim">{e.episodeNumber}</span>
-                <span class="etitle">{e.title}</span>
-                <span class="dim date">{day(e.airDateUtc)}</span>
-                <span class="badge" class:err={episodeStatus(e, now) === 'Missing'}>{episodeStatus(e, now)}</span>
+                <span class="etitle"><button class="link" onclick={() => ((shown = e.id), (showEpisode = true))}>{e.title}</button>{#if episodeMarker(e)} <span class="badge marker">{episodeMarker(e)}</span>{/if}</span>
+                <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{day(e.airDateUtc)}</span>
+                <span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span>
                 <button class="btn small ghost" disabled={busy} title="Search" aria-label="Search episode {e.episodeNumber}" onclick={() => search({ kind: 'episode', id: e.id }, `Search of episode ${e.episodeNumber}`)}><Icon name="search" size={16} /></button>
                 <button class="btn small ghost" title="Interactive search" aria-label="Interactive search episode {e.episodeNumber}" onclick={() => interactive({ kind: 'episode', id: e.id }, `${seasonLabel(g.number)} episode ${e.episodeNumber}`)}><Icon name="user" size={16} /></button>
               </div>
@@ -303,6 +352,19 @@
 <RenameDialog bind:open={renaming} {type} instance={instance.id} {id} season={scope} title={scopeTitle} onrenamed={load} />
 <FilesDialog bind:open={showFiles} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} onchanged={load} />
 <HistoryDialog bind:open={showHistory} {type} instance={instance.id} {id} season={scope} {episodes} title={scopeTitle} />
+<EpisodeDialog
+  bind:open={showEpisode}
+  instance={instance.id}
+  series={item?.title ?? ''}
+  episode={current}
+  status={current ? episodeState(current, now, downloads.get(episodeCode(current.seasonNumber, current.episodeNumber))) : null}
+  network={item?.network ?? ''}
+  {profile}
+  {busy}
+  onmonitor={() => current && change(monitorEpisodes(instance.id, [current.id], !current.monitored))}
+  onsearch={() => current && search({ kind: 'episode', id: current.id }, `Search of episode ${current.episodeNumber}`)}
+  oninteractive={() => current && interactive({ kind: 'episode', id: current.id }, `${seasonLabel(current.seasonNumber)} episode ${current.episodeNumber}`)}
+/>
 <MonitoringDialog bind:open={monitoring} instance={instance.id} {id} title={item?.title ?? ''} onsaved={load} />
 
 <ConfirmDialog bind:open={editing} title="Edit {item?.title ?? ''}" label="Save" onconfirm={save}>
@@ -325,6 +387,13 @@
       <span>Series type</span>
       <select class="input" bind:value={form.seriesType}>
         {#each seriesTypes as s (s)}<option value={s}>{s}</option>{/each}
+      </select>
+    </label>
+    <label class="field">
+      <span>Monitor new seasons</span>
+      <select class="input" bind:value={form.monitorNew}>
+        <option value="all">All seasons</option>
+        <option value="none">None</option>
       </select>
     </label>
     <label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />Season folders</label>
@@ -413,6 +482,83 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+  }
+
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+  }
+
+  .steps {
+    display: flex;
+    gap: var(--s2);
+    margin-left: auto;
+    align-self: flex-start;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3);
+  }
+
+  .alt {
+    padding: var(--s3) var(--s4);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+  }
+
+  .alt summary {
+    min-height: var(--tap);
+    cursor: pointer;
+  }
+
+  .alt ul {
+    margin: 0;
+    padding-left: var(--s4);
+  }
+
+  .tone.ok {
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+
+  .tone.err {
+    border-color: var(--err);
+    color: var(--err);
+  }
+
+  .tone.info {
+    border-color: var(--acc);
+    color: var(--acc);
+  }
+
+  .size {
+    margin-left: var(--s2);
+    font-size: var(--fs-s);
+  }
+
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .link:hover {
+    color: var(--acc);
+    text-decoration: underline;
+  }
+
+  .marker {
+    color: var(--acc);
   }
 
   .mark {

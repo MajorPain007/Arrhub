@@ -13,6 +13,7 @@ test('Sonarr toolbar keeps the original order and groups', () => {
     { key: 'monitoring', label: 'Series Monitoring', group: 2 },
     { key: 'edit', label: 'Edit', group: 2 },
     { key: 'delete', label: 'Delete', group: 2 },
+    { key: 'expand', label: 'Expand All', group: 3 },
   ]);
 });
 

@@ -114,6 +114,8 @@ export function sortItems(items: LibItem[], key: SortKey, direction: 'asc' | 'de
   return [...items].sort((a, b) => sign * compare(a, b) || a.id - b.id);
 }
 
+export const libraryOrder = (raw: { id: number; title: string }[]): number[] => [...raw].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) || a.id - b.id).map((r) => r.id);
+
 export const libraryStats = (items: LibItem[]) => ({
   titles: items.length,
   episodes: items.reduce((n, i) => n + i.episodes, 0),

@@ -86,7 +86,7 @@ test('Detail locks its buttons until a command ends', () => {
     'busy = true;',
     'busy = false;',
     'busy = false;',
-    "detailActions(type).map((a) => ({ label: a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
+    "detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? 'Collapse All' : 'Expand All') : a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
@@ -94,6 +94,7 @@ test('Detail locks its buttons until a command ends', () => {
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
+    '{busy}',
 ], why);
 });
 

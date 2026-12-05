@@ -1,11 +1,12 @@
 import type { Call } from './activity.ts';
 import { messageOf } from './api.ts';
 import { poll, type Visibility } from './poll.ts';
+import { downloadLabel, type Download } from './facts.ts';
 import { command, episodeCode, type ArrType } from './wanted.ts';
 
 export type Target = { kind: 'series' } | { kind: 'season'; season: number } | { kind: 'episode'; id: number } | { kind: 'movie' };
 
-export type Season = { seasonNumber: number; monitored: boolean; statistics?: { episodeFileCount?: number; totalEpisodeCount?: number } };
+export type Season = { seasonNumber: number; monitored: boolean; statistics?: { episodeFileCount?: number; episodeCount?: number; totalEpisodeCount?: number; sizeOnDisk?: number } };
 
 export type Episode = {
   id: number;
@@ -16,10 +17,28 @@ export type Episode = {
   hasFile: boolean;
   monitored: boolean;
   episodeFileId?: number;
-  episodeFile?: { quality?: { quality?: { name?: string } } };
+  episodeFile?: EpisodeFile;
+  finaleType?: string;
+  airDate?: string;
+  overview?: string;
+  runtime?: number;
+  absoluteEpisodeNumber?: number;
 };
 
-export type SeasonGroup = { number: number; monitored: boolean; summary: string; episodes: Episode[] };
+export type EpisodeFile = {
+  relativePath?: string;
+  size?: number;
+  quality?: { quality?: { name?: string } };
+  languages?: { name?: string }[];
+  releaseGroup?: string;
+  mediaInfo?: MediaInfo;
+};
+
+export type MediaInfo = { audioCodec?: string; audioChannels?: number; videoCodec?: string; videoDynamicRange?: string; videoDynamicRangeType?: string; resolution?: string; subtitles?: string; audioLanguages?: string; runTime?: string };
+
+export type SeasonTone = 'ok' | 'info' | 'err' | 'none';
+
+export type SeasonGroup = { number: number; monitored: boolean; summary: string; size: number; tone: SeasonTone; episodes: Episode[] };
 
 export const base = (instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3`;
 
@@ -64,25 +83,34 @@ export function monitorEpisodes(instance: string, episodeIds: number[], monitore
   return { method: 'PUT', path: `${base(instance)}/episode/monitor`, body: { episodeIds, monitored } };
 }
 
-export function episodeStatus(e: Episode, now: Date): string {
-  if (e.hasFile) return e.episodeFile?.quality?.quality?.name ?? 'File';
-  if (!e.monitored) return 'Unmonitored';
-  return e.airDateUtc && new Date(e.airDateUtc) <= now ? 'Missing' : 'Unaired';
+export type EpisodeState = { kind: 'downloaded' | 'downloading' | 'missing' | 'unaired' | 'unmonitored'; label: string; progress?: number };
+
+export function episodeState(e: Episode, now: Date, download?: Download): EpisodeState {
+  if (e.hasFile) return { kind: 'downloaded', label: e.episodeFile?.quality?.quality?.name ?? 'File' };
+  if (download) return { kind: 'downloading', label: downloadLabel(download), progress: download.progress };
+  if (!e.monitored) return { kind: 'unmonitored', label: 'Unmonitored' };
+  return e.airDateUtc && new Date(e.airDateUtc) <= now ? { kind: 'missing', label: 'Missing' } : { kind: 'unaired', label: 'Unaired' };
 }
+
+const markers: Record<string, string> = { midseason: 'Midseason Finale', season: 'Season Finale', series: 'Series Finale' };
+
+export const episodeMarker = (e: { finaleType?: string }): string => markers[e.finaleType ?? ''] ?? '';
 
 export const seasonLabel = (n: number) => (n === 0 ? 'Specials' : `Season ${n}`);
 
 export const newestFirst = (a: { seasonNumber: number; episodeNumber: number }, b: { seasonNumber: number; episodeNumber: number }): number => b.seasonNumber - a.seasonNumber || b.episodeNumber - a.episodeNumber;
 
-export function groupSeasons(seasons: Season[], episodes: Episode[]): SeasonGroup[] {
+export function groupSeasons(seasons: Season[], episodes: Episode[], downloads: Map<string, Download> = new Map()): SeasonGroup[] {
   return [...seasons]
     .sort((a, b) => b.seasonNumber - a.seasonNumber)
-    .map((s) => ({
-      number: s.seasonNumber,
-      monitored: s.monitored,
-      summary: `${s.statistics?.episodeFileCount ?? 0}/${s.statistics?.totalEpisodeCount ?? 0} episodes`,
-      episodes: episodes.filter((e) => e.seasonNumber === s.seasonNumber).sort(newestFirst),
-    }));
+    .map((s) => {
+      const mine = episodes.filter((e) => e.seasonNumber === s.seasonNumber).sort(newestFirst);
+      const have = s.statistics?.episodeFileCount ?? 0;
+      const expected = s.statistics?.episodeCount ?? 0;
+      const loading = mine.filter((e) => !e.hasFile && downloads.has(episodeCode(e.seasonNumber, e.episodeNumber))).length;
+      const tone: SeasonTone = expected > 0 && have >= expected ? 'ok' : loading > 0 ? 'info' : s.monitored && have < expected ? 'err' : 'none';
+      return { number: s.seasonNumber, monitored: s.monitored, summary: `${have}${loading ? ` + ${loading}` : ''} / ${expected}`, size: s.statistics?.sizeOnDisk ?? 0, tone, episodes: mine };
+    });
 }
 
 type CommandState = { status: string; message?: string };
@@ -127,9 +155,23 @@ export type DetailItem = {
   qualityProfileId: number;
   tags: number[];
   runtime?: number;
+  ended?: boolean;
+  lastAired?: string;
+  certification?: string;
+  genres?: string[];
+  ratings?: unknown;
+  originalLanguage?: { name?: string };
+  alternateTitles?: { title: string }[];
+  tvdbId?: number;
+  imdbId?: string;
+  tvMazeId?: number;
+  tmdbId?: number;
+  website?: string;
+  youTubeTrailerId?: string;
   seasons?: Season[];
   seriesType?: string;
   seasonFolder?: boolean;
+  monitorNewItems?: string;
   minimumAvailability?: string;
   statistics?: { sizeOnDisk?: number };
   sizeOnDisk?: number;
@@ -143,7 +185,7 @@ export function day(iso: string | undefined): string {
   return iso ? dayFormat.format(new Date(iso)) : '';
 }
 
-export type EditForm = { monitored: boolean; profile: number; path: string; tags: number[]; seriesType: string; seasonFolder: boolean; availability: string };
+export type EditForm = { monitored: boolean; profile: number; path: string; tags: number[]; seriesType: string; seasonFolder: boolean; monitorNew: string; availability: string };
 
 export function editForm(type: ArrType, item: DetailItem): EditForm {
   return {
@@ -153,6 +195,7 @@ export function editForm(type: ArrType, item: DetailItem): EditForm {
     tags: [...item.tags],
     seriesType: type === 'sonarr' ? (item.seriesType ?? 'standard') : 'standard',
     seasonFolder: type === 'sonarr' ? (item.seasonFolder ?? true) : true,
+    monitorNew: type === 'sonarr' ? (item.monitorNewItems ?? 'all') : 'all',
     availability: type === 'radarr' ? (item.minimumAvailability ?? 'announced') : 'announced',
   };
 }
@@ -161,7 +204,7 @@ export const pathChanged = (item: { path: string }, form: EditForm) => form.path
 
 export function editCall(type: ArrType, instance: string, item: DetailItem, form: EditForm, moveFiles: boolean): Call {
   const chosen = { ...item, monitored: form.monitored, qualityProfileId: form.profile, path: form.path.trim(), tags: form.tags };
-  const body = type === 'sonarr' ? { ...chosen, seriesType: form.seriesType, seasonFolder: form.seasonFolder } : { ...chosen, minimumAvailability: form.availability };
+  const body = type === 'sonarr' ? { ...chosen, seriesType: form.seriesType, seasonFolder: form.seasonFolder, monitorNewItems: form.monitorNew } : { ...chosen, minimumAvailability: form.availability };
   return { method: 'PUT', path: `${base(instance)}/${type === 'sonarr' ? 'series' : 'movie'}/${item.id}?moveFiles=${moveFiles}`, body };
 }
 
@@ -209,6 +252,22 @@ export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): His
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
+export function mediaSummary(info?: MediaInfo): string {
+  if (!info) return '';
+  const audio = [info.audioCodec, info.audioChannels].filter(Boolean).join(' ');
+  return [audio, info.videoCodec, info.videoDynamicRangeType || info.videoDynamicRange].filter(Boolean).join(' · ');
+}
+
+export const episodeHistoryUrl = (instance: string, episodeId: number): string => `${base(instance)}/history?episodeId=${episodeId}&pageSize=50&sortKey=date&sortDirection=descending`;
+
+export const markFailedCall = (instance: string, historyId: number): Call => ({ method: 'POST', path: `${base(instance)}/history/failed/${historyId}` });
+
+export function neighbours(ids: number[], id: number): { prev?: number; next?: number } {
+  const at = ids.indexOf(id);
+  if (ids.length < 2 || at < 0) return {};
+  return { prev: ids[(at + ids.length - 1) % ids.length], next: ids[(at + 1) % ids.length] };
+}
+
 export const deleteDefaults = () => ({ deleteFiles: false, exclusion: false });
 
 export const editDefaults = () => ({ moveFiles: false });
@@ -235,6 +294,7 @@ export function detailActions(type: ArrType): DetailAction[] {
     ...(type === 'sonarr' ? [{ key: 'monitoring', label: 'Series Monitoring', group: 2 }] : []),
     { key: 'edit', label: 'Edit', group: 2 },
     { key: 'delete', label: 'Delete', group: 2 },
+    ...(type === 'sonarr' ? [{ key: 'expand', label: 'Expand All', group: 3 }] : []),
   ];
   return [...head, ...tail];
 }

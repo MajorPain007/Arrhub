@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedDate, bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { addedDate, bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, libraryOrder, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, overview: '', maker: '', seasons: 0, banner: false, logo: false, next: '', ...o,
@@ -498,4 +498,11 @@ test('overview facts list studio, seasons, year, profile and size and skip empty
 test('overview progress says episodes for series and the file quality for movies', () => {
   assert.equal(progressOf('sonarr', item({ files: 8, episodes: 10 })), '8 of 10 episodes');
   assert.equal(progressOf('radarr', item({ info: 'Bluray-1080p' })), 'Bluray-1080p');
+});
+
+test('the library order lists ids by title ascending like the title sort', () => {
+  const raw = [{ id: 3, title: 'banana' }, { id: 1, title: 'Cherry' }, { id: 2, title: 'Apple' }];
+  assert.deepEqual(libraryOrder(raw), [2, 3, 1]);
+  assert.deepEqual(libraryOrder([]), []);
+  assert.deepEqual(raw.map((r) => r.id), [3, 1, 2]);
 });

@@ -1,0 +1,68 @@
+import { size, type QueueItem } from './activity.ts';
+import { safeLink } from './url.ts';
+import type { ArrType } from './wanted.ts';
+
+export type Download = { status: string; progress: number };
+type Queued = Pick<QueueItem, 'instance' | 'seriesId' | 'movieId' | 'episodes' | 'status' | 'progress'>;
+
+export function runtimeText(minutes?: number): string {
+  if (!minutes) return '';
+  if (minutes < 60) return `${minutes} Minute${minutes === 1 ? '' : 's'}`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+const percent = (value?: number) => (value ? `${Math.round(value * 10)}%` : '');
+
+export const seriesRating = (r?: { value?: number }): string => percent(r?.value);
+
+export const sizeText = (bytes?: number): string => (bytes ? size(bytes) : '0 B');
+
+export function yearSpan(item: { year?: number; ended?: boolean; lastAired?: string }): string {
+  if (!item.year) return '';
+  if (!item.ended) return `${item.year}-`;
+  const last = item.lastAired ? new Date(item.lastAired).getUTCFullYear() : item.year;
+  return last > item.year ? `${item.year}-${last}` : String(item.year);
+}
+
+const imdbId = new RegExp('^tt[0-9]+$');
+const videoId = new RegExp('^[\\w-]{6,20}$');
+
+type LinkSource = { tvdbId?: number; imdbId?: string; tvMazeId?: number; tmdbId?: number; website?: string; youTubeTrailerId?: string };
+
+const https = (rest: string) => 'https://' + rest;
+
+export function linksOf(type: ArrType, item: LinkSource): { name: string; url: string }[] {
+  const imdb = item.imdbId && imdbId.test(item.imdbId) ? https('www.imdb.com/title/' + item.imdbId + '/') : '';
+  const trailer = item.youTubeTrailerId && videoId.test(item.youTubeTrailerId) ? https('www.youtube.com/watch?v=' + item.youTubeTrailerId) : '';
+  const site = item.website ? (safeLink(item.website) ?? '') : '';
+  const all =
+    type === 'sonarr'
+      ? [
+          { name: 'TheTVDB', url: item.tvdbId ? https('thetvdb.com/?tab=series&id=' + item.tvdbId) : '' },
+          { name: 'IMDb', url: imdb },
+          { name: 'Trakt', url: item.tvdbId ? https('trakt.tv/search/tvdb/' + item.tvdbId + '?id_type=show') : '' },
+          { name: 'TVMaze', url: item.tvMazeId ? https('www.tvmaze.com/shows/' + item.tvMazeId) : '' },
+        ]
+      : [
+          { name: 'TMDb', url: item.tmdbId ? https('www.themoviedb.org/movie/' + item.tmdbId) : '' },
+          { name: 'IMDb', url: imdb },
+          { name: 'Trakt', url: item.tmdbId ? https('trakt.tv/search/tmdb/' + item.tmdbId + '?id_type=movie') : '' },
+          { name: 'Trailer', url: trailer },
+          { name: 'Website', url: site },
+        ];
+  return all.filter((l) => l.url);
+}
+
+export function downloadsOf(items: Queued[], instance: string, seriesId: number): Map<string, Download> {
+  const out = new Map<string, Download>();
+  for (const q of items) {
+    if (q.instance !== instance || q.seriesId !== seriesId) continue;
+    for (const code of q.episodes ?? []) out.set(code, { status: q.status, progress: q.progress });
+  }
+  return out;
+}
+
+export function downloadLabel(d: Download): string {
+  const s = d.status.toLowerCase();
+  return s === 'paused' ? 'Paused' : s === 'queued' ? 'Queued' : s === 'completed' ? 'Importing' : 'Downloading';
+}
