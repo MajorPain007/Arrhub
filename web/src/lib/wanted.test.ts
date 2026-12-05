@@ -42,7 +42,7 @@ test('Radarr records become rows with title, year and the best known release dat
     ],
   };
   assert.deepEqual(wantedRows('radarr', page), [
-    { id: 8, title: 'Film', detail: '2024', date: '2024-05-01T00:00:00Z', movieId: 8 },
+    { id: 8, title: 'Film', detail: '2024', date: '2024-05-01', movieId: 8 },
     { id: 9, title: 'Other', detail: '2020', date: '', movieId: 9 },
   ]);
 });

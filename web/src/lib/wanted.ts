@@ -48,7 +48,7 @@ export function wantedRows(type: ArrType, page: WantedPage): WantedRow[] {
   return page.records.map((r) =>
     type === 'sonarr'
       ? { id: r.id, title: r.series?.title ?? '', detail: `${episodeCode(r.seasonNumber, r.episodeNumber)} ${r.title}`, date: r.airDateUtc ?? '', seriesId: r.seriesId }
-      : { id: r.id, title: r.title, detail: r.year ? String(r.year) : '', date: r.digitalRelease ?? r.physicalRelease ?? r.inCinemas ?? '', movieId: r.id },
+      : { id: r.id, title: r.title, detail: r.year ? String(r.year) : '', date: (r.digitalRelease ?? r.physicalRelease ?? r.inCinemas ?? '').slice(0, 10), movieId: r.id },
   );
 }
 
