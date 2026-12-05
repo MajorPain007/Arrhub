@@ -13,13 +13,19 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { size } from '../lib/activity.ts';
-  import { downloadsOf, linksOf, runtimeText, seriesRating, sizeText, yearSpan } from '../lib/facts.ts';
+  import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, sizeText, yearSpan } from '../lib/facts.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { messageOf, request } from '../lib/api.ts';
   import {
     awaitCommand,
     commandStatusUrl,
     coverUrl,
+    creditRows,
+    creditsUrl,
+    extraFilesUrl,
+    extraRows,
+    movieFileRow,
+    type MovieFileRecord,
     heroUrl,
     day,
     deleteCall,
@@ -56,6 +62,7 @@
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
   import type { Call } from '../lib/activity.ts';
+  import { deleteFileCall, filesUrl } from '../lib/files.ts';
 
   let { instance, id, episode }: { instance: Instance; id: number; episode?: number } = $props();
   let type = $derived(instance.type as ArrType);
@@ -82,11 +89,21 @@
   let order = $state<number[]>([]);
   let shown = $state<number | null>(null);
   let showEpisode = $state(false);
+  let movieFiles = $state<MovieFileRecord[]>([]);
+  let extras = $state<{ id: number; type?: string; relativePath?: string }[]>([]);
+  let credits = $state<Parameters<typeof creditRows>[0]>([]);
+  let fileEdit = $state<number | undefined>(undefined);
+  let doomed = $state<number | null>(null);
+  let deletingFile = $state(false);
 
   let downloads = $derived(type === 'sonarr' ? downloadsOf(live.queue?.items ?? [], instance.id, id) : new Map());
   let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes, downloads) : []);
   let around = $derived(neighbours(order, id));
   let links = $derived(item ? linksOf(type, item) : []);
+  let movieLoad = $derived(type === 'radarr' ? movieDownload(live.queue?.items ?? [], instance.id, id) : null);
+  let ratings = $derived(type === 'radarr' ? movieRatings(item?.ratings as Parameters<typeof movieRatings>[0]) : []);
+  let fileList = $derived(movieFiles.map((f) => movieFileRow(f)));
+  let people = $derived(creditRows(credits));
   let current = $derived(episodes.find((e) => e.id === shown) ?? null);
   let allOpen = $derived(groups.length > 0 && groups.every((g) => open.includes(g.number)));
   let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
@@ -105,6 +122,14 @@
   $effect(() => watchQueue());
 
   $effect(() => {
+    if (type !== 'radarr') return;
+    request<typeof credits>('GET', creditsUrl(instance.id, id), undefined, leave.signal).then(
+      (c) => !leave.signal.aborted && (credits = c),
+      () => {},
+    );
+  });
+
+  $effect(() => {
     request<{ id: number; title: string }[]>('GET', libraryUrls(type, instance.id).items, undefined, leave.signal).then(
       (list) => !leave.signal.aborted && (order = libraryOrder(list)),
       () => {},
@@ -115,11 +140,13 @@
     const urls = detailUrls(type, instance.id, id);
     const lists = libraryUrls(type, instance.id);
     try {
-      const [fresh, eps, p, t] = await Promise.all([
+      const [fresh, eps, p, t, files, more] = await Promise.all([
         request<DetailItem>('GET', urls.item),
         urls.episodes ? request<Episode[]>('GET', urls.episodes) : Promise.resolve([]),
         request<Named[]>('GET', lists.profiles),
         request<Tag[]>('GET', lists.tags),
+        type === 'radarr' ? request<MovieFileRecord[]>('GET', filesUrl(type, instance.id, id)) : Promise.resolve([]),
+        type === 'radarr' ? request<typeof extras>('GET', extraFilesUrl(instance.id, id)) : Promise.resolve([]),
       ]);
       if (leave.signal.aborted) return;
       const first = !item;
@@ -127,6 +154,8 @@
       episodes = eps;
       profiles = p;
       tags = t;
+      movieFiles = files;
+      extras = more;
       error = '';
       const target = eps.find((e) => e.id === episode)?.seasonNumber;
       if (first && target !== undefined) open = [target];
@@ -215,8 +244,25 @@
     open = open.includes(n) ? open.filter((x) => x !== n) : [...open, n];
   }
 
-  function dialog(kind: 'rename' | 'files' | 'history', season?: number) {
+  function editFile(fileId: number) {
+    dialog('files', undefined, fileId);
+  }
+
+  function askDeleteFile(fileId: number) {
+    doomed = fileId;
+    deletingFile = true;
+  }
+
+  async function removeFile() {
+    const call = deleteFileCall(type, instance.id, doomed!);
+    await request(call.method, call.path);
+    toast('The file was deleted');
+    await load();
+  }
+
+  function dialog(kind: 'rename' | 'files' | 'history', season?: number, pick?: number) {
     scope = season;
+    fileEdit = pick;
     if (kind === 'rename') renaming = true;
     else if (kind === 'files') showFiles = true;
     else showHistory = true;
@@ -257,7 +303,7 @@
   {/if}
 
   {#if item}
-    <Backdrop src={heroUrl(instance.id, id)} height="clamp(240px, 36vw, 380px)">
+    <Backdrop src={heroUrl(instance.id, id)} height="auto">
       <div class="head">
         <Poster src={coverUrl(instance.id, id, 'poster-500.jpg')} title={item.title} width="clamp(80px, 14vw, 130px)" />
         <div class="titles">
@@ -266,19 +312,25 @@
             {item.title} <span class="dim">{item.year || ''}</span>
           </h2>
           <span class="chips">
-            <span class="badge">{item.status}</span>
+            {#if movieLoad}
+              <span class="badge tone info">{downloadLabel(movieLoad)} {Math.round(movieLoad.progress)}%</span>
+            {:else}
+              <span class="badge">{item.status}</span>
+            {/if}
+            {#if item.certification}<span class="badge">{item.certification}</span>{/if}
             {#if item.network || item.studio}<span class="badge">{item.network ?? item.studio}</span>{/if}
             {#if !item.monitored}<span class="badge">not monitored</span>{/if}
           </span>
           <span class="line">
             {#if runtimeText(item.runtime)}<span>{runtimeText(item.runtime)}</span>{/if}
             {#if type === 'sonarr' && seriesRating(item.ratings as { value?: number })}<span>{seriesRating(item.ratings as { value?: number })}</span>{/if}
+            {#each ratings as r (r.name)}<span title={r.name}>{r.name} {r.text}</span>{/each}
             {#if item.genres?.length}<span>{item.genres.join(', ')}</span>{/if}
             {#if type === 'sonarr' && yearSpan(item)}<span>{yearSpan(item)}</span>{/if}
           </span>
         </div>
         {#if around.prev !== undefined && around.next !== undefined}
-          <nav class="steps" aria-label="Series in the library">
+          <nav class="steps" aria-label="Library">
             <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.prev })} aria-label="Previous {type === 'sonarr' ? 'series' : 'movie'}">←</a>
             <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.next })} aria-label="Next {type === 'sonarr' ? 'series' : 'movie'}">→</a>
           </nav>
@@ -291,15 +343,12 @@
       <dt>Profile</dt><dd>{profile}</dd>
       <dt>Size</dt><dd>{sizeText(total)}</dd>
       {#if item.originalLanguage?.name}<dt>Original language</dt><dd>{item.originalLanguage.name}</dd>{/if}
+      {#if item.collection?.title}<dt>Collection</dt><dd>{item.collection.title}</dd>{/if}
       {#if links.length}
         <dt>Links</dt>
         <dd class="links">{#each links as l (l.name)}<a href={l.url} target="_blank" rel="noopener noreferrer">{l.name}</a>{/each}</dd>
       {/if}
       {#if tagNames}<dt>Tags</dt><dd>{tagNames}</dd>{/if}
-      {#if type === 'radarr'}
-        <dt>File</dt>
-        <dd>{item.hasFile && item.movieFile ? `${item.movieFile.quality?.quality?.name ?? 'File'} · ${size(item.movieFile.size ?? 0)} · ${item.movieFile.relativePath ?? ''}` : 'No file'}</dd>
-      {/if}
     </dl>
     {#if item.overview}<p class="overview scrim">{item.overview}</p>{/if}
     {#if item.alternateTitles?.length}
@@ -307,6 +356,58 @@
         <summary>Alternative titles ({item.alternateTitles.length})</summary>
         <ul>{#each [...new Set(item.alternateTitles.map((a) => a.title))] as t (t)}<li>{t}</li>{/each}</ul>
       </details>
+    {/if}
+
+    {#if type === 'radarr'}
+      <section class="block scrim">
+        <h3>Files</h3>
+        {#if fileList.length}
+          <table class="list">
+            <thead>
+              <tr><th>Path</th><th>Media info</th><th>Languages</th><th>Quality</th><th>Formats</th><th>Score</th><th>Size</th><th></th></tr>
+            </thead>
+            <tbody>
+              {#each fileList as f (f.id)}
+                <tr>
+                  <td data-label="Path" class="path">{f.path}</td>
+                  <td data-label="Media info">{f.media}</td>
+                  <td data-label="Languages">{f.languages}</td>
+                  <td data-label="Quality"><span class="badge">{f.quality}</span></td>
+                  <td data-label="Formats">{f.formats}</td>
+                  <td data-label="Score">{f.score}</td>
+                  <td data-label="Size">{size(f.size)}</td>
+                  <td class="row-actions">
+                    <button class="btn small ghost" disabled={busy} title="Edit file" aria-label="Edit file {f.path}" onclick={() => editFile(f.id)}><Icon name="edit" size={16} /></button>
+                    <button class="btn small ghost danger" disabled={busy} title="Delete file" aria-label="Delete file {f.path}" onclick={() => askDeleteFile(f.id)}><Icon name="trash" size={16} /></button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {:else}
+          <p class="dim">No movie files to manage.</p>
+        {/if}
+        <h3>Extra files</h3>
+        {#if extras.length}
+          <ul class="plain">
+            {#each extraRows(extras) as x (x.id)}<li><span class="badge">{x.type}</span> {x.name}</li>{/each}
+          </ul>
+        {:else}
+          <p class="dim">No extra files to manage.</p>
+        {/if}
+      </section>
+      {#if people.cast.length || people.crew.length}
+        <section class="block scrim">
+          <h3>Cast</h3>
+          <ul class="people">
+            {#each people.cast as c, i (i)}<li><span>{c.name}</span><span class="dim">{c.role}</span></li>{/each}
+          </ul>
+          <h3>Crew</h3>
+          <ul class="people">
+            {#each people.crew as c, i (i)}<li><span>{c.name}</span><span class="dim">{c.role}</span></li>{/each}
+          </ul>
+        </section>
+      {/if}
     {/if}
 
     {#each groups as g (g.number)}
@@ -350,7 +451,7 @@
 </div>
 
 <RenameDialog bind:open={renaming} {type} instance={instance.id} {id} season={scope} title={scopeTitle} onrenamed={load} />
-<FilesDialog bind:open={showFiles} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} onchanged={load} />
+<FilesDialog bind:open={showFiles} preselect={fileEdit} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} onchanged={load} />
 <HistoryDialog bind:open={showHistory} {type} instance={instance.id} {id} season={scope} {episodes} title={scopeTitle} />
 <EpisodeDialog
   bind:open={showEpisode}
@@ -415,6 +516,10 @@
   {/if}
 </ConfirmDialog>
 
+<ConfirmDialog bind:open={deletingFile} title="Delete file?" label="Delete file" danger onconfirm={removeFile}>
+  <p>The file of {item?.title ?? ''} will be deleted from the disk and cannot be restored.</p>
+</ConfirmDialog>
+
 <ConfirmDialog bind:open={deleting} title="Delete {item?.title ?? ''}?" label={deleteFiles ? 'Delete with files' : 'Delete'} danger onconfirm={remove}>
   <p>
     {item?.title ?? ''} will be removed from {instance.name || instance.id}.
@@ -450,6 +555,8 @@
     display: flex;
     align-items: flex-end;
     gap: var(--s4);
+    min-height: clamp(240px, 36vw, 380px);
+    position: relative;
   }
 
   .titles {
@@ -493,8 +600,9 @@
   .steps {
     display: flex;
     gap: var(--s2);
-    margin-left: auto;
-    align-self: flex-start;
+    position: absolute;
+    top: 0;
+    right: 0;
   }
 
   .links {
@@ -540,6 +648,46 @@
   .size {
     margin-left: var(--s2);
     font-size: var(--fs-s);
+  }
+
+  .block {
+    padding: var(--s3) var(--s4);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
+  }
+
+  .block h3 {
+    margin: var(--s2) 0;
+    font-size: var(--fs-m);
+  }
+
+  .path {
+    overflow-wrap: anywhere;
+  }
+
+  .row-actions {
+    white-space: nowrap;
+  }
+
+  .plain,
+  .people {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .people {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--s1) var(--s4);
+  }
+
+  .people li {
+    display: flex;
+    flex-direction: column;
   }
 
   .link {

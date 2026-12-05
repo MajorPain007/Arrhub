@@ -94,6 +94,8 @@ test('Detail locks its buttons until a command ends', () => {
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
+    'disabled={busy}',
+    'disabled={busy}',
     '{busy}',
 ], why);
 });

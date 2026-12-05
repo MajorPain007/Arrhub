@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadLabel, downloadsOf, linksOf, runtimeText, seriesRating, sizeText, yearSpan } from './facts.ts';
+import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, sizeText, yearSpan } from './facts.ts';
 
 test('runtime shows minutes below an hour and hours with minutes above', () => {
   assert.equal(runtimeText(undefined), '');
@@ -103,4 +103,27 @@ test('the download label follows the status regardless of case', () => {
   assert.equal(downloadLabel({ status: 'completed', progress: 100 }), 'Importing');
   assert.equal(downloadLabel({ status: 'downloading', progress: 0.4 }), 'Downloading');
   assert.equal(downloadLabel({ status: 'whatever', progress: 0.4 }), 'Downloading');
+});
+
+test('a movie download is found by instance and movie id or is null', () => {
+  const items = [q({ movieId: 5, seriesId: undefined, episodes: undefined, status: 'queued', progress: 0 })];
+  assert.deepEqual(movieDownload(items, 's', 5), { status: 'queued', progress: 0 });
+  assert.equal(movieDownload(items, 's', 6), null);
+  assert.equal(movieDownload(items, 'other', 5), null);
+  assert.equal(movieDownload([], 's', 5), null);
+});
+
+test('movie ratings come in a fixed order with their own formats', () => {
+  assert.deepEqual(movieRatings({ trakt: { value: 8.73541 }, imdb: { value: 8.8 }, rottenTomatoes: { value: 87 }, tmdb: { value: 8.372 } }), [
+    { name: 'TMDb', text: '84%' },
+    { name: 'IMDb', text: '8.8' },
+    { name: 'RT', text: '87%' },
+    { name: 'Trakt', text: '87%' },
+  ]);
+});
+
+test('movie ratings without a value, metacritic and no input are left out', () => {
+  assert.deepEqual(movieRatings({ tmdb: { value: 0 }, imdb: {}, metacritic: { value: 70 }, trakt: { value: 7 } }), [{ name: 'Trakt', text: '70%' }]);
+  assert.deepEqual(movieRatings(undefined), []);
+  assert.deepEqual(movieRatings({}), []);
 });

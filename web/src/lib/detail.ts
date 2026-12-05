@@ -168,6 +168,7 @@ export type DetailItem = {
   tmdbId?: number;
   website?: string;
   youTubeTrailerId?: string;
+  collection?: { title?: string };
   seasons?: Season[];
   seriesType?: string;
   seasonFolder?: boolean;
@@ -175,8 +176,6 @@ export type DetailItem = {
   minimumAvailability?: string;
   statistics?: { sizeOnDisk?: number };
   sizeOnDisk?: number;
-  hasFile?: boolean;
-  movieFile?: { size?: number; relativePath?: string; quality?: { quality?: { name?: string } } };
 };
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -318,3 +317,52 @@ export const seasonPassCall = (instance: string, seriesId: number, monitor: stri
   path: `${base(instance)}/seasonpass`,
   body: { series: [{ id: seriesId }], monitoringOptions: { monitor } },
 });
+
+export const creditsUrl = (instance: string, movieId: number): string => `${base(instance)}/credit?movieId=${movieId}`;
+
+export const extraFilesUrl = (instance: string, movieId: number): string => `${base(instance)}/extrafile?movieId=${movieId}`;
+
+type Credit = { personName: string; character?: string; job?: string; department?: string; type: string; order?: number };
+
+export function creditRows(raw: Credit[]): { cast: { name: string; role: string }[]; crew: { name: string; role: string }[] } {
+  const named = raw.filter((c) => c.personName);
+  const cast = named
+    .filter((c) => c.type === 'cast')
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => (a.c.order ?? Infinity) - (b.c.order ?? Infinity) || a.i - b.i)
+    .map(({ c }) => ({ name: c.personName, role: c.character ?? '' }));
+  const crew = named.filter((c) => c.type === 'crew').map((c) => ({ name: c.personName, role: c.job ?? c.department ?? '' }));
+  return { cast, crew };
+}
+
+export type MovieFileRecord = {
+  id: number;
+  relativePath?: string;
+  path?: string;
+  size?: number;
+  quality?: { quality?: { name?: string } };
+  languages?: { name?: string }[];
+  customFormats?: { name?: string }[];
+  customFormatScore?: number;
+  mediaInfo?: MediaInfo;
+};
+
+const names = (list?: { name?: string }[]) => (list ?? []).map((x) => x.name).filter(Boolean).join(', ');
+
+export function movieFileRow(f: MovieFileRecord) {
+  return {
+    id: f.id,
+    path: f.relativePath ?? f.path ?? '',
+    media: mediaSummary(f.mediaInfo),
+    languages: names(f.languages),
+    quality: f.quality?.quality?.name ?? 'Unknown',
+    formats: names(f.customFormats),
+    score: f.customFormatScore ?? 0,
+    size: f.size ?? 0,
+  };
+}
+
+const extraTypes: Record<string, string> = { subtitle: 'Subtitle', audio: 'Audio', metadata: 'Metadata' };
+
+export const extraRows = (raw: { id: number; type?: string; relativePath?: string }[]): { id: number; name: string; type: string }[] =>
+  raw.map((x) => ({ id: x.id, name: x.relativePath ?? '', type: extraTypes[(x.type ?? '').toLowerCase()] ?? 'Other' }));

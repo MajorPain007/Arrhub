@@ -15,6 +15,16 @@ const percent = (value?: number) => (value ? `${Math.round(value * 10)}%` : '');
 
 export const seriesRating = (r?: { value?: number }): string => percent(r?.value);
 
+export function movieRatings(r?: Record<string, { value?: number } | undefined>): { name: string; text: string }[] {
+  const rt = r?.rottenTomatoes?.value;
+  return [
+    { name: 'TMDb', text: percent(r?.tmdb?.value) },
+    { name: 'IMDb', text: r?.imdb?.value ? r.imdb.value.toFixed(1) : '' },
+    { name: 'RT', text: rt ? `${Math.round(rt)}%` : '' },
+    { name: 'Trakt', text: percent(r?.trakt?.value) },
+  ].filter((x) => x.text);
+}
+
 export const sizeText = (bytes?: number): string => (bytes ? size(bytes) : '0 B');
 
 export function yearSpan(item: { year?: number; ended?: boolean; lastAired?: string }): string {
@@ -60,6 +70,11 @@ export function downloadsOf(items: Queued[], instance: string, seriesId: number)
     for (const code of q.episodes ?? []) out.set(code, { status: q.status, progress: q.progress });
   }
   return out;
+}
+
+export function movieDownload(items: Queued[], instance: string, movieId: number): Download | null {
+  const q = items.find((i) => i.instance === instance && i.movieId === movieId);
+  return q ? { status: q.status, progress: q.progress } : null;
 }
 
 export function downloadLabel(d: Download): string {

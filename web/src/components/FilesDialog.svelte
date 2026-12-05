@@ -19,8 +19,9 @@
     season,
     title,
     episodes = [],
+    preselect,
     onchanged,
-  }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; episodes?: FileEpisode[]; onchanged: () => void } = $props();
+  }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; episodes?: FileEpisode[]; preselect?: number; onchanged: () => void } = $props();
   let files = $state<FileRow[] | null>(null);
   let chosen = $state<number[]>([]);
   let error = $state('');
@@ -51,7 +52,7 @@
   $effect(() => {
     if (!open) return;
     files = null;
-    chosen = [];
+    chosen = preselect === undefined ? [] : [preselect];
     error = '';
     void load();
   });
