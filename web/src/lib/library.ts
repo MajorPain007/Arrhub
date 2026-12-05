@@ -438,7 +438,17 @@ export function latestHead(status: AddedStatus, latest?: string): { eyebrow: str
   return { eyebrow: 'Just added', title };
 }
 
-export type BulkChange = { monitored?: boolean; profile?: number; rootFolder?: string; moveFiles?: boolean; tags?: { mode: 'add' | 'remove' | 'replace'; ids: number[] } };
+export type BulkChange = {
+  monitored?: boolean;
+  profile?: number;
+  rootFolder?: string;
+  moveFiles?: boolean;
+  tags?: { mode: 'add' | 'remove' | 'replace'; ids: number[] };
+  seriesType?: string;
+  seasonFolder?: boolean;
+  monitorNew?: string;
+  minAvailability?: string;
+};
 
 const editorPath = (type: ArrType, instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3/${type === 'sonarr' ? 'series' : 'movie'}/editor`;
 
@@ -456,6 +466,10 @@ export function bulkEditCall(type: ArrType, instance: string, ids: number[], cha
     body.tags = change.tags.ids;
     body.applyTags = change.tags.mode;
   }
+  if (change.seriesType) body.seriesType = change.seriesType;
+  if (change.seasonFolder !== undefined) body.seasonFolder = change.seasonFolder;
+  if (change.monitorNew) body.monitorNewItems = change.monitorNew;
+  if (change.minAvailability) body.minimumAvailability = change.minAvailability;
   return { method: 'PUT', path: editorPath(type, instance), body };
 }
 
@@ -465,7 +479,42 @@ export const bulkDeleteCall = (type: ArrType, instance: string, ids: number[], e
   body: { [idsKey(type)]: ids, deleteFiles: false, [type === 'sonarr' ? 'addImportListExclusion' : 'addImportExclusion']: exclusion },
 });
 
-export const hasChange = (c: BulkChange): boolean => c.monitored !== undefined || !!c.profile || !!c.rootFolder || (!!c.tags && (c.tags.mode === 'replace' || c.tags.ids.length > 0));
+export const hasChange = (c: BulkChange): boolean =>
+  c.monitored !== undefined || !!c.profile || !!c.rootFolder || (!!c.tags && (c.tags.mode === 'replace' || c.tags.ids.length > 0)) || !!c.seriesType || c.seasonFolder !== undefined || !!c.monitorNew || !!c.minAvailability;
+
+export const bulkRefreshCall = (type: ArrType, instance: string, ids: number[]): Call => command(instance, type === 'sonarr' ? { name: 'RefreshSeries', seriesIds: ids } : { name: 'RefreshMovie', movieIds: ids });
+
+export const bulkSearchCalls = (type: ArrType, instance: string, ids: number[]): Call[] => {
+  if (ids.length === 0) return [];
+  return type === 'sonarr' ? ids.map((id) => command(instance, { name: 'SeriesSearch', seriesId: id })) : [command(instance, { name: 'MoviesSearch', movieIds: ids })];
+};
+
+export const bulkRenameCall = (type: ArrType, instance: string, ids: number[]): Call => command(instance, type === 'sonarr' ? { name: 'RenameSeries', seriesIds: ids } : { name: 'RenameMovie', movieIds: ids });
+
+export function bulkRenamePreviewUrls(type: ArrType, instance: string, ids: number[]): string[] {
+  const base = `/api/i/${encodeURIComponent(instance)}/api/v3/rename`;
+  if (ids.length === 0) return [];
+  return type === 'sonarr' ? ids.map((id) => `${base}?seriesId=${id}`) : [`${base}?${ids.map((id) => `movieId=${id}`).join('&')}`];
+}
+
+export function renameCounts(raw: { seriesId?: number; movieId?: number }[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const r of raw) {
+    const id = r.seriesId ?? r.movieId;
+    if (id !== undefined) out.set(id, (out.get(id) ?? 0) + 1);
+  }
+  return out;
+}
+
+export const bulkMonitoringCall = (instance: string, ids: number[], monitor: string): Call => ({
+  method: 'POST',
+  path: `/api/i/${encodeURIComponent(instance)}/api/v3/seasonpass`,
+  body: { series: ids.map((id) => ({ id })), monitoringOptions: { monitor } },
+});
+
+export const refreshLabel = (n: number): string => (n ? 'Update selected' : 'Update all');
+
+export const searchLabel = (n: number): string => (n ? 'Search selected' : 'Search all');
 
 export const bulkEditDefaults = () => ({ moveFiles: false });
 

@@ -6,12 +6,14 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
+  import BulkRenameDialog from '../components/BulkRenameDialog.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import Notice from '../components/Notice.svelte';
+  import ParseDialog from '../components/ParseDialog.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import StatusBar from '../components/StatusBar.svelte';
@@ -25,7 +27,8 @@
   import { cellText, columnsKey, columnsOf, infoKey, infoLines, infoOptions, moveColumn, storedColumns, storedInfo, toggleColumn } from '../lib/columns.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
+  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
+  import { monitorOptions } from '../lib/detail.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
@@ -72,6 +75,15 @@
   let tagMode = $state<'' | 'add' | 'remove' | 'replace'>('');
   let tagIds = $state<number[]>([]);
   let exclusion = $state(bulkDeleteDefaults().exclusion);
+  let seriesType = $state('');
+  let seasonFolder = $state<'' | 'yes' | 'no'>('');
+  let monitorNew = $state('');
+  let minAvailability = $state('');
+  let tagging = $state(false);
+  let monitoring = $state(false);
+  let monitorHow = $state('');
+  let renaming = $state(false);
+  let parsing = $state(false);
 
   let profileName = $derived(new Map(profiles.map((p) => [p.id, p.name])));
   let tagName = $derived(new Map(tags.map((t) => [t.id, t.label])));
@@ -121,6 +133,47 @@
   }
 
   const refresh = (i: LibItem) => run(refreshCall(type, instance.id, i.id), 'Refresh', `Refresh of ${i.title} started`);
+
+  const updateTitles = () => (selected.length ? run(bulkRefreshCall(type, instance.id, selected), 'Update', `Refresh of ${count(selected.length)} started`) : run(updateAllCall(type, instance.id), 'Update all', 'Refresh started'));
+
+  async function searchTitles() {
+    if (!selected.length) {
+      searchingAll = true;
+      return;
+    }
+    busy = true;
+    try {
+      for (const call of bulkSearchCalls(type, instance.id, selected)) await request(call.method, call.path, call.body);
+      toast(`Search for ${count(selected.length)} started`);
+    } catch (e) {
+      toast(`Search could not be started: ${messageOf(e)}`);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function askTags() {
+    tagMode = 'add';
+    tagIds = [];
+    tagging = true;
+  }
+
+  async function applyTags() {
+    const change: BulkChange = { tags: { mode: tagMode || 'add', ids: tagIds } };
+    if (!hasChange(change)) throw new Error('Choose at least one tag');
+    const call = bulkEditCall(type, instance.id, selected, change);
+    await request(call.method, call.path, call.body);
+    toast(`Tags of ${count(selected.length)} changed`);
+    await load();
+  }
+
+  async function updateMonitoring() {
+    if (!monitorHow) throw new Error('Choose which episodes to monitor');
+    const call = bulkMonitoringCall(instance.id, selected, monitorHow);
+    await request(call.method, call.path, call.body);
+    toast(`Monitoring of ${count(selected.length)} changed`);
+    await load();
+  }
 
   const searchAllMissing = () => {
     const call = searchAll(type, instance.id, 'missing');
@@ -205,6 +258,10 @@
     ({ moveFiles } = bulkEditDefaults());
     tagMode = '';
     tagIds = [];
+    seriesType = '';
+    seasonFolder = '';
+    monitorNew = '';
+    minAvailability = '';
     foldersError = '';
     editing = true;
     try {
@@ -225,6 +282,10 @@
       rootFolder,
       moveFiles,
       tags: tagMode ? { mode: tagMode, ids: tagIds } : undefined,
+      seriesType,
+      seasonFolder: seasonFolder === '' ? undefined : seasonFolder === 'yes',
+      monitorNew,
+      minAvailability,
     };
     if (!hasChange(change)) throw new Error('Choose at least one change');
     const call = bulkEditCall(type, instance.id, targets, change);
@@ -424,10 +485,12 @@
   label="Library"
   {segments}
   actions={[
-    { label: 'Update all', icon: 'refresh', disabled: busy, onclick: () => run(updateAllCall(type, instance.id), 'Update all', 'Refresh started') },
+    { label: refreshLabel(selected.length), icon: 'refresh', disabled: busy, onclick: updateTitles },
     { label: 'RSS Sync', icon: 'rss', disabled: busy, onclick: () => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started') },
-    { label: 'Search all', icon: 'search', onclick: () => (searchingAll = true) },
+    { label: searchLabel(selected.length), icon: 'search', disabled: busy, onclick: searchTitles },
+    ...(type === 'radarr' ? [{ label: 'Manual Import', icon: 'inbox' as const, onclick: () => (location.hash = hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: 'import' })) }] : []),
     { label: 'Select mode', icon: 'select', pressed: selecting, onclick: toggleSelecting },
+    ...(type === 'sonarr' ? [{ label: 'Test Parsing', icon: 'logs' as const, onclick: () => (parsing = true) }] : []),
   ]}
 >
   {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size" title="Size" bind:value={tile} />{/if}
@@ -499,6 +562,9 @@
       <div class="bulk" role="group" aria-label="Selection">
         <label class="check"><input type="checkbox" aria-label="Select all shown" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{selected.length} selected</strong></label>
         <button class="btn small" disabled={!selected.length} onclick={() => askEdit()}><Icon name="edit" size={16} />Edit…</button>
+        <button class="btn small" disabled={!selected.length} onclick={askTags}><Icon name="bookmark" size={16} />Set Tags…</button>
+        {#if type === 'sonarr'}<button class="btn small" disabled={!selected.length} onclick={() => ((monitorHow = ''), (monitoring = true))}><Icon name="calendar" size={16} />Update Monitoring…</button>{/if}
+        <button class="btn small" disabled={!selected.length} onclick={() => (renaming = true)}><Icon name="file" size={16} />Rename Files…</button>
         <button class="btn small danger" disabled={!selected.length} onclick={askDelete}><Icon name="trash" size={16} />Delete…</button>
         <button class="btn small" disabled={!selected.length} onclick={() => (selected = [])}>Clear</button>
       </div>
@@ -739,6 +805,43 @@
   {#if rootFolder}
     <label class="check"><input type="checkbox" bind:checked={moveFiles} />Move the files to the new root folder</label>
   {/if}
+  {#if type === 'sonarr'}
+    <label class="field">
+      <span>Monitor new seasons</span>
+      <select class="input" bind:value={monitorNew}>
+        <option value="">No change</option>
+        <option value="all">All</option>
+        <option value="none">None</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Series type</span>
+      <select class="input" bind:value={seriesType}>
+        <option value="">No change</option>
+        <option value="standard">Standard</option>
+        <option value="daily">Daily</option>
+        <option value="anime">Anime</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Season folders</span>
+      <select class="input" bind:value={seasonFolder}>
+        <option value="">No change</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+    </label>
+  {:else}
+    <label class="field">
+      <span>Minimum availability</span>
+      <select class="input" bind:value={minAvailability}>
+        <option value="">No change</option>
+        <option value="announced">Announced</option>
+        <option value="inCinemas">In Cinemas</option>
+        <option value="released">Released</option>
+      </select>
+    </label>
+  {/if}
   <label class="field">
     <span>Tags</span>
     <select class="input" bind:value={tagMode}>
@@ -758,6 +861,39 @@
       </div>
   {/if}
 </ConfirmDialog>
+
+<ConfirmDialog bind:open={tagging} title="Set tags · {count(selected.length)}" label="Apply tags" onconfirm={applyTags}>
+  <label class="field">
+    <span>Mode</span>
+    <select class="input" bind:value={tagMode}>
+      <option value="add">Add the chosen tags</option>
+      <option value="remove">Remove the chosen tags</option>
+      <option value="replace">Replace all tags with the chosen tags</option>
+    </select>
+  </label>
+  <div class="field" role="group" aria-label="Tags">
+    {#each tags as t (t.id)}
+      <label class="check"><input type="checkbox" checked={tagIds.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
+    {:else}
+      <span class="dim">There are no tags yet</span>
+    {/each}
+  </div>
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={monitoring} title="Update monitoring · {count(selected.length)}" label="Update monitoring" onconfirm={updateMonitoring}>
+  <p>This changes the monitoring of every season and episode of {count(selected.length)}.</p>
+  <label class="field">
+    <span>Monitor</span>
+    <select class="input" bind:value={monitorHow}>
+      <option value="">Choose…</option>
+      {#each monitorOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+    </select>
+  </label>
+</ConfirmDialog>
+
+<BulkRenameDialog bind:open={renaming} {type} instance={instance.id} ids={selected} titles={new Map((items ?? []).map((i) => [i.id, i.title]))} />
+
+<ParseDialog bind:open={parsing} {type} instance={instance.id} />
 
 <ConfirmDialog bind:open={deleting} title="Delete {count(selected.length)}?" label="Delete {count(selected.length)}" danger onconfirm={removeSelected}>
   <p>{count(selected.length)} will be removed from {instance.name || instance.id}. Their files stay on the disk.</p>
@@ -804,7 +940,7 @@
   }
 
   .search {
-    width: clamp(110px, 14vw, 200px);
+    width: clamp(90px, 8vw, 160px);
     min-height: calc(var(--tap) - 4px);
   }
 

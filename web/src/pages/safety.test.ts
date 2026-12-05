@@ -189,3 +189,23 @@ test('Setup and CreateLogin reload the status on a 409 like on a 403', () => {
   assert.match(failed, /ondone\(\)/);
   assert.match(source('Setup'), /<CreateLogin [^>]*onerror=\{failed\}/);
 });
+
+test('Library renames only from the preview dialog after a confirm and never moves or deletes files in bulk', () => {
+  assert.deepEqual(uses('Library', ['renaming', 'bulkRenameCall', 'deleteFiles', 'tagging', 'monitoring']), [
+    'let tagging = $state(false);',
+    'let monitoring = $state(false);',
+    'let renaming = $state(false);',
+    'tagging = true;',
+    'onclick={() => ((monitorHow = \'\'), (monitoring = true))}',
+    'onclick={() => (renaming = true)}',
+    'bind:open={tagging}',
+    'bind:open={monitoring}',
+    '<p>This changes the monitoring of every season and episode of {count(selected.length)}.</p>',
+    'bind:open={renaming}',
+  ], why);
+  assert.deepEqual(uses('components/BulkRenameDialog', ['bulkRenameCall', 'onconfirm']), [
+    "import { bulkRenameCall, bulkRenamePreviewUrls, renameCounts } from '../lib/library.ts';",
+    'const call = bulkRenameCall(type, instance, rows.map(([id]) => id));',
+    'onconfirm={rename}',
+  ], why);
+});
