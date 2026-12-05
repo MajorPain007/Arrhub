@@ -79,7 +79,7 @@ test('flip: the back shows overview, facts, size and progress', () => {
   const b = branch('flip');
   assert.match(b, /i\.overview/);
   assert.match(b, /factsOf\(type, i,/);
-  assert.match(b, /progressOf\(type, i\)/);
+  assert.match(b, /progressOf\(type, i[,)]/);
 });
 
 test('flip: the back carries the scrim class and a glass background', () => {

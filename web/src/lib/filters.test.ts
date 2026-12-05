@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, saveFilter, sameConditions, toStored, type Conditions, type CustomFilter, type StoredConditions } from './filters.ts';
 import { filterItems, noFilter, type LibItem, type Named, type Tag } from './library.ts';
 
-const none: Conditions = { monitored: 'all', missing: false, status: '', profile: 0, tag: 0 };
-const some: Conditions = { monitored: 'yes', missing: true, status: 'ended', profile: 2, tag: 3 };
-const storedNone: StoredConditions = { monitored: 'all', missing: false, status: '', profile: '', tag: '' };
-const storedSome: StoredConditions = { monitored: 'yes', missing: true, status: 'ended', profile: 'HD-1080p', tag: 'kids' };
+const none: Conditions = { monitored: 'all', missing: false, status: '', profile: 0, tag: 0, extra: '' };
+const some: Conditions = { monitored: 'yes', missing: true, status: 'ended', profile: 2, tag: 3, extra: '' };
+const storedNone: StoredConditions = { monitored: 'all', missing: false, status: '', profile: '', tag: '', extra: '' };
+const storedSome: StoredConditions = { monitored: 'yes', missing: true, status: 'ended', profile: 'HD-1080p', tag: 'kids', extra: '' };
 const entry = (id: string, name: string, conditions: StoredConditions = storedNone): CustomFilter => ({ id, name, conditions });
 const profilesA: Named[] = [{ id: 2, name: 'Any' }, { id: 4, name: 'HD-1080p' }];
 const tagsA: Tag[] = [{ id: 3, label: 'kids' }, { id: 5, label: 'anime' }];
@@ -20,7 +20,7 @@ test('storage keys are per library type', () => {
 });
 
 test('conditions are taken from a filter without the search text', () => {
-  assert.deepEqual(conditionsOf({ query: 'abc', monitored: 'yes', missing: true, status: 'ended', profile: 2, tag: 3 }), some);
+  assert.deepEqual(conditionsOf({ query: 'abc', monitored: 'yes', missing: true, status: 'ended', profile: 2, tag: 3, extra: '' }), some);
   assert.deepEqual(conditionsOf(noFilter), none);
 });
 

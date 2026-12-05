@@ -73,7 +73,7 @@ test('banner: uses bannerUrl, logoUrl, nextOf and progress text from the library
   assert.match(b, /logoUrl\(/);
   assert.match(b, /fanartUrl\(|blurUrl\(/);
   assert.match(b, /nextOf\(i\)/);
-  assert.match(b, /progressOf\(type, i\)/);
+  assert.match(b, /progressOf\(type, i[,)]/);
   assert.match(b, /i\.banner/);
 });
 
@@ -85,7 +85,7 @@ test('glass: uses the poster, blurUrl and progress', () => {
   const b = branch('glass');
   assert.match(b, /<Poster\b/);
   assert.match(b, /blurUrl\(/);
-  assert.match(b, /progressOf\(type, i\)/);
+  assert.match(b, /progressOf\(type, i[,)]/);
   assert.match(b, /\{i\.title\}/);
 });
 

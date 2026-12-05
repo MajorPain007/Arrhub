@@ -43,8 +43,8 @@ test('the table sits in its own scrolling wrapper', () => {
   assert.match(first('.tablewrap'), /overflow-x\s*:\s*auto/);
 });
 
-test('the Added column uses addedDate and no longer when', () => {
-  assert.match(markup, /addedDate\(/);
+test('the table cells take their text from cellText and no longer from when', () => {
+  assert.match(markup, /cellText\(/);
   assert.doesNotMatch(markup, /(?<![\w.])when\(/);
 });
 

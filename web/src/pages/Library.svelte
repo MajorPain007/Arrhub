@@ -7,6 +7,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Dialog from '../components/Dialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
   import Toolbar from '../components/Toolbar.svelte';
@@ -21,8 +22,10 @@
   import { keptThenFresh } from '../lib/kept.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { cellText, columnsKey, columnsOf, infoKey, infoLines, infoOptions, moveColumn, storedColumns, storedInfo, toggleColumn } from '../lib/columns.ts';
+  import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { addedDate, bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, jumpTargets, libraryItems, libraryStats, libraryUrls, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
+  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
@@ -41,8 +44,12 @@
   let tags = $state<Tag[]>([]);
   let error = $state('');
   let filter = $state<Filter>({ ...noFilter });
-  let sortKey = $state<SortKey>('title');
-  let direction = $state<'asc' | 'desc'>('asc');
+  let sortKey = $state<SortKey>(sortStart().key);
+  let direction = $state<'asc' | 'desc'>(sortStart().direction);
+  let cols = $state(startColumns());
+  let infos = $state(startInfo());
+  let optioning = $state(false);
+  let targets = $state<number[]>([]);
   let view = $state<View>(stored());
   let tile = $state(storedTile(readTile(), narrow.on ? 140 : 130));
 
@@ -66,10 +73,16 @@
   let tagIds = $state<number[]>([]);
   let exclusion = $state(bulkDeleteDefaults().exclusion);
 
-  let shown = $derived(sortItems(filterItems(items ?? [], filter), sortKey, direction));
-  let jumps = $derived(sortKey === 'title' ? jumpTargets(shown) : []);
   let profileName = $derived(new Map(profiles.map((p) => [p.id, p.name])));
   let tagName = $derived(new Map(tags.map((t) => [t.id, t.label])));
+  let downloads = $derived(libraryDownloads(live.queue?.items ?? [], instance.id));
+  let sortCtx = $derived({ profiles: profileName, tags: tagName });
+  let cellCtx = $derived({ profiles: profileName, tags: tagName, downloads });
+  let shown = $derived(sortItems(filterItems(items ?? [], filter), sortKey, direction, sortCtx));
+  let jumps = $derived(sortKey === 'title' ? jumpTargets(shown) : []);
+  const overviewHas = ['year', 'network', 'studio', 'seasons', 'profile', 'size'];
+  let shownColumns = $derived(columnsOf(type).filter((c) => cols.includes(c.key)).sort((a, b) => cols.indexOf(a.key) - cols.indexOf(b.key)));
+  const sortField = (key: string) => (key === 'status' ? 'monitored' : key);
   let allShown = $derived(shown.length > 0 && shown.every((i) => selected.includes(i.id)));
   const count = (n: number) => `${n} ${n === 1 ? (type === 'sonarr' ? 'series' : 'movie') : noun}`;
   const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
@@ -79,6 +92,7 @@
   let hires = $derived(tile > 170);
   let logoBad = $state<string[]>([]);
   let sized = $derived(view === 'grid' || view === 'fanart' || view === 'banner' || view === 'glass' || view === 'flip' || view === 'shelf');
+  const noQuick = { monitored: 'all', missing: false, status: '', profile: 0, tag: 0, extra: '' } as const;
   const sizer = { get: () => tile, set: (n: number) => (tile = n) };
 
   $effect(() => {
@@ -105,6 +119,8 @@
       busy = false;
     }
   }
+
+  const refresh = (i: LibItem) => run(refreshCall(type, instance.id, i.id), 'Refresh', `Refresh of ${i.title} started`);
 
   const searchAllMissing = () => {
     const call = searchAll(type, instance.id, 'missing');
@@ -181,7 +197,8 @@
     selected = allShown ? selected.filter((x) => !ids.includes(x)) : [...new Set([...selected, ...ids])];
   }
 
-  async function askEdit() {
+  async function askEdit(ids: number[] = selected) {
+    targets = ids;
     monitor = '';
     profile = 0;
     rootFolder = '';
@@ -210,9 +227,9 @@
       tags: tagMode ? { mode: tagMode, ids: tagIds } : undefined,
     };
     if (!hasChange(change)) throw new Error('Choose at least one change');
-    const call = bulkEditCall(type, instance.id, selected, change);
+    const call = bulkEditCall(type, instance.id, targets, change);
     await request(call.method, call.path, call.body);
-    toast(`${count(selected.length)} changed`);
+    toast(`${count(targets.length)} changed`);
     await load();
   }
 
@@ -227,6 +244,58 @@
     toast(`${count(selected.length)} removed`);
     selected = [];
     await load();
+  }
+
+  function sortStart() {
+    return storedSort(type, read(sortStoreKey(type)));
+  }
+
+  function startColumns() {
+    return storedColumns(type, read(columnsKey(type)));
+  }
+
+  function startInfo() {
+    return storedInfo(type, read(infoKey(type)));
+  }
+
+  function read(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function write(key: string, value: unknown) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  }
+
+  function sortBy(key: SortKey) {
+    direction = key === sortKey && direction === 'asc' ? 'desc' : 'asc';
+    sortKey = key;
+    write(sortStoreKey(type), { key, direction });
+  }
+
+  function sortTo(key: SortKey) {
+    sortKey = key;
+    write(sortStoreKey(type), { key, direction });
+  }
+
+  function flip() {
+    direction = direction === 'asc' ? 'desc' : 'asc';
+    write(sortStoreKey(type), { key: sortKey, direction });
+  }
+
+  function setColumns(next: string[]) {
+    cols = next;
+    write(columnsKey(type), next);
+  }
+
+  function setInfos(next: string[]) {
+    infos = next;
+    write(infoKey(type), next);
   }
 
   function readTile() {
@@ -315,6 +384,8 @@
   $effect(() => {
     untrack(load);
   });
+
+  $effect(() => watchQueue());
 </script>
 
 {#snippet conditionFields(c: Conditions)}
@@ -336,6 +407,14 @@
     {#each tags as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
   </select>
   <label class="check"><input type="checkbox" bind:checked={c.missing} />Missing only</label>
+  {#if type === 'radarr'}
+    <select class="input" aria-label="More" bind:value={c.extra}>
+      <option value="">More: none</option>
+      <option value="wanted">Wanted</option>
+      <option value="cutoff">Cutoff unmet</option>
+      <option value="downloaded">Downloaded</option>
+    </select>
+  {/if}
 {/snippet}
 
 <svelte:window onpointerdown={away} />
@@ -353,6 +432,7 @@
 >
   {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size" title="Size" bind:value={tile} />{/if}
   {#if !narrow.on}<input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />{/if}
+  <button class="btn tool optbtn" title="Options" aria-label="Options" onclick={() => (optioning = true)}><Icon name="settings" size={18} /></button>
   <Menu label="View" icon="view" iconly>
     {#each views as v (v.key)}
       <button class="btn" class:primary={view === v.key} aria-pressed={view === v.key} onclick={() => show(v.key)}>{v.label}</button>
@@ -360,16 +440,22 @@
     {#if sized}<input class="insizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size in the menu" bind:value={tile} />{/if}
   </Menu>
   <Menu label="Sort" icon="sort" iconly>
-    {#each sortOptions as o (o.key)}
-      <button class="btn" class:primary={sortKey === o.key} aria-pressed={sortKey === o.key} onclick={() => (sortKey = o.key)}>{o.label}</button>
+    {#each sortOptions(type) as o (o.key)}
+      <button class="btn" class:primary={sortKey === o.key} aria-pressed={sortKey === o.key} onclick={() => sortTo(o.key)}>{o.label}</button>
     {/each}
-    <button class="btn" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
+    <button class="btn" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={flip}>
       <Icon name="chevron" size={16} />{direction === 'asc' ? 'Ascending' : 'Descending'}
     </button>
   </Menu>
   <Menu label="Filter" icon="filter" iconly>
     {#if items}
       <input class="input infilter" type="search" placeholder="Search the title" aria-label="Search the title in the filter" bind:value={filter.query} />
+      <div class="saved quick" role="group" aria-label="Quick filters">
+        {#each quickFilters(type) as q (q.key)}
+          {@const on = sameConditions(conditionsOf(filter), { ...conditionsOf(noFilter), ...q.conditions })}
+          <button class="btn" class:primary={on} aria-pressed={on} onclick={() => (filter = { ...filter, ...noQuick, ...q.conditions })}>{q.label}</button>
+        {/each}
+      </div>
       {@render conditionFields(filter)}
       <div class="saved" role="group" aria-label="Saved filters">
         {#each saved as f (f.id)}
@@ -412,7 +498,7 @@
     {#if selecting}
       <div class="bulk" role="group" aria-label="Selection">
         <label class="check"><input type="checkbox" aria-label="Select all shown" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{selected.length} selected</strong></label>
-        <button class="btn small" disabled={!selected.length} onclick={askEdit}><Icon name="edit" size={16} />Edit…</button>
+        <button class="btn small" disabled={!selected.length} onclick={() => askEdit()}><Icon name="edit" size={16} />Edit…</button>
         <button class="btn small danger" disabled={!selected.length} onclick={askDelete}><Icon name="trash" size={16} />Delete…</button>
         <button class="btn small" disabled={!selected.length} onclick={() => (selected = [])}>Clear</button>
       </div>
@@ -425,7 +511,7 @@
     {:else if view === 'grid'}
       <div class="grid" use:zoom={sizer}>
         {#each shown as i (i.id)}
-          {@const st = statusBar(type, i)}
+          {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id }) : cover(i)} title={i.title} lift /></a>
@@ -433,14 +519,17 @@
             </div>
             <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : st.kind === 'running' ? 'Not released' : i.info}{i.monitored ? '' : ', not monitored'}" />
             <a class="title" href={href(i)}>{i.title}</a>
-            <span class="dim small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
+            {#each infoLines(type, infos, i, cellCtx) as line, n (n)}<span class="dim small">{line}</span>{/each}
+            {#if !i.monitored}<span class="dim small">not monitored</span>{/if}
+            {#if downloads.has(i.id)}<span class="small dl">{cellText(type, 'status', i, cellCtx)}{type === 'sonarr' ? ` · ${cellText(type, 'episodes', i, cellCtx)}` : ''}</span>{/if}
+            {#if infos.includes('progress')}<span class="dim small">{progressOf(type, i, downloads.get(i.id)?.queued)}</span>{/if}
           </div>
         {/each}
       </div>
     {:else if view === 'overview'}
       <div class="rows">
         {#each shown as i (i.id)}
-          {@const st = statusBar(type, i)}
+          {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="row scrim" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} /></a>
@@ -450,7 +539,8 @@
               <div class="head"><a class="title" href={href(i)}>{i.title}</a>{#if !i.monitored}<span class="badge">not monitored</span>{/if}</div>
               {#if i.overview}<p class="plot">{i.overview}</p>{/if}
               <p class="facts dim small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</p>
-              <div class="prog"><StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}" /><span class="small" class:warn={i.missing}>{progressOf(type, i)}</span></div>
+              {#each infoLines(type, infos.filter((k) => !overviewHas.includes(k)), i, cellCtx) as line, n (n)}<p class="facts dim small">{line}</p>{/each}
+              <div class="prog"><StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}" /><span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span></div>
             </div>
           </article>
         {/each}
@@ -458,13 +548,13 @@
     {:else if view === 'fanart'}
       <div class="grid fan" use:zoom={sizer}>
         {#each shown as i (i.id)}
-          {@const st = statusBar(type, i)}
+          {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card fcard" id="item-{i.id}">
             <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id)} title={i.title} ratio="16 / 9" lift /></a>
             {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             <div class="cap">
               <a class="title" href={href(i)}>{#if i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="logo" src={logoUrl(instance.id, i.id)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} /><span class="sr">{i.title}</span>{:else}{i.title}{/if}</a>
-              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
             </div>
           </div>
         {/each}
@@ -472,7 +562,7 @@
     {:else if view === 'banner'}
       <div class="brows">
         {#each shown as i (i.id)}
-          {@const st = statusBar(type, i)}
+          {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="bcard scrim" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={i.banner ? bannerUrl(instance.id, i.id) : fanartUrl(instance.id, i.id)} title={i.title} ratio="758 / 140" /></a>
@@ -482,8 +572,8 @@
             <div class="binfo">
               <a class="title" href={href(i)}>{i.title}</a>
               <span class="small">{factsOf(type, i).join(' · ')}</span>
-              <span class="small">{progressOf(type, i)}{nextOf(i) ? ` · ${nextOf(i)}` : ''}</span>
-              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+              <span class="small">{progressOf(type, i, downloads.get(i.id)?.queued)}{nextOf(i) ? ` · ${nextOf(i)}` : ''}</span>
+              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
             </div>
           </article>
         {/each}
@@ -491,7 +581,7 @@
     {:else if view === 'glass'}
       <div class="grid gl" use:zoom={sizer}>
         {#each shown as i (i.id)}
-          {@const st = statusBar(type, i)}
+          {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="gcard scrim" id="item-{i.id}">
             <img class="gsrc" src={blurUrl(instance.id, i.id)} alt="" loading="lazy" onload={paint} /><canvas class="gbg" aria-hidden="true"></canvas>
             <div class="cover">
@@ -500,9 +590,10 @@
             </div>
             <div class="gbody">
               <a class="title" href={href(i)}>{i.title}</a>
-              <span class="small">{i.year || ''}{i.monitored ? '' : ' · not monitored'}</span>
-              <span class="small" class:warn={i.missing}>{progressOf(type, i)}</span>
-              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+              {#each infoLines(type, infos, i, cellCtx) as line, n (n)}<span class="small">{line}</span>{/each}
+              {#if !i.monitored}<span class="small">not monitored</span>{/if}
+              <span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
+              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
             </div>
           </article>
         {/each}
@@ -510,19 +601,20 @@
     {:else if view === 'flip'}
       <div class="grid" use:zoom={sizer}>
         {#each shown as i (i.id)}
-          {@const st = statusBar(type, i)}
+          {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="turn" class:held={held === i.id} id="item-{i.id}" role="presentation" onpointerdown={(e) => press(e, i.id)} onpointerup={release} onpointercancel={release} onpointerleave={release} oncontextmenu={(e) => touch && e.preventDefault()} onclick={click}>
             <div class="inner">
               <div class="face front"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id }) : cover(i)} title={i.title} /></div>
               <div class="face back scrim">
                 <strong class="bname">{i.title}</strong>
                 <span class="small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</span>
+                {#each infoLines(type, infos.filter((k) => !overviewHas.includes(k)), i, cellCtx) as line, n (n)}<span class="small">{line}</span>{/each}
                 {#if i.overview}<p class="plot">{i.overview}</p>{/if}
-                <span class="small" class:warn={i.missing}>{progressOf(type, i)}</span>
+                <span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
               </div>
             </div>
             {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
-            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i)}{i.monitored ? '' : ', not monitored'}" />
+            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
             <a class="title" href={href(i)}>{i.title}</a>
           </div>
         {/each}
@@ -541,32 +633,72 @@
       <div class="tablewrap">
         <table class="list">
           <thead>
-            <tr>{#if selecting}<th class="sel"></th>{/if}<th></th><th>Title</th><th class="nw">Year</th><th class="nw">Status</th><th class="nw">{type === 'sonarr' ? 'Episodes' : 'File'}</th><th class="opt">Profile</th><th class="opt">Tags</th><th class="nw opt">Size</th><th class="nw late">Added</th></tr>
+            <tr>
+              {#if selecting}<th class="sel"></th>{/if}<th></th>
+              {#each shownColumns as c (c.key)}
+                <th class="nw" aria-sort={sortKey === sortField(c.key) ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                  {#if c.sort}<button class="sorter" onclick={() => sortBy(sortField(c.key))}>{c.label}{#if sortKey === sortField(c.key)}<Icon name="chevron" size={12} />{/if}</button>{:else if c.key !== 'actions'}{c.label}{:else}<span class="sr">{c.label}</span>{/if}
+                </th>
+              {/each}
+            </tr>
           </thead>
           <tbody>
             {#each shown as i (i.id)}
               <tr id="item-{i.id}">
                 {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
                 <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
-                <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
-                <td class="nw" data-label="Year">{i.year || ''}</td>
-                <td class="nw" data-label="Status">{i.status}</td>
-                <td class="nw" data-label={type === 'sonarr' ? 'Episodes' : 'File'}><span class:warn={i.missing}>{i.info}</span></td>
-                <td class="opt" data-label="Profile">{profileName.get(i.profileId) ?? ''}</td>
-                <td class="opt" data-label="Tags">{i.tagIds.map((t) => tagName.get(t) ?? t).join(', ')}</td>
-                <td class="nw opt" data-label="Size">{i.size ? size(i.size) : ''}</td>
-                <td class="nw late" data-label="Added">{addedDate(i.added)}</td>
+                {#each shownColumns as c (c.key)}
+                  {#if c.key === 'title'}
+                    <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
+                  {:else if c.key === 'actions'}
+                    <td class="nw acts"><button class="btn tool small ghost" title="Refresh {i.title}" aria-label="Refresh {i.title}" disabled={busy} onclick={() => refresh(i)}><Icon name="refresh" size={16} /></button><button class="btn tool small ghost" title="Edit {i.title}" aria-label="Edit {i.title}" onclick={() => askEdit([i.id])}><Icon name="edit" size={16} /></button></td>
+                  {:else}
+                    <td class="nw" data-label={c.label}><span class:warn={(c.key === 'episodes' || c.key === 'status') && i.missing} class:dl={downloads.has(i.id) && (c.key === 'episodes' || c.key === 'status')}>{cellText(type, c.key, i, cellCtx)}</span></td>
+                  {/if}
+                {/each}
               </tr>
             {/each}
           </tbody>
         </table>
       </div>
     {/if}
+    <ul class="legend scrim" aria-label="Legend">
+      {#each legendOf(type) as l (l.label)}<li><span class="swatch {l.kind}"></span>{l.label}</li>{/each}
+    </ul>
     <footer class="foot float"><span>{shown.length} of {items.length} {noun}</span><span class="dim">{statsText(type, libraryStats(shown))}</span></footer>
   {/if}
 </div>
 </div>
 </div>
+
+<Dialog bind:open={optioning} title={view === 'table' ? 'Table options' : 'Poster options'}>
+  {#if view === 'table'}
+    <p class="dim">Choose which columns are visible and in which order they appear.</p>
+    <ul class="colpick">
+      {#each cols as k, n (k)}
+        {@const c = columnsOf(type).find((x) => x.key === k)}
+        {#if c}
+          <li>
+            <label class="check"><input type="checkbox" checked disabled={k === 'title'} onchange={() => setColumns(toggleColumn(type, cols, k))} />{c.label}</label>
+            <button class="btn tool small ghost" aria-label="Move {c.label} up" disabled={n === 0} onclick={() => setColumns(moveColumn(cols, k, -1))}><Icon name="chevron" size={14} /></button>
+            <button class="btn tool small ghost down" aria-label="Move {c.label} down" disabled={n === cols.length - 1} onclick={() => setColumns(moveColumn(cols, k, 1))}><Icon name="chevron" size={14} /></button>
+          </li>
+        {/if}
+      {/each}
+      {#each columnsOf(type).filter((c) => !cols.includes(c.key)) as c (c.key)}
+        <li><label class="check"><input type="checkbox" onchange={() => setColumns(toggleColumn(type, cols, c.key))} />{c.label}</label></li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="dim">Choose which lines appear under each title in Posters, Glass, Flip and Overview.</p>
+    <ul class="colpick">
+      {#each infoOptions(type) as o (o.key)}
+        <li><label class="check"><input type="checkbox" checked={infos.includes(o.key)} onchange={() => setInfos(infos.includes(o.key) ? infos.filter((k) => k !== o.key) : [...infos, o.key])} />{o.label}</label></li>
+      {/each}
+    </ul>
+  {/if}
+  <div class="actions"><button class="btn primary" onclick={() => (optioning = false)}>Close</button></div>
+</Dialog>
 
 <ConfirmDialog bind:open={naming} title={draftId ? 'Edit filter' : 'Save custom filter'} label="Save" onconfirm={keepFilter}>
   <label class="field">
@@ -580,7 +712,7 @@
   <p>{instance.name || instance.id} will search for every monitored {type === 'sonarr' ? 'episode' : 'movie'} that is missing. This can send many requests to your indexers.</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={editing} title="Edit {count(selected.length)}" label="Apply to {count(selected.length)}" onconfirm={apply}>
+<ConfirmDialog bind:open={editing} title="Edit {count(targets.length)}" label="Apply to {count(targets.length)}" onconfirm={apply}>
   <label class="field">
     <span>Monitored</span>
     <select class="input" bind:value={monitor}>
@@ -658,20 +790,6 @@
     overflow-x: auto;
   }
 
-  @media (min-width: 769px) {
-    @container lib (max-width: 640px) {
-      .opt {
-        display: none;
-      }
-    }
-
-    @container lib (max-width: 520px) {
-      .late {
-        display: none;
-      }
-    }
-  }
-
   .foot {
     position: sticky;
     bottom: calc(var(--float-gap) - var(--s4));
@@ -723,6 +841,109 @@
 
   .nw {
     white-space: nowrap;
+  }
+
+  .sorter {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .acts {
+    text-align: right;
+  }
+
+  .optbtn {
+    width: var(--tap);
+    padding: 0;
+  }
+
+  .dl {
+    color: var(--dl);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s4);
+    margin: 0;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--glass);
+    list-style: none;
+    font-size: var(--fs-s);
+    color: var(--txt);
+  }
+
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--dim);
+  }
+
+  .swatch.complete {
+    background: var(--ok);
+  }
+
+  .swatch.running {
+    background: var(--acc);
+  }
+
+  .swatch.missing {
+    background: var(--err);
+  }
+
+  .swatch.unmonitored,
+  .swatch.unmonitoredDone {
+    background: var(--dim);
+    opacity: 0.6;
+  }
+
+  .swatch.downloading {
+    background: var(--dl);
+  }
+
+  .swatch.unreleased {
+    background: var(--acc);
+  }
+
+  .colpick {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    max-height: 50vh;
+    margin: 0 0 var(--s3);
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .colpick li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .colpick .check {
+    flex: 1;
+  }
+
+  .colpick .down :global(svg) {
+    transform: rotate(180deg);
   }
 
   .jumpcol {

@@ -16,6 +16,7 @@
   --ok: #3fb950;
   --err: #ff9a94;
   --warn: #e3b341;
+  --dl: #b79cff;
   --hero-a: #16314f;
   --hero-b: #0d1a2b;
   --poster-a: #2a3442;
@@ -167,6 +168,7 @@ html[data-theme="light"] {
   --ok: #0b5e1d;
   --err: #9c1a14;
   --warn: #6e4700;
+  --dl: #5b3fb0;
   --hero-a: #cfe0f5;
   --hero-b: #a9c4e8;
   --poster-a: #dfe4ec;

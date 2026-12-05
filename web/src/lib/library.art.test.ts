@@ -64,9 +64,11 @@ test('the new fields exist on every item and are typed', () => {
   assert.equal(b.banner, false);
 });
 
+const pick = (o: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+
 test('the new fields do not disturb the old ones', () => {
   const i = one('sonarr', { overview: 'Plot', network: 'HBO', statistics: { sizeOnDisk: 5, episodeCount: 4, episodeFileCount: 2, seasonCount: 1 }, images: [{ coverType: 'banner' }], nextAiring: '2026-12-01T20:00:00Z' });
-  assert.deepEqual(i, { id: 1, title: 'X', year: 2000, status: 'ended', monitored: true, added: '', size: 5, profileId: 1, tagIds: [], missing: true, info: '2/4', episodes: 4, files: 2, overview: 'Plot', maker: 'HBO', seasons: 1, banner: true, logo: false, next: '2026-12-01T20:00:00Z' });
+  assert.deepEqual(pick(i, ['id', 'title', 'year', 'status', 'monitored', 'added', 'size', 'profileId', 'tagIds', 'missing', 'info', 'episodes', 'files', 'overview', 'maker', 'seasons', 'banner', 'logo', 'next']), { id: 1, title: 'X', year: 2000, status: 'ended', monitored: true, added: '', size: 5, profileId: 1, tagIds: [], missing: true, info: '2/4', episodes: 4, files: 2, overview: 'Plot', maker: 'HBO', seasons: 1, banner: true, logo: false, next: '2026-12-01T20:00:00Z' });
 });
 
 test('the urls point to the media cover files of the instance', () => {

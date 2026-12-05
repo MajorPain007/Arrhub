@@ -8,7 +8,7 @@ test('poster cards show the status bar under the poster and one click opens the 
   const lib = read('pages/Library.svelte');
   const grid = lib.slice(lib.indexOf('<div class="grid"'), lib.indexOf('class="tablewrap"'));
   assert.match(grid, /<StatusBar\b/);
-  assert.match(grid, /statusBar\(type, i\)/);
+  assert.match(grid, /statusBar\(type, i[,)]/);
   assert.ok(grid.indexOf('<Poster') < grid.indexOf('<StatusBar') && grid.indexOf('<StatusBar') < grid.indexOf('class="title"'));
   assert.match(grid, /<a href=\{href\(i\)\}[^>]*>\s*<Poster/);
   assert.doesNotMatch(lib, /inspector/i);

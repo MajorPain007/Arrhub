@@ -24,7 +24,7 @@ test('series become items with size, missing episodes and a summary', () => {
     { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', qualityProfileId: 3, tags: [7], statistics: { sizeOnDisk: 1234, episodeCount: 10, episodeFileCount: 8, seasonCount: 2 } },
     { id: 6, title: 'Done', year: 2011, status: 'ended', monitored: false, added: '', qualityProfileId: 3, tags: [], statistics: { sizeOnDisk: 0, episodeCount: 4, episodeFileCount: 4, seasonCount: 1 } },
   ]);
-  assert.deepEqual(a, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '8/10', episodes: 10, files: 8, overview: '', maker: '', seasons: 2, banner: false, logo: false, next: '' });
+  assert.deepEqual({ id: a.id, title: a.title, year: a.year, status: a.status, monitored: a.monitored, added: a.added, size: a.size, profileId: a.profileId, tagIds: a.tagIds, missing: a.missing, info: a.info, episodes: a.episodes, files: a.files, overview: a.overview, maker: a.maker, seasons: a.seasons, banner: a.banner, logo: a.logo, next: a.next }, { id: 5, title: 'Show', year: 2010, status: 'continuing', monitored: true, added: '2022-02-02T00:00:00Z', size: 1234, profileId: 3, tagIds: [7], missing: true, info: '8/10', episodes: 10, files: 8, overview: '', maker: '', seasons: 2, banner: false, logo: false, next: '' });
   assert.equal(b.missing, false);
   assert.equal(b.info, '4/4');
 });
@@ -319,13 +319,10 @@ test('rss sync encodes the instance id', () => {
   assert.equal(rssSyncCall('a b').path, '/api/i/a%20b/api/v3/command');
 });
 
-test('sort options list title, added, year and size in order', () => {
-  assert.deepEqual(sortOptions, [
-    { key: 'title', label: 'Title' },
-    { key: 'added', label: 'Added' },
-    { key: 'year', label: 'Year' },
-    { key: 'size', label: 'Size' },
-  ]);
+test('sort options list the fields of the original per type', () => {
+  assert.equal(sortOptions('sonarr').length, 17);
+  assert.equal(sortOptions('radarr')[0].key, 'monitored');
+  assert.deepEqual(sortOptions('sonarr').slice(1, 3), [{ key: 'title', label: 'Title' }, { key: 'network', label: 'Network' }]);
 });
 
 test('series without statistics have no episodes and no files', () => {
@@ -344,20 +341,20 @@ test('movies have no episodes and one file only when present', () => {
 
 test('library stats add up titles, episodes, files and size', () => {
   const l = [item({ id: 1, episodes: 10, files: 8, size: 100 }), item({ id: 2, episodes: 4, files: 4, size: 50 })];
-  assert.deepEqual(libraryStats(l), { titles: 2, episodes: 14, files: 12, size: 150 });
-  assert.deepEqual(libraryStats([]), { titles: 0, episodes: 0, files: 0, size: 0 });
+  assert.deepEqual(libraryStats(l), { titles: 2, episodes: 14, files: 12, size: 150, ended: l.filter((i) => i.status === 'ended').length, continuing: l.filter((i) => i.status === 'continuing').length, monitored: l.filter((i) => i.monitored).length, unmonitored: l.filter((i) => !i.monitored).length });
+  assert.deepEqual(libraryStats([]), { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 });
 });
 
 test('stats text for series lists series, episodes, files and size', () => {
-  assert.equal(statsText('sonarr', { titles: 12, episodes: 340, files: 300, size: 21 * (1 << 30) }), '12 series · 340 episodes · 300 files · 21.0 GB');
-  assert.equal(statsText('sonarr', { titles: 1, episodes: 1, files: 1, size: 5 * (1 << 20) }), '1 series · 1 episode · 1 file · 5.0 MB');
-  assert.equal(statsText('sonarr', { titles: 0, episodes: 0, files: 0, size: 0 }), '0 series · 0 episodes · 0 files · 0 KB');
+  assert.equal(statsText('sonarr', { titles: 12, episodes: 340, files: 300, size: 21 * (1 << 30), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '12 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 340 episodes · 300 files · 21.0 GB');
+  assert.equal(statsText('sonarr', { titles: 1, episodes: 1, files: 1, size: 5 * (1 << 20), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '1 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 1 episode · 1 file · 5.0 MB');
+  assert.equal(statsText('sonarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 0 episodes · 0 files · 0 KB');
 });
 
 test('stats text for movies lists movies, files and size', () => {
-  assert.equal(statsText('radarr', { titles: 5, episodes: 0, files: 4, size: 3 * (1 << 30) }), '5 movies · 4 files · 3.0 GB');
-  assert.equal(statsText('radarr', { titles: 1, episodes: 0, files: 1, size: 1 << 30 }), '1 movie · 1 file · 1.0 GB');
-  assert.equal(statsText('radarr', { titles: 0, episodes: 0, files: 0, size: 0 }), '0 movies · 0 files · 0 KB');
+  assert.equal(statsText('radarr', { titles: 5, episodes: 0, files: 4, size: 3 * (1 << 30), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '5 movies · 4 movie files · 0 monitored · 0 unmonitored · 3.0 GB');
+  assert.equal(statsText('radarr', { titles: 1, episodes: 0, files: 1, size: 1 << 30, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '1 movie · 1 movie file · 0 monitored · 0 unmonitored · 1.0 GB');
+  assert.equal(statsText('radarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 movies · 0 movie files · 0 monitored · 0 unmonitored · 0 KB');
 });
 
 test('letterOf takes the first letter in capitals without accents', () => {

@@ -30,6 +30,14 @@
     border-radius: 2px;
   }
 
+  .track.downloading {
+    background: color-mix(in srgb, var(--dl) 35%, var(--track));
+  }
+
+  .downloading {
+    background: var(--dl);
+  }
+
   .complete {
     background: var(--ok);
   }

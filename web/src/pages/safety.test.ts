@@ -65,14 +65,15 @@ test('Library bulk edit does not move and bulk delete adds no exclusion by defau
   assert.deepEqual(uses('Library', ['moveFiles', 'exclusion', 'askDelete', 'askEdit']), [
     'let moveFiles = $state(bulkEditDefaults().moveFiles);',
     'let exclusion = $state(bulkDeleteDefaults().exclusion);',
-    'async function askEdit() {',
+    'async function askEdit(ids: number[] = selected) {',
     '({ moveFiles } = bulkEditDefaults());',
     'moveFiles,',
     'function askDelete() {',
     '({ exclusion } = bulkDeleteDefaults());',
     'const call = bulkDeleteCall(type, instance.id, selected, exclusion);',
-    'onclick={askEdit}',
+    'onclick={() => askEdit()}',
     'onclick={askDelete}',
+    'onclick={() => askEdit([i.id])}',
     'bind:checked={moveFiles}',
     'bind:checked={exclusion}',
   ], why);

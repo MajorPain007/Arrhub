@@ -1,8 +1,13 @@
 import type { LibItem } from './library.ts';
 
-export type StatusKind = 'complete' | 'running' | 'missing' | 'unmonitored';
+export type StatusKind = 'complete' | 'running' | 'missing' | 'unmonitored' | 'downloading';
 
-export function statusBar(type: 'sonarr' | 'radarr', item: LibItem): { kind: StatusKind; pct: number } {
+export function statusBar(type: 'sonarr' | 'radarr', item: LibItem, downloading = false): { kind: StatusKind; pct: number } {
+  const bar = plain(type, item);
+  return downloading ? { ...bar, kind: 'downloading' } : bar;
+}
+
+function plain(type: 'sonarr' | 'radarr', item: LibItem): { kind: StatusKind; pct: number } {
   if (type === 'radarr') {
     const pct = item.files > 0 ? 100 : 0;
     if (!item.monitored) return { kind: 'unmonitored', pct };
