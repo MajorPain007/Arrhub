@@ -1,7 +1,6 @@
 :root {
   --font: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --bg: #121212;
-  --side: #1a1a1a;
   --panel: #1f1f1f;
   --panel2: #262626;
   --line: #333333;
@@ -44,6 +43,8 @@
   --lg-filter: blur(16px) saturate(190%);
   --text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --sheen: rgba(255, 255, 255, 0.18);
+  --sheen-strong: rgba(255, 255, 255, 0.45);
   --float-gap: 8px;
   --float-radius: 14px;
   --float-radius-phone: 26px;
@@ -134,6 +135,104 @@ html[data-glass="liquid"] {
 
 html[data-glass="liquid"][data-refract] {
   --lg-filter: url(#arrhub-refract) blur(14px) saturate(190%);
+}
+
+html:not([data-theme]) {
+  color-scheme: dark light;
+}
+
+html:not([data-theme]),
+html:not([data-theme]) body {
+  background: transparent;
+}
+
+html:not([data-theme]) body {
+  visibility: hidden;
+}
+
+html[data-theme="light"] {
+  --bg: #f2f2f7;
+  --panel: #ffffff;
+  --panel2: #f0f0f5;
+  --line: #c7c7cc;
+  --line2: #d8d8dd;
+  --line3: #aeaeb2;
+  --on-acc: #ffffff;
+  --hover: #e6e6eb;
+  --txt: #1c1c1e;
+  --dim: #48484a;
+  --acc: #0a47a0;
+  --acc-hover: #083a85;
+  --stripe: linear-gradient(90deg, #0a64d8, #3d8bff);
+  --ok: #0b5e1d;
+  --err: #9c1a14;
+  --warn: #6e4700;
+  --hero-a: #cfe0f5;
+  --hero-b: #a9c4e8;
+  --poster-a: #dfe4ec;
+  --poster-b: #c9d0db;
+  --c1: #0a64d8;
+  --c2: #1a7f37;
+  --c3: #9a6700;
+  --c4: #7e3fd0;
+  --c5: #c25a10;
+  --c6: #0a7f8a;
+  --app-sonarr: #0a5272;
+  --app-radarr: #6b4a00;
+  --app-prowlarr: #7d3400;
+  --app-sabnzbd: #0b5e1d;
+  --app-seerr: #4f28b0;
+  --track: #d8d8de;
+  --ambient-shade: rgba(255, 255, 255, 0.62);
+  --scrim: rgba(255, 255, 255, 0.26);
+  --ambient-lift: brightness(1.1) saturate(1.2);
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-side: rgba(255, 255, 255, 0.64);
+  --glass-rail: rgba(255, 255, 255, 0.64);
+  --glass-bar: rgba(255, 255, 255, 0.66);
+  --text-shadow: none;
+  --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --sheen: rgba(255, 255, 255, 0.5);
+  --sheen-strong: rgba(255, 255, 255, 0.6);
+  --float-shadow: 0 8px 28px rgba(60, 60, 90, 0.18);
+  --shade: rgba(60, 60, 90, 0.2);
+  --shade-strong: rgba(255, 255, 255, 0.55);
+  color-scheme: light;
+}
+
+html[data-theme="light"][data-glass="off"] {
+  --glass: rgba(255, 255, 255, 0.94);
+  --glass-side: rgba(255, 255, 255, 0.95);
+  --glass-rail: rgba(255, 255, 255, 0.95);
+  --glass-bar: rgba(255, 255, 255, 0.95);
+  --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --float-shadow: 0 4px 14px rgba(60, 60, 90, 0.16);
+  --text-shadow: none;
+}
+
+html[data-theme="light"][data-glass="medium"] {
+  --glass: rgba(255, 255, 255, 0.56);
+  --glass-side: rgba(255, 255, 255, 0.58);
+  --glass-rail: rgba(255, 255, 255, 0.58);
+  --glass-bar: rgba(255, 255, 255, 0.6);
+  --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html[data-theme="light"][data-glass="strong"] {
+  --glass: rgba(255, 255, 255, 0.48);
+  --glass-side: rgba(255, 255, 255, 0.5);
+  --glass-rail: rgba(255, 255, 255, 0.5);
+  --glass-bar: rgba(255, 255, 255, 0.52);
+  --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme="light"][data-glass="liquid"] {
+  --glass: rgba(255, 255, 255, 0.4);
+  --glass-side: rgba(255, 255, 255, 0.4);
+  --glass-rail: rgba(255, 255, 255, 0.4);
+  --glass-bar: rgba(255, 255, 255, 0.4);
+  --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.5), inset 1px 0 0 rgba(255, 255, 255, 0.6), inset -1px 0 0 rgba(255, 255, 255, 0.6), inset 0 0 18px rgba(255, 255, 255, 0.35);
+  --float-shadow: 0 12px 36px rgba(60, 60, 90, 0.2);
 }
 
 * {
@@ -369,6 +468,17 @@ table.list::before,
 .list .end {
   text-align: right;
   white-space: nowrap;
+}
+
+.optionrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  margin: var(--s2) 0;
+  padding: 0;
+  border: 0;
 }
 
 .check {

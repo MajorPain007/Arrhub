@@ -31,7 +31,7 @@
     position: absolute;
     inset: 0;
     width: 60%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    background: linear-gradient(90deg, transparent, var(--sheen-strong), transparent);
     animation: sweep var(--dur-shine) var(--ease-soft) infinite;
   }
 

@@ -84,7 +84,7 @@ test('app.css defines at least three glass variables as rgba on :root', () => {
   for (const n of ['--glass', '--glass-side', '--glass-rail']) assert.match(rootVar(n) ?? '', /^rgba\(/, n);
 });
 
-const flat = /background\s*:\s*var\(--(panel|side|rail)\)/;
+const flat = /background\s*:\s*var\(--(panel|rail)\)/;
 const allowed = new Set(['components/Dialog.svelte', 'components/AuthCard.svelte', 'components/SearchBox.svelte', 'pages/Api.svelte', 'components/Skeleton.svelte']);
 
 test('opaque surface backgrounds remain only in the allowlist', () => {

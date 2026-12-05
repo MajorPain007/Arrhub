@@ -4,6 +4,7 @@
   import Dialog from '../components/Dialog.svelte';
   import InstanceDialog from '../components/InstanceDialog.svelte';
   import Icon from '../components/Icon.svelte';
+  import ThemePicker from '../components/ThemePicker.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import TokenDialog from '../components/TokenDialog.svelte';
@@ -156,7 +157,8 @@
 
 <section>
   <h2>Appearance</h2>
-  <fieldset class="glass">
+  <ThemePicker />
+  <fieldset class="optionrow">
     <legend class="dim">Glass effect</legend>
     {#each GLASS_LEVELS as g (g)}
       <button class="btn" class:primary={glass === g} aria-pressed={glass === g} onclick={() => pickGlass(g)}>{ { off: 'Off', subtle: 'Subtle', medium: 'Medium', strong: 'Strong', liquid: 'Liquid glass' }[g] }</button>
@@ -256,17 +258,6 @@
 
   .gap {
     margin-bottom: var(--s3);
-  }
-
-  .glass {
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s2);
-    margin: var(--s2) 0;
   }
 
   .intro {

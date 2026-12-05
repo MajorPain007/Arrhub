@@ -1,6 +1,7 @@
 <script lang="ts">
   import AuthCard from '../components/AuthCard.svelte';
   import CreateLogin from '../components/CreateLogin.svelte';
+  import ThemePicker from '../components/ThemePicker.svelte';
   import Notice from '../components/Notice.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { firstStep, type AuthStatus, type Mode, type SetupStep } from '../lib/auth.ts';
@@ -42,6 +43,7 @@
   </AuthCard>
 {:else if step === 'choose'}
   <AuthCard title="Welcome to arrhub">
+    <ThemePicker />
     <p class="hint">How should arrhub be protected?</p>
     <div class="choices">
       {#each modes as m (m)}
@@ -52,6 +54,7 @@
   </AuthCard>
 {:else if step === 'local'}
   <AuthCard title="Create the login for arrhub">
+    <ThemePicker />
     {#if status.modeLocked}<p class="dim hint">ARRHUB_AUTH_MODE=local requires a login.</p>{/if}
     <CreateLogin {ondone} onerror={failed} oncancel={modes.length > 1 ? () => (chosen = 'choose') : undefined} cancelLabel="Back" />
   </AuthCard>

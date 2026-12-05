@@ -53,7 +53,7 @@
   .poster::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.18) 50%, transparent 65%);
+    background: linear-gradient(115deg, transparent 35%, var(--sheen) 50%, transparent 65%);
     content: '';
     opacity: 0;
     pointer-events: none;

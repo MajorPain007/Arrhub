@@ -3,27 +3,35 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { composite, contrast } from './lib/contrast.ts';
+import { rules, withoutMedia } from './testkit.ts';
 
 const srcDir = new URL('.', import.meta.url).pathname;
 const css = readFileSync(join(srcDir, 'app.css'), 'utf8');
 
-function rootBlock(text: string): string {
-  const open = text.indexOf('{', text.search(/:root\s*\{/));
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
-  }
-  return text.slice(open + 1);
+const LEVELS = ['off', 'subtle', 'medium', 'strong', 'liquid'] as const;
+const MODES = ['dark', 'light'] as const;
+const BACKGROUNDS = ['#ffffff', '#000000'] as const;
+const all = rules(withoutMedia(css));
+
+function vars(body: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of body.matchAll(/(?<![\w-])(--[\w-]+)\s*:\s*([^;]+);?/g)) out[m[1]] = m[2].trim();
+  return out;
 }
 
-const root = rootBlock(css);
-
-function rootVar(name: string): string {
-  const v = root.match(new RegExp(`(?<![\\w-])${name}\\s*:\\s*([^;]+);`))?.[1].trim();
-  assert.ok(v, `${name} is missing in :root`);
-  return v;
+function one(selector: string): Record<string, string> {
+  const found = all.filter((r) => r.selector === selector);
+  assert.equal(found.length, 1, `exactly one block ${selector}`);
+  return vars(found[0].body);
 }
+
+function effective(mode: (typeof MODES)[number], level: (typeof LEVELS)[number]): Record<string, string> {
+  const dark = { ...one(':root'), ...(level === 'subtle' ? {} : one(`html[data-glass="${level}"]`)) };
+  if (mode === 'dark') return dark;
+  return { ...dark, ...one('html[data-theme="light"]'), ...(level === 'subtle' ? {} : one(`html[data-theme="light"][data-glass="${level}"]`)) };
+}
+
+const cases = () => MODES.flatMap((mode) => LEVELS.flatMap((level) => BACKGROUNDS.map((bg) => ({ mode, level, bg, v: effective(mode, level), label: `${mode}/${level}/${bg}` }))));
 
 test('contrast of black on white is 21', () => {
   assert.ok(Math.abs(contrast('#000000', '#ffffff') - 21) < 0.01);
@@ -66,61 +74,57 @@ test('composite of the two halves matches a hand calculation', () => {
   assert.equal(composite('rgba(200, 100, 0, 0.25)', '#000000'), '#321900');
 });
 
-test('app.css defines the colours the check needs', () => {
-  for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err', '--ambient-shade', '--glass', '--scrim']) rootVar(name);
+test('app.css defines the colours the check needs in both modes', () => {
+  for (const mode of MODES) {
+    const v = effective(mode, 'subtle');
+    for (const name of ['--txt', '--dim', '--acc', '--ok', '--warn', '--err', '--on-acc', '--ambient-shade', '--glass', '--glass-side', '--glass-rail', '--glass-bar', '--scrim']) assert.ok(v[name], `${mode}: ${name} is missing`);
+  }
 });
 
 const COLOURS = ['--txt', '--dim', '--acc', '--ok', '--warn', '--err'];
-const peak = () => composite(rootVar('--ambient-shade'), '#ffffff');
-const bare = () => composite(rootVar('--scrim'), peak());
-const card = () => composite(rootVar('--scrim'), composite(rootVar('--glass'), peak()));
+const FRAMES = ['--glass-side', '--glass-rail', '--glass-bar'];
+const glassNames = (v: Record<string, string>) => Object.keys(v).filter((k) => k.startsWith('--glass'));
+const backdrop = (c: { v: Record<string, string>; bg: string }) => composite(c.v['--ambient-shade'], c.bg);
 
-test('text and dimmed text stay readable on a scrim directly over the brightest background', () => {
-  for (const name of ['--txt', '--dim']) {
-    const c = contrast(rootVar(name), bare());
-    assert.ok(c >= 4.5, `${name} on ${bare()} is ${c.toFixed(2)}`);
-  }
+test('at least three glass surfaces are defined in every mode and level', () => {
+  for (const c of cases()) assert.ok(glassNames(c.v).length >= 3, c.label);
 });
 
-test('text and dimmed text stay readable on a card with scrim over the brightest background', () => {
-  for (const name of ['--txt', '--dim']) {
-    const c = contrast(rootVar(name), card());
-    assert.ok(c >= 4.5, `${name} on ${card()} is ${c.toFixed(2)}`);
-  }
-});
-
-test('status and accent colours stay readable on a card with scrim over the brightest background', () => {
-  for (const name of ['--acc', '--ok', '--warn', '--err']) {
-    const c = contrast(rootVar(name), card());
-    assert.ok(c >= 4.5, `${name} on ${card()} is ${c.toFixed(2)}`);
-  }
-});
-
-const glassNames = () => [...root.matchAll(/(?<![\w-])(--glass[\w-]*)\s*:/g)].map((m) => m[1]);
-
-test('at least three glass surfaces are defined on :root', () => {
-  assert.ok(glassNames().length >= 3, glassNames().join(', '));
-});
-
-test('every colour stays readable on every glass surface with scrim over the brightest background', () => {
+test('text and dimmed text stay readable on a bare scrim over the lightest and darkest background', () => {
   const bad: string[] = [];
-  for (const glass of glassNames()) {
-    const surface = composite(rootVar('--scrim'), composite(rootVar(glass), peak()));
-    for (const name of COLOURS) {
-      const c = contrast(rootVar(name), surface);
-      if (c < 4.5) bad.push(`${name} on ${glass}+scrim ${surface} is ${c.toFixed(2)}`);
+  for (const c of cases()) {
+    const surface = composite(c.v['--scrim'], backdrop(c));
+    for (const name of ['--txt', '--dim']) {
+      const r = contrast(c.v[name], surface);
+      if (r < 4.5) bad.push(`${c.label}: ${name} on bare scrim ${surface} is ${r.toFixed(2)}`);
     }
   }
   assert.deepEqual(bad, []);
 });
 
-test('text and accent stay readable on the frame surfaces without scrim over the brightest background', () => {
+test('every colour stays readable on every glass surface with scrim over the lightest and darkest background', () => {
   const bad: string[] = [];
-  for (const glass of ['--glass-side', '--glass-rail', '--glass-bar']) {
-    const surface = composite(rootVar(glass), peak());
-    for (const name of ['--txt', '--dim', '--acc']) {
-      const c = contrast(rootVar(name), surface);
-      if (c < 4.5) bad.push(`${name} on ${glass} ${surface} is ${c.toFixed(2)}`);
+  for (const c of cases()) {
+    for (const glass of glassNames(c.v)) {
+      const surface = composite(c.v['--scrim'], composite(c.v[glass], backdrop(c)));
+      for (const name of COLOURS) {
+        const r = contrast(c.v[name], surface);
+        if (r < 4.5) bad.push(`${c.label}: ${name} on ${glass}+scrim ${surface} is ${r.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('text and accent stay readable on the frame surfaces without scrim over the lightest and darkest background', () => {
+  const bad: string[] = [];
+  for (const c of cases()) {
+    for (const glass of FRAMES) {
+      const surface = composite(c.v[glass], backdrop(c));
+      for (const name of ['--txt', '--dim', '--acc']) {
+        const r = contrast(c.v[name], surface);
+        if (r < 4.5) bad.push(`${c.label}: ${name} on ${glass} ${surface} is ${r.toFixed(2)}`);
+      }
     }
   }
   assert.deepEqual(bad, []);
@@ -133,14 +137,54 @@ test('the jump bar letters are as readable as the accent on glass', () => {
   assert.ok(open >= 0, 'no .jumpcol rule');
   const body = style.slice(style.indexOf('{', open) + 1, style.indexOf('}', open));
   assert.match(body, /background\s*:\s*var\(--glass\)/);
-  const c = contrast(rootVar('--acc'), card());
-  assert.ok(c >= 4.5, `--acc on the jump bar is ${c.toFixed(2)}`);
+  const bad: string[] = [];
+  for (const c of cases()) {
+    const surface = composite(c.v['--scrim'], composite(c.v['--glass'], backdrop(c)));
+    const r = contrast(c.v['--acc'], surface);
+    if (r < 4.5) bad.push(`${c.label}: --acc on the jump bar is ${r.toFixed(2)}`);
+  }
+  assert.deepEqual(bad, []);
 });
 
-test('text on an accent surface stays readable', () => {
-  const c = contrast(rootVar('--on-acc'), rootVar('--acc'));
-  assert.ok(c >= 4.5, `--on-acc on --acc is ${c.toFixed(2)}`);
+test('text on an accent surface stays readable in both modes', () => {
+  for (const mode of MODES) {
+    const v = effective(mode, 'subtle');
+    const r = contrast(v['--on-acc'], v['--acc']);
+    assert.ok(r >= 4.5, `${mode}: --on-acc on --acc is ${r.toFixed(2)}`);
+  }
   for (const f of ['components/Sidebar.svelte', 'components/QueueCount.svelte']) {
     assert.ok(!/#fff\b/i.test(readFileSync(join(srcDir, f), 'utf8')), `${f} sets white on the accent`);
   }
+});
+
+test('text and status colours stay readable on the opaque surfaces in both modes', () => {
+  const bad: string[] = [];
+  for (const mode of MODES) {
+    const v = effective(mode, 'subtle');
+    for (const surface of ['--bg', '--panel', '--panel2', '--hover']) {
+      for (const name of COLOURS) {
+        const c = contrast(v[name], v[surface]);
+        if (c < 4.5) bad.push(`${mode}: ${name} on ${surface} is ${c.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('the app colours stay readable as text on every light glass frame over the lightest and darkest background', () => {
+  const bad: string[] = [];
+  for (const level of LEVELS) {
+    const v = effective('light', level);
+    for (const bg of BACKGROUNDS) {
+      const peak = composite(v['--ambient-shade'], bg);
+      for (const frame of ['--glass-side', '--glass-rail', '--glass-bar']) {
+        const surface = composite(v[frame], peak);
+        for (const name of ['--app-sonarr', '--app-radarr', '--app-prowlarr', '--app-sabnzbd', '--app-seerr']) {
+          const c = contrast(v[name], surface);
+          if (c < 4.5) bad.push(`${level}/${bg}: ${name} on ${frame} is ${c.toFixed(2)}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
 });
