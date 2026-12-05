@@ -134,6 +134,13 @@ test('a select returns the own value of the chosen option, numbers stay numbers'
   assert.equal(fieldsFrom(text, { mode: 'b' })[0].value, 'b');
 });
 
+test('a select with a number and no matching option stays a number, with a text it stays text', () => {
+  const num: Field[] = [{ name: 'level', type: 'select', value: 3, selectOptions: [{ value: 1, name: 'One' }] }];
+  assert.equal(fieldsFrom(num, { level: '5' })[0].value, 5);
+  const text: Field[] = [{ name: 'mode', type: 'select', value: 'a', selectOptions: [{ value: 'a', name: 'A' }] }];
+  assert.equal(fieldsFrom(text, { mode: '5' })[0].value, '5');
+});
+
 test('multi, tag and key value edits are converted back', () => {
   const list = fields();
   const draft = {

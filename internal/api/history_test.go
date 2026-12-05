@@ -528,3 +528,14 @@ func TestHistoryNotTruncatedWhenEverythingWasFetched(t *testing.T) {
 		t.Errorf("truncated = true, want false")
 	}
 }
+
+func TestHistoryTitleFallsBackToTheSourceTitleWithoutSeriesOrMovie(t *testing.T) {
+	e := newEnv(t)
+	rec := `{"id":1,"eventType":"grabbed","date":"2026-11-20T10:00:00Z","sourceTitle":"Unknown.Release-GRP","quality":{"quality":{"name":"HDTV-720p"}},"data":{"message":""}}`
+	sonarr := newUpstream(t, jsonHandler(historyArrBody(1, rec)))
+	addInstance(t, e, "tv", "sonarr", "TV", sonarr.URL, sonarrKey)
+	r := getHistory(t, e, "")
+	if len(r.Items) != 1 || r.Items[0].Title != "Unknown.Release-GRP" || r.Items[0].Release != "Unknown.Release-GRP" {
+		t.Errorf("items = %+v, want title = release = source title", r.Items)
+	}
+}

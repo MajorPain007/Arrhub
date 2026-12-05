@@ -37,6 +37,10 @@ test('monitoring episodes uses the episode/monitor endpoint', () => {
   assert.deepEqual(monitorEpisodes('s', [4, 5], true), { method: 'PUT', path: '/api/i/s/api/v3/episode/monitor', body: { episodeIds: [4, 5], monitored: true } });
 });
 
+test('unmonitoring episodes sends monitored false', () => {
+  assert.deepEqual(monitorEpisodes('s', [4], false).body, { episodeIds: [4], monitored: false });
+});
+
 test('urls of the detail page and covers go through the proxy of the instance', () => {
   assert.deepEqual(detailUrls('sonarr', 'a b', 7), { item: '/api/i/a%20b/api/v3/series/7', episodes: '/api/i/a%20b/api/v3/episode?seriesId=7&includeEpisodeFile=true' });
   assert.deepEqual(detailUrls('radarr', 'r', 5), { item: '/api/i/r/api/v3/movie/5', episodes: '' });

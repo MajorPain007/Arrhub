@@ -587,3 +587,39 @@ func TestOpenAPIQueueItemSchemaKnowsTrackedStatus(t *testing.T) {
 		t.Errorf("QueueItem.trackedStatus = %+v (present %v), want a string property", p, ok)
 	}
 }
+
+func TestQueueReportsAnAnswerThatIsNotAQueue(t *testing.T) {
+	r := queueWith(t, "sonarr", `"hello"`)
+	if len(r.Items) != 0 || len(r.Errors) != 1 || r.Errors[0].Instance != "a" || !strings.Contains(r.Errors[0].Error, "is not a queue") {
+		t.Errorf("items = %+v, errors = %+v, want one error saying the answer is not a queue", r.Items, r.Errors)
+	}
+}
+
+func TestQueueRoundsProgressToOneDecimal(t *testing.T) {
+	e := newEnv(t)
+	sab := newUpstream(t, jsonHandler(`{"queue":{"slots":[
+{"nzo_id":"a","filename":"Low","cat":"*","mb":"1000.0","mbleft":"999.4","status":"Downloading"},
+{"nzo_id":"b","filename":"Third","cat":"*","mb":"3.0","mbleft":"2.0","status":"Downloading"},
+{"nzo_id":"c","filename":"Done","cat":"*","mb":"10.0","mbleft":"0","status":"Downloading"},
+{"nzo_id":"e","filename":"Below","cat":"*","mb":"10000.0","mbleft":"9995.5","status":"Downloading"},
+{"nzo_id":"f","filename":"Above","cat":"*","mb":"10000.0","mbleft":"9994.5","status":"Downloading"},
+{"nzo_id":"d","filename":"Empty","cat":"*","mb":"0","mbleft":"0","status":"Queued"}]}}`))
+	addInstance(t, e, "sab", "sabnzbd", "SABnzbd", sab.URL, sabKey)
+	r := getQueue(t, e)
+	for title, want := range map[string]float64{"Low": 0.1, "Third": 33.3, "Done": 100, "Empty": 0, "Below": 0, "Above": 0.1} {
+		if got := itemFor(t, r, "sab", title).Progress; got != want {
+			t.Errorf("%s progress = %v, want %v", title, got, want)
+		}
+	}
+}
+
+func TestQueueRowsOfSabOnlyDownloadsHaveAnEmptyWarningsListNotNull(t *testing.T) {
+	e := newEnv(t)
+	sab := newUpstream(t, jsonHandler(`{"queue":{"slots":[{"nzo_id":"a","filename":"Only","cat":"*","mb":"10.0","mbleft":"5.0","status":"Downloading"}]}}`))
+	addInstance(t, e, "sab", "sabnzbd", "SABnzbd", sab.URL, sabKey)
+	rec := e.do(http.MethodGet, "/api/activity/queue", "")
+	e.want(rec, http.StatusOK)
+	if body := rec.Body.String(); !strings.Contains(body, `"warnings":[]`) || strings.Contains(body, `"warnings":null`) {
+		t.Errorf("body = %s, want warnings as an empty list", body)
+	}
+}
