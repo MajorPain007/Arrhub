@@ -66,6 +66,7 @@ test('a movie file row flattens quality, languages, formats and media info', () 
     languages: 'English, German',
     quality: 'Bluray-1080p',
     formats: 'HDR, Atmos',
+    formatList: [{ name: 'Atmos', score: null }, { name: 'HDR', score: null }],
     score: 150,
     size: 1234,
   });
@@ -74,8 +75,8 @@ test('a movie file row flattens quality, languages, formats and media info', () 
 });
 
 test('a movie file row falls back to the full path and to defaults', () => {
-  assert.deepEqual(movieFileRow({ id: 1, path: '/data/a.mkv' }), { id: 1, path: '/data/a.mkv', media: '', languages: '', quality: 'Unknown', formats: '', score: 0, size: 0 });
-  assert.deepEqual(movieFileRow({ id: 2 }), { id: 2, path: '', media: '', languages: '', quality: 'Unknown', formats: '', score: 0, size: 0 });
+  assert.deepEqual(movieFileRow({ id: 1, path: '/data/a.mkv' }), { id: 1, path: '/data/a.mkv', media: '', languages: '', quality: 'Unknown', formats: '', formatList: [], score: 0, size: 0 });
+  assert.deepEqual(movieFileRow({ id: 2 }), { id: 2, path: '', media: '', languages: '', quality: 'Unknown', formats: '', formatList: [], score: 0, size: 0 });
 });
 
 test('extra rows name the file and map the type case-insensitively in the given order', () => {

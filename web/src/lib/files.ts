@@ -1,12 +1,13 @@
 import type { Call } from './activity.ts';
 import { base, newestFirst } from './detail.ts';
+import { formatRows, type ReleaseRow } from './releases.ts';
 import { command, type ArrType } from './wanted.ts';
 
 export type Named = { id?: number; name?: string };
 export type QualityValue = { quality?: { id?: number; name?: string; source?: string; resolution?: number }; revision?: { version: number; real: number; isRepack: boolean } };
-export type FileRecord = { id: number; seasonNumber?: number; relativePath: string; path: string; size: number; quality?: QualityValue; languages?: Named[]; releaseGroup?: string };
+export type FileRecord = { id: number; seasonNumber?: number; relativePath: string; path: string; size: number; quality?: QualityValue; languages?: Named[]; releaseGroup?: string; customFormatScore?: number; customFormats?: { id?: number; name?: string }[] };
 export type FileEpisode = { id: number; seasonNumber: number; episodeNumber: number; title: string; episodeFileId?: number };
-export type FileRow = { id: number; name: string; path: string; episode: string; quality: string; languages: string; releaseGroup: string; size: number; record: FileRecord };
+export type FileRow = { id: number; name: string; path: string; episode: string; quality: string; languages: string; releaseGroup: string; size: number; score: number; formats: ReleaseRow['formats']; record: FileRecord };
 export type FileEdit = { languages?: { id: number; name: string }[]; quality?: QualityValue; releaseGroup?: string };
 export type RenameRecord = { episodeFileId?: number; movieFileId?: number; seasonNumber?: number; episodeNumbers?: number[]; existingPath: string; newPath: string };
 export type RenameRow = { fileId: number; before: string; after: string };
@@ -30,7 +31,7 @@ function episodeLabel(eps: FileEpisode[]): string {
   return eps.length === 1 ? `${code(eps[0])} ${eps[0].title}` : eps.map(code).join(', ');
 }
 
-export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpisode[] = []): FileRow[] {
+export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpisode[] = [], scores: Map<number, number> = new Map()): FileRow[] {
   const newest = new Map<number, FileEpisode>();
   for (const e of episodes) {
     const best = e.episodeFileId === undefined ? undefined : newest.get(e.episodeFileId);
@@ -48,6 +49,8 @@ export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpiso
       languages: (r.languages ?? []).map((l) => l.name).join(', '),
       releaseGroup: r.releaseGroup ?? '',
       size: r.size,
+      score: r.customFormatScore ?? 0,
+      formats: formatRows(r.customFormats, scores),
       record: r,
     }))
     .sort((a, b) => {
@@ -58,6 +61,8 @@ export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpiso
       return a.name.localeCompare(b.name, undefined, { numeric: true });
     });
 }
+
+export const sortByScore = (rows: FileRow[], direction: 'asc' | 'desc'): FileRow[] => [...rows].sort((a, b) => (direction === 'asc' ? a.score - b.score : b.score - a.score));
 
 export function bulkFilesCall(type: ArrType, instance: string, records: FileRecord[], edit: FileEdit): Call {
   if (records.length === 0 || Object.keys(edit).length === 0) throw new Error('Nothing to change');

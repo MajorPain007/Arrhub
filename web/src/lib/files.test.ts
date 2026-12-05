@@ -19,7 +19,7 @@ test('instance ids with special characters are encoded in every URL and call', (
 
 test('file rows map name, path, quality, language and size', () => {
   const raw: FileRecord[] = [{ id: 3, relativePath: 'Season 1/a.mkv', path: '/tv/X/Season 1/a.mkv', size: 1234, quality: { quality: { name: 'WEBDL-1080p' } }, languages: [{ name: 'English' }] }];
-  assert.deepEqual(fileRows(raw), [{ id: 3, name: 'Season 1/a.mkv', path: '/tv/X/Season 1/a.mkv', episode: '', quality: 'WEBDL-1080p', languages: 'English', releaseGroup: '', size: 1234, record: raw[0] }]);
+  assert.deepEqual(fileRows(raw), [{ id: 3, name: 'Season 1/a.mkv', path: '/tv/X/Season 1/a.mkv', episode: '', quality: 'WEBDL-1080p', languages: 'English', releaseGroup: '', size: 1234, score: 0, formats: [], record: raw[0] }]);
 });
 
 test('file rows fall back to Unknown quality and empty language when missing', () => {
