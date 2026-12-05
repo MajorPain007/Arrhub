@@ -4,6 +4,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Count from '../components/Count.svelte';
   import Empty from '../components/Empty.svelte';
+  import FieldPicker from '../components/FieldPicker.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -20,8 +21,20 @@
     shelfPosterUrl,
     rate,
     queueFor,
-    removeArr,
+    removeCalls,
     removeDefaults,
+    removeMethods,
+    grabCalls,
+    isPending,
+    visibleItems,
+    fieldText,
+    queueFields,
+    queueFieldsKey,
+    queueUnknownKey,
+    storedQueueFields,
+    storedShowUnknown,
+    type BlocklistMode,
+    type RemovalMethod,
     arrOwned,
     itemRoute,
     sabControls,
@@ -53,6 +66,7 @@
   import { latestHead } from '../lib/library.ts';
   import { latestFor, latestStatus, type Latest, type Overview } from '../lib/overview.ts';
   import { segmentsOf } from '../lib/menu.ts';
+  import { read, write } from '../lib/pick.ts';
   import { hrefFor, parseHash } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
@@ -73,17 +87,34 @@
   let busy = $state<Record<string, boolean>>({});
   let onlyAttention = $state(false);
   let needs = $derived(queue ? attentionCount(queue.items) : 0);
-  let shown = $derived(queue ? shownItems(queue.items, onlyAttention && needs > 0) : []);
+  let fields = $state(storedQueueFields(read(queueFieldsKey)));
+  let showUnknown = $state(storedShowUnknown(read(queueUnknownKey)));
+  let optioning = $state(false);
+  let shown = $derived(queue ? shownItems(visibleItems(queue.items, showUnknown), onlyAttention && needs > 0) : []);
   let importing = $state<QueueItem | null>(null);
   let importOpen = $state(false);
   let importInstance = $derived(instances?.find((i) => i.id === importing?.instance));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
 
-  let removing = $state<QueueItem | null>(null);
+  let removing = $state<QueueItem[]>([]);
   let removeOpen = $state(false);
-  let fromClient = $state(removeDefaults().fromClient);
-  let blocklist = $state(removeDefaults().blocklist);
+  let method = $state<RemovalMethod>(removeDefaults().method);
+  let blocklist = $state<BlocklistMode>(removeDefaults().blocklist);
   let deleteFiles = $state(removeDefaults().deleteFiles);
+  let removeArrItems = $derived(arrOwned(removing));
+  let removeSabItems = $derived(removing.filter((i) => !i.queueIds?.length && i.sab));
+  let chosen = $derived(shown.filter((i) => selected[i.key]));
+  let grabbable = $derived(chosen.filter(isPending));
+  const methodLabels: Record<RemovalMethod, [string, string]> = {
+    removeFromClient: ['Remove from download client', 'The download is removed from the download client.'],
+    changeCategory: ['Change category', 'The download stays in the client and gets the post-import category of the app.'],
+    ignore: ['Ignore download', 'The entry leaves the queue of the app, the download stays untouched in the client.'],
+  };
+  const blocklistLabels: [BlocklistMode, string, string][] = [
+    ['none', 'Do not blocklist', 'The release can be grabbed again.'],
+    ['search', 'Blocklist and search', 'The release is blocklisted and the app searches for another one at once.'],
+    ['only', 'Blocklist only', 'The release is blocklisted, no new search starts.'],
+  ];
   let limiting = $state<Downloader | null>(null);
   let limitOpen = $state(false);
   let limitValue = $state(0);
@@ -156,19 +187,63 @@
     return priorities.find((p) => p.label === item.sab?.priority)?.value ?? 0;
   }
 
-  function askRemove(item: QueueItem) {
-    removing = item;
-    ({ fromClient, blocklist, deleteFiles } = removeDefaults());
+  function askRemove(items: QueueItem[]) {
+    removing = items;
+    ({ method, blocklist, deleteFiles } = removeDefaults());
     removeOpen = true;
   }
 
   async function remove() {
-    const item = removing!;
+    const items = removing;
     actionError = '';
-    await send(item.queueIds?.length ? removeArr(item, fromClient, blocklist) : sabDelete(item.sab!.instance, item.sab!.nzoId, deleteFiles));
-    toast(`${item.title} removed`);
-    markRemoved(item.key);
+    try {
+      for (const call of removeCalls(items, method, blocklist)) await send(call);
+      for (const i of removeSabItems) await send(sabDelete(i.sab!.instance, i.sab!.nzoId, deleteFiles));
+    } catch (e) {
+      await reloadQueue();
+      removing = removing.filter((i) => live.queue?.items.some((q) => q.key === i.key));
+      throw e;
+    }
     await reloadQueue();
+    toast(items.length === 1 ? `${items[0].title} removed` : `${items.length} downloads removed`);
+    for (const i of items) {
+      markRemoved(i.key);
+      delete selected[i.key];
+    }
+  }
+
+  async function grab() {
+    actionError = '';
+    busy.grab = true;
+    try {
+      for (const call of grabCalls(grabbable)) await send(call);
+      toast(`${grabbable.length} ${grabbable.length === 1 ? 'download' : 'downloads'} grabbed`);
+      for (const i of grabbable) delete selected[i.key];
+    } catch (e) {
+      actionError = messageOf(e);
+      errorKey = '';
+    } finally {
+      await reloadQueue();
+      delete busy.grab;
+    }
+  }
+
+  function toggleShown() {
+    const all = shown.length > 0 && chosen.length === shown.length;
+    for (const i of shown) if (all) delete selected[i.key];
+    else selected[i.key] = true;
+  }
+
+  const statusTip = (item: QueueItem, problem: boolean) => [problem ? 'Needs attention' : item.sab?.status ?? item.status, ...item.warnings].join('\n');
+
+  function setFields(next: string[]) {
+    fields = storedQueueFields(JSON.stringify(next));
+    write(queueFieldsKey, fields);
+  }
+
+  function setUnknown(on: boolean) {
+    showUnknown = on;
+    write(queueUnknownKey, on);
   }
 
   function askMove(items: QueueItem[]) {
@@ -231,7 +306,19 @@
 </script>
 
 <div class="page">
-  <Toolbar label="Activity" phone={!only} {segments} />
+  <Toolbar
+    label="Activity"
+    phone={!only}
+    {segments}
+    actions={tab === 'queue'
+      ? [
+          { label: 'Refresh', icon: 'refresh', onclick: () => void reloadQueue() },
+          { label: 'Grab Selected', icon: 'download', disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
+          { label: 'Remove Selected', icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
+          { label: 'Options', icon: 'settings', onclick: () => (optioning = true) },
+        ]
+      : []}
+  />
 
   {#if library && tab === 'history'}
   <Backdrop src={added[0] ? heroUrl(added[0].instance, added[0].id) : ''}>
@@ -306,6 +393,13 @@
       </div>
     {/if}
 
+    {#if shown.length > 0}
+      <div class="selectbar">
+        <label class="check"><input type="checkbox" checked={chosen.length === shown.length} onchange={toggleShown} aria-label="Select all shown downloads" />Select all</label>
+        {#if chosen.length}<span class="dim">{chosen.length} selected</span>{/if}
+      </div>
+    {/if}
+
     {#if queue === null && !error}
       <Skeleton rows={2} label="Loading the queue…" />
     {:else if queue?.items.length === 0}
@@ -317,22 +411,22 @@
         {@const problem = needsImport(item)}
         {@const route = itemRoute(item)}
         <div class="row scrim rise" class:problem style:--i={i}>
-          {#if sabControls(item, inSab)}<label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>{/if}
+          <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>
           <Poster src={posterUrl(item)} title={item.title} width="40px" />
           <div class="meta">
             <span class="name">
-              {#if problem}<span class="alert" title="Needs attention"><Icon name="alert" size={16} /></span>{/if}
+              <span class="alert" class:ok={!problem && !item.warnings.length} title={statusTip(item, problem)}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
               <span class="badge">{name(item.instance)}</span>
               {#if sab && sab.instance !== item.instance}<span class="badge">{name(sab.instance)}</span>{/if}
               {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
               {#if item.episodes}<span class="dim">{item.episodes.join(', ')}</span>{/if}
             </span>
             <span class="facts dim">
-              {#if item.quality}<span>{item.quality}</span>{/if}
-              <span>{size(item.size - item.left)} of {size(item.size)}</span>
-              <span>{sab?.status ?? item.status}</span>
-              {#if item.timeLeft > 0}<span><Count value={item.timeLeft} format={duration} /> left</span>{/if}
-              {#if sab?.category}<span>{sab.category}</span>{/if}
+              {#each queueFields.filter((f) => fields.includes(f.key)) as f (f.key)}
+                {@const text = fieldText(item, f.key)}
+                {#if f.key === 'timeLeft' && item.timeLeft > 0}<span title={f.label}><Count value={item.timeLeft} format={duration} /> left</span>
+                {:else if text}<span title={f.label} class:path={f.key === 'outputPath' || f.key === 'release'}>{text}</span>{/if}
+              {/each}
             </span>
             <Progress value={item.progress} shine={shines(item)} label="Download progress of {item.title}" />
             {#if problem && item.warnings.length}
@@ -382,7 +476,7 @@
                 </button>
               {/if}
             {/if}
-            <button class="btn small ghost" disabled={busy[item.key]} aria-label="Remove {item.title}" title="Remove" onclick={() => askRemove(item)}>
+            <button class="btn small ghost" disabled={busy[item.key]} aria-label="Remove {item.title}" title="Remove" onclick={() => askRemove([item])}>
               <Icon name="trash" size={16} />
             </button>
           </div>
@@ -397,16 +491,32 @@
   <ImportDialog bind:open={importOpen} instance={importInstance} downloadId={importing.downloadId!} title={importing.title} ondone={reloadQueue} />
 {/if}
 
-<ConfirmDialog bind:open={removeOpen} title="Remove {removing?.title}?" label="Remove" danger onconfirm={remove}>
-  {#if removing?.queueIds?.length}
-    <p>{name(removing.instance)} removes the entry from its queue.</p>
-    <label class="check"><input type="checkbox" bind:checked={fromClient} />Remove from download client</label>
-    <label class="check"><input type="checkbox" bind:checked={blocklist} />Add to blocklist</label>
-  {:else}
-    <p>{name(removing?.sab?.instance ?? '')} deletes the download from its queue.</p>
+<ConfirmDialog bind:open={removeOpen} title={removing.length === 1 ? `Remove ${removing[0].title}?` : `Remove ${removing.length} downloads?`} label="Remove" danger onconfirm={remove}>
+  {#if removeArrItems.length}
+    <fieldset class="group">
+      <legend>Removal method</legend>
+      {#each removeMethods(removeArrItems) as m (m)}
+        <label class="check"><input type="radio" name="removal-method" value={m} bind:group={method} />{methodLabels[m][0]}</label>
+        {#if method === m}<span class="dim">{methodLabels[m][1]}</span>{/if}
+      {/each}
+    </fieldset>
+    <fieldset class="group">
+      <legend>Blocklist</legend>
+      {#each blocklistLabels as [value, text, hint] (value)}
+        <label class="check"><input type="radio" name="blocklist-mode" {value} bind:group={blocklist} />{text}</label>
+        {#if blocklist === value}<span class="dim">{hint}</span>{/if}
+      {/each}
+    </fieldset>
+  {/if}
+  {#if removeSabItems.length}
+    <p>{[...new Set(removeSabItems.map((i) => name(i.sab!.instance)))].join(', ')} deletes {removeSabItems.length === 1 ? 'the download' : `${removeSabItems.length} downloads`} from its queue.</p>
     <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
   {/if}
 </ConfirmDialog>
+
+<FieldPicker bind:open={optioning} title="Queue options" options={queueFields} value={fields} onchange={setFields}>
+  <label class="check unknown"><input type="checkbox" checked={showUnknown} onchange={(e) => setUnknown(e.currentTarget.checked)} />Show Unknown Items</label>
+</FieldPicker>
 
 <ConfirmDialog
   bind:open={warnOpen}
@@ -555,6 +665,38 @@
     display: inline-flex;
     vertical-align: middle;
     color: var(--warn);
+  }
+
+  .alert.ok {
+    color: var(--dim);
+  }
+
+  .path {
+    overflow-wrap: anywhere;
+  }
+
+  .selectbar {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+  }
+
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    margin: 0 0 var(--s3);
+    padding: 0;
+    border: 0;
+  }
+
+  .group legend {
+    margin-bottom: var(--s1);
+    font-weight: 600;
+  }
+
+  .unknown {
+    margin-top: var(--s3);
   }
 
   .filter .active {

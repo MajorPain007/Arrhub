@@ -1,5 +1,6 @@
 import { messageOf, request } from './api.ts';
 import { coverUrl } from './detail.ts';
+import { known } from './pick.ts';
 import type { AppRoute } from './router.ts';
 
 export type QueueItem = {
@@ -22,6 +23,16 @@ export type QueueItem = {
   state?: string;
   trackedStatus?: string;
   warnings: string[];
+  episodeTitles?: string[];
+  languages?: string[];
+  formats?: string[];
+  score?: number;
+  protocol?: string;
+  indexer?: string;
+  client?: string;
+  outputPath?: string;
+  added?: string;
+  canChangeCategory?: boolean;
   sab?: { instance: string; nzoId: string; category: string; priority: string; status: string };
 };
 
@@ -97,12 +108,104 @@ function sabCall(instance: string, params: [string, string][]): Call {
   return { method: 'GET', path: `/api/i/${encodeURIComponent(instance)}/api?output=json&${params.map(([k, v]) => pair(k, v)).join('&')}` };
 }
 
-export function removeArr(item: QueueItem, removeFromClient: boolean, blocklist: boolean): Call {
-  const ids = item.queueIds ?? [];
-  const base = `/api/i/${encodeURIComponent(item.instance)}/api/v3/queue/`;
-  const query = `?removeFromClient=${removeFromClient}&blocklist=${blocklist}`;
-  if (ids.length === 1) return { method: 'DELETE', path: `${base}${ids[0]}${query}` };
-  return { method: 'DELETE', path: `${base}bulk${query}`, body: { ids } };
+export type RemovalMethod = 'removeFromClient' | 'changeCategory' | 'ignore';
+export type BlocklistMode = 'none' | 'search' | 'only';
+
+function byInstance(items: QueueItem[]): [string, number[]][] {
+  const groups = new Map<string, number[]>();
+  for (const i of items) if (i.queueIds?.length) groups.set(i.instance, [...(groups.get(i.instance) ?? []), ...i.queueIds]);
+  return [...groups];
+}
+
+const queuePath = (instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3/queue/`;
+
+export function removeCalls(items: QueueItem[], method: RemovalMethod, blocklist: BlocklistMode): Call[] {
+  const query = `?removeFromClient=${method === 'removeFromClient'}&blocklist=${blocklist !== 'none'}&skipRedownload=${blocklist === 'only'}&changeCategory=${method === 'changeCategory'}`;
+  return byInstance(items).map(([instance, ids]) => (ids.length === 1 ? { method: 'DELETE', path: `${queuePath(instance)}${ids[0]}${query}` } : { method: 'DELETE', path: `${queuePath(instance)}bulk${query}`, body: { ids } }));
+}
+
+export function removeMethods(items: QueueItem[]): RemovalMethod[] {
+  const arr = items.filter((i) => i.queueIds?.length);
+  return arr.length > 0 && arr.every((i) => i.canChangeCategory === true) ? ['removeFromClient', 'changeCategory', 'ignore'] : ['removeFromClient', 'ignore'];
+}
+
+const pendingStates = ['delay', 'downloadclientunavailable', 'fallback'];
+
+export const isPending = (item: QueueItem): boolean => !!item.queueIds?.length && pendingStates.includes(item.status.toLowerCase());
+
+export function grabCalls(items: QueueItem[]): Call[] {
+  return byInstance(items.filter(isPending)).map(([instance, ids]) => (ids.length === 1 ? { method: 'POST', path: `${queuePath(instance)}grab/${ids[0]}` } : { method: 'POST', path: `${queuePath(instance)}grab/bulk`, body: { ids } }));
+}
+
+export const isUnknown = (item: QueueItem): boolean => !!item.queueIds?.length && !item.seriesId && !item.movieId;
+
+export const visibleItems = (items: QueueItem[], showUnknown: boolean): QueueItem[] => (showUnknown ? items : items.filter((i) => !isUnknown(i)));
+
+export const queueFields = [
+  { key: 'episodeTitle', label: 'Episode Title' },
+  { key: 'languages', label: 'Languages' },
+  { key: 'quality', label: 'Quality' },
+  { key: 'formats', label: 'Custom Formats' },
+  { key: 'score', label: 'Score' },
+  { key: 'protocol', label: 'Protocol' },
+  { key: 'indexer', label: 'Indexer' },
+  { key: 'client', label: 'Download Client' },
+  { key: 'release', label: 'Release Title' },
+  { key: 'size', label: 'Size' },
+  { key: 'status', label: 'Status' },
+  { key: 'timeLeft', label: 'Time Left' },
+  { key: 'category', label: 'Category' },
+  { key: 'outputPath', label: 'Output Path' },
+  { key: 'added', label: 'Added' },
+];
+
+export const defaultQueueFields = (): string[] => ['episodeTitle', 'languages', 'quality', 'size', 'status', 'timeLeft', 'category'];
+
+export const queueFieldsKey = 'arrhub.queue.fields';
+export const queueUnknownKey = 'arrhub.queue.unknown';
+
+export function storedQueueFields(raw: string | null): string[] {
+  const list = known(queueFields.map((f) => f.key), raw, defaultQueueFields());
+  return queueFields.map((f) => f.key).filter((k) => list.includes(k));
+}
+
+export const storedShowUnknown = (raw: string | null): boolean => raw !== 'false';
+
+export function fieldText(item: QueueItem, key: string): string {
+  switch (key) {
+    case 'episodeTitle':
+      return (item.episodeTitles ?? []).join(', ');
+    case 'languages':
+      return (item.languages ?? []).join(', ');
+    case 'formats':
+      return (item.formats ?? []).join(', ');
+    case 'quality':
+      return item.quality ?? '';
+    case 'score':
+      return !item.queueIds?.length ? '' : item.score && item.score > 0 ? `+${item.score}` : String(item.score ?? 0);
+    case 'protocol':
+      return item.protocol ?? '';
+    case 'indexer':
+      return item.indexer ?? '';
+    case 'client':
+      return item.client ?? '';
+    case 'outputPath':
+      return item.outputPath ?? '';
+    case 'release':
+      return item.release ?? '';
+    case 'size':
+      return `${size(item.size - item.left)} of ${size(item.size)}`;
+    case 'status':
+      return item.sab?.status ?? item.status;
+    case 'timeLeft':
+      return item.timeLeft > 0 ? duration(item.timeLeft) : '';
+    case 'category':
+      return item.sab?.category ?? '';
+    case 'added':
+      return (item.added ?? '').slice(0, 10);
+    default:
+      return '';
+  }
 }
 
 export function sabItem(instance: string, nzoId: string, action: 'pause' | 'resume'): Call {
@@ -252,7 +355,7 @@ export function badgeText(q: Queue): string {
   return `${n} ${n === 1 ? 'download' : 'downloads'} · ${rate(speed)}`;
 }
 
-export const removeDefaults = () => ({ fromClient: true, blocklist: false, deleteFiles: false });
+export const removeDefaults = () => ({ method: 'removeFromClient' as RemovalMethod, blocklist: 'none' as BlocklistMode, deleteFiles: false });
 
 export function queueFor(q: Queue, id: string): Queue {
   const mine = (x: { instance: string }) => x.instance === id;

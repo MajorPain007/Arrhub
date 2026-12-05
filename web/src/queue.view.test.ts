@@ -15,7 +15,15 @@ test('the queue page links titles, keeps priority and category to SABnzbd rows a
   const move = src.indexOf('to another category');
   assert.match(src.slice(src.lastIndexOf('{#if', move), move), /sabControls\(item, inSab\)/);
   assert.match(src, /<label class="pick">/);
-  assert.match(src.slice(src.lastIndexOf('{#if', src.indexOf('<label class="pick">')), src.indexOf('<label class="pick">')), /sabControls\(item, inSab\)/);
+  const pick = src.indexOf('<label class="pick">');
+  assert.doesNotMatch(src.slice(src.lastIndexOf('{#each shown', pick), pick), /sabControls/);
+});
+
+test('Remove and Grab Selected act only on shown rows and the status symbol carries the messages', () => {
+  const src = read('pages/Activity.svelte');
+  assert.match(src, /let chosen = \$derived\(shown\.filter\(/);
+  assert.match(src, /title=\{statusTip\(item, problem\)\}/);
+  assert.match(src, /const statusTip = .*item\.warnings/);
 });
 
 test('the navigation shows the queue count where the menu data asks for it', () => {

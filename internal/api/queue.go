@@ -49,6 +49,17 @@ type queueItem struct {
 	Tracked    string   `json:"trackedStatus,omitempty"`
 	Warnings   []string `json:"warnings"`
 	Sab        *sabPart `json:"sab,omitempty"`
+
+	EpisodeTitles     []string `json:"episodeTitles,omitempty"`
+	Languages         []string `json:"languages,omitempty"`
+	Formats           []string `json:"formats,omitempty"`
+	Score             int      `json:"score"`
+	Protocol          string   `json:"protocol,omitempty"`
+	Indexer           string   `json:"indexer,omitempty"`
+	Client            string   `json:"client,omitempty"`
+	OutputPath        string   `json:"outputPath,omitempty"`
+	Added             string   `json:"added,omitempty"`
+	CanChangeCategory bool     `json:"canChangeCategory,omitempty"`
 }
 
 type sabPart struct {
@@ -85,10 +96,24 @@ type arrQueue struct {
 			Title string `json:"title"`
 		} `json:"movie"`
 		Episode *struct {
-			SeasonNumber  int `json:"seasonNumber"`
-			EpisodeNumber int `json:"episodeNumber"`
+			SeasonNumber  int    `json:"seasonNumber"`
+			EpisodeNumber int    `json:"episodeNumber"`
+			Title         string `json:"title"`
 		} `json:"episode"`
-		Quality struct {
+		Languages []struct {
+			Name string `json:"name"`
+		} `json:"languages"`
+		CustomFormats []struct {
+			Name string `json:"name"`
+		} `json:"customFormats"`
+		CustomFormatScore int    `json:"customFormatScore"`
+		Protocol          string `json:"protocol"`
+		Indexer           string `json:"indexer"`
+		DownloadClient    string `json:"downloadClient"`
+		OutputPath        string `json:"outputPath"`
+		Added             string `json:"added"`
+		PostImport        bool   `json:"downloadClientHasPostImportCategory"`
+		Quality           struct {
 			Quality struct {
 				Name string `json:"name"`
 			} `json:"quality"`
@@ -216,6 +241,8 @@ func merge(results []*fetched) any {
 					Quality: rec.Quality.Quality.Name, Size: int64(rec.Size), Left: int64(rec.SizeLeft),
 					Progress: percent(rec.Size, rec.SizeLeft), TimeLeft: seconds(rec.TimeLeft),
 					Status: rec.Status, State: rec.TrackedDownloadState, Warnings: []string{},
+					Score: rec.CustomFormatScore, Protocol: rec.Protocol, Indexer: rec.Indexer, Client: rec.DownloadClient,
+					OutputPath: rec.OutputPath, Added: rec.Added, CanChangeCategory: true,
 				}
 				if it.Title == "" {
 					it.Title = rec.Title
@@ -226,9 +253,17 @@ func merge(results []*fetched) any {
 				}
 			}
 			it.QueueIDs = append(it.QueueIDs, rec.ID)
+			it.CanChangeCategory = it.CanChangeCategory && rec.PostImport
+			for _, l := range rec.Languages {
+				it.Languages = appendNew(it.Languages, l.Name)
+			}
+			for _, c := range rec.CustomFormats {
+				it.Formats = appendNew(it.Formats, c.Name)
+			}
 			it.Tracked = worse(it.Tracked, rec.TrackedDownloadStatus)
 			if rec.Episode != nil {
 				it.Episodes = append(it.Episodes, fmt.Sprintf("S%02dE%02d", rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber))
+				it.EpisodeTitles = appendNew(it.EpisodeTitles, rec.Episode.Title)
 			}
 			for _, m := range rec.StatusMessages {
 				it.Warnings = appendNew(it.Warnings, m.Messages...)

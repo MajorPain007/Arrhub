@@ -1,6 +1,7 @@
 import { size } from './activity.ts';
 import { runtimeText } from './facts.ts';
 import { addedDate, type LibDownload, type LibItem } from './library.ts';
+import { known } from './pick.ts';
 import type { ArrType } from './wanted.ts';
 
 export type Column = { key: string; label: string; sort: boolean };
@@ -63,14 +64,6 @@ export const columnsOf = (type: ArrType): Column[] => keys[type].map((key) => ({
 export const defaultColumns = (type: ArrType): string[] => [...defaults[type]];
 
 export const columnsKey = (type: ArrType) => `arrhub.library.columns.${type}`;
-
-function known(allowed: string[], raw: string | null, fallback: string[]): string[] {
-  try {
-    const list = JSON.parse(raw ?? 'null');
-    if (Array.isArray(list)) return [...new Set(list)].filter((k): k is string => allowed.includes(k));
-  } catch {}
-  return fallback;
-}
 
 export function storedColumns(type: ArrType, raw: string | null): string[] {
   const list = known(keys[type], raw, defaultColumns(type));

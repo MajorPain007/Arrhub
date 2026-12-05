@@ -18,24 +18,33 @@ function uses(page: string, names: string[]): string[] {
 const why = 'these lines set the safe defaults of deleting, moving and importing or lock buttons while a request runs; check the change and update the list';
 
 test('Activity removes from the client only by default and locks a row while its action runs', () => {
-  assert.deepEqual(uses('Activity', ['fromClient', 'blocklist', 'deleteFiles', 'busy', 'askRemove']), [
+  assert.deepEqual(uses('Activity', ['method', 'blocklist', 'deleteFiles', 'busy', 'askRemove']), [
     'let busy = $state<Record<string, boolean>>({});',
-    'let fromClient = $state(removeDefaults().fromClient);',
-    'let blocklist = $state(removeDefaults().blocklist);',
+    'let method = $state<RemovalMethod>(removeDefaults().method);',
+    'let blocklist = $state<BlocklistMode>(removeDefaults().blocklist);',
     'let deleteFiles = $state(removeDefaults().deleteFiles);',
+    "['none', 'Do not blocklist', 'The release can be grabbed again.'],",
     'busy[key] = true;',
     'delete busy[key];',
-    'function askRemove(item: QueueItem) {',
-    '({ fromClient, blocklist, deleteFiles } = removeDefaults());',
-    'await send(item.queueIds?.length ? removeArr(item, fromClient, blocklist) : sabDelete(item.sab!.instance, item.sab!.nzoId, deleteFiles));',
+    'function askRemove(items: QueueItem[]) {',
+    '({ method, blocklist, deleteFiles } = removeDefaults());',
+    'for (const call of removeCalls(items, method, blocklist)) await send(call);',
+    'for (const i of removeSabItems) await send(sabDelete(i.sab!.instance, i.sab!.nzoId, deleteFiles));',
+    'busy.grab = true;',
+    'delete busy.grab;',
+    "{ label: 'Grab Selected', icon: 'download', disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },",
+    "{ label: 'Remove Selected', icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },",
     'disabled={busy[key]}',
     'disabled={busy[item.key]}',
     'disabled={busy[item.key]}',
     'disabled={busy[item.key]}',
     'disabled={busy[item.key]}',
-    'onclick={() => askRemove(item)}',
-    'bind:checked={fromClient}',
-    'bind:checked={blocklist}',
+    'onclick={() => askRemove([item])}',
+    '<legend>Removal method</legend>',
+    'bind:group={method}',
+    '{#if method === m}',
+    'bind:group={blocklist}',
+    '{#if blocklist === value}',
     'bind:checked={deleteFiles}',
   ], why);
 });

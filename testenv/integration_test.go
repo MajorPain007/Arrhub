@@ -615,13 +615,24 @@ func sabCategoryState(t *testing.T, c *http.Client) []struct {
 
 func TestArrQueueRemovalsReachTheInstance(t *testing.T) {
 	c := session(t)
-	one := fetch(t, c, http.MethodDelete, arrhub+"/api/i/sonarr/api/v3/queue/999999?removeFromClient=true&blocklist=false", nil, nil)
+	flags := "removeFromClient=false&blocklist=true&skipRedownload=true&changeCategory=false"
+	one := fetch(t, c, http.MethodDelete, arrhub+"/api/i/sonarr/api/v3/queue/999999?"+flags, nil, nil)
 	if one.status != http.StatusNotFound || !strings.Contains(string(one.body), "NotFound") {
 		t.Errorf("single removal answered %d %s, want Sonarr's 404", one.status, one.body)
 	}
-	bulk := fetch(t, c, http.MethodDelete, arrhub+"/api/i/sonarr/api/v3/queue/bulk?removeFromClient=true&blocklist=true", map[string][]int{"ids": {999998, 999999}}, nil)
+	bulk := fetch(t, c, http.MethodDelete, arrhub+"/api/i/sonarr/api/v3/queue/bulk?"+flags, map[string][]int{"ids": {999998, 999999}}, nil)
 	if bulk.status != http.StatusNotFound && bulk.status != http.StatusOK {
 		t.Errorf("bulk removal answered %d %s, want Sonarr's answer", bulk.status, bulk.body)
+	}
+	for _, app := range []string{"sonarr", "radarr"} {
+		grab := fetch(t, c, http.MethodPost, arrhub+"/api/i/"+app+"/api/v3/queue/grab/999999", nil, nil)
+		if grab.status != http.StatusNotFound || !strings.Contains(string(grab.body), "NotFound") {
+			t.Errorf("%s grab answered %d %s, want the app's 404", app, grab.status, grab.body)
+		}
+		grabBulk := fetch(t, c, http.MethodPost, arrhub+"/api/i/"+app+"/api/v3/queue/grab/bulk", map[string][]int{"ids": {999999}}, nil)
+		if grabBulk.status != http.StatusNotFound && grabBulk.status != http.StatusOK {
+			t.Errorf("%s bulk grab answered %d %s, want the app's answer", app, grabBulk.status, grabBulk.body)
+		}
 	}
 }
 

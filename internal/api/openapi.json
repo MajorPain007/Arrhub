@@ -1905,6 +1905,55 @@
             "type": "string",
             "description": "Sonarr/Radarr tracked download status: ok, warning or error. Missing for SABnzbd-only items; the worst status of a season pack counts."
           },
+          "episodeTitles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Episode titles of the entry without duplicates (Sonarr)."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages of the release (Sonarr/Radarr)."
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Custom formats of the release (Sonarr/Radarr)."
+          },
+          "score": {
+            "type": "integer",
+            "description": "Custom format score; 0 for SABnzbd-only items."
+          },
+          "protocol": {
+            "type": "string",
+            "description": "usenet or torrent (Sonarr/Radarr)."
+          },
+          "indexer": {
+            "type": "string",
+            "description": "Indexer of the release (Sonarr/Radarr)."
+          },
+          "client": {
+            "type": "string",
+            "description": "Name of the download client in Sonarr/Radarr."
+          },
+          "outputPath": {
+            "type": "string",
+            "description": "Output path of the download (Sonarr/Radarr)."
+          },
+          "added": {
+            "type": "string",
+            "description": "When the app queued the item, as the app reports it."
+          },
+          "canChangeCategory": {
+            "type": "boolean",
+            "description": "True if the download client of every entry supports changing the category after import, which the remove dialog offers as Change category."
+          },
           "warnings": {
             "type": "array",
             "items": {

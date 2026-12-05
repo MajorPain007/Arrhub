@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeCount, badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, removeArr, removeDefaults, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeCount, badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, size, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -14,19 +14,6 @@ test('items without series or movie have no poster', () => {
 });
 
 const sab = '/api/i/sab/api?output=json&mode=';
-
-test('removing an arr entry with one queue id deletes it with both choices in the query', () => {
-  assert.deepEqual(removeArr({ ...base, queueIds: [5] }, true, false), { method: 'DELETE', path: '/api/i/sonarr/api/v3/queue/5?removeFromClient=true&blocklist=false' });
-  assert.deepEqual(removeArr({ ...base, instance: 'radarr', type: 'radarr', queueIds: [9] }, false, true), { method: 'DELETE', path: '/api/i/radarr/api/v3/queue/9?removeFromClient=false&blocklist=true' });
-});
-
-test('removing a season pack deletes all its queue ids in one bulk call', () => {
-  assert.deepEqual(removeArr({ ...base, queueIds: [5, 6, 7] }, true, true), {
-    method: 'DELETE',
-    path: '/api/i/sonarr/api/v3/queue/bulk?removeFromClient=true&blocklist=true',
-    body: { ids: [5, 6, 7] },
-  });
-});
 
 test('SABnzbd actions on one download use mode=queue with the nzo id', () => {
   assert.deepEqual(sabItem('sab', 'SABnzbd_nzo_1', 'pause'), { method: 'GET', path: `${sab}queue&name=pause&value=SABnzbd_nzo_1` });
@@ -181,10 +168,6 @@ test('moving explains why it cannot start yet', () => {
   assert.match(moveProblem(false, '', ''), /no category/);
   assert.equal(moveProblem(false, '', 'tv'), '');
   assert.equal(moveProblem(false, 'late error', 'tv'), '');
-});
-
-test('removing from the queue defaults to client removal only, without blocklist or file deletion', () => {
-  assert.deepEqual(removeDefaults(), { fromClient: true, blocklist: false, deleteFiles: false });
 });
 
 test('needsImport is true for arr rows waiting for, blocked on or failing import', () => {
