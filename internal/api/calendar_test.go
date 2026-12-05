@@ -443,3 +443,18 @@ func TestCalendarCinemaReleaseBeforeTheDigitalReleaseIsUpcoming(t *testing.T) {
 		t.Errorf("cinema status of a movie with a past digital release = %q, want missing", got)
 	}
 }
+
+func TestCalendarFutureDigitalReleaseChangesOnlyAMissingCinemaItem(t *testing.T) {
+	e := newEnv(t)
+	up := newUpstream(t, jsonHandler(calendarArray(
+		calendarMovie(1, "Have", "2020-03-04T00:00:00Z", "2099-06-01T00:00:00Z", "", true, true),
+		calendarMovie(2, "Disc", "", "2099-06-01T00:00:00Z", "2020-03-10T00:00:00Z", false, true))))
+	addInstance(t, e, "movies", "radarr", "Movies", up.URL, radarrKey)
+	r := getCalendar(t, e, "start=2020-03-01&end=2020-03-31")
+	if got := calendarFind(t, r, "movies", 1, "cinema").Status; got != "downloaded" {
+		t.Errorf("cinema status of a movie with a file = %q, want downloaded", got)
+	}
+	if got := calendarFind(t, r, "movies", 2, "physical").Status; got != "missing" {
+		t.Errorf("physical status before a future digital release = %q, want missing", got)
+	}
+}

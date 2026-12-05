@@ -20,3 +20,9 @@ test('a date without time shows no clock time and the same day in every time zon
   assert.equal(when('2026-12-01'), expected);
   assert.notEqual(when('2026-12-01'), when('2026-12-01T10:30:00Z'));
 });
+
+test('a date the apps send as midnight UTC shows no clock time either', () => {
+  assert.equal(when('2026-12-16T00:00:00Z'), when('2026-12-16'));
+  assert.equal(when('2026-12-16T00:00:00.000Z'), when('2026-12-16'));
+  assert.notEqual(when('2026-12-16T00:00:01Z'), when('2026-12-16'));
+});
