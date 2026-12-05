@@ -428,3 +428,18 @@ func TestCalendarAcceptsExactlyHundredDays(t *testing.T) {
 		t.Errorf("items is nil")
 	}
 }
+
+func TestCalendarCinemaReleaseBeforeTheDigitalReleaseIsUpcoming(t *testing.T) {
+	e := newEnv(t)
+	up := newUpstream(t, jsonHandler(calendarArray(
+		calendarMovie(1, "Waiting", "2020-03-04T00:00:00Z", "2099-06-01T00:00:00Z", "", false, true),
+		calendarMovie(2, "Ready", "2020-03-04T00:00:00Z", "2020-03-20T00:00:00Z", "", false, true))))
+	addInstance(t, e, "movies", "radarr", "Movies", up.URL, radarrKey)
+	r := getCalendar(t, e, "start=2020-03-01&end=2020-03-31")
+	if got := calendarFind(t, r, "movies", 1, "cinema").Status; got != "upcoming" {
+		t.Errorf("cinema status of a movie with a future digital release = %q, want upcoming", got)
+	}
+	if got := calendarFind(t, r, "movies", 2, "cinema").Status; got != "missing" {
+		t.Errorf("cinema status of a movie with a past digital release = %q, want missing", got)
+	}
+}

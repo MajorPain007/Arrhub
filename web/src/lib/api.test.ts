@@ -118,6 +118,16 @@ test('a 401 outside /api/auth/ calls the unauthorized handler', async () => {
   assert.equal(n, 1);
 });
 
+test('a 401 from an app behind /api/i/ is not a lost login', async () => {
+  let n = 0;
+  onUnauthorized(() => { n++; });
+  reply = async () => Response.json({ error: 'wrong api key' }, { status: 401 });
+  await assert.rejects(request('GET', '/api/i/sonarr/api/v3/series'), { name: 'ApiError', status: 401 });
+  assert.equal(n, 0);
+  await assert.rejects(request('GET', '/api/calendar'));
+  assert.equal(n, 1);
+});
+
 test('messageOf reads errors and other thrown values', () => {
   assert.equal(messageOf(new ApiError(400, 'bad input')), 'bad input');
   assert.equal(messageOf('plain'), 'plain');

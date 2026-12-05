@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { safeLink } from '../lib/url.ts';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
@@ -63,7 +64,7 @@
         <li class:err={h.type.toLowerCase() === 'error'}>
           <span class="badge" class:err={h.type.toLowerCase() === 'error'}>{h.type}</span>
           {h.message}
-          {#if h.wikiUrl}<a href={h.wikiUrl} target="_blank" rel="noopener noreferrer">More</a>{/if}
+          {#if h.wikiUrl}{#if safeLink(h.wikiUrl)}<a href={safeLink(h.wikiUrl)} target="_blank" rel="noopener noreferrer">More</a>{:else}More{/if}{/if}
         </li>
       {/each}
     </ul>

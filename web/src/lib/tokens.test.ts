@@ -14,3 +14,9 @@ test('a timestamp is shown as local date and time', () => {
   assert.equal(shown, when('2026-11-20T10:30:00Z'));
   assert.notEqual(shown, when('2026-11-21T10:30:00Z'));
 });
+
+test('a date without time shows no clock time and the same day in every time zone', () => {
+  const expected = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-12-01T00:00:00Z'));
+  assert.equal(when('2026-12-01'), expected);
+  assert.notEqual(when('2026-12-01'), when('2026-12-01T10:30:00Z'));
+});

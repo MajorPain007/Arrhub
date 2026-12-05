@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { safeLink } from '../lib/url.ts';
   import { failuresFor, isShown, kindOf, type Draft, type Failure, type Field, type SelectOption } from '../lib/schema.ts';
 
   let {
@@ -85,13 +86,13 @@
         {/each}
         <button type="button" class="btn small" onclick={() => (draft[f.name] = [...pairs(f.name), { key: '', value: '' }])}>Add row</button>
       {:else}
-        <p class="unsupported">Not editable here. <a href={original} target="_blank" rel="noopener noreferrer">Change it in the app</a>.</p>
+        <p class="unsupported">Not editable here. {#if safeLink(original)}<a href={safeLink(original)} target="_blank" rel="noopener noreferrer">Change it in the app</a>{:else}Change it in the app{/if}.</p>
       {/if}
     {/if}
     {#if f.selectOptionsProviderAction && loadErrors[f.selectOptionsProviderAction]}<small class="error">Choices could not be loaded: {loadErrors[f.selectOptionsProviderAction]}</small>{/if}
     {#if f.helpText}<small class="dim">{f.helpText}</small>{/if}
     {#if f.helpTextWarning}<small class="warn">{f.helpTextWarning}</small>{/if}
-    {#if f.helpLink}<small><a href={f.helpLink} target="_blank" rel="noopener noreferrer">More info</a></small>{/if}
+    {#if f.helpLink}<small>{#if safeLink(f.helpLink)}<a href={safeLink(f.helpLink)} target="_blank" rel="noopener noreferrer">More info</a>{:else}More info{/if}</small>{/if}
     {#each errs as x, i (i)}<small class={x.isWarning ? 'warn' : 'error'}>{x.errorMessage}</small>{/each}
   </div>
 {/each}

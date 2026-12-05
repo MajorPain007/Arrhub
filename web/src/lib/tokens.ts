@@ -17,6 +17,9 @@ export const scopeHints: Record<Scope, string> = {
 
 const format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+
 export function when(iso: string | undefined): string {
-  return iso ? format.format(new Date(iso)) : 'never';
+  if (!iso) return 'never';
+  return (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? dayFormat : format).format(new Date(iso));
 }

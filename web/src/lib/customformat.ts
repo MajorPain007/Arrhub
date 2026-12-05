@@ -30,7 +30,7 @@ export function importFormat(text: string, schema: Spec[]): CustomFormat {
     const s = isObject(raw) ? raw : {};
     const base = schema.find((x) => x.implementation === s.implementation);
     if (!base) throw new Error(`Unknown specification type ${String(s.implementation)}.`);
-    const given = isObject(s.fields) ? s.fields : {};
+    const given = new Map(Array.isArray(s.fields) ? s.fields.filter(isObject).map((f) => [f.name, f.value]) : Object.entries(isObject(s.fields) ? s.fields : {}));
     return {
       name: String(s.name ?? base.implementationName ?? base.implementation),
       implementation: base.implementation,
@@ -38,7 +38,7 @@ export function importFormat(text: string, schema: Spec[]): CustomFormat {
       infoLink: base.infoLink,
       negate: s.negate === true,
       required: s.required === true,
-      fields: base.fields.map((f) => (f.name in given ? { ...f, value: given[f.name] } : { ...f })),
+      fields: base.fields.map((f) => (given.has(f.name) ? { ...f, value: given.get(f.name) } : { ...f })),
     };
   });
   return { name: data.name, includeCustomFormatWhenRenaming: data.includeCustomFormatWhenRenaming === true, specifications };

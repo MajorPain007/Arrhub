@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { safeLink } from '../lib/url.ts';
   import { closeDecision } from '../lib/dialog.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
@@ -262,7 +263,7 @@
       {#each general as f, i (i)}<Notice kind={f.isWarning ? 'info' : 'error'}>{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       {#if passed}<Notice kind="ok">Test passed.</Notice>{/if}
-      {#if editing.infoLink}<p class="dim"><a href={editing.infoLink} target="_blank" rel="noopener noreferrer">About {editing.implementationName}</a></p>{/if}
+      {#if editing.infoLink}<p class="dim">{#if safeLink(editing.infoLink)}<a href={safeLink(editing.infoLink)} target="_blank" rel="noopener noreferrer">About {editing.implementationName}</a>{:else}About {editing.implementationName}{/if}</p>{/if}
       <div class="actions">
         <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
         <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? 'Working…' : 'Test'}</button>

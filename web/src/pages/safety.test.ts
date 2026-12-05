@@ -161,6 +161,7 @@ test('ManualImport copies by default', () => {
   assert.deepEqual(uses('ManualImport', ['mode']), [
     'let mode = $state<ImportMode>(defaultImportMode());',
     'const call = importCall(type, instance.id, chosen, mode);',
+    'mode = defaultImportMode();',
     'bind:value={mode}',
     "danger={mode === 'move'}",
     "{#if mode === 'move'}",
@@ -175,4 +176,12 @@ test('Wanted locks both search buttons while a search starts', () => {
     "{ label: 'Search selected', icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },",
     "{ label: 'Search all', icon: 'search', disabled: busy, onclick: () => (allOpen = true) },",
   ], why);
+});
+
+test('Setup and CreateLogin reload the status on a 409 like on a 403', () => {
+  const failed = source('Setup').match(/function failed\(e: unknown\) \{[^}]*\}/)?.[0] ?? '';
+  assert.match(failed, /403/);
+  assert.match(failed, /409/);
+  assert.match(failed, /ondone\(\)/);
+  assert.match(source('Setup'), /<CreateLogin [^>]*onerror=\{failed\}/);
 });

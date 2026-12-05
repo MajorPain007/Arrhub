@@ -156,3 +156,16 @@ test('an unknown implementation is rejected and named in the message', () => {
   const text = JSON.stringify({ name: 'a', specifications: [{ name: 'x', implementation: 'NopeSpecification', negate: false, required: false, fields: {} }] });
   assert.throws(() => importFormat(text, schema()), (e: Error) => e instanceof Error && e.message.includes('NopeSpecification'));
 });
+
+test('import reads the fields of the API form, a list of name and value', () => {
+  const text = JSON.stringify({
+    name: 'Api',
+    specifications: [
+      { name: 'Title', implementation: 'ReleaseTitleSpecification', fields: [{ name: 'value', value: 'abc' }] },
+      { name: 'Small', implementation: 'SizeSpecification', fields: [{ name: 'max', value: 9 }] },
+    ],
+  });
+  const cf = importFormat(text, schema());
+  assert.deepEqual(cf.specifications[0]!.fields.map((f) => [f.name, f.value]), [['value', 'abc']]);
+  assert.deepEqual(cf.specifications[1]!.fields.map((f) => [f.name, f.value]), [['min', 0], ['max', 9]]);
+});

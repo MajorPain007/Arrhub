@@ -178,9 +178,13 @@ func (a *api) fetchCalendar(ctx context.Context, c *calendarResult, from, to tim
 				continue
 			}
 			at := when.UTC()
+			status := calendarStatus(m.HasFile, m.Monitored, at)
+			if kind == "cinema" && status == "missing" && m.DigitalRelease != nil && m.DigitalRelease.After(time.Now()) {
+				status = "upcoming"
+			}
 			c.items = append(c.items, calendarItem{
 				Key: in.ID + "/" + strconv.Itoa(m.ID) + "/" + kind, Instance: in.ID, Type: in.Type, Kind: kind, Title: m.Title,
-				Date: at.Format(time.RFC3339), Status: calendarStatus(m.HasFile, m.Monitored, at), MovieID: m.ID, ID: m.ID, at: at,
+				Date: at.Format(time.RFC3339), Status: status, MovieID: m.ID, ID: m.ID, at: at,
 			})
 		}
 	}

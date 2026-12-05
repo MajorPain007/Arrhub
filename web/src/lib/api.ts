@@ -73,7 +73,7 @@ export async function request<T = void>(method: string, path: string, body?: unk
   }
   const type = res.headers.get('Content-Type');
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/api/auth/')) unauthorized();
+    if (res.status === 401 && !path.startsWith('/api/auth/') && !path.startsWith('/api/i/')) unauthorized();
     const body = await res.text();
     throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, body), failuresOf(type, body));
   }

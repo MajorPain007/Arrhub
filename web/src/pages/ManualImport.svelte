@@ -109,6 +109,7 @@
     if (end.state === 'stopped') return;
     if (end.state === 'failed') throw new Error(`The import failed: ${end.message}`);
     toast(end.state === 'completed' ? `${chosen.length} file${chosen.length === 1 ? '' : 's'} imported` : 'The import is still running, see Activity', end.state === 'completed');
+    mode = defaultImportMode();
     if (fixed) ondone?.();
     else await scan(source!);
   }

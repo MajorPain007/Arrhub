@@ -18,7 +18,7 @@
   let busy = $state(false);
 
   function failed(e: unknown) {
-    if (e instanceof ApiError && e.status === 403) ondone();
+    if (e instanceof ApiError && (e.status === 403 || e.status === 409)) ondone();
   }
 
   async function withoutLogin() {
