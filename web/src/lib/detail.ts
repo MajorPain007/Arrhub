@@ -1,7 +1,7 @@
 import type { Call } from './activity.ts';
 import { messageOf } from './api.ts';
 import { poll, type Visibility } from './poll.ts';
-import { command, type ArrType } from './wanted.ts';
+import { command, episodeCode, type ArrType } from './wanted.ts';
 
 export type Target = { kind: 'series' } | { kind: 'season'; season: number } | { kind: 'episode'; id: number } | { kind: 'movie' };
 
@@ -193,9 +193,6 @@ export function historyUrl(type: ArrType, instance: string, id: number, season?:
   return `${base(instance)}/history/series?seriesId=${id}${season === undefined ? '' : `&seasonNumber=${season}`}`;
 }
 
-const two = (n: number) => String(n).padStart(2, '0');
-const episodeCode = (e: Episode) => `S${two(e.seasonNumber)}E${two(e.episodeNumber)}`;
-
 export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): HistoryRow[] {
   const byId = new Map(episodes.map((e) => [e.id, e]));
   return raw
@@ -206,7 +203,7 @@ export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): His
         date: r.date,
         event: eventLabels[r.eventType] ?? r.eventType,
         title: r.sourceTitle,
-        detail: [episode && episodeCode(episode), r.quality?.quality?.name].filter(Boolean).join(' · '),
+        detail: [episode && episodeCode(episode.seasonNumber, episode.episodeNumber), r.quality?.quality?.name].filter(Boolean).join(' · '),
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date));

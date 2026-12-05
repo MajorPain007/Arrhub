@@ -37,7 +37,7 @@ function optionsFor(key: string, type: string, value: unknown): Option[] | undef
 
 const secrets = new Set(['apiKey', 'password', 'passwordConfirmation', 'sslCertPassword', 'proxyPassword', 'oidcClientSecret']);
 
-export function labelOf(key: string): string {
+function labelOf(key: string): string {
   const words = key.replace(/([A-Z])/g, ' $1').toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

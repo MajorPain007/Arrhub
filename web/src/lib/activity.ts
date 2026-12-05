@@ -1,4 +1,5 @@
 import { messageOf, request } from './api.ts';
+import { coverUrl } from './detail.ts';
 import type { AppRoute } from './router.ts';
 
 export type QueueItem = {
@@ -73,12 +74,12 @@ export const queueInterval = 4000;
 
 export function posterUrl(item: { instance: string; seriesId?: number; movieId?: number }): string {
   const id = item.seriesId || item.movieId;
-  return id ? `/api/i/${encodeURIComponent(item.instance)}/MediaCover/${id}/poster-250.jpg` : '';
+  return id ? coverUrl(item.instance, id, 'poster-250.jpg') : '';
 }
 
 export function shelfPosterUrl(item: { instance: string; seriesId?: number; movieId?: number }): string {
   const id = item.seriesId || item.movieId;
-  return id ? `/api/i/${encodeURIComponent(item.instance)}/MediaCover/${id}/poster-500.jpg` : '';
+  return id ? coverUrl(item.instance, id, 'poster-500.jpg') : '';
 }
 
 export type Call = { method: string; path: string; body?: unknown };

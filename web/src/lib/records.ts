@@ -1,4 +1,4 @@
-export type Option = { value: string | number; name: string };
+import type { Option } from './config.ts';
 
 export type RField = { key: string; label: string; kind: 'text' | 'number' | 'checkbox' | 'select' | 'list' | 'tags'; options?: Option[]; help?: string };
 
@@ -122,7 +122,7 @@ const tag: RecordDef = {
   usage: 'tag/detail',
 };
 
-export function gigabytes(bytes: unknown): string {
+function gigabytes(bytes: unknown): string {
   const n = Number(bytes);
   return Number.isFinite(n) ? `${(n / 1024 ** 3).toFixed(1)} GB` : '?';
 }
@@ -157,9 +157,6 @@ export function toRecord(def: RecordDef, original: Record<string, unknown>, draf
     switch (f.kind) {
       case 'number':
         out[f.key] = v === '' ? null : Number(v);
-        break;
-      case 'select':
-        out[f.key] = typeof original[f.key] === 'number' ? Number(v) : v;
         break;
       case 'list':
         out[f.key] = String(v)

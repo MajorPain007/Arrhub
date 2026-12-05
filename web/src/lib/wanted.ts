@@ -21,7 +21,7 @@ export type WantedPage = { page: number; pageSize: number; totalRecords: number;
 
 export type WantedRow = { id: number; title: string; detail: string; date: string; seriesId?: number; movieId?: number };
 
-export const wantedPageSize = 50;
+const wantedPageSize = 50;
 
 export function wantedUrl(type: ArrType, instance: string, kind: Kind, page: number): string {
   const series = type === 'sonarr' ? '&includeSeries=true' : '';
@@ -42,10 +42,12 @@ export function searchAll(type: ArrType, instance: string, kind: Kind): Call {
 
 const two = (n = 0) => String(n).padStart(2, '0');
 
+export const episodeCode = (season?: number, episode?: number) => `S${two(season)}E${two(episode)}`;
+
 export function wantedRows(type: ArrType, page: WantedPage): WantedRow[] {
   return page.records.map((r) =>
     type === 'sonarr'
-      ? { id: r.id, title: r.series?.title ?? '', detail: `S${two(r.seasonNumber)}E${two(r.episodeNumber)} ${r.title}`, date: r.airDateUtc ?? '', seriesId: r.seriesId }
+      ? { id: r.id, title: r.series?.title ?? '', detail: `${episodeCode(r.seasonNumber, r.episodeNumber)} ${r.title}`, date: r.airDateUtc ?? '', seriesId: r.seriesId }
       : { id: r.id, title: r.title, detail: r.year ? String(r.year) : '', date: r.digitalRelease ?? r.physicalRelease ?? r.inCinemas ?? '', movieId: r.id },
   );
 }

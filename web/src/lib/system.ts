@@ -1,4 +1,4 @@
-export type Call = { method: string; path: string; body?: unknown };
+import type { Call } from './activity.ts';
 
 export function apiBase(id: string, type: string): string {
   return `/api/i/${id}/api/${type === 'prowlarr' ? 'v1' : 'v3'}`;

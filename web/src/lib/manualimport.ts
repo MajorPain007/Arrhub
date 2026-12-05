@@ -1,6 +1,6 @@
 import type { Call } from './activity.ts';
 import { base } from './detail.ts';
-import { command, type ArrType } from './wanted.ts';
+import { command, episodeCode, type ArrType } from './wanted.ts';
 
 type Quality = { quality?: { name?: string } };
 type EpisodeRef = { id: number; seasonNumber: number; episodeNumber: number };
@@ -57,12 +57,10 @@ export function queueDownloads(raw: { downloadId?: string; title: string }[]): {
   return [...seen].map(([id, title]) => ({ id, title }));
 }
 
-const two = (n: number) => String(n).padStart(2, '0');
-
 export function episodeLabel(episodes: EpisodeRef[]): string {
   return [...episodes]
     .sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber)
-    .map((e) => `S${two(e.seasonNumber)}E${two(e.episodeNumber)}`)
+    .map((e) => episodeCode(e.seasonNumber, e.episodeNumber))
     .join(', ');
 }
 

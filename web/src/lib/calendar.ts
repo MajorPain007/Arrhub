@@ -63,7 +63,7 @@ export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
   return days;
 }
 
-export const instanceColors = 6;
+const instanceColors = 6;
 
 export function colorOf(instance: string, ids: string[]): string {
   const i = ids.indexOf(instance);

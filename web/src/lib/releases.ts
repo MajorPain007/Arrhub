@@ -1,4 +1,5 @@
 import type { Call } from './activity.ts';
+import { base } from './detail.ts';
 
 export type ReleaseTarget = { kind: 'episode'; id: number } | { kind: 'season'; seriesId: number; season: number } | { kind: 'movie'; id: number };
 
@@ -39,8 +40,6 @@ export type ReleaseRow = {
 };
 
 export type ReleaseSort = 'title' | 'indexer' | 'quality' | 'language' | 'size' | 'age' | 'peers' | 'score';
-
-const base = (instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3`;
 
 export function releasesUrl(instance: string, target: ReleaseTarget): string {
   if (target.kind === 'episode') return `${base(instance)}/release?episodeId=${target.id}`;

@@ -1,3 +1,4 @@
+import type { Call } from './activity.ts';
 import type { Field } from './schema.ts';
 
 export type Area = 'indexer' | 'downloadclient' | 'notification' | 'importlist' | 'metadata';
@@ -11,8 +12,6 @@ export const areas: { key: Area; label: string }[] = [
 ];
 
 export type Provider = { id?: number; name: string; implementation: string; implementationName: string; infoLink?: string; fields: Field[]; [key: string]: unknown };
-
-export type Call = { method: string; path: string };
 
 export function areaBase(instance: string, area: Area): string {
   return `/api/i/${instance}/api/v3/${area}`;
