@@ -3,10 +3,10 @@
   import AddDialog from '../components/AddDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
-  import Poster from '../components/Poster.svelte';
+  import ResultList from '../components/ResultList.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
-  import { addUrls, lookupResults, resultFacts, searchable, searchDelay, type Result } from '../lib/add.ts';
+  import { addUrls, lookupResults, searchable, searchDelay, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { segmentsOf } from '../lib/menu.ts';
@@ -96,23 +96,7 @@
     {#if results.length === 0}
       <p class="dim">No results</p>
     {:else}
-      <ul class="results">
-        {#each results as r (r.key)}
-          <li class="result">
-            <Poster src={r.poster} title={r.title} width="64px" />
-            <div class="text">
-              <strong>{r.title}</strong> <span class="dim">{r.year || ''}</span>
-              <p class="dim facts">{resultFacts(type, r).join(' · ')}</p>
-              {#if r.overview}<p class="dim overview">{r.overview}</p>{/if}
-            </div>
-            {#if r.id}
-              <a class="btn small" href={detail(r)}>Already added</a>
-            {:else}
-              <button class="btn small primary" onclick={() => choose(r)}><Icon name="plus" size={16} />Add</button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+      <ResultList {results} {type} status={(r) => (r.id ? { label: 'Already added', href: detail(r) } : null)} onadd={choose} />
     {/if}
   {/if}
 </div>
@@ -130,38 +114,5 @@
   .searchbar {
     display: flex;
     gap: var(--s2);
-  }
-
-  .results {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .result {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
-  }
-
-  .text {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .overview {
-    display: -webkit-box;
-    margin: var(--s1) 0 0;
-    overflow: hidden;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-
-  .facts {
-    margin: var(--s1) 0 0;
   }
 </style>

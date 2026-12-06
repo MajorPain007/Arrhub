@@ -862,6 +862,39 @@ func TestWantedListsAndEmptySearchCommandsReachTheApps(t *testing.T) {
 	}
 }
 
+func TestRadarrCollectionsAndDiscoverAnswerThroughTheProxy(t *testing.T) {
+	c := session(t)
+	base := arrhub + "/api/i/radarr/api/v3/"
+	var collections []struct {
+		ID     int
+		Title  string
+		Movies []struct {
+			TmdbID     int
+			IsExisting bool
+		}
+	}
+	if a := fetch(t, c, http.MethodGet, base+"collection", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &collections) != nil {
+		t.Fatalf("collection answered %d %s", a.status, a.body)
+	}
+	for _, col := range collections {
+		if col.ID == 0 || col.Title == "" || len(col.Movies) == 0 || col.Movies[0].TmdbID == 0 {
+			t.Errorf("collection %+v lacks id, title or movies", col)
+		}
+	}
+	var found []struct {
+		TmdbID int
+		Title  string
+	}
+	if a := fetch(t, c, http.MethodGet, base+"importlist/movie?includeRecommendations=true&includeTrending=true&includePopular=true", nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
+		t.Fatalf("importlist/movie answered %d %s", a.status, a.body)
+	}
+	for _, m := range found {
+		if m.TmdbID == 0 || m.Title == "" {
+			t.Errorf("suggestion %+v lacks tmdbId or title", m)
+		}
+	}
+}
+
 func TestLibraryListsProfilesAndTagsThroughTheProxy(t *testing.T) {
 	c := session(t)
 	for _, tc := range []struct{ id, list string }{{"sonarr", "series"}, {"sonarr2", "series"}, {"radarr", "movie"}} {

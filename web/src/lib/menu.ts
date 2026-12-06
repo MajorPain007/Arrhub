@@ -11,7 +11,7 @@ const group = (label: string, area: Area, children: MenuItem[]): MenuItem => ({ 
 export function appMenu(type: string): MenuItem[] {
   if (type === 'sonarr' || type === 'radarr') {
     return [
-      group(type === 'sonarr' ? 'Series' : 'Movies', 'library', [item('Library', 'library'), item('Add New', 'library', 'add'), item('Library Import', 'library', 'import')]),
+      group(type === 'sonarr' ? 'Series' : 'Movies', 'library', [item('Library', 'library'), item('Add New', 'library', 'add'), item('Library Import', 'library', 'import'), ...(type === 'radarr' ? [item('Collections', 'library', 'collections'), item('Discover', 'library', 'discover')] : [])]),
       item('Calendar', 'calendar'),
       group('Activity', 'activity', [item('Queue', 'activity'), item('History', 'activity', 'history'), item('Blocklist', 'activity', 'blocklist'), item('Manual Import', 'activity', 'import')]),
       group('Wanted', 'wanted', [item('Missing', 'wanted'), item('Cutoff Unmet', 'wanted', 'cutoff')]),

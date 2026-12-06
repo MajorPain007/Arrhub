@@ -18,7 +18,7 @@ test('Library Import takes no query and no further segment', () => {
 test('the menu offers Library Import after Add New', () => {
   for (const [type, group] of [['sonarr', 'Series'], ['radarr', 'Movies']]) {
     const children = appMenu(type).find((m) => m.label === group)?.children ?? [];
-    assert.deepEqual(children.map((c) => c.label), ['Library', 'Add New', 'Library Import'], type);
+    assert.deepEqual(children.map((c) => c.label).slice(0, 3), ['Library', 'Add New', 'Library Import'], type);
     assert.deepEqual(children[2], { label: 'Library Import', area: 'library', sub: 'import' });
   }
 });

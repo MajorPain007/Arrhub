@@ -13,7 +13,7 @@ test('Sonarr and Radarr have the structure of the original apps', () => {
   assert.deepEqual(labels('radarr'), ['Movies', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
   const children = (type: string, label: string) => appMenu(type).find((m) => m.label === label)?.children?.map((c) => c.label);
   assert.deepEqual(children('sonarr', 'Series'), ['Library', 'Add New', 'Library Import']);
-  assert.deepEqual(children('radarr', 'Movies'), ['Library', 'Add New', 'Library Import']);
+  assert.deepEqual(children('radarr', 'Movies'), ['Library', 'Add New', 'Library Import', 'Collections', 'Discover']);
   assert.deepEqual(children('sonarr', 'Activity'), ['Queue', 'History', 'Blocklist', 'Manual Import']);
   assert.deepEqual(children('sonarr', 'Wanted'), ['Missing', 'Cutoff Unmet']);
   assert.deepEqual(children('sonarr', 'System'), ['Status', 'Tasks', 'Backup', 'Updates', 'Logs']);

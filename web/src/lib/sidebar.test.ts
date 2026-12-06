@@ -148,7 +148,7 @@ test('a detail page keeps the library segment active', () => {
 });
 
 test('segments of the home page and of radarr follow the menu', () => {
-  assert.deepEqual(segmentsOf('radarr', { page: 'app', id: 'film' }, 'film').map((s) => s.label), ['Library', 'Add New', 'Library Import']);
+  assert.deepEqual(segmentsOf('radarr', { page: 'app', id: 'film' }, 'film').map((s) => s.label), ['Library', 'Add New', 'Library Import', 'Collections', 'Discover']);
   assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'activity', sub: 'import' }, 'tv').map((s) => [s.label, s.active]), [['Queue', false], ['History', false], ['Blocklist', false], ['Manual Import', true]]);
 });
 
