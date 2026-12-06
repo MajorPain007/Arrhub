@@ -84,3 +84,20 @@ func TestEveryGuidOfAReleaseListIsRemembered(t *testing.T) {
 		}
 	}
 }
+
+func TestGuidFieldNameCaseDoesNotMatter(t *testing.T) {
+	for _, name := range []string{"guid", "GUID", "Guid", "gUiD"} {
+		t.Run(name, func(t *testing.T) {
+			p := guidProxy(t)
+			p.remember("tv", []byte(`{"guid":"http://idx/get?id=5&apikey=SECRET1"}`))
+			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"`+name+`":"http://idx/get?id=5&apikey=(hidden)","indexerId":1}`))
+			if status, msg := p.restoreGUID(r, "tv"); status != 0 {
+				t.Fatalf("restoreGUID = %d %s", status, msg)
+			}
+			b, _ := io.ReadAll(r.Body)
+			if !strings.Contains(string(b), "apikey=SECRET1") {
+				t.Errorf("body %s, want the original guid", b)
+			}
+		})
+	}
+}
