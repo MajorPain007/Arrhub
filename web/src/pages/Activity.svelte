@@ -10,6 +10,7 @@
   import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import AddNzbDialog from '../components/AddNzbDialog.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
   import ActivityHistory from './ActivityHistory.svelte';
@@ -116,6 +117,7 @@
     ['search', 'Blocklist and search', 'The release is blocklisted and the app searches for another one at once.'],
     ['only', 'Blocklist only', 'The release is blocklisted, no new search starts.'],
   ];
+  let adding = $state(false);
   let limiting = $state<Downloader | null>(null);
   let limitOpen = $state(false);
   let limitValue = $state(0);
@@ -313,6 +315,7 @@
     {segments}
     actions={tab === 'queue'
       ? [
+          ...(inSab ? [{ label: 'Add NZB', icon: 'plus' as const, onclick: () => (adding = true) }] : []),
           { label: 'Refresh', icon: 'refresh', onclick: () => void reloadQueue() },
           { label: 'Grab Selected', icon: 'download', disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
           { label: 'Remove Selected', icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
@@ -555,6 +558,10 @@
   </div>
   <p class="dim">Percent needs a maximum line speed in SABnzbd (Config → General → Downloading).</p>
 </ConfirmDialog>
+
+{#if inSab && only}
+  <AddNzbDialog bind:open={adding} instance={only} onadded={() => void reloadQueue()} />
+{/if}
 
 <style>
   .page {

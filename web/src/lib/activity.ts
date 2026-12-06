@@ -197,7 +197,7 @@ export const priorities = [
 
 const pair = (k: string, v: string) => `${k}=${encodeURIComponent(v)}`;
 
-function sabCall(instance: string, params: [string, string][]): Call {
+export function sabCall(instance: string, params: [string, string][]): Call {
   return { method: 'GET', path: `/api/i/${encodeURIComponent(instance)}/api?output=json&${params.map(([k, v]) => pair(k, v)).join('&')}` };
 }
 
