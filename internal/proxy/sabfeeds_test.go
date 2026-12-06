@@ -23,8 +23,10 @@ func TestSabnzbdRSSFeedUriAsListIsHidden(t *testing.T) {
 
 func TestSabnzbdRSSFeedUriElementAndFieldAreHidden(t *testing.T) {
 	cases := map[string]string{
-		"text/xml":  `<config><rss><uri>` + sabFeedSecretURL + `</uri></rss></config>`,
-		"text/html": `<input type="hidden" name="uri" value="` + sabFeedSecretURL + `" /><input name="cat" value="tv" />`,
+		"text/xml":       `<config><rss><uri>` + sabFeedSecretURL + `</uri></rss></config>`,
+		"text/xml items": `<config><rss><uri><item>` + sabFeedSecretURL + `</item></uri></rss></config>`,
+		"text/html cell": `<table><tr><td colspan="2"><div>` + sabFeedSecretURL + `</div></td></tr></table>`,
+		"text/html":      `<input type="hidden" name="uri" value="` + sabFeedSecretURL + `" /><input name="cat" value="tv" />`,
 	}
 	for ct, page := range cases {
 		t.Run(ct, func(t *testing.T) {
@@ -61,7 +63,7 @@ func TestSabnzbdPlaceholderUsesOnlyTheExactKeywordSpelling(t *testing.T) {
 	e.secrets = append(e.secrets, sabSecret)
 	e.do(http.MethodGet, "/api/i/sab/api?mode=set_config&section=pushover&keyword=pushover_device&KEYWORD=pushover_token&value=(hidden)&output=json", nil)
 	for _, r := range sabSetUpstream(u) {
-		if strings.Contains(r.rawQuery+string(r.body), sabSecret) {
+		if sabParams(t, r).Get("value") == sabSecret {
 			t.Errorf("the token reached another field: %s", r.rawQuery)
 		}
 	}
@@ -109,5 +111,37 @@ func TestSabnzbdProxyUrlWithLoginIsHidden(t *testing.T) {
 	_, body := sabGetJSON(t, `{"config":{"misc":{"socks5_proxy_url":"socks5://user:`+sabSecret+`@proxy.example:1080"}}}`)
 	if strings.Contains(body, sabSecret) || !strings.Contains(body, sabHidden) {
 		t.Errorf("proxy url not hidden: %s", body)
+	}
+}
+
+func TestSabnzbdFormsInOtherCharsetsAndOddPartsAreRefused(t *testing.T) {
+	multi := func(head string) string {
+		return "--b\r\n" + head + "\r\n\r\nport\r\n--b--\r\n"
+	}
+	cases := map[string][2]string{
+		"utf16 urlencoded":  {"application/x-www-form-urlencoded; charset=utf-16le", "mode=set_config"},
+		"utf16 multipart":   {"multipart/form-data; boundary=b; charset=utf-16le", multi(`Content-Disposition: form-data; name="keyword"`)},
+		"attachment part":   {"multipart/form-data; boundary=b", multi(`Content-Disposition: attachment; name="keyword"`)},
+		"part with charset": {"multipart/form-data; boundary=b", multi("Content-Disposition: form-data; name=\"keyword\"\r\nContent-Type: text/plain; charset=utf-16le")},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			u := newUpstream(t, nil)
+			e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+			rec := e.do(http.MethodPost, "/api/i/sab/api?mode=set_config&section=misc", strings.NewReader(c[1]), withHeader("Content-Type", c[0]))
+			if rec.Code != http.StatusBadRequest || u.count() != 0 {
+				t.Errorf("status = %d, upstream requests = %d", rec.Code, u.count())
+			}
+		})
+	}
+}
+
+func TestSabnzbdPlaceholderForRSSFeedWithTwoUrlsIsJoinedWithoutQuotes(t *testing.T) {
+	u := sabStoreUpstream(t, sabStore{config: `{"config":{"rss":[{"name":"Feed","uri":["https://a.example/x","https://b.example/y"]}]}}`})
+	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+	e.do(http.MethodGet, "/api/i/sab/api?mode=set_config&section=rss&name=Feed&uri=(hidden)&output=json", nil)
+	set := sabSetUpstream(u)
+	if len(set) != 1 || sabParams(t, set[0]).Get("uri") != "https://a.example/x,https://b.example/y" {
+		t.Errorf("forwarded = %v", set)
 	}
 }

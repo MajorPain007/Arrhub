@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -512,10 +513,16 @@ func sabForm(r *http.Request) (url.Values, int, string) {
 		return nil, http.StatusBadRequest, "request has more than one Content-Type"
 	}
 	raw := strings.TrimSpace(strings.Join(types, ""))
+	if ct, params, err := mime.ParseMediaType(raw); err == nil && !plainCharset(params["charset"]) {
+		return nil, http.StatusBadRequest, "request charset " + ct + " cannot be read safely, use UTF-8"
+	}
 	if strings.HasPrefix(strings.ToLower(raw), "multipart") {
 		ct, params, err := mime.ParseMediaType(raw)
 		if err != nil || !strings.HasPrefix(ct, "multipart/") || params["boundary"] == "" {
 			return nil, http.StatusBadRequest, "multipart request needs a content type like multipart/form-data; boundary=…"
+		}
+		if !plainParts(body, params["boundary"]) {
+			return nil, http.StatusBadRequest, "every part of a multipart request must be a plain form-data field or file"
 		}
 		form.Header.Set("Content-Type", mime.FormatMediaType("multipart/form-data", params))
 	} else {
@@ -534,6 +541,35 @@ func sabForm(r *http.Request) (url.Values, int, string) {
 		}
 	}
 	return form.Form, 0, ""
+}
+
+func plainCharset(c string) bool {
+	switch strings.ToLower(c) {
+	case "", "utf-8", "utf8", "us-ascii", "ascii":
+		return true
+	}
+	return false
+}
+
+func plainParts(body []byte, boundary string) bool {
+	mr := multipart.NewReader(bytes.NewReader(body), boundary)
+	for {
+		part, err := mr.NextRawPart()
+		if err != nil {
+			return errors.Is(err, io.EOF)
+		}
+		if disp, _, err := mime.ParseMediaType(part.Header.Get("Content-Disposition")); err != nil || disp != "form-data" {
+			return false
+		}
+		if ct := part.Header.Get("Content-Type"); ct != "" {
+			if _, params, err := mime.ParseMediaType(ct); err != nil || !plainCharset(params["charset"]) {
+				return false
+			}
+		}
+		if _, err := io.Copy(io.Discard, part); err != nil {
+			return false
+		}
+	}
 }
 
 func testsProvider(rest string) bool {

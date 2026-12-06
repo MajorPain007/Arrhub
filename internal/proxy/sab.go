@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/MajorPain007/arrhub/internal/config"
@@ -21,6 +20,8 @@ const sabPlaceholder = "(hidden)"
 var (
 	sabSecretJSON = regexp.MustCompile(`(?i)("(?:` + sabHiddenNames + `)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
 	sabSecretXML  = regexp.MustCompile(`(?i)<((?:` + sabHiddenNames + `))>[^<]+</`)
+	sabURIItems   = regexp.MustCompile(`(?is)(<uri>)((?:\s*<item>[^<]*</item>)+\s*)(</uri>)`)
+	sabFeedCell   = regexp.MustCompile(`(?is)(<td\b[^>]*>\s*<div>)(https?://[^<]+)(</div>)`)
 	sabSecretTag  = regexp.MustCompile(`(?i)<[^<>]*\b(?:id|name)\s*=\s*["']?((?:` + sabHiddenNames + `))["'\s/>][^<>]*>`)
 	sabURITag     = regexp.MustCompile(`(?i)<[^<>]*\b(?:id|name)\s*=\s*["']?uri["'\s/>][^<>]*>`)
 	sabTagValue   = regexp.MustCompile(`(?i)(\bvalue\s*=\s*)(?:"[^"]+"|'[^']+'|[^\s"'>/][^\s>]*)`)
@@ -61,6 +62,19 @@ func hideSab(b []byte) []byte {
 			return m
 		}
 		return []byte("<uri>" + sabPlaceholder + "</uri>")
+	})
+	b = sabURIItems.ReplaceAllFunc(b, func(m []byte) []byte {
+		if bytes.Equal(hideURLs(m), m) {
+			return m
+		}
+		return []byte("<uri><item>" + sabPlaceholder + "</item></uri>")
+	})
+	b = sabFeedCell.ReplaceAllFunc(b, func(m []byte) []byte {
+		parts := sabFeedCell.FindSubmatch(m)
+		if bytes.Equal(hideURLs(parts[2]), parts[2]) {
+			return m
+		}
+		return slices.Concat(parts[1], []byte(sabPlaceholder), parts[3])
 	})
 	return sabFeedURI.ReplaceAllFunc(b, func(m []byte) []byte {
 		parts := sabFeedURI.FindSubmatch(m)
@@ -214,11 +228,7 @@ func text(raw json.RawMessage) (string, bool) {
 		if len(list) == 1 {
 			return list[0], true
 		}
-		quoted := make([]string, len(list))
-		for i, v := range list {
-			quoted[i] = strconv.Quote(v)
-		}
-		return strings.Join(quoted, ","), true
+		return strings.Join(list, ","), true
 	}
 	if raw[0] == '{' || raw[0] == '[' || bytes.Equal(raw, []byte("null")) {
 		return "", false
