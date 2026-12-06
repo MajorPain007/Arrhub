@@ -132,7 +132,7 @@ export function recordDef(section: string, type: string): RecordDef | undefined 
     case 'delayprofile':
       return delay;
     case 'releaseprofile':
-      return type === 'sonarr' ? release : undefined;
+      return release;
     case 'remotepathmapping':
       return mapping;
     case 'exclusions':

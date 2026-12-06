@@ -1,6 +1,8 @@
 <script lang="ts">
+  import AdvancedToggle from './AdvancedToggle.svelte';
   import { safeLink } from '../lib/url.ts';
-  import { failuresFor, isShown, kindOf, type Draft, type Failure, type Field, type SelectOption } from '../lib/schema.ts';
+  import { advanced } from '../lib/advanced.svelte.ts';
+  import { failuresFor, isShown, isVisible, kindOf, type Draft, type Failure, type Field, type SelectOption } from '../lib/schema.ts';
 
   let {
     fields,
@@ -43,7 +45,8 @@
   }
 </script>
 
-{#each fields.filter(isShown) as f (f.name)}
+{#if fields.some((f) => f.advanced && isShown(f))}<div class="advanced"><AdvancedToggle /></div>{/if}
+{#each fields.filter((f) => isVisible(f, advanced.on, failures)) as f (f.name)}
   {@const kind = kindOf(f)}
   {@const errs = failuresFor(failures, f.name)}
   {@const id = `schema-${f.name}`}
@@ -98,6 +101,12 @@
 {/each}
 
 <style>
+  .advanced {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--s2);
+  }
+
   .field > label:not(.check) {
     color: var(--dim);
     font-size: var(--fs-m);

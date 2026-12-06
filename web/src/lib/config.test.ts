@@ -37,7 +37,7 @@ test('records: a list field becomes one entry per line, numbers and selects keep
   assert.equal(draft.required, 'a\nb');
   draft.required = ' x \n\ny ';
   assert.deepEqual(toRecord(def, rec, draft), { ...rec, required: ['x', 'y'] });
-  assert.equal(recordDef('releaseprofile', 'radarr'), undefined);
+  assert.ok(recordDef('releaseprofile', 'radarr'));
   assert.equal(recordDef('exclusions', 'radarr')!.path, 'exclusions');
   assert.equal(recordDef('exclusions', 'sonarr')!.path, 'importlistexclusion');
 });

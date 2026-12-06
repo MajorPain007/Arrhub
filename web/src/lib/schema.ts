@@ -57,6 +57,10 @@ export function isShown(field: Field): boolean {
   return true;
 }
 
+export function isVisible(field: Field, advanced: boolean, failures: Failure[]): boolean {
+  return isShown(field) && (advanced || field.advanced !== true || failuresFor(failures, field.name).length > 0);
+}
+
 function editorValue(field: Field): unknown {
   const v = field.value;
   switch (kindOf(field)) {
