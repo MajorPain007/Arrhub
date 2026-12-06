@@ -178,3 +178,13 @@ test('an array answer of the app is kept as failures for the form, anything else
   assert.deepEqual(failuresOf('text/plain', body), []);
   assert.deepEqual(failuresOf(null, body), []);
 });
+
+test('a form body is sent as it is without a JSON content type', async () => {
+  reply = async () => new Response(null, { status: 204 });
+  const form = new FormData();
+  form.append('file', new Blob(['x']), 'b.zip');
+  await request('POST', '/api/i/s/api/v3/system/backup/restore/upload', form);
+  assert.equal(calls[0].init.body, form);
+  assert.equal(headers(calls[0]).get('Content-Type'), null);
+  assert.equal(headers(calls[0]).get('X-Arrhub'), '1');
+});

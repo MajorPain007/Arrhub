@@ -67,9 +67,17 @@ function checked(name: string): string {
   return name;
 }
 
-export function logFilePath(base: string, name: string): string {
-  return `${base}/log/file/${checked(name)}`;
+export const logFilesPath = (base: string, updater = false): string => `${base}/log/file${updater ? '/update' : ''}`;
+
+export function logFilePath(base: string, name: string, updater = false): string {
+  return `${logFilesPath(base, updater)}/${checked(name)}`;
 }
+
+export type LogClear = 'events' | 'files' | 'updater';
+
+const clearNames: Record<LogClear, string> = { events: 'ClearLog', files: 'DeleteLogFiles', updater: 'DeleteUpdateLogFiles' };
+
+export const clearCall = (base: string, what: LogClear): Call => commandCall(base, clearNames[what]);
 
 export function logPagePath(base: string, page: number, level?: string): string {
   return `${base}/log?page=${page}&pageSize=50&sortKey=time&sortDirection=descending${level ? `&level=${level}` : ''}`;
@@ -109,4 +117,25 @@ export function blocklistRemove(base: string, ids: number[]): Call {
 export function whenText(iso: string | undefined): string {
   const t = Date.parse(iso ?? '');
   return Number.isNaN(t) || t < 86400000 ? dash : new Date(t).toLocaleString();
+}
+
+export const restoreCall = (base: string, id: number): Call => ({ method: 'POST', path: `${base}/system/backup/restore/${id}` });
+
+export const deleteBackupCall = (base: string, id: number): Call => ({ method: 'DELETE', path: `${base}/system/backup/${id}` });
+
+export const restartCall = (base: string): Call => ({ method: 'POST', path: `${base}/system/restart` });
+
+export const restoreUploadPath = (base: string): string => `${base}/system/backup/restore/upload`;
+
+export const maxUpload = 10 << 20;
+
+export function uploadProblem(file: { name: string; size: number }): string {
+  if (!/\.zip$/i.test(file.name)) return 'Choose the .zip file of a backup.';
+  if (file.size > maxUpload) return `The file is ${bytesText(file.size)}. arrhub passes uploads up to ${bytesText(maxUpload)}; restore larger backups in the app itself.`;
+  return '';
+}
+
+export function restoreVerdict(status: number): 'ok' | 'key' | 'wait' {
+  if (status === 200) return 'ok';
+  return status === 401 || status === 403 ? 'key' : 'wait';
 }

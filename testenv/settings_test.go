@@ -3,10 +3,13 @@
 package testenv
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -139,4 +142,113 @@ func listOfPost(t *testing.T, c *http.Client, url string) []map[string]any {
 		t.Fatalf("POST %s: %v", url, err)
 	}
 	return l
+}
+
+func settingsState(t *testing.T, c *http.Client, base string) string {
+	t.Helper()
+	var all []string
+	for _, p := range []string{"config/mediamanagement", "config/naming", "config/ui", "config/indexer", "config/downloadclient", "config/importlist", "tag", "qualityprofile", "customformat", "delayprofile", "downloadclient", "indexer", "importlist", "notification"} {
+		all = append(all, p+"="+string(send(t, c, http.MethodGet, base+p, nil)))
+	}
+	return strings.Join(all, "\n")
+}
+
+func startTime(t *testing.T, c *http.Client, base string) string {
+	t.Helper()
+	return sendMap(t, c, http.MethodGet, base+"system/status", nil)["startTime"].(string)
+}
+
+func restartAndWait(t *testing.T, c *http.Client, base, started string) {
+	t.Helper()
+	send(t, c, http.MethodPost, base+"system/restart", nil)
+	deadline := time.Now().Add(150 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(3 * time.Second)
+		if a := fetch(t, c, http.MethodGet, base+"system/status", nil, nil); a.status == http.StatusOK && !bytes.Contains(a.body, []byte(started)) {
+			return
+		}
+	}
+	t.Fatal("the app does not come back with a new start time after the restart")
+}
+
+func changeThenRestore(t *testing.T, c *http.Client, base, before string, restore func()) {
+	t.Helper()
+	tag := sendMap(t, c, http.MethodPost, base+"tag", map[string]any{"label": testPrefix + "restore"})
+	t.Cleanup(func() { fetch(t, c, http.MethodDelete, fmt.Sprintf("%stag/%d", base, numberID(tag)), nil, nil) })
+	started := startTime(t, c, base)
+	restore()
+	restartAndWait(t, c, base, started)
+	if after := settingsState(t, c, base); after != before {
+		t.Errorf("the state after the restore differs from the state at the backup (the tag made after the backup must be gone):\n%s\n---\n%s", before, after)
+	}
+}
+
+func TestBackupIsCreatedDownloadedRestoredAndDeletedThroughTheProxy(t *testing.T) {
+	c := session(t)
+	base := appBase("sonarr2")
+	known := map[int]bool{}
+	for _, b := range listOf(t, c, base+"system/backup") {
+		known[numberID(b)] = true
+	}
+	before := settingsState(t, c, base)
+
+	send(t, c, http.MethodPost, base+"command", map[string]any{"name": "Backup"})
+	var mine map[string]any
+	for i := 0; i < 40 && mine == nil; i++ {
+		time.Sleep(time.Second)
+		for _, b := range listOf(t, c, base+"system/backup") {
+			if !known[numberID(b)] && b["type"] == "manual" {
+				mine = b
+			}
+		}
+	}
+	if mine == nil {
+		t.Fatal("the new backup does not show up in the list")
+	}
+	id := numberID(mine)
+	deleted := false
+	t.Cleanup(func() {
+		if !deleted {
+			fetch(t, c, http.MethodDelete, fmt.Sprintf("%ssystem/backup/%d", base, id), nil, nil)
+		}
+	})
+
+	zip := fetch(t, c, http.MethodGet, arrhub+"/api/i/sonarr2/backup/manual/"+mine["name"].(string), nil, nil)
+	if zip.status != http.StatusOK || !bytes.HasPrefix(zip.body, []byte("PK")) {
+		t.Fatalf("the backup download answered %d with %d bytes", zip.status, len(zip.body))
+	}
+
+	changeThenRestore(t, c, base, before, func() {
+		send(t, c, http.MethodPost, fmt.Sprintf("%ssystem/backup/restore/%d", base, id), nil)
+	})
+
+	changeThenRestore(t, c, base, before, func() {
+		var body bytes.Buffer
+		w := multipart.NewWriter(&body)
+		part, _ := w.CreateFormFile("file", mine["name"].(string))
+		_, _ = part.Write(zip.body)
+		_ = w.Close()
+		req, err := http.NewRequest(http.MethodPost, base+"system/backup/restore/upload", &body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Arrhub", "1")
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("the upload restore answered %d", resp.StatusCode)
+		}
+	})
+
+	deleted = true
+	send(t, c, http.MethodDelete, fmt.Sprintf("%ssystem/backup/%d", base, id), nil)
+	for _, b := range listOf(t, c, base+"system/backup") {
+		if numberID(b) == id {
+			t.Error("the deleted backup is still listed")
+		}
+	}
 }
