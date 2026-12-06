@@ -1,0 +1,189 @@
+package proxy
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/MajorPain007/arrhub/internal/config"
+)
+
+const sabSecretNames = `prowl_apikey|pushover_token|pushover_userkey|pushbullet_apikey|apprise_urls|apprise_target_[a-z_]+|email_pwd`
+
+const sabPlaceholder = "(hidden)"
+
+var (
+	sabSecretJSON = regexp.MustCompile(`(?i)("(?:` + sabSecretNames + `)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
+	sabSecretXML  = regexp.MustCompile(`(?i)<((?:` + sabSecretNames + `))>[^<]+</`)
+	sabSecretTag  = regexp.MustCompile(`(?i)<[^<>]*\b(?:id|name)\s*=\s*["']?(?:` + sabSecretNames + `)["'\s/>][^<>]*>`)
+	sabTagValue   = regexp.MustCompile(`(?i)(\bvalue\s*=\s*)(?:"[^"]+"|'[^']+')`)
+	sabFeedURI    = regexp.MustCompile(`(?i)("uri"\s*:\s*)"((?:[^"\\]|\\.)*)"`)
+	sabLocked     = map[string]bool{
+		"host": true, "port": true, "https_port": true, "enable_https": true, "https_cert": true, "https_key": true,
+		"https_chain": true, "api_key": true, "nzb_key": true, "username": true, "password": true, "url_base": true,
+		"host_whitelist": true, "local_ranges": true, "inet_exposure": true,
+	}
+)
+
+func hideSab(b []byte) []byte {
+	b = sabSecretJSON.ReplaceAll(b, []byte(`${1}"`+sabPlaceholder+`"`))
+	b = sabSecretXML.ReplaceAllFunc(b, func(m []byte) []byte {
+		name := string(m[1:bytes.IndexByte(m, '>')])
+		if strings.HasSuffix(strings.ToLower(name), "_enable") {
+			return m
+		}
+		return []byte("<" + name + ">" + sabPlaceholder + "</")
+	})
+	b = sabSecretTag.ReplaceAllFunc(b, func(tag []byte) []byte {
+		return sabTagValue.ReplaceAll(tag, []byte(`${1}"`+sabPlaceholder+`"`))
+	})
+	return sabFeedURI.ReplaceAllFunc(b, func(m []byte) []byte {
+		parts := sabFeedURI.FindSubmatch(m)
+		if bytes.Equal(hideURLs(parts[2]), parts[2]) {
+			return m
+		}
+		return append(slices.Clone(parts[1]), []byte(`"`+sabPlaceholder+`"`)...)
+	})
+}
+
+func formValues(form url.Values, name string) []string {
+	var out []string
+	for k, v := range form {
+		if strings.EqualFold(k, name) {
+			out = append(out, v...)
+		}
+	}
+	return out
+}
+
+func hasValue(form url.Values, name, want string) bool {
+	return slices.ContainsFunc(formValues(form, name), func(v string) bool { return strings.EqualFold(strings.TrimSpace(v), want) })
+}
+
+func sabLockedField(form url.Values) string {
+	for _, k := range formValues(form, "keyword") {
+		if k = strings.ToLower(strings.TrimSpace(k)); k == "api_key" || k == "nzb_key" {
+			return k
+		}
+	}
+	set := hasValue(form, "mode", "set_config")
+	reset := hasValue(form, "mode", "set_config_default")
+	if !reset && !(set && hasValue(form, "section", "misc")) {
+		return ""
+	}
+	for _, k := range formValues(form, "keyword") {
+		if sabLocked[strings.ToLower(strings.TrimSpace(k))] {
+			return strings.TrimSpace(k)
+		}
+	}
+	return ""
+}
+
+func (p *Proxy) sabCheck(r *http.Request, in config.Instance, form url.Values) (int, string) {
+	if field := sabLockedField(form); field != "" {
+		return http.StatusForbidden, "the SABnzbd setting " + field + " cannot be changed through arrhub: change it in the app itself (SABnzbd)"
+	}
+	if !hasValue(form, "mode", "set_config") {
+		return 0, ""
+	}
+	var held []string
+	for k, v := range form {
+		if slices.ContainsFunc(v, func(s string) bool { return strings.TrimSpace(s) == sabPlaceholder }) {
+			held = append(held, k)
+		}
+	}
+	if len(held) == 0 {
+		return 0, ""
+	}
+	return p.sabRestore(r, in, form, held)
+}
+
+func (p *Proxy) sabRestore(r *http.Request, in config.Instance, form url.Values, held []string) (int, string) {
+	section := first(formValues(form, "section"))
+	keyword := first(formValues(form, "keyword"))
+	if keyword == "" {
+		keyword = first(formValues(form, "name"))
+	}
+	resp, err := p.Get(r.Context(), in, "api", "mode=get_config&output=json&section="+url.QueryEscape(section))
+	if err != nil {
+		p.log.Warn("saved value lookup failed", "instance", in.ID, "error", err)
+		return http.StatusBadGateway, in.ID + " unreachable: " + Explain(err)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	_ = resp.Body.Close()
+	var stored struct {
+		Config map[string]json.RawMessage `json:"config"`
+	}
+	if err != nil || resp.StatusCode != http.StatusOK || len(body) > maxBody || json.Unmarshal(body, &stored) != nil {
+		return http.StatusBadGateway, "the saved values of " + in.ID + " could not be read, nothing was changed"
+	}
+	for _, k := range held {
+		value, ok := savedValue(stored.Config[section], keyword, k)
+		if !ok {
+			return http.StatusBadRequest, "the saved value of " + k + " is not known any more: enter it again"
+		}
+		form[k] = []string{value}
+	}
+	for k := range form {
+		if strings.EqualFold(k, "apikey") {
+			delete(form, k)
+		}
+	}
+	encoded := form.Encode()
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		r.URL.RawQuery = encoded
+		return 0, ""
+	}
+	r.URL.RawQuery = ""
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Body = io.NopCloser(strings.NewReader(encoded))
+	r.ContentLength = int64(len(encoded))
+	return 0, ""
+}
+
+func first(v []string) string {
+	if len(v) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(v[0])
+}
+
+func savedValue(section json.RawMessage, keyword, param string) (string, bool) {
+	var dict map[string]json.RawMessage
+	if json.Unmarshal(section, &dict) == nil {
+		key := param
+		if param == "value" {
+			key = keyword
+		}
+		return text(dict[key])
+	}
+	var list []map[string]json.RawMessage
+	if json.Unmarshal(section, &list) != nil {
+		return "", false
+	}
+	for _, item := range list {
+		if name, _ := text(item["name"]); strings.EqualFold(name, keyword) {
+			return text(item[param])
+		}
+	}
+	return "", false
+}
+
+func text(raw json.RawMessage) (string, bool) {
+	if len(raw) == 0 {
+		return "", false
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s, true
+	}
+	if raw[0] == '{' || raw[0] == '[' || bytes.Equal(raw, []byte("null")) {
+		return "", false
+	}
+	return string(raw), true
+}

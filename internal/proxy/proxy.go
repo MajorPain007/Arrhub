@@ -118,10 +118,13 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	var form url.Values
 	status, msg := 0, ""
 	switch {
-	case in.Type == "sabnzbd" && slices.Contains(strings.Split(lower(rest), "/"), "uploadconfig"):
+	case in.Type == "sabnzbd" && slices.ContainsFunc(strings.Split(lower(rest), "/"), func(s string) bool { return s == "uploadconfig" || s == "savegeneral" }):
 		status, msg = http.StatusForbidden, sabRestore
 	case in.Type == "sabnzbd":
 		form, status, msg = sabForm(r)
+		if status == 0 {
+			status, msg = p.sabCheck(r, in, form)
+		}
 	case writes && host:
 		status, msg = p.guardHost(r, in, rest)
 	case writes && command.MatchString(lower(rest)):
@@ -232,7 +235,7 @@ var errTooLarge = errors.New("the answer of the app is larger than 10 MB and can
 
 const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_"
 
-const sabRestore = "a SABnzbd config backup replaces its API key and locks arrhub out: restore it in SABnzbd itself, then enter the new key in the arrhub settings"
+const sabRestore = "a SABnzbd config backup or the general settings form of SABnzbd can replace the API key, port or login and lock arrhub out: use SABnzbd itself, then enter the new values in the arrhub settings"
 
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
 
@@ -525,7 +528,7 @@ func sabForm(r *http.Request) (url.Values, int, string) {
 	for k, values := range form.Form {
 		for _, v := range values {
 			v = strings.ToLower(strings.TrimSpace(v))
-			if strings.EqualFold(k, "name") && (v == "set_apikey" || v == "set_nzbkey") || strings.EqualFold(k, "keyword") && (v == "api_key" || v == "nzb_key") {
+			if strings.EqualFold(k, "name") && (v == "set_apikey" || v == "set_nzbkey") {
 				return nil, http.StatusForbidden, keyChange
 			}
 		}
@@ -541,6 +544,7 @@ func testsProvider(rest string) bool {
 }
 
 func (p *Proxy) hideSecrets(resp *http.Response, params, host, urls, grab bool, id string) error {
+	in, _ := p.cfg.Instance(id)
 	hide := func(b []byte) []byte {
 		if params {
 			b = secretParam.ReplaceAll(b, []byte("${1}(hidden)"))
@@ -551,6 +555,9 @@ func (p *Proxy) hideSecrets(resp *http.Response, params, host, urls, grab bool, 
 		}
 		if urls {
 			b = hideURLs(b)
+		}
+		if in.Type == "sabnzbd" {
+			b = hideSab(b)
 		}
 		return p.hideKeys(b)
 	}
