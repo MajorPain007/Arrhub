@@ -610,11 +610,6 @@
     gap: var(--s2);
   }
 
-  .thumb {
-    display: block;
-    flex: none;
-  }
-
   .downloader,
   .row {
     display: flex;

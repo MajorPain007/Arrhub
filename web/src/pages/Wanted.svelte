@@ -253,11 +253,6 @@
     accent-color: var(--acc);
   }
 
-  .thumb {
-    display: block;
-    flex: none;
-  }
-
   .row {
     display: flex;
     align-items: center;

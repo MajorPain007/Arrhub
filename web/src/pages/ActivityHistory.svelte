@@ -138,13 +138,14 @@
 
   <div class="list">
     {#each history?.items ?? [] as item, i (item.key)}
+      {@const route = historyRoute(item)}
       <div class="row scrim rise" style:--i={i}>
-        {#if historyRoute(item)}<a class="thumb" href={hrefFor(historyRoute(item)!)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
+        {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
         <div class="meta">
           <span class="name">
             <span class="badge">{name(item.instance)}</span>
             <span class="badge" class:err={item.event === 'failed'} class:ok={item.event === 'imported' || item.event === 'completed'}>{item.event}</span>
-            {#if historyRoute(item)}<a class="link" href={hrefFor(historyRoute(item)!)}>{item.title}</a>{:else}{item.title}{/if}
+            {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
             {#if item.episode}<span class="dim">{item.episode}</span>{/if}
           </span>
           <span class="facts dim">
@@ -212,11 +213,6 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--s3);
-  }
-
-  .thumb {
-    display: block;
-    flex: none;
   }
 
   .row {

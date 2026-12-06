@@ -273,6 +273,11 @@ h3 {
   color: var(--dim);
 }
 
+a.thumb {
+  display: block;
+  flex: none;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

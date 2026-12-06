@@ -25,7 +25,7 @@
     {@const known = status(r)}
     <li class="result">
       {#if known?.href}
-        <a class="hit" href={known.href}>
+        <a class="hit" href={known.href} aria-label="{r.title}{r.year ? ` ${r.year}` : ''}, {known.label}">
           <Poster src={r.poster} title={r.title} width="64px" caption />
           {@render text(r)}
           <span class="badge ok">{known.label}</span>
@@ -34,7 +34,7 @@
         <Poster src={r.poster} title={r.title} width="64px" caption />
         {@render text(r)}
         {#if known}
-          <span class="badge">{known.label}</span>
+          <span class="badge ok">{known.label}</span>
         {:else}
           <button class="btn small primary" onclick={() => onadd(r)}><Icon name="plus" size={16} />Add</button>
         {/if}
