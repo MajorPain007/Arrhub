@@ -15,7 +15,7 @@ test('index.html announces dark and light as colour schemes', () => {
 
 test('the app start applies the stored theme before the first render', () => {
   const main = read('main.ts').replace(/\s+/g, ' ');
-  const call = main.search(/applyTheme\(\s*document\.documentElement,\s*themeOf\(localStorage\),/);
+  const call = main.search(/showTheme\(\s*themeOf\(localStorage\)\s*\)/);
   assert.ok(call >= 0, 'main.ts does not apply the theme');
   assert.ok(call < main.indexOf('mount('), 'applied after mount');
   assert.match(main, /from '\.\/lib\/theme\.ts'/);
@@ -27,8 +27,8 @@ test('the app start follows the system colour scheme live', () => {
   assert.match(main, /matchMedia\(\s*['"]\(prefers-color-scheme: light\)['"]\s*\)/);
   const listener = main.search(/addEventListener\(\s*['"]change['"]/);
   assert.ok(listener >= 0, 'no change listener');
-  assert.ok((main.match(/applyTheme\(/g) ?? []).length >= 2, 'the listener does not call applyTheme');
-  assert.ok(main.indexOf('applyTheme(', listener) > listener, 'applyTheme is not called from the listener');
+  assert.ok((main.match(/showTheme\(/g) ?? []).length >= 2, 'the listener does not call showTheme');
+  assert.ok(main.indexOf('showTheme(', listener) > listener, 'showTheme is not called from the listener');
 });
 
 test('app.css hides the body until a theme is set and offers both colour schemes', () => {
@@ -61,7 +61,7 @@ test('ThemePicker uses the theme helpers from lib/theme.ts and starts from the s
   const { pickerScript } = pickerParts();
   const imp = pickerScript.replace(/\s+/g, ' ').match(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/lib\/theme\.ts'/);
   assert.ok(imp, 'no import from ../lib/theme.ts');
-  for (const n of ['THEMES', 'themeOf', 'saveTheme', 'applyTheme']) assert.ok(imp[1].includes(n), n);
+  for (const n of ['THEMES', 'themeOf', 'saveTheme', 'showTheme']) assert.ok(imp[1].includes(n), n);
   assert.match(pickerScript, /themeOf\(\s*localStorage\s*\)/);
 });
 
@@ -70,9 +70,9 @@ test('choosing a theme saves and applies it in one handler, without a reload', (
   let found = false;
   for (let i = pickerScript.indexOf('{'); i >= 0; i = pickerScript.indexOf('{', i + 1)) {
     const body = bodyAfter(pickerScript, i);
-    if (body.includes('saveTheme(') && body.includes('applyTheme(') && body.length < 800) found = true;
+    if (body.includes('saveTheme(') && body.includes('showTheme(') && body.length < 800) found = true;
   }
-  assert.ok(found, 'saveTheme and applyTheme are not called together');
+  assert.ok(found, 'saveTheme and showTheme are not called together');
   assert.doesNotMatch(picker, /location\.reload|reload\(\)/);
 });
 
