@@ -22,6 +22,7 @@
   let download = $state('');
   let downloads = $state<{ id: string; title: string }[]>([]);
   let titles = $state<Title[]>([]);
+  let using = $state('');
   let episodes = $state<Record<number, Episode[]>>({});
   let rows = $state<ManualRow[] | null>(null);
   let source = $state<Source | null>(null);
@@ -158,9 +159,10 @@
               <td class="end"><input type="checkbox" aria-label="Import {r.name}" disabled={!canImport(type, r)} bind:checked={r.selected} /></td>
               <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({size(r.size)})</span>{#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}</div></td>
               <td data-label={noun === 'series' ? 'Series' : 'Movie'}>
-                <select class="input" aria-label="{noun === 'series' ? 'Series' : 'Movie'} for {r.name}" value={r.itemId} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
+                <select class="input" aria-label="{noun === 'series' ? 'Series' : 'Movie'} for {r.name}" value={r.itemId} onfocus={() => (using = r.path)} onpointerdown={() => (using = r.path)} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
                   <option value={0}>Choose…</option>
-                  {#each titles as t (t.id)}<option value={t.id}>{t.title}</option>{/each}
+                  {#if r.itemId}<option value={r.itemId}>{r.title}</option>{/if}
+                  {#if using === r.path}{#each titles as t (t.id)}{#if t.id !== r.itemId}<option value={t.id}>{t.title}</option>{/if}{/each}{/if}
                 </select>
               </td>
               {#if type === 'sonarr'}

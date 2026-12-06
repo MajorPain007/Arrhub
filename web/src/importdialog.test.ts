@@ -44,3 +44,31 @@ test('Activity switches Needs attention off when nothing needs attention and sel
   assert.match(src, /const own = shown\.filter/);
   assert.doesNotMatch(src, /queue\.items\.filter\(\(i\) => i\.sab\?\.instance === d\.instance\)/);
 });
+
+test('the queue status icon has a screen reader text even without messages', () => {
+  const src = read('pages/Activity.svelte');
+  const tag = src.match(/<span class="alert"[^>]*>/);
+  assert.ok(tag, 'no alert span');
+  assert.match(tag[0], /role="img"/);
+  assert.match(tag[0], /aria-label=\{statusTip\(item, problem\)\}/);
+});
+
+test('the title select renders the whole library list only while its row is being used', () => {
+  const src = read('pages/ManualImport.svelte');
+  const select = src.match(/<select[^>]*for \{r\.name\}[^>]*>[\s\S]*?<\/select>/);
+  assert.ok(select, 'no title select');
+  assert.match(select[0], /onfocus=|onpointerdown=/);
+  const loop = select[0].indexOf('{#each titles');
+  assert.ok(loop > 0, 'no option loop over titles');
+  const before = select[0].slice(0, loop);
+  const opens = (before.match(/\{#if\b/g) ?? []).length;
+  const closes = (before.match(/\{\/if\}/g) ?? []).length;
+  assert.ok(opens > closes, 'the option loop is not inside an {#if');
+});
+
+test('the title select always has an option for the row assignment', () => {
+  const src = read('pages/ManualImport.svelte');
+  const select = src.match(/<select[^>]*for \{r\.name\}[^>]*>[\s\S]*?<\/select>/);
+  assert.ok(select, 'no title select');
+  assert.match(select[0], /<option[^>]*value=\{r\.itemId\}[^>]*>\s*\{r\.title\}/);
+});

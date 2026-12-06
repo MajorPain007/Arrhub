@@ -416,7 +416,7 @@
           {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
           <div class="meta">
             <span class="name">
-              <span class="alert" class:ok={!problem && !item.warnings.length} title={statusTip(item, problem)}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
+              <span class="alert" class:ok={!problem && !item.warnings.length} role="img" aria-label={statusTip(item, problem)} title={statusTip(item, problem)}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
               <span class="badge">{name(item.instance)}</span>
               {#if sab && sab.instance !== item.instance}<span class="badge">{name(sab.instance)}</span>{/if}
               {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
