@@ -8,7 +8,7 @@
   import { queueCall, statsCall } from '../lib/sab.ts';
 
   type Stats = { total: number; month: number; week: number; day: number; servers: Record<string, { total: number; month: number; week: number; day: number }> };
-  type Queue = { version: string; status: string; paused: boolean; speed: string; kbpersec: string; diskspace1_norm: string; diskspace2_norm: string; diskspacetotal1: string; diskspacetotal2: string; have_warnings: string; cache_size: string; quota: string; have_quota: boolean; left_quota: string };
+  type Queue = { version: string; status: string; paused: boolean; speed: string; diskspace1_norm: string; diskspace2_norm: string; diskspacetotal1: string; diskspacetotal2: string; have_warnings: string; cache_size: string; quota: string; have_quota: boolean; left_quota: string };
 
   let { instance }: { instance: string } = $props();
   let queue = $state<Queue | null>(null);

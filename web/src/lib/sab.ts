@@ -33,11 +33,11 @@ export function addedProblem(answer: unknown): string {
   return a && typeof a === 'object' && typeof a.error === 'string' && a.error ? a.error : 'SABnzbd did not accept the NZB';
 }
 
-export type SabKind = 'switch' | 'number' | 'text' | 'secret' | 'select' | 'list';
+type SabKind = 'switch' | 'number' | 'text' | 'secret' | 'select' | 'list';
 
 export type SabField = { section: string; key: string; label: string; kind: SabKind; options?: { value: string; name: string }[]; restart?: boolean; help?: string };
 
-export type SabArea = { key: string; label: string; fields: SabField[] };
+type SabArea = { key: string; label: string; fields: SabField[] };
 
 export type SabConfig = Record<string, Record<string, unknown> | undefined>;
 
@@ -232,7 +232,7 @@ export function serverDraftOf(server?: Record<string, unknown>): ServerDraft {
   }));
 }
 
-const flag = (v: string | boolean): string => (v === true ? '1' : v === false ? '0' : String(v));
+const flag = (v: string | boolean | null): string => (v === true ? '1' : v === false ? '0' : String(v ?? ''));
 
 export function serverCall(instance: string, draft: ServerDraft, name: string): Call {
   const keys = serverKeys.filter((k) => k !== 'password');
@@ -295,7 +295,7 @@ export function sorterCall(instance: string, d: SorterDraft, name: string): Call
   ]);
 }
 
-export type ScheduleAction = { value: string; label: string; argument: 'none' | 'speed' | 'category' | 'server' };
+type ScheduleAction = { value: string; label: string; argument: 'none' | 'speed' | 'category' | 'server' };
 
 export const scheduleActions: ScheduleAction[] = [
   { value: 'resume', label: 'Resume', argument: 'none' },
@@ -332,7 +332,7 @@ export function scheduleOf(line: string): ScheduleDraft {
 export const scheduleLine = (d: ScheduleDraft): string => `${d.enabled ? 1 : 0} ${Number(d.minute)} ${Number(d.hour)} ${d.days} ${d.action} ${d.arguments.trim()}`.trim();
 
 export function scheduleProblem(d: ScheduleDraft): string {
-  const inRange = (v: string, max: number) => /^\d{1,2}$/.test(v.trim()) && Number(v) <= max;
+  const inRange = (v: string | number, max: number) => /^\d{1,2}$/.test(String(v).trim()) && Number(v) <= max;
   if (!inRange(d.hour, 23) || !inRange(d.minute, 59)) return 'Enter a time between 00:00 and 23:59.';
   if (!d.days) return 'Choose at least one day.';
   const action = scheduleActions.find((a) => a.value === d.action);
@@ -367,8 +367,6 @@ export const scriptsCall = (instance: string): Call => sabCall(instance, [['mode
 
 export const statsCall = (instance: string): Call => sabCall(instance, [['mode', 'server_stats']]);
 
-export const versionCall = (instance: string): Call => sabCall(instance, [['mode', 'version']]);
-
 export const queueCall = (instance: string): Call => sabCall(instance, [['mode', 'queue'], ['limit', '1']]);
 
 export function listOf(answer: unknown, section: string): Record<string, unknown>[] {
@@ -377,5 +375,3 @@ export function listOf(answer: unknown, section: string): Record<string, unknown
 }
 
 export const serverVerify = opts(['0', 'Disabled'], ['1', 'Minimal'], ['2', 'Medium'], ['3', 'Strict']);
-
-export const categoryPriorities = opts(['-100', 'Default'], ['-2', 'Paused'], ['-1', 'Low'], ['0', 'Normal'], ['1', 'High'], ['2', 'Force']);

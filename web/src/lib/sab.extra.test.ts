@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sorterDraftOf, sorterCall, scheduleOf, scheduleLine, scheduleProblem, newSchedule, daysText, schedulesCall } from './sab.ts';
+import { sabRun, restartCall, clearWarningsCall, listOf, serverDraftOf, serverCall, sorterDraftOf, sorterCall, scheduleOf, scheduleLine, scheduleProblem, newSchedule, daysText, schedulesCall } from './sab.ts';
 
 const base = '/api/i/sab/api?output=json&';
 
@@ -44,4 +44,39 @@ test('days text and schedules call', () => {
   assert.equal(daysText('135'), 'Mon, Wed, Fri');
   assert.equal(schedulesCall('sab', ['1 0 6 1234567 resume', '0 0 7 67 pause']).path, `${base}mode=set_config&section=misc&keyword=schedlines&value=${encodeURIComponent('1 0 6 1234567 resume,0 0 7 67 pause,')}`);
   assert.ok(schedulesCall('sab', []).path.endsWith('&value='));
+});
+
+test('a schedule time typed into a number field is checked as a number', () => {
+  const d = { ...newSchedule(), hour: 5 as unknown as string, minute: 30 as unknown as string };
+  assert.equal(scheduleProblem(d), '');
+  assert.equal(scheduleLine(d), '1 30 5 1234567 resume');
+  assert.notEqual(scheduleProblem({ ...d, hour: 24 as unknown as string }), '');
+});
+
+test('a server number field that was emptied is sent empty, not as null', () => {
+  const d = { ...serverDraftOf(), displayname: 'N', host: 'h', timeout: null as unknown as string };
+  assert.ok(serverCall('sab', d, 'N').path.includes('&timeout=&'));
+});
+
+test('restart, clearing the warnings and the lists use the right calls', () => {
+  assert.equal(restartCall('sab').path, `${base}mode=restart`);
+  assert.equal(clearWarningsCall('sab').path, `${base}mode=warnings&name=clear`);
+  assert.deepEqual(listOf({ config: { servers: [{ name: 'a' }] } }, 'servers'), [{ name: 'a' }]);
+  assert.deepEqual(listOf({ config: { servers: {} } }, 'servers'), []);
+  assert.deepEqual(listOf({}, 'servers'), []);
+});
+
+test('sabRun throws the message of SABnzbd when it refuses', async () => {
+  const real = globalThis.fetch;
+  const answer = (body: unknown) => async () => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+  try {
+    globalThis.fetch = answer({ status: false, error: 'Nope' });
+    await assert.rejects(sabRun(restartCall('sab')), /Nope/);
+    globalThis.fetch = answer({ status: false });
+    await assert.rejects(sabRun(restartCall('sab')), /refused/);
+    globalThis.fetch = answer({ status: true });
+    assert.deepEqual(await sabRun(restartCall('sab')), { status: true });
+  } finally {
+    globalThis.fetch = real;
+  }
 });

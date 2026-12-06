@@ -17,14 +17,16 @@
   let restart = $state(false);
   const fixed = ['host', 'port', 'https_port', 'enable_https', 'url_base', 'inet_exposure', 'username'];
 
-  async function load() {
+  async function load(keepDraft = false) {
     try {
       config = unwrapConfig(await sabRun(configCall(instance)));
-      draft = draftOf(def.fields, config);
-      start = JSON.stringify(draft);
+      if (!keepDraft) {
+        draft = draftOf(def.fields, config);
+        start = JSON.stringify(draft);
+      }
       error = '';
     } catch (e) {
-      error = messageOf(e);
+      if (!keepDraft) error = messageOf(e);
     }
   }
 
@@ -38,6 +40,7 @@
     if (!config) return;
     busy = true;
     message = '';
+    let failed = false;
     const done: Change[] = [];
     try {
       for (const c of changesOf(def.fields, config, $state.snapshot(draft))) {
@@ -45,13 +48,13 @@
         done.push(c);
       }
       toast(`${def.label} saved`);
-      if (restartNeeded(def.fields, done)) restart = true;
     } catch (e) {
-      message = `${done.length ? 'Saved up to the failing setting. ' : ''}${messageOf(e)}`;
-    } finally {
-      busy = false;
-      await load();
+      failed = true;
+      message = `${done.length ? 'Saved up to the failing setting, the rest is still in the form. ' : ''}${messageOf(e)}`;
     }
+    if (restartNeeded(def.fields, done)) restart = true;
+    busy = false;
+    await load(failed);
   }
 </script>
 

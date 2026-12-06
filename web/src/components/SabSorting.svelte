@@ -74,6 +74,8 @@
   <button class="btn primary" onclick={() => edit()}>Add Sorter</button>
 </div>
 
+{#if message && !open}<Notice>{message}</Notice>{/if}
+
 {#if error}
   <Notice>Sorters could not be loaded: {error}</Notice>
 {:else if !items}

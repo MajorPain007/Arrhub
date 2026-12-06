@@ -4,7 +4,7 @@
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { categoryCall, categoryDraftOf, categoryLocked, categoryPriorities, deleteCall, listOf, processing, sabRun, scriptsCall, sectionCall, type CategoryDraft } from '../lib/sab.ts';
+  import { categoryCall, categoryDraftOf, categoryLocked, nzbPriorities, deleteCall, listOf, processing, sabRun, scriptsCall, sectionCall, type CategoryDraft } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   type Category = Record<string, unknown>;
@@ -83,7 +83,7 @@
           <td data-label="Processing">{label(processing, c.pp)}</td>
           <td data-label="Script">{c.script}</td>
           <td data-label="Folder">{c.dir || '–'}</td>
-          <td data-label="Priority">{label(categoryPriorities, c.priority)}</td>
+          <td data-label="Priority">{label(nzbPriorities, c.priority)}</td>
           <td class="end">
             <button class="btn small" onclick={() => edit(c)}>Edit</button>
             {#if !categoryLocked(String(c.name))}<button class="btn small danger" onclick={() => ((removing = c), (removeOpen = true))}>Delete</button>{/if}
@@ -110,7 +110,7 @@
     <div class="field"><label for="cat-dir">Folder/Path</label><input id="cat-dir" class="input" bind:value={draft.dir} autocapitalize="none" spellcheck="false" /><small class="dim">Relative to the completed download folder.</small></div>
     <div class="field">
       <label for="cat-priority">Priority</label>
-      <select id="cat-priority" class="input" bind:value={draft.priority}>{#each categoryPriorities as o (o.value)}<option value={o.value}>{o.name}</option>{/each}</select>
+      <select id="cat-priority" class="input" bind:value={draft.priority}>{#each nzbPriorities as o (o.value)}<option value={o.value}>{o.name}</option>{/each}</select>
     </div>
     <div class="field"><label for="cat-newzbin">Indexer categories/groups</label><input id="cat-newzbin" class="input" bind:value={draft.newzbin} autocapitalize="none" spellcheck="false" /></div>
     {#if message}<Notice>{message}</Notice>{/if}

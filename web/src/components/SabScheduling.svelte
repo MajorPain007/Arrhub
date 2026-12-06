@@ -144,7 +144,7 @@
   </form>
 </Dialog>
 
-<ConfirmDialog bind:open={removeOpen} title="Delete this schedule?" label="Delete" danger onconfirm={() => write((lines ?? []).filter((l) => l !== removing), 'Schedule deleted')}>
+<ConfirmDialog bind:open={removeOpen} title="Delete this schedule?" label="Delete" danger onconfirm={() => write((lines ?? []).filter((l, i, all) => l !== removing || all.indexOf(l) !== i), 'Schedule deleted')}>
   <p>{textOf(scheduleOf(removing))} at {scheduleOf(removing).hour.padStart(2, '0')}:{scheduleOf(removing).minute.padStart(2, '0')} is removed.</p>
 </ConfirmDialog>
 
