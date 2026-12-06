@@ -356,7 +356,11 @@ func (a *Auth) fromInterface(r *http.Request, p string) bool {
 	}
 	id, rest, _ := strings.Cut(strings.TrimPrefix(p, "/api/i/"), "/")
 	in, _ := a.cfg.Instance(id)
-	return slices.ContainsFunc(imagePaths[in.Type], func(prefix string) bool { return strings.HasPrefix(rest, prefix) }) && readPathChars.MatchString(rest)
+	return ImagePath(in.Type, rest)
+}
+
+func ImagePath(typ, rest string) bool {
+	return slices.ContainsFunc(imagePaths[typ], func(prefix string) bool { return strings.HasPrefix(rest, prefix) }) && readPathChars.MatchString(rest)
 }
 
 func hostName(h string) string {
