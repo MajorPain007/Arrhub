@@ -5,7 +5,7 @@
   import { request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { loadLists, type SearchList } from '../lib/library.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { detailHref } from '../lib/router.ts';
   import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from '../lib/search.ts';
 
   let { instances, current, compact = false, mid = false }: { instances: Instance[] | null; current: string; compact?: boolean; mid?: boolean } = $props();
@@ -30,7 +30,7 @@
   let targets = $derived(addTargets(instances ?? [], term));
   let showing = $derived(open && term.trim() !== '');
   const optionId = (n: number) => `search-hit-${n}`;
-  const href = (h: (typeof hits)[number]) => hrefFor({ page: 'app', id: h.instance, area: 'library', item: h.id });
+  const href = (h: (typeof hits)[number]) => detailHref(h.instance, h.id);
 
   async function focused() {
     if (!instances) return;

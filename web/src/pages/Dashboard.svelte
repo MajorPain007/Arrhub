@@ -20,7 +20,7 @@
   import { toast } from '../lib/toast.svelte.ts';
   import { poll } from '../lib/poll.ts';
   import { live, reloadQueue } from '../lib/queue.svelte.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { detailHref, hrefFor } from '../lib/router.ts';
 
   let { instances, notice = '' }: { instances: Instance[] | null; notice?: string } = $props();
   const slots = [0, 1, 2, 3, 4];
@@ -249,7 +249,7 @@
           {@const a = added[i]}
           <div class="rise" style:--i={i}>
             {#if a}
-              <a class="cover" href={hrefFor({ page: 'app', id: a.instance, area: 'library', item: a.id })}>
+              <a class="cover" href={detailHref(a.instance, a.id)}>
                 <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id })} title={a.title} />
                 <span class="caption">{a.title}</span>
               </a>

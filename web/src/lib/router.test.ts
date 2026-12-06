@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageOf } from './apps.ts';
-import { hrefFor, legacyTarget, parseHash, type Route } from './router.ts';
+import { detailHref, hrefFor, legacyTarget, parseHash, type Route } from './router.ts';
 
 test('empty hash opens the Overview', () => {
   for (const h of ['', '#', '#/']) assert.deepEqual(parseHash(h), { page: 'overview' });
@@ -127,4 +127,9 @@ test('each app type opens on its home page, other types have no pages yet', () =
     assert.equal(pageOf('prowlarr', { page: 'app', id: 'p', ...r }), null, JSON.stringify(r));
   }
   assert.equal(pageOf('seerr', { page: 'app', id: 'seerr' }), null);
+});
+
+test('detailHref leads to the detail page of a title in the library', () => {
+  assert.equal(detailHref('radarr', 1451), hrefFor({ page: 'app', id: 'radarr', area: 'library', item: 1451 }));
+  assert.deepEqual(parseHash(detailHref('sonarr_as', 7)), { page: 'app', id: 'sonarr_as', area: 'library', item: 7 });
 });

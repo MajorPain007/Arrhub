@@ -12,22 +12,32 @@
   }: { results: Result[]; type: ArrType; status: (r: Result) => { label: string; href?: string } | null; onadd: (r: Result) => void } = $props();
 </script>
 
+{#snippet text(r: Result)}
+  <div class="text">
+    <strong>{r.title}</strong> <span class="dim">{r.year || ''}</span>
+    <p class="dim facts">{resultFacts(type, r).join(' · ')}</p>
+    {#if r.overview}<p class="dim overview">{r.overview}</p>{/if}
+  </div>
+{/snippet}
+
 <ul class="results">
   {#each results as r (r.key)}
     {@const known = status(r)}
     <li class="result">
-      <Poster src={r.poster} title={r.title} width="64px" caption />
-      <div class="text">
-        <strong>{r.title}</strong> <span class="dim">{r.year || ''}</span>
-        <p class="dim facts">{resultFacts(type, r).join(' · ')}</p>
-        {#if r.overview}<p class="dim overview">{r.overview}</p>{/if}
-      </div>
       {#if known?.href}
-        <a class="btn small" href={known.href}>{known.label}</a>
-      {:else if known}
-        <span class="badge">{known.label}</span>
+        <a class="hit" href={known.href}>
+          <Poster src={r.poster} title={r.title} width="64px" caption />
+          {@render text(r)}
+          <span class="badge ok">{known.label}</span>
+        </a>
       {:else}
-        <button class="btn small primary" onclick={() => onadd(r)}><Icon name="plus" size={16} />Add</button>
+        <Poster src={r.poster} title={r.title} width="64px" caption />
+        {@render text(r)}
+        {#if known}
+          <span class="badge">{known.label}</span>
+        {:else}
+          <button class="btn small primary" onclick={() => onadd(r)}><Icon name="plus" size={16} />Add</button>
+        {/if}
       {/if}
     </li>
   {/each}
@@ -43,10 +53,25 @@
     list-style: none;
   }
 
-  .result {
+  .result,
+  .hit {
     display: flex;
     align-items: center;
     gap: var(--s3);
+  }
+
+  .hit {
+    flex: 1;
+    min-width: 0;
+    margin: calc(-1 * var(--s1));
+    padding: var(--s1);
+    border-radius: var(--radius);
+    color: var(--txt);
+    text-decoration: none;
+  }
+
+  .hit:hover strong {
+    text-decoration: underline;
   }
 
   .text {

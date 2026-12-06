@@ -32,7 +32,7 @@
   import { monitorOptions } from '../lib/detail.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
-  import { hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { statusBar } from '../lib/status.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -99,7 +99,7 @@
   let allShown = $derived(shown.length > 0 && shown.every((i) => selected.includes(i.id)));
   const count = (n: number) => `${n} ${n === 1 ? (type === 'sonarr' ? 'series' : 'movie') : noun}`;
   const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
-  const href = (i: LibItem) => hrefFor({ page: 'app', id: instance.id, area: 'library', item: i.id });
+  const href = (i: LibItem) => detailHref(instance.id, i.id);
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
 
   let hires = $derived(tile > 170);

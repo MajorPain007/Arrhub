@@ -201,7 +201,7 @@
       {@const cell = cells.get(row.id)}
       <div class="row scrim rise" style:--i={i}>
         <input type="checkbox" checked={selected.includes(row.id)} onchange={() => toggle(row.id)} aria-label="Select {row.title} {row.detail}" />
-        <Poster src={posterUrl({ instance: instance.id, seriesId: row.seriesId, movieId: row.movieId })} title={row.title} width="40px" />
+        <a class="thumb" href={hrefFor(rowRoute(type, instance.id, row))} tabindex="-1" aria-hidden="true"><Poster src={posterUrl({ instance: instance.id, seriesId: row.seriesId, movieId: row.movieId })} title={row.title} width="40px" /></a>
         <span class="meta">
           <span class="name"><a class="link" href={hrefFor(rowRoute(type, instance.id, row))}>{row.title}</a> <span class="dim">{row.detail}</span></span>
           <span class="facts dim">
@@ -251,6 +251,11 @@
     width: 18px;
     height: 18px;
     accent-color: var(--acc);
+  }
+
+  .thumb {
+    display: block;
+    flex: none;
   }
 
   .row {

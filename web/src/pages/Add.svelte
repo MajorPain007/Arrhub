@@ -10,7 +10,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { segmentsOf } from '../lib/menu.ts';
-  import { hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   let { instance, term: initial = '' }: { instance: Instance; term?: string } = $props();
@@ -30,8 +30,6 @@
     clearTimeout(timer);
     stop?.abort();
   });
-
-  const detail = (r: Result) => hrefFor({ page: 'app', id: instance.id, area: 'library', item: r.id });
 
   $effect(() => {
     if (initial) untrack(() => void lookup());
@@ -96,7 +94,7 @@
     {#if results.length === 0}
       <p class="dim">No results</p>
     {:else}
-      <ResultList {results} {type} status={(r) => (r.id ? { label: 'Already added', href: detail(r) } : null)} onadd={choose} />
+      <ResultList {results} {type} status={(r) => (r.id ? { label: 'In library', href: detailHref(instance.id, r.id) } : null)} onadd={choose} />
     {/if}
   {/if}
 </div>

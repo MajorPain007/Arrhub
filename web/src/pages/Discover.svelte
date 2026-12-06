@@ -5,13 +5,14 @@
   import ResultList from '../components/ResultList.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
+  import { posterUrl } from '../lib/activity.ts';
   import { lookupResults, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { discoverFilters, discoverRaw, discoverState, discoverUrl, type DiscoverFilter } from '../lib/discover.ts';
   import type { Instance } from '../lib/instances.ts';
   import { libraryByTmdb } from '../lib/collections.ts';
   import { segmentsOf } from '../lib/menu.ts';
-  import { hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, parseHash } from '../lib/router.ts';
 
   let { instance }: { instance: Instance } = $props();
   let raw = $state<Record<string, unknown>[] | null>(null);
@@ -22,7 +23,12 @@
   let open = $state(false);
 
   let shown = $derived(discoverRaw(raw ?? [], filter));
-  let results = $derived(lookupResults('radarr', shown, instance.id));
+  let results = $derived(
+    lookupResults('radarr', shown, instance.id).map((r) => {
+      const id = ids.get(Number(r.key));
+      return id ? { ...r, poster: posterUrl({ instance: instance.id, movieId: id }) } : r;
+    }),
+  );
   let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
   const states = $derived(new Map(shown.map((r) => [String(r.tmdbId), discoverState(r)])));
 
@@ -41,7 +47,7 @@
     const state = states.get(r.key);
     if (state === 'added') {
       const id = ids.get(Number(r.key));
-      return id ? { label: 'Already added', href: hrefFor({ page: 'app', id: instance.id, area: 'library', item: id }) } : { label: 'Already added' };
+      return id ? { label: 'In library', href: detailHref(instance.id, id) } : { label: 'In library' };
     }
     return state === 'excluded' ? { label: 'Excluded' } : null;
   }

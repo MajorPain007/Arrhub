@@ -13,7 +13,7 @@
   import type { Instance } from '../lib/instances.ts';
   import type { Named } from '../lib/library.ts';
   import { segmentsOf } from '../lib/menu.ts';
-  import { hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, parseHash } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   type Movie = { id: number; tmdbId: number; monitored: boolean; hasFile: boolean };
@@ -96,8 +96,6 @@
     picked = lookupResults('radarr', [m.raw], instance.id)[0] ?? null;
     addOpen = picked !== null;
   }
-
-  const detail = (id: number) => hrefFor({ page: 'app', id: instance.id, area: 'library', item: id });
 </script>
 
 <Toolbar label="Library" {segments} />
@@ -124,11 +122,10 @@
       {#if row.overview}<p class="dim overview">{row.overview}</p>{/if}
       <ul class="movies">
         {#each row.movies as m (m.tmdbId)}
+          {@const id = m.isExisting ? ids.get(m.tmdbId) : undefined}
           <li>
-            <span>{m.title} <span class="dim">{m.year || ''}</span></span>
-            {#if m.isExisting && ids.get(m.tmdbId)}
-              <a class="btn small" href={detail(ids.get(m.tmdbId)!)}>In library</a>
-            {:else if m.isExisting}
+            <span>{#if id}<a class="link" href={detailHref(instance.id, id)}>{m.title}</a>{:else}{m.title}{/if} <span class="dim">{m.year || ''}</span></span>
+            {#if m.isExisting}
               <span class="badge ok">In library</span>
             {:else}
               <button class="btn small primary" disabled={busy} onclick={() => add(m)}><Icon name="plus" size={16} />Add</button>

@@ -67,7 +67,7 @@
   import { latestFor, latestStatus, type Latest, type Overview } from '../lib/overview.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { read, write } from '../lib/pick.ts';
-  import { hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -333,7 +333,7 @@
         {@const a = added[i]}
         <div class="rise" style:--i={i}>
           {#if a}
-            <a class="cover" href={hrefFor({ page: 'app', id: a.instance, area: 'library', item: a.id })}>
+            <a class="cover" href={detailHref(a.instance, a.id)}>
               <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id })} title={a.title} />
               <span class="caption">{a.title}</span>
             </a>
@@ -412,7 +412,7 @@
         {@const route = itemRoute(item)}
         <div class="row scrim rise" class:problem style:--i={i}>
           <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>
-          <Poster src={posterUrl(item)} title={item.title} width="40px" />
+          {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
           <div class="meta">
             <span class="name">
               <span class="alert" class:ok={!problem && !item.warnings.length} title={statusTip(item, problem)}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
@@ -607,6 +607,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--s2);
+  }
+
+  .thumb {
+    display: block;
+    flex: none;
   }
 
   .downloader,

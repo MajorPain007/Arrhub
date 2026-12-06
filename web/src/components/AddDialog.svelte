@@ -5,7 +5,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import type { Named, Tag } from '../lib/library.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { detailHref } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   let { open = $bindable(false), instance, result }: { open?: boolean; instance: Instance; result: Result | null } = $props();
@@ -77,7 +77,7 @@
     if (!folders.length) throw new Error('Add a root folder in Settings first');
     const call = addCall(type, instance.id, result!, form);
     const created = await request<{ id: number }>(call.method, call.path, call.body);
-    location.hash = hrefFor({ page: 'app', id: instance.id, area: 'library', item: created.id });
+    location.hash = detailHref(instance.id, created.id);
   }
 </script>
 

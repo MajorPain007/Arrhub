@@ -139,7 +139,7 @@
   <div class="list">
     {#each history?.items ?? [] as item, i (item.key)}
       <div class="row scrim rise" style:--i={i}>
-        <Poster src={posterUrl(item)} title={item.title} width="40px" />
+        {#if historyRoute(item)}<a class="thumb" href={hrefFor(historyRoute(item)!)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
         <div class="meta">
           <span class="name">
             <span class="badge">{name(item.instance)}</span>
@@ -212,6 +212,11 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--s3);
+  }
+
+  .thumb {
+    display: block;
+    flex: none;
   }
 
   .row {

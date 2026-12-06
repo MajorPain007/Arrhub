@@ -32,7 +32,7 @@ export function addUrls(type: ArrType, instance: string) {
 }
 
 const proxied = /^(?:\/[A-Za-z0-9_-]+){0,3}(\/MediaCoverProxy\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/;
-const owned = /^(?:\/[A-Za-z0-9_-]+){0,3}\/MediaCover\/([1-9][0-9]{0,8})\/[A-Za-z0-9._-]+(?:\?lastWrite=[0-9]+)?$/;
+const owned = /^(?:\/[A-Za-z0-9_-]+){0,3}\/MediaCover\/([1-9][0-9]{0,8})\/[A-Za-z0-9._-]+(?:\?(?:lastWrite=[0-9]+|h=[0-9a-f]+))?$/;
 const coverSize: Record<string, string> = { poster: 'poster-250.jpg', fanart: 'fanart-360.jpg', banner: 'banner-70.jpg' };
 
 export const searchDelay = 400;

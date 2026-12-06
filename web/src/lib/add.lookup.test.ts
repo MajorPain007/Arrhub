@@ -142,6 +142,12 @@ test('a title that is already in the library gets its own cover, in the small si
   assert.equal(one('radarr', { images: [cover('/MediaCover/1245/poster.jpg')] }, 'film').poster, '/api/i/film/MediaCover/1245/poster-250.jpg');
 });
 
+test('Radarr marks the cover of a title in the library with a hash instead of lastWrite', () => {
+  assert.equal(one('radarr', { images: [cover('/MediaCover/1451/poster.jpg?h=97afcd54e9da15938c6f')] }, 'radarr').poster, '/api/i/radarr/MediaCover/1451/poster-250.jpg');
+  assert.equal(one('radarr', { images: [cover('/MediaCover/1451/fanart.jpg?h=51f762477b091abc1260', 'fanart')] }, 'radarr').poster, '/api/i/radarr/MediaCover/1451/fanart-360.jpg');
+  for (const bad of ['/MediaCover/1/poster.jpg?h=', '/MediaCover/1/poster.jpg?h=xyz', '/MediaCover/1/poster.jpg?h=ab&x=1', '/MediaCover/1/poster.jpg?h=ab?lastWrite=1']) assert.equal(one('radarr', { images: [cover(bad)] }).poster, '', bad);
+});
+
 test('without a poster the fanart and then the banner stand in, in small sizes', () => {
   assert.equal(one('sonarr', { images: [cover('/MediaCoverProxy/a/b.jpg', 'banner'), cover('/MediaCoverProxy/a/f.jpg', 'fanart')] }).poster, '/api/i/inst/MediaCoverProxy/a/f.jpg');
   assert.equal(one('sonarr', { images: [cover('/MediaCoverProxy/a/b.jpg', 'banner')] }).poster, '/api/i/inst/MediaCoverProxy/a/b.jpg');

@@ -60,6 +60,8 @@ export function hrefFor(route: Route): string {
   return `#/app/${route.id}${tail ? `/${tail}` : ''}${query}`;
 }
 
+export const detailHref = (instance: string, item: number) => hrefFor({ page: 'app', id: instance, area: 'library', item });
+
 const movedSettings = new Map([['blocklist', 'activity/blocklist'], ['system', 'system/status'], ...systemSections.map((s): [string, string] => [s.key, `system/${s.key}`])]);
 
 export function legacyTarget(hash: string): string | null {
