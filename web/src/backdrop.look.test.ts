@@ -25,7 +25,7 @@ test('the backdrop shade reaches full strength in the upper part', () => {
   assert.ok(rule, 'no .backdrop::after rule');
   const m = rule.body.match(/linear-gradient\(\s*to bottom\s*,\s*transparent\s*,\s*var\(--shade-strong\)\s+(\d+(?:\.\d+)?)%\s*\)/);
   assert.ok(m, 'the gradient has no stop percentage');
-  assert.ok(Number(m[1]) <= 40, `stop at ${m[1]}%`);
+  assert.ok(Number(m[1]) <= 25, `stop at ${m[1]}%`);
 });
 
 test('the title text stays readable on the full shade over white and black fanart in both modes', () => {
