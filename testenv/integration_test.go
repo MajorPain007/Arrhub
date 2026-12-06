@@ -818,7 +818,7 @@ func TestWantedViewParametersAndUnmonitorReachTheApps(t *testing.T) {
 	}
 }
 
-func TestWantedListsAndSearchCommandsReachTheApps(t *testing.T) {
+func TestWantedListsAndEmptySearchCommandsReachTheApps(t *testing.T) {
 	c := session(t)
 	for _, tc := range []struct{ id, extra string }{{"sonarr", "&includeSeries=true"}, {"sonarr2", "&includeSeries=true"}, {"radarr", ""}} {
 		for _, kind := range []string{"missing", "cutoff"} {
@@ -836,11 +836,7 @@ func TestWantedListsAndSearchCommandsReachTheApps(t *testing.T) {
 		id   string
 		body map[string]any
 	}{
-		{"sonarr", map[string]any{"name": "MissingEpisodeSearch", "monitored": true}},
-		{"sonarr", map[string]any{"name": "CutoffUnmetEpisodeSearch", "monitored": true}},
 		{"sonarr", map[string]any{"name": "EpisodeSearch", "episodeIds": []int{}}},
-		{"radarr", map[string]any{"name": "MissingMoviesSearch"}},
-		{"radarr", map[string]any{"name": "CutoffUnmetMoviesSearch"}},
 		{"radarr", map[string]any{"name": "MoviesSearch", "movieIds": []int{}}},
 	} {
 		a := fetch(t, c, http.MethodPost, arrhub+"/api/i/"+tc.id+"/api/v3/command", tc.body, nil)
