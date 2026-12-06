@@ -1010,8 +1010,14 @@ func (tc testTitle) base() string { return arrhub + "/api/i/" + tc.id + "/api/v3
 func (tc testTitle) lookup(t *testing.T, c *http.Client) []map[string]any {
 	t.Helper()
 	var found []map[string]any
-	if a := fetch(t, c, http.MethodGet, tc.base()+tc.list+"/lookup?term="+strings.ReplaceAll(tc.term, " ", "%20"), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
-		t.Fatalf("%s lookup answered %d %s", tc.id, a.status, a.body)
+	url := tc.base() + tc.list + "/lookup?term=" + strings.ReplaceAll(tc.term, " ", "%20")
+	a := fetch(t, c, http.MethodGet, url, nil, nil)
+	for try := 1; a.status == http.StatusServiceUnavailable && try < 5; try++ {
+		time.Sleep(2 * time.Second)
+		a = fetch(t, c, http.MethodGet, url, nil, nil)
+	}
+	if a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
+		t.Fatalf("%s lookup answered %d %.300s (503: the metadata server of the app, e.g. SkyHook, failed five times)", tc.id, a.status, a.body)
 	}
 	if len(found) == 0 || found[0][tc.idField] == nil {
 		t.Fatalf("%s lookup of %q found nothing usable", tc.id, tc.term)
