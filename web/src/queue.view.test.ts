@@ -29,3 +29,10 @@ test('Remove and Grab Selected act only on shown rows and the status symbol carr
 test('the navigation shows the queue count where the menu data asks for it', () => {
   for (const f of ['components/Sidebar.svelte', 'components/BottomNav.svelte', 'components/Segment.svelte']) assert.match(read(f), /<QueueCount /, f);
 });
+
+test('Move to category of a downloader gets the picked downloads and the import button opens the dialog for its row', () => {
+  const src = read('pages/Activity.svelte');
+  assert.match(src, /onclick=\{\(\) => askMove\(picked\)\}><Icon name="folder"/);
+  assert.match(src, /aria-label="Import \{item\.title\}" onclick=\{\(\) => \(\(importing = item\), \(importOpen = true\)\)\}/);
+  assert.match(src, /\{#if importing && importInstance\}\s*<ImportDialog bind:open=\{importOpen\} instance=\{importInstance\} downloadId=\{importing\.downloadId!\}/);
+});
