@@ -14,7 +14,7 @@ import (
 	"github.com/MajorPain007/arrhub/internal/config"
 )
 
-const sabHiddenNames = `prowl_apikey|pushover_token|pushover_userkey|pushbullet_apikey|apprise_urls|apprise_target_[a-z_]+|email_pwd`
+const sabHiddenNames = `prowl_apikey|pushover_token|pushover_userkey|pushbullet_apikey|apprise_urls|apprise_target_[a-z_]+|email_pwd|socks5_proxy_url`
 
 const sabPlaceholder = "(hidden)"
 

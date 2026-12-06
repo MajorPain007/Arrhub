@@ -104,3 +104,10 @@ func TestSabnzbdSaveSpecialIsRejected(t *testing.T) {
 		}
 	}
 }
+
+func TestSabnzbdProxyUrlWithLoginIsHidden(t *testing.T) {
+	_, body := sabGetJSON(t, `{"config":{"misc":{"socks5_proxy_url":"socks5://user:`+sabSecret+`@proxy.example:1080"}}}`)
+	if strings.Contains(body, sabSecret) || !strings.Contains(body, sabHidden) {
+		t.Errorf("proxy url not hidden: %s", body)
+	}
+}
