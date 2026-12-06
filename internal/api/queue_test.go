@@ -29,6 +29,7 @@ type queueItem struct {
 	Title      string    `json:"title"`
 	Release    string    `json:"release"`
 	Episodes   []string  `json:"episodes"`
+	EpTitles   []string  `json:"episodeTitles"`
 	QueueIDs   []int     `json:"queueIds"`
 	SeriesID   int       `json:"seriesId"`
 	MovieID    int       `json:"movieId"`
@@ -230,8 +231,8 @@ func TestQueueSeasonPackBecomesOneRowWithAllEpisodes(t *testing.T) {
 	if p.Title != "Anime Show" || p.SeriesID != 7 || p.DownloadID != "pack-id-1" || p.Type != "sonarr" {
 		t.Errorf("pack row = %+v", p)
 	}
-	if !slices.Equal(p.Episodes, []string{"S02E01", "S02E02"}) {
-		t.Errorf("episodes = %v, want [S02E01 S02E02]", p.Episodes)
+	if !slices.Equal(p.Episodes, []string{"S02E02", "S02E01"}) {
+		t.Errorf("episodes = %v, want [S02E02 S02E01]", p.Episodes)
 	}
 	ids := slices.Clone(p.QueueIDs)
 	slices.Sort(ids)

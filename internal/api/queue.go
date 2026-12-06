@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -50,16 +51,18 @@ type queueItem struct {
 	Warnings   []string `json:"warnings"`
 	Sab        *sabPart `json:"sab,omitempty"`
 
-	EpisodeTitles     []string `json:"episodeTitles,omitempty"`
-	Languages         []string `json:"languages,omitempty"`
-	Formats           []string `json:"formats,omitempty"`
-	Score             int      `json:"score"`
-	Protocol          string   `json:"protocol,omitempty"`
-	Indexer           string   `json:"indexer,omitempty"`
-	Client            string   `json:"client,omitempty"`
-	OutputPath        string   `json:"outputPath,omitempty"`
-	Added             string   `json:"added,omitempty"`
-	CanChangeCategory bool     `json:"canChangeCategory,omitempty"`
+	EpisodeTitles []string `json:"episodeTitles,omitempty"`
+	Languages     []string `json:"languages,omitempty"`
+	Formats       []string `json:"formats,omitempty"`
+	Score         int      `json:"score"`
+	Protocol      string   `json:"protocol,omitempty"`
+	Indexer       string   `json:"indexer,omitempty"`
+	Client        string   `json:"client,omitempty"`
+	OutputPath    string   `json:"outputPath,omitempty"`
+
+	eps               []episodeRef
+	Added             string `json:"added,omitempty"`
+	CanChangeCategory bool   `json:"canChangeCategory,omitempty"`
 }
 
 type sabPart struct {
@@ -219,6 +222,11 @@ func (a *api) fetchJSON(ctx context.Context, in config.Instance, path, query str
 	return msg
 }
 
+type episodeRef struct {
+	season, number int
+	title          string
+}
+
 func merge(results []*fetched) any {
 	sabOnly := []*queueItem{}
 	downloaders := []downloader{}
@@ -262,8 +270,7 @@ func merge(results []*fetched) any {
 			}
 			it.Tracked = worse(it.Tracked, rec.TrackedDownloadStatus)
 			if rec.Episode != nil {
-				it.Episodes = append(it.Episodes, fmt.Sprintf("S%02dE%02d", rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber))
-				it.EpisodeTitles = appendNew(it.EpisodeTitles, rec.Episode.Title)
+				it.eps = append(it.eps, episodeRef{rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber, rec.Episode.Title})
 			}
 			for _, m := range rec.StatusMessages {
 				it.Warnings = appendNew(it.Warnings, m.Messages...)
@@ -271,6 +278,13 @@ func merge(results []*fetched) any {
 			if rec.ErrorMessage != "" {
 				it.Warnings = appendNew(it.Warnings, rec.ErrorMessage)
 			}
+		}
+	}
+	for _, it := range arrItems {
+		slices.SortStableFunc(it.eps, func(a, b episodeRef) int { return cmp.Or(b.season-a.season, b.number-a.number) })
+		for _, e := range it.eps {
+			it.Episodes = append(it.Episodes, fmt.Sprintf("S%02dE%02d", e.season, e.number))
+			it.EpisodeTitles = appendNew(it.EpisodeTitles, e.title)
 		}
 	}
 	for _, f := range results {

@@ -88,7 +88,7 @@ func packRecord(id int, ep string, lang string, format string, score int, change
 
 func TestQueueSeasonPackMergesEpisodeTitlesLanguagesAndFormats(t *testing.T) {
 	it, _ := fieldsOf(t, "sonarr", `{"records":[`+packRecord(1, "One", "English", "x265", 4, true)+`,`+packRecord(2, "Two", "English", "HDR", 9, true)+`]}`)
-	if !slices.Equal(it.EpisodeTitles, []string{"One", "Two"}) {
+	if !slices.Equal(it.EpisodeTitles, []string{"Two", "One"}) {
 		t.Errorf("episodeTitles = %v", it.EpisodeTitles)
 	}
 	if !slices.Equal(it.Languages, []string{"English"}) {
