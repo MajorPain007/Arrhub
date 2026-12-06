@@ -1,13 +1,13 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
 
-  let { src = '', title = '', width = '100%', ratio = '', lift = false }: { src?: string; title?: string; width?: string; ratio?: string; lift?: boolean } = $props();
+  let { src = '', title = '', width = '100%', ratio = '', lift = false, caption = false }: { src?: string; title?: string; width?: string; ratio?: string; lift?: boolean; caption?: boolean } = $props();
   let failedSrc = $state('');
   let loadedSrc = $state('');
 </script>
 
 <div class="poster" class:lift style:width style:aspect-ratio={ratio || undefined} role="img" aria-label={title || 'No poster'}>
-  <span class="placeholder"><Icon name="film" size={24} /></span>
+  <span class="placeholder"><Icon name="film" size={24} />{#if caption && title}<span class="caption">{title}</span>{/if}</span>
   {#if src && failedSrc !== src}
     <img {src} alt="" loading="lazy" class:loaded={loadedSrc === src} onload={() => (loadedSrc = src)} onerror={() => (failedSrc = src)} />
   {/if}
@@ -28,8 +28,23 @@
     inset: 0;
     display: flex;
     align-items: center;
+    flex-direction: column;
+    gap: var(--s1);
     justify-content: center;
+    padding: var(--s1);
     color: var(--dim);
+    text-align: center;
+  }
+
+  .caption {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--fs-s);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
   }
 
   img {

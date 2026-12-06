@@ -14,7 +14,7 @@ test('Add shows posters in a dialog and searches while typing', () => {
   assert.match(add, /import AddDialog from '\.\.\/components\/AddDialog\.svelte'/);
   assert.match(add, /<AddDialog/);
   assert.match(add, /<ResultList/);
-  assert.match(read('components/ResultList.svelte'), /<Poster[^>]*src=\{r\.poster\}/);
+  assert.match(read('components/ResultList.svelte'), /<Poster[^>]*src=\{r\.poster\}[^>]*\bcaption\b/);
   assert.match(add, /\bsearchable\b/);
   assert.match(add, /\bsearchDelay\b/);
 });

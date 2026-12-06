@@ -16,7 +16,7 @@
   {#each results as r (r.key)}
     {@const known = status(r)}
     <li class="result">
-      <Poster src={r.poster} title={r.title} width="64px" />
+      <Poster src={r.poster} title={r.title} width="64px" caption />
       <div class="text">
         <strong>{r.title}</strong> <span class="dim">{r.year || ''}</span>
         <p class="dim facts">{resultFacts(type, r).join(' · ')}</p>

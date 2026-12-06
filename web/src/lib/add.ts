@@ -31,7 +31,9 @@ export function addUrls(type: ArrType, instance: string) {
   return { lookup: `${base}/${list}/lookup?term=`, rootFolders: `${base}/rootfolder`, profiles: `${base}/qualityprofile`, tags: `${base}/tag`, create: `${base}/${list}` };
 }
 
-const posterPath = /^\/MediaCoverProxy\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+const proxied = /^(?:\/[A-Za-z0-9_-]+){0,3}(\/MediaCoverProxy\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/;
+const owned = /^(?:\/[A-Za-z0-9_-]+){0,3}\/MediaCover\/([1-9][0-9]{0,8})\/[A-Za-z0-9._-]+(?:\?lastWrite=[0-9]+)?$/;
+const coverSize: Record<string, string> = { poster: 'poster-250.jpg', fanart: 'fanart-360.jpg', banner: 'banner-70.jpg' };
 
 export const searchDelay = 400;
 export const searchable = (term: string) => term.trim().length >= 3;
@@ -46,8 +48,17 @@ function ratingOf(type: ArrType, ratings: Record<string, unknown> | undefined): 
 
 function posterOf(instance: string, images: unknown): string {
   const list = Array.isArray(images) ? (images as { coverType?: string; url?: string }[]) : [];
-  const url = list.find((i) => i.coverType === 'poster' && i.url && posterPath.test(i.url) && !i.url.includes('..'))?.url;
-  return url ? `/api/i/${encodeURIComponent(instance)}${url}` : '';
+  const base = `/api/i/${encodeURIComponent(instance)}`;
+  for (const kind of Object.keys(coverSize)) {
+    for (const i of list) {
+      if (i.coverType !== kind || typeof i.url !== 'string' || i.url.includes('..')) continue;
+      const proxy = proxied.exec(i.url)?.[1];
+      if (proxy) return base + proxy;
+      const id = owned.exec(i.url)?.[1];
+      if (id) return `${base}/MediaCover/${id}/${coverSize[kind]}`;
+    }
+  }
+  return '';
 }
 
 export function lookupResults(type: ArrType, raw: Record<string, unknown>[], instance = ''): Result[] {
