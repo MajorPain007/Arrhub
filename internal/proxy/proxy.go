@@ -121,7 +121,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	case writes && host:
 		status, msg = p.guardHost(r, in, rest)
 	case writes && command.MatchString(lower(rest)):
-		status, msg = resetsKey(r)
+		status, msg = checkCommand(r)
 	case writes && grab:
 		status, msg = p.restoreGUID(r, in.ID)
 	}
@@ -428,7 +428,7 @@ func placeholder(v json.RawMessage) bool {
 	return json.Unmarshal(v, &s) == nil && (s == "(hidden)" || s == "********")
 }
 
-func resetsKey(r *http.Request) (int, string) {
+func checkCommand(r *http.Request) (int, string) {
 	if _, status, msg := object(r, "command"); status != 0 {
 		return status, msg
 	}
@@ -439,7 +439,11 @@ func resetsKey(r *http.Request) (int, string) {
 		key, _ := dec.Token()
 		var v json.RawMessage
 		_ = dec.Decode(&v)
-		if k, _ := key.(string); !strings.EqualFold(k, "name") {
+		k, _ := key.(string)
+		if strings.EqualFold(k, "body") {
+			return http.StatusBadRequest, "commands with a field body are not passed on: Sonarr and Prowlarr crash on them"
+		}
+		if !strings.EqualFold(k, "name") {
 			continue
 		}
 		var name string

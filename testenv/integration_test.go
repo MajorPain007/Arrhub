@@ -3143,3 +3143,19 @@ func TestWidgetAnswersWithAReadTokenForAllInstances(t *testing.T) {
 		t.Errorf("/api/widget carries an address or a key: %s", a.body)
 	}
 }
+
+func TestCommandWithBodyFieldIsStoppedBeforeTheApp(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ id, path string }{{"sonarr", "/api/v3/"}, {"prowlarr", "/api/v1/"}} {
+		var before, after struct{ StartTime string }
+		_ = json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/i/"+tc.id+tc.path+"system/status", nil, nil).body, &before)
+		a := fetch(t, c, http.MethodPost, arrhub+"/api/i/"+tc.id+tc.path+"command", map[string]any{"name": "CheckHealth", "body": map[string]string{"name": "CheckHealth"}}, nil)
+		if a.status != http.StatusBadRequest {
+			t.Errorf("%s command with body answered %d %s, want 400", tc.id, a.status, a.body)
+		}
+		_ = json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/i/"+tc.id+tc.path+"system/status", nil, nil).body, &after)
+		if before.StartTime == "" || after.StartTime != before.StartTime {
+			t.Errorf("%s start time %q before, %q after, want the app running on unchanged", tc.id, before.StartTime, after.StartTime)
+		}
+	}
+}

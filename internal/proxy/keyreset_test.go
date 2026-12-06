@@ -177,3 +177,24 @@ func TestSABnzbdUnreadableFormIsRejected(t *testing.T) {
 		})
 	}
 }
+
+func TestArrCommandWithBodyFieldIsRejected(t *testing.T) {
+	for _, c := range []struct{ typ, path, body string }{
+		{"sonarr", "api/v3/command", `{"name":"RssSync","body":{"name":"X"}}`},
+		{"sonarr", "api/v3/command", `{"Body":{"name":"CheckHealth"}}`},
+		{"radarr", "API/V3/Command", `{"name":"RssSync","BODY":null}`},
+		{"prowlarr", "api/v1/command", `{"body":{"name":"CheckHealth"},"name":"CheckHealth"}`},
+	} {
+		t.Run(c.typ+" "+c.body, func(t *testing.T) {
+			u := newUpstream(t, nil)
+			e := newEnv(t, instance("x", c.typ, u.URL, sonarrKey))
+			rec := e.do(http.MethodPost, "/api/i/x/"+c.path, strings.NewReader(c.body), withHeader("Content-Type", "application/json"))
+			if msg := jsonError(t, rec, http.StatusBadRequest); !strings.Contains(msg, "body") {
+				t.Errorf("message %q does not name the field", msg)
+			}
+			if u.count() != 0 {
+				t.Errorf("upstream got the request")
+			}
+		})
+	}
+}
