@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
@@ -7,7 +8,7 @@
   import { saveFile } from '../lib/save.ts';
   import { filterRows } from '../lib/logs.ts';
   import { poll } from '../lib/poll.ts';
-  import { apiBase, logFilePath, logPagePath, tailLines, whenText } from '../lib/system.ts';
+  import { apiBase, clearCall, logFilePath, logFilesPath, logPagePath, tailLines, whenText, type LogClear } from '../lib/system.ts';
 
   type LogFile = { id: number; filename: string; lastWriteTime: string };
   type Row = { id: number; time: string; level: string; logger: string; message: string };
@@ -30,12 +31,17 @@
   let busy = $state(false);
   let term = $state('');
   let auto = $state(false);
+  let updater = $state(false);
+  let clearing = $state<LogClear | null>(null);
+  let clearOpen = $state(false);
   let shown = $derived(filterRows(rows ?? [], term));
 
   async function loadFiles() {
     try {
-      files = await request<LogFile[]>('GET', `${base}/log/file`);
+      files = await request<LogFile[]>('GET', logFilesPath(base, updater));
       error = '';
+      name = '';
+      text = null;
       if (files.length) await open(files[0].filename);
     } catch (e) {
       error = messageOf(e);
@@ -47,7 +53,7 @@
     text = null;
     busy = true;
     try {
-      text = tailLines(await request<string>('GET', logFilePath(base, file)), maxLines);
+      text = tailLines(await request<string>('GET', logFilePath(base, file, updater)), maxLines);
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -72,10 +78,29 @@
 
   async function download() {
     try {
-      await saveFile(logFilePath(base, name), name);
+      await saveFile(logFilePath(base, name, updater), name);
     } catch (e) {
       error = messageOf(e);
     }
+  }
+
+  function pickKind(next: boolean) {
+    updater = next;
+    files = null;
+    void loadFiles();
+  }
+
+  async function clear() {
+    const c = clearCall(base, clearing!);
+    await request(c.method, c.path, c.body);
+    await new Promise((r) => setTimeout(r, 1500));
+    if (clearing === 'events') await loadRows();
+    else await loadFiles();
+  }
+
+  function ask(what: LogClear) {
+    clearing = what;
+    clearOpen = true;
   }
 
   function show(next: 'files' | 'table') {
@@ -99,14 +124,19 @@
 <div class="bar">
   <h2>Logs</h2>
   <div class="actions">
-    <button class="btn small" aria-pressed={mode === 'files'} onclick={() => show('files')}>Files</button>
-    <button class="btn small" aria-pressed={mode === 'table'} onclick={() => show('table')}>Table</button>
+    <button class="btn small" aria-pressed={mode === 'table'} onclick={() => show('table')}>Events</button>
+    <button class="btn small" aria-pressed={mode === 'files'} onclick={() => show('files')}>Log Files</button>
   </div>
 </div>
 
 {#if error}<Notice>Logs could not be loaded: {error}</Notice>{/if}
 
 {#if mode === 'files'}
+  <div class="actions kinds">
+    <button class="btn small" aria-pressed={!updater} onclick={() => pickKind(false)}>Application Logs</button>
+    <button class="btn small" aria-pressed={updater} onclick={() => pickKind(true)}>Updater Log Files</button>
+    <button class="btn small danger" disabled={!files?.length} onclick={() => ask(updater ? 'updater' : 'files')}>Clear Log Files</button>
+  </div>
   {#if !files}
     {#if !error}<Skeleton rows={4} label="Loading the log files…" />{/if}
   {:else if files.length === 0}
@@ -143,6 +173,7 @@
       <input class="input" type="search" placeholder="Search this page" aria-label="Search this page" bind:value={term} />
       <label class="check"><input type="checkbox" bind:checked={auto} /> Auto reload</label>
       <button class="btn small" disabled={busy} onclick={loadRows}>Reload</button>
+      <button class="btn small danger" disabled={busy || !total} onclick={() => ask('events')}>Clear Events</button>
       <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>Newer</button>
       <span class="dim">Page {page} of {Math.max(1, Math.ceil(total / 50))}</span>
       <button class="btn small" disabled={busy || page * 50 >= total} onclick={() => go(page + 1)}>Older</button>
@@ -169,7 +200,16 @@
   {/if}
 {/if}
 
+<ConfirmDialog bind:open={clearOpen} title={clearing === 'events' ? 'Clear the events?' : 'Clear the log files?'} label="Clear" danger onconfirm={clear}>
+  <p>{clearing === 'events' ? 'All events are removed from the log of' : clearing === 'updater' ? 'The updater log files are deleted from' : 'The log files are deleted from'} {instance.name || instance.id}. This cannot be undone.</p>
+</ConfirmDialog>
+
 <style>
+  .kinds {
+    justify-content: flex-start;
+    margin: 0 0 var(--s3);
+  }
+
   .inline {
     display: flex;
     align-items: center;
