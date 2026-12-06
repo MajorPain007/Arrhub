@@ -222,10 +222,14 @@ func TestSABnzbdConfigRestoreIsRejected(t *testing.T) {
 	}
 }
 
-func TestSABnzbdOtherConfigPagesPass(t *testing.T) {
-	u := newUpstream(t, nil)
-	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
-	if rec := e.do(http.MethodGet, "/api/i/sab/config/general/", nil); rec.Code != http.StatusOK {
-		t.Errorf("status = %d, want 200", rec.Code)
+func TestSABnzbdOtherConfigPagesAndArrUploadConfigPathsPass(t *testing.T) {
+	for _, c := range []struct{ typ, target string }{{"sabnzbd", "config/general/"}, {"sonarr", "api/v3/uploadconfig"}} {
+		t.Run(c.typ, func(t *testing.T) {
+			u := newUpstream(t, nil)
+			e := newEnv(t, instance("x", c.typ, u.URL, sabKey))
+			if rec := e.do(http.MethodGet, "/api/i/x/"+c.target, nil); rec.Code != http.StatusOK {
+				t.Errorf("status = %d, want 200", rec.Code)
+			}
+		})
 	}
 }
