@@ -122,6 +122,8 @@ func TestSabnzbdFormsInOtherCharsetsAndOddPartsAreRefused(t *testing.T) {
 		"utf16 urlencoded":  {"application/x-www-form-urlencoded; charset=utf-16le", "mode=set_config"},
 		"utf16 multipart":   {"multipart/form-data; boundary=b; charset=utf-16le", multi(`Content-Disposition: form-data; name="keyword"`)},
 		"attachment part":   {"multipart/form-data; boundary=b", multi(`Content-Disposition: attachment; name="keyword"`)},
+		"two dispositions":  {"multipart/form-data; boundary=b", multi("Content-Disposition: form-data; name=\"x\"\r\nContent-Disposition: form-data; name=\"keyword\"")},
+		"two content types": {"multipart/form-data; boundary=b", multi("Content-Disposition: form-data; name=\"keyword\"\r\nContent-Type: text/plain\r\nContent-Type: text/plain; charset=utf-16le")},
 		"part with charset": {"multipart/form-data; boundary=b", multi("Content-Disposition: form-data; name=\"keyword\"\r\nContent-Type: text/plain; charset=utf-16le")},
 	}
 	for name, c := range cases {

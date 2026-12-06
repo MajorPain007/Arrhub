@@ -558,6 +558,11 @@ func plainParts(body []byte, boundary string) bool {
 		if err != nil {
 			return errors.Is(err, io.EOF)
 		}
+		for _, values := range part.Header {
+			if len(values) > 1 {
+				return false
+			}
+		}
 		if disp, _, err := mime.ParseMediaType(part.Header.Get("Content-Disposition")); err != nil || disp != "form-data" {
 			return false
 		}

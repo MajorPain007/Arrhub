@@ -50,6 +50,7 @@ test('a schedule time typed into a number field is checked as a number', () => {
   const d = { ...newSchedule(), hour: 5 as unknown as string, minute: 30 as unknown as string };
   assert.equal(scheduleProblem(d), '');
   assert.equal(scheduleLine(d), '1 30 5 1234567 resume');
+  assert.equal(scheduleProblem({ ...d, hour: 23 as unknown as string, minute: 59 as unknown as string }), '');
   assert.notEqual(scheduleProblem({ ...d, hour: 24 as unknown as string }), '');
 });
 
