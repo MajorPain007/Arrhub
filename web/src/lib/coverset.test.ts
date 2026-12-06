@@ -34,7 +34,10 @@ test('the library sizes its artwork by the settled tile instead of swapping ever
   const s = read('./pages/Library.svelte');
   assert.doesNotMatch(s, /\bhires\b/);
   assert.match(s, /settled = Number\(value\)/);
-  assert.match(s, /srcset=\{coverSet\(instance\.id, i\.id, 'poster', i\.versions\.poster\)\} sizes="\{settled\}px"/);
-  assert.match(s, /srcset=\{coverSet\(instance\.id, i\.id, 'fanart', i\.versions\.fanart\)\} sizes="\{settled \* 2\}px"/);
+  const sets = s.match(/srcset=\{[^}]*\}[^/]*?sizes="[^"]*"/g) ?? [];
+  assert.deepEqual(sets.map((t) => t.match(/sizes="([^"]*)"/)![1]), ['{settled}px', '{settled * 2}px', '{settled * 6}px', '{settled}px']);
+  assert.equal(sets.filter((t) => t.includes("coverSet(instance.id, i.id, 'poster', i.versions.poster)")).length, 2);
+  assert.match(sets[1], /coverSet\(instance\.id, i\.id, 'fanart', i\.versions\.fanart\)/);
+  assert.match(sets[2], /i\.banner \? coverSet\(instance\.id, i\.id, 'banner', i\.versions\.banner\) : coverSet\(instance\.id, i\.id, 'fanart', i\.versions\.fanart\)/);
   assert.match(s, /contain-intrinsic-size: auto 170px;/);
 });
