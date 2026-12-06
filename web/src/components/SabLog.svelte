@@ -1,10 +1,13 @@
 <script lang="ts">
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { filterRows, sabLogPath, sabRows, type SabRow } from '../lib/logs.ts';
   import { poll } from '../lib/poll.ts';
+  import { clearWarningsCall, sabRun } from '../lib/sab.ts';
   import { whenText } from '../lib/system.ts';
+  import { toast } from '../lib/toast.svelte.ts';
 
   let { id }: { id: string } = $props();
   let rows = $state<SabRow[] | null>(null);
@@ -12,6 +15,7 @@
   let auto = $state(false);
   let error = $state('');
   let busy = $state(false);
+  let clearOpen = $state(false);
   let shown = $derived(filterRows((rows ?? []).map((r) => ({ ...r, logger: r.origin })), term));
 
   async function load() {
@@ -26,6 +30,12 @@
     }
   }
 
+  async function clear() {
+    await sabRun(clearWarningsCall(id));
+    toast('Warnings cleared');
+    await load();
+  }
+
   $effect(() => {
     if (auto) return poll(load, 5000);
     void load();
@@ -38,6 +48,7 @@
     <input class="input" type="search" placeholder="Search" aria-label="Search the warnings" bind:value={term} />
     <label class="check"><input type="checkbox" bind:checked={auto} /> Auto reload</label>
     <button class="btn small" disabled={busy} onclick={load}>Reload</button>
+    <button class="btn small danger" disabled={busy || !rows?.length} onclick={() => (clearOpen = true)}>Clear</button>
   </div>
 </div>
 <p class="dim">SABnzbd gives out its warnings and errors only. The full log is not shown because SABnzbd puts parts of its API keys into it.</p>
@@ -63,6 +74,10 @@
     </tbody>
   </table>
 {/if}
+
+<ConfirmDialog bind:open={clearOpen} title="Clear all warnings?" label="Clear" danger onconfirm={clear}>
+  <p>SABnzbd forgets the warnings and errors shown here. Its log files stay.</p>
+</ConfirmDialog>
 
 <style>
   .msg {

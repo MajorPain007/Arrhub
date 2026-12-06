@@ -7,6 +7,7 @@
   import SabScheduling from '../components/SabScheduling.svelte';
   import SabServers from '../components/SabServers.svelte';
   import SabSorting from '../components/SabSorting.svelte';
+  import SabStatus from '../components/SabStatus.svelte';
   import type { Instance } from '../lib/instances.ts';
   import { hrefFor } from '../lib/router.ts';
   import { sabSections, sabSystem } from '../lib/settings.ts';
@@ -39,7 +40,11 @@
 
 {#key section.key}
   {#if group === 'system'}
-    <SabLog id={instance.id} />
+    {#if section.key === 'logs'}
+      <SabLog id={instance.id} />
+    {:else}
+      <SabStatus instance={instance.id} />
+    {/if}
   {:else if section.key === 'servers'}
     <SabServers instance={instance.id} />
   {:else if section.key === 'categories'}

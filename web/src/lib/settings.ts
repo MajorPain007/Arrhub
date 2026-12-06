@@ -44,5 +44,6 @@ export const sabSections: SettingsSection[] = [
 ];
 
 export const sabSystem: SettingsSection[] = [
+  { key: 'status', label: 'Status', kind: 'sab' },
   { key: 'logs', label: 'Logs', kind: 'sab' },
 ];

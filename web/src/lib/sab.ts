@@ -359,9 +359,17 @@ export const processing = opts(['', 'Default'], ['0', 'Download'], ['1', '+Repai
 
 export const restartCall = (instance: string): Call => sabCall(instance, [['mode', 'restart']]);
 
+export const clearWarningsCall = (instance: string): Call => sabCall(instance, [['mode', 'warnings'], ['name', 'clear']]);
+
 export const sectionCall = (instance: string, section: string): Call => sabCall(instance, [['mode', 'get_config'], ['section', section]]);
 
 export const scriptsCall = (instance: string): Call => sabCall(instance, [['mode', 'get_scripts']]);
+
+export const statsCall = (instance: string): Call => sabCall(instance, [['mode', 'server_stats']]);
+
+export const versionCall = (instance: string): Call => sabCall(instance, [['mode', 'version']]);
+
+export const queueCall = (instance: string): Call => sabCall(instance, [['mode', 'queue'], ['limit', '1']]);
 
 export function listOf(answer: unknown, section: string): Record<string, unknown>[] {
   const list = unwrapConfig(answer)[section] as unknown;
