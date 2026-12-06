@@ -687,11 +687,26 @@ func TestCalendarAsksSonarrAndRadarrWithoutErrors(t *testing.T) {
 	c := session(t)
 	a := fetch(t, c, http.MethodGet, arrhub+"/api/calendar?start=2026-10-26&end=2026-12-06", nil, nil)
 	var cal struct {
-		Items  []struct{ Instance, Kind, Status string }
+		Items []struct {
+			Instance, Kind, Status string
+			Runtime                int
+		}
 		Errors []struct{ Instance, Error string }
 	}
 	if err := json.Unmarshal(a.body, &cal); err != nil || a.status != http.StatusOK {
 		t.Fatalf("calendar answered %d %s", a.status, a.body)
+	}
+	episodes, timed := 0, 0
+	for _, it := range cal.Items {
+		if it.Kind == "episode" {
+			episodes++
+			if it.Runtime > 0 {
+				timed++
+			}
+		}
+	}
+	if episodes > 0 && timed == 0 {
+		t.Errorf("%d episodes but none with a runtime: %s", episodes, a.body)
 	}
 	if len(cal.Errors) != 0 || !strings.Contains(string(a.body), `"items":[`) || !strings.Contains(string(a.body), `"errors":[]`) {
 		t.Errorf("calendar = %s, want lists and no errors", a.body)

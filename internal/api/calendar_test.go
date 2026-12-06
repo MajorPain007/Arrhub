@@ -22,6 +22,10 @@ type calendarItem struct {
 	SeriesID     int    `json:"seriesId"`
 	MovieID      int    `json:"movieId"`
 	ID           int    `json:"id"`
+	Runtime      int    `json:"runtime"`
+	Finale       string `json:"finale"`
+	Special      bool   `json:"special"`
+	CutoffUnmet  bool   `json:"cutoffUnmet"`
 }
 
 type calendarReply struct {
@@ -384,7 +388,7 @@ func TestCalendarAsksAppsWithTheDocumentedRequests(t *testing.T) {
 	if son.method != http.MethodGet || son.path != "/api/v3/calendar" {
 		t.Errorf("sonarr request = %s %s", son.method, son.path)
 	}
-	for k, v := range map[string]string{"start": "2026-11-01T00:00:00Z", "end": "2026-11-30T23:59:59Z", "unmonitored": "true", "includeSeries": "true"} {
+	for k, v := range map[string]string{"start": "2026-11-01T00:00:00Z", "end": "2026-11-30T23:59:59Z", "unmonitored": "true", "includeSeries": "true", "includeEpisodeFile": "true"} {
 		if got := son.query[k]; len(got) != 1 || got[0] != v {
 			t.Errorf("sonarr query %s = %v, want %s", k, got, v)
 		}
@@ -404,6 +408,9 @@ func TestCalendarAsksAppsWithTheDocumentedRequests(t *testing.T) {
 	}
 	if got := rad.query["includeSeries"]; len(got) != 0 {
 		t.Errorf("radarr query includeSeries = %v, want none", got)
+	}
+	if got := rad.query["includeEpisodeFile"]; len(got) != 0 {
+		t.Errorf("radarr query includeEpisodeFile = %v, want none", got)
 	}
 	if rad.header.Get("X-Api-Key") != radarrKey {
 		t.Errorf("radarr X-Api-Key is not the configured key")
@@ -456,5 +463,144 @@ func TestCalendarFutureDigitalReleaseChangesOnlyAMissingCinemaItem(t *testing.T)
 	}
 	if got := calendarFind(t, r, "movies", 2, "physical").Status; got != "missing" {
 		t.Errorf("physical status before a future digital release = %q, want missing", got)
+	}
+}
+
+func calendarRawEpisode(id, season int, extra string) string {
+	return fmt.Sprintf(`{"id":%d,"seriesId":5,"seasonNumber":%d,"episodeNumber":%d,"title":"E","airDateUtc":"2026-11-20T01:00:00Z","hasFile":true,"monitored":true,"series":{"title":"Show"}%s}`, id, season, id, extra)
+}
+
+func calendarRawMovie(id int, extra string) string {
+	return fmt.Sprintf(`{"id":%d,"title":"Film","inCinemas":"2026-11-20T00:00:00Z","hasFile":true,"monitored":true%s}`, id, extra)
+}
+
+func TestCalendarSonarrCopiesRuntimeAndFinale(t *testing.T) {
+	e := newEnv(t)
+	up := newUpstream(t, jsonHandler(calendarArray(
+		calendarRawEpisode(1, 1, `,"runtime":24,"finaleType":"season"`),
+		calendarRawEpisode(2, 1, `,"runtime":60,"finaleType":"series"`),
+		calendarRawEpisode(3, 1, `,"finaleType":"midseason"`))))
+	addInstance(t, e, "tv", "sonarr", "TV", up.URL, sonarrKey)
+	r := getCalendar(t, e, calendarNovember)
+	if it := calendarFind(t, r, "tv", 1, ""); it.Runtime != 24 || it.Finale != "season" {
+		t.Errorf("episode 1 = %+v", it)
+	}
+	if it := calendarFind(t, r, "tv", 2, ""); it.Runtime != 60 || it.Finale != "series" {
+		t.Errorf("episode 2 = %+v", it)
+	}
+	if it := calendarFind(t, r, "tv", 3, ""); it.Runtime != 0 || it.Finale != "midseason" {
+		t.Errorf("episode 3 = %+v", it)
+	}
+}
+
+func TestCalendarSonarrRuntimeOfTheSeriesWinsOverTheEpisode(t *testing.T) {
+	e := newEnv(t)
+	withSeries := func(id, runtime int, extra string) string {
+		return strings.Replace(calendarRawEpisode(id, 1, extra), `"series":{"title":"Show"}`, fmt.Sprintf(`"series":{"title":"Show","runtime":%d}`, runtime), 1)
+	}
+	up := newUpstream(t, jsonHandler(calendarArray(withSeries(1, 24, `,"runtime":23`), withSeries(2, 21, `,"runtime":0`))))
+	addInstance(t, e, "tv", "sonarr", "TV", up.URL, sonarrKey)
+	r := getCalendar(t, e, calendarNovember)
+	if it := calendarFind(t, r, "tv", 1, ""); it.Runtime != 24 {
+		t.Errorf("episode 1 runtime = %d", it.Runtime)
+	}
+	if it := calendarFind(t, r, "tv", 2, ""); it.Runtime != 21 {
+		t.Errorf("episode 2 runtime = %d", it.Runtime)
+	}
+}
+
+func TestCalendarSpecialIsSeasonZero(t *testing.T) {
+	e := newEnv(t)
+	up := newUpstream(t, jsonHandler(calendarArray(
+		calendarRawEpisode(1, 0, ``),
+		calendarRawEpisode(2, 1, ``))))
+	addInstance(t, e, "tv", "sonarr", "TV", up.URL, sonarrKey)
+	r := getCalendar(t, e, calendarNovember)
+	if !calendarFind(t, r, "tv", 1, "").Special {
+		t.Errorf("season 0 episode is not special")
+	}
+	if calendarFind(t, r, "tv", 2, "").Special {
+		t.Errorf("season 1 episode is special")
+	}
+}
+
+func TestCalendarCutoffUnmetFromEpisodeFileAndMovieFile(t *testing.T) {
+	e := newEnv(t)
+	tv := newUpstream(t, jsonHandler(calendarArray(
+		calendarRawEpisode(1, 1, `,"episodeFile":{"qualityCutoffNotMet":true}`),
+		calendarRawEpisode(2, 1, `,"episodeFile":{"qualityCutoffNotMet":false}`),
+		calendarRawEpisode(3, 1, ``))))
+	mv := newUpstream(t, jsonHandler(calendarArray(
+		calendarRawMovie(11, `,"movieFile":{"qualityCutoffNotMet":true}`),
+		calendarRawMovie(12, `,"movieFile":{"qualityCutoffNotMet":false}`),
+		calendarRawMovie(13, ``))))
+	addInstance(t, e, "tv", "sonarr", "TV", tv.URL, sonarrKey)
+	addInstance(t, e, "movies", "radarr", "Movies", mv.URL, radarrKey)
+	r := getCalendar(t, e, calendarNovember)
+	for _, c := range []struct {
+		inst string
+		id   int
+		want bool
+	}{{"tv", 1, true}, {"tv", 2, false}, {"tv", 3, false}, {"movies", 11, true}, {"movies", 12, false}, {"movies", 13, false}} {
+		if got := calendarFind(t, r, c.inst, c.id, "").CutoffUnmet; got != c.want {
+			t.Errorf("%s/%d cutoffUnmet = %v, want %v", c.inst, c.id, got, c.want)
+		}
+	}
+}
+
+func TestCalendarRadarrItemsCarryNoEpisodeOnlyFields(t *testing.T) {
+	e := newEnv(t)
+	mv := newUpstream(t, jsonHandler(calendarArray(calendarRawMovie(11, `,"runtime":120,"finaleType":"series"`))))
+	addInstance(t, e, "movies", "radarr", "Movies", mv.URL, radarrKey)
+	r := getCalendar(t, e, calendarNovember)
+	it := calendarFind(t, r, "movies", 11, "")
+	if it.Runtime != 0 || it.Finale != "" || it.Special {
+		t.Errorf("movie = %+v", it)
+	}
+}
+
+func TestCalendarOmitsEmptyNewFieldsFromTheJSON(t *testing.T) {
+	e := newEnv(t)
+	tv := newUpstream(t, jsonHandler(calendarArray(calendarRawEpisode(1, 1, ``))))
+	mv := newUpstream(t, jsonHandler(calendarArray(calendarRawMovie(11, ``))))
+	addInstance(t, e, "tv", "sonarr", "TV", tv.URL, sonarrKey)
+	addInstance(t, e, "movies", "radarr", "Movies", mv.URL, radarrKey)
+	rec := e.do(http.MethodGet, "/api/calendar?"+calendarNovember, "")
+	e.want(rec, http.StatusOK)
+	var raw struct {
+		Items []map[string]json.RawMessage `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	if len(raw.Items) != 2 {
+		t.Fatalf("items = %d, want 2", len(raw.Items))
+	}
+	for _, it := range raw.Items {
+		for _, k := range []string{"runtime", "finale", "special", "cutoffUnmet"} {
+			if v, ok := it[k]; ok {
+				t.Errorf("field %s present with %s, want omitted", k, v)
+			}
+		}
+	}
+}
+
+func TestCalendarNewFieldsAppearInTheJSONWhenSet(t *testing.T) {
+	e := newEnv(t)
+	tv := newUpstream(t, jsonHandler(calendarArray(
+		calendarRawEpisode(1, 0, `,"runtime":24,"finaleType":"season","episodeFile":{"qualityCutoffNotMet":true}`))))
+	addInstance(t, e, "tv", "sonarr", "TV", tv.URL, sonarrKey)
+	rec := e.do(http.MethodGet, "/api/calendar?"+calendarNovember, "")
+	e.want(rec, http.StatusOK)
+	var raw struct {
+		Items []map[string]json.RawMessage `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil || len(raw.Items) != 1 {
+		t.Fatalf("body = %q (%v)", rec.Body.String(), err)
+	}
+	for k, want := range map[string]string{"runtime": "24", "finale": `"season"`, "special": "true", "cutoffUnmet": "true"} {
+		if got := strings.TrimSpace(string(raw.Items[0][k])); got != want {
+			t.Errorf("%s = %q, want %q", k, got, want)
+		}
 	}
 }

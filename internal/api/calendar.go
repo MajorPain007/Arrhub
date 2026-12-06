@@ -32,6 +32,10 @@ type calendarItem struct {
 	Status       string `json:"status"`
 	SeriesID     int    `json:"seriesId,omitempty"`
 	MovieID      int    `json:"movieId,omitempty"`
+	Runtime      int    `json:"runtime,omitempty"`
+	Finale       string `json:"finale,omitempty"`
+	Special      bool   `json:"special,omitempty"`
+	CutoffUnmet  bool   `json:"cutoffUnmet,omitempty"`
 	ID           int    `json:"id"`
 	at           time.Time
 }
@@ -45,8 +49,14 @@ type sonarrCalendar []struct {
 	AirDateUTC    time.Time `json:"airDateUtc"`
 	HasFile       bool      `json:"hasFile"`
 	Monitored     bool      `json:"monitored"`
-	Series        struct {
-		Title string `json:"title"`
+	Runtime       int       `json:"runtime"`
+	FinaleType    string    `json:"finaleType"`
+	EpisodeFile   *struct {
+		CutoffNotMet bool `json:"qualityCutoffNotMet"`
+	} `json:"episodeFile"`
+	Series struct {
+		Title   string `json:"title"`
+		Runtime int    `json:"runtime"`
 	} `json:"series"`
 }
 
@@ -58,6 +68,9 @@ type radarrCalendar []struct {
 	PhysicalRelease *time.Time `json:"physicalRelease"`
 	HasFile         bool       `json:"hasFile"`
 	Monitored       bool       `json:"monitored"`
+	MovieFile       *struct {
+		CutoffNotMet bool `json:"qualityCutoffNotMet"`
+	} `json:"movieFile"`
 }
 
 type calendarResult struct {
@@ -155,7 +168,7 @@ func (a *api) fetchCalendar(ctx context.Context, c *calendarResult, from, to tim
 	query := "start=" + from.Format(time.RFC3339) + "&end=" + to.Format(time.RFC3339) + "&unmonitored=true"
 	if in.Type == "sonarr" {
 		var eps sonarrCalendar
-		if c.err = a.getJSON(ctx, in, "api/v3/calendar", query+"&includeSeries=true", &eps, "calendar"); c.err != "" {
+		if c.err = a.getJSON(ctx, in, "api/v3/calendar", query+"&includeSeries=true&includeEpisodeFile=true", &eps, "calendar"); c.err != "" {
 			return
 		}
 		for _, e := range eps {
@@ -164,6 +177,7 @@ func (a *api) fetchCalendar(ctx context.Context, c *calendarResult, from, to tim
 				Key: in.ID + "/" + strconv.Itoa(e.ID), Instance: in.ID, Type: in.Type, Kind: "episode", Title: e.Series.Title,
 				Episode: fmt.Sprintf("S%02dE%02d", e.SeasonNumber, e.EpisodeNumber), EpisodeTitle: e.Title,
 				Date: at.Format(time.RFC3339), Status: calendarStatus(e.HasFile, e.Monitored, at), SeriesID: e.SeriesID, ID: e.ID, at: at,
+				Runtime: cmp.Or(e.Series.Runtime, e.Runtime), Finale: e.FinaleType, Special: e.SeasonNumber == 0, CutoffUnmet: e.EpisodeFile != nil && e.EpisodeFile.CutoffNotMet,
 			})
 		}
 		return
@@ -184,7 +198,7 @@ func (a *api) fetchCalendar(ctx context.Context, c *calendarResult, from, to tim
 			}
 			c.items = append(c.items, calendarItem{
 				Key: in.ID + "/" + strconv.Itoa(m.ID) + "/" + kind, Instance: in.ID, Type: in.Type, Kind: kind, Title: m.Title,
-				Date: at.Format(time.RFC3339), Status: status, MovieID: m.ID, ID: m.ID, at: at,
+				Date: at.Format(time.RFC3339), Status: status, MovieID: m.ID, ID: m.ID, at: at, CutoffUnmet: m.MovieFile != nil && m.MovieFile.CutoffNotMet,
 			})
 		}
 	}

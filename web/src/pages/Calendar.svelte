@@ -1,40 +1,109 @@
 <script lang="ts">
+  import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Dialog from '../components/Dialog.svelte';
+  import FieldPicker from '../components/FieldPicker.svelte';
   import Icon from '../components/Icon.svelte';
+  import Menu from '../components/Menu.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { posterUrl } from '../lib/activity.ts';
+  import Toolbar from '../components/Toolbar.svelte';
+  import { posterUrl, send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { byDay, calendarRoute, calendarUrl, colorOf, dayKey, kindLabels, monthGrid, statusLabels, type Calendar, type CalendarItem } from '../lib/calendar.ts';
+  import {
+    byDay,
+    calendarFilterKey,
+    calendarOptionLabels,
+    calendarOptions,
+    calendarOptionsKey,
+    calendarRoute,
+    calendarUrl,
+    calendarViewKey,
+    calendarViews,
+    collapseEpisodes,
+    colorOf,
+    dayKey,
+    displayLabels,
+    displayStatus,
+    kindLabels,
+    missingSearchCalls,
+    rssSyncCalls,
+    shownItems,
+    stepAnchor,
+    storedMonitoredOnly,
+    storedView,
+    timeRange,
+    uiPrefs,
+    visibleDays,
+    type Calendar,
+    type CalendarItem,
+    type CalendarOptions,
+    type CalendarView,
+    type DisplayStatus,
+  } from '../lib/calendar.ts';
+  import { downloadsOf, movieDownload } from '../lib/facts.ts';
+  import { icsOf } from '../lib/ics.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { read, write } from '../lib/pick.ts';
+  import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
+  import { saveBlob } from '../lib/save.ts';
+  import { toast } from '../lib/toast.svelte.ts';
 
   let { instances, only }: { instances: Instance[] | null; only?: string } = $props();
   const today = new Date();
-  let year = $state(today.getFullYear());
-  let month = $state(today.getMonth());
-  let view = $state<'month' | 'agenda'>('month');
+  let anchor = $state(new Date(today.getFullYear(), today.getMonth(), today.getDate()));
+  let view = $state<CalendarView>(storedView(read(calendarViewKey)));
+  let monitoredOnly = $state(storedMonitoredOnly(read(calendarFilterKey)));
+  let options = $state<CalendarOptions>(calendarOptions(read(calendarOptionsKey)));
+  let prefs = $state({ firstDay: 0, hour12: true });
   let selected = $state(dayKey(today));
   let data = $state<Calendar | null>(null);
   let error = $state('');
+  let now = $state(new Date());
+  let optioning = $state(false);
+  let ical = $state(false);
+  let searching = $state(false);
 
-  let grid = $derived(monthGrid(year, month));
-  let days = $derived(byDay(data?.items ?? []));
   let ids = $derived((instances ?? []).filter((i) => (i.type === 'sonarr' || i.type === 'radarr') && (only ? i.id === only : !i.hideCalendar)).map((i) => i.id));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
-  let title = $derived(new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
-  let agenda = $derived([...days].filter(([d]) => grid.flat().some((c) => c.inMonth && c.day === d)).sort(([a], [b]) => a.localeCompare(b)));
+  let days = $derived(visibleDays(view, anchor, prefs.firstDay));
+  let inRange = $derived(new Set(days));
+  let url = $derived(calendarUrl(days, only));
+  let listed = $derived(shownItems(data?.items ?? [], monitoredOnly).filter((i) => inRange.has(dayKey(new Date(i.date)))));
+  let shown = $derived(options.collapse ? collapseEpisodes(listed) : listed);
+  let byDays = $derived(byDay(shown));
+  let title = $derived(titleOf(view, days, anchor));
+  let agenda = $derived([...byDays].sort(([a], [b]) => a.localeCompare(b)));
+  let missing = $derived(missingSearchCalls(listed));
+  let missingCount = $derived(listed.filter((i) => i.status === 'missing').length);
+  let weekdays = $derived(Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 7 + ((prefs.firstDay + i) % 7)).toLocaleDateString(undefined, { weekday: 'short' })));
   const name = (id: string) => names.get(id) ?? id;
-  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const columns = $derived(view === 'week' || view === 'forecast');
 
   let latest = 0;
 
+  $effect(() => watchQueue());
+
   $effect(() => {
-    const url = calendarUrl(grid, only);
+    const timer = setInterval(() => (now = new Date()), 60000);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    const id = ids[0];
+    if (!id) return;
+    request<{ firstDayOfWeek?: number; timeFormat?: string }>('GET', `/api/i/${encodeURIComponent(id)}/api/v3/config/ui`)
+      .then((c) => (prefs = uiPrefs(c)))
+      .catch(() => (prefs = uiPrefs(null)));
+  });
+
+  $effect(() => {
+    const target = url;
     const mine = ++latest;
     data = null;
     error = '';
-    request<Calendar>('GET', url)
+    request<Calendar>('GET', target)
       .then((fresh) => {
         if (mine !== latest) return;
         data = fresh;
@@ -45,16 +114,57 @@
       });
   });
 
-  function step(by: number) {
-    const d = new Date(year, month + by, 1);
-    year = d.getFullYear();
-    month = d.getMonth();
+  function titleOf(v: CalendarView, list: string[], at: Date) {
+    const day = (key: string) => {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    };
+    if (v === 'month' || v === 'agenda') return new Date(at.getFullYear(), at.getMonth(), 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    if (v === 'day') return at.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    return `${day(list[0]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} — ${day(list[6]).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
   }
 
+  const step = (by: number) => (anchor = stepAnchor(view, anchor, by));
+
   function goToday() {
-    year = today.getFullYear();
-    month = today.getMonth();
+    anchor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     selected = dayKey(today);
+  }
+
+  function showView(next: CalendarView) {
+    view = next;
+    write(calendarViewKey, next);
+  }
+
+  function showMonitored(next: boolean) {
+    monitoredOnly = next;
+    write(calendarFilterKey, next);
+  }
+
+  function setOptions(keys: string[]) {
+    options = Object.fromEntries(calendarOptionLabels.map((o) => [o.key, keys.includes(o.key)])) as CalendarOptions;
+    write(calendarOptionsKey, options);
+  }
+
+  async function syncAll() {
+    const failed: string[] = [];
+    for (const call of rssSyncCalls(ids)) {
+      try {
+        await send(call);
+      } catch (e) {
+        failed.push(messageOf(e));
+      }
+    }
+    toast(failed.length ? `RSS sync could not be started everywhere: ${failed.join('; ')}` : 'RSS sync started');
+  }
+
+  async function searchMissing() {
+    for (const call of missing) await send(call);
+    toast(`Search started for ${missingCount} missing ${missingCount === 1 ? 'item' : 'items'}`);
+  }
+
+  function download() {
+    saveBlob(new Blob([icsOf(listed, new Date())], { type: 'text/calendar' }), 'arrhub-calendar.ics');
   }
 
   function dayLabel(key: string) {
@@ -62,40 +172,88 @@
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
-  function time(item: CalendarItem) {
-    return new Date(item.date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  function shortLabel(key: string) {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'numeric' });
   }
+
+  function statusOf(item: CalendarItem): DisplayStatus {
+    const queue = live.queue?.items ?? [];
+    const downloading = item.type === 'sonarr' ? downloadsOf(queue, item.instance, item.seriesId ?? 0).has(item.episode ?? '') : !!movieDownload(queue, item.instance, item.movieId ?? 0);
+    return displayStatus(item, downloading, now);
+  }
+
+  const finaleLabels: Record<string, string> = { series: 'Series Finale', season: 'Season Finale', midseason: 'Midseason Finale' };
+  const finaleOf = (item: CalendarItem) => (item.finale ? (finaleLabels[item.finale] ?? 'Finale') : '');
 </script>
 
+{#snippet marks(item: CalendarItem)}
+  {#if options.finale && item.finale}<span class="mark" title={finaleOf(item)}>{finaleOf(item)}</span>{/if}
+  {#if options.special && item.special}<span class="mark" title="Special">Special</span>{/if}
+  {#if options.cutoff && item.cutoffUnmet}<span class="mark" title="Cutoff not met">Cutoff unmet</span>{/if}
+{/snippet}
+
+{#snippet chip(item: CalendarItem, link: boolean)}
+  {@const status = statusOf(item)}
+  <svelte:element this={link ? 'a' : 'span'} class="chip st-{status}" class:full={options.color} href={link ? hrefFor(calendarRoute(item)) : undefined} title="{item.title} · {displayLabels[status]}">
+    <span class="ct">{item.title}</span>
+    {#if item.kind === 'episode'}
+      {#if options.info && item.episode}<span class="ci">{item.episode}{item.episodeTitle ? ` ${item.episodeTitle}` : ''}</span>{/if}
+      {#if columns}<span class="ci">{timeRange(item, prefs.hour12)}</span>{/if}
+    {:else}
+      <span class="ci">{kindLabels[item.kind]}</span>
+    {/if}
+    {@render marks(item)}
+  </svelte:element>
+{/snippet}
+
 {#snippet entry(item: CalendarItem)}
-  <a class="entry" href={hrefFor(calendarRoute(item))}>
+  {@const status = statusOf(item)}
+  <a class="entry st-{status}" class:full={options.color} href={hrefFor(calendarRoute(item))}>
     <Poster src={posterUrl(item)} title={item.title} width="40px" />
     <div class="meta">
       <span class="name">
         <span class="swatch" style:background={colorOf(item.instance, ids)}></span>
         <span class="badge">{name(item.instance)}</span>
         {item.title}
-        {#if item.episode}<span class="dim">{item.episode} {item.episodeTitle ?? ''}</span>{/if}
+        {#if options.info && item.episode}<span class="dim">{item.episode} {item.episodeTitle ?? ''}</span>{/if}
       </span>
       <span class="facts dim">
         <span>{kindLabels[item.kind]}</span>
-        {#if item.kind === 'episode'}<span>{time(item)}</span>{/if}
+        {#if item.kind === 'episode'}<span>{timeRange(item, prefs.hour12)}</span>{/if}
+        {@render marks(item)}
       </span>
     </div>
-    <span class="badge" class:ok={item.status === 'downloaded'} class:err={item.status === 'missing'}>{statusLabels[item.status]}</span>
+    <span class="badge" class:ok={status === 'downloaded'} class:err={status === 'missing'}>{displayLabels[status]}</span>
   </a>
 {/snippet}
 
+<Toolbar
+  label="Calendar"
+  actions={[
+    { label: 'iCal Link', icon: 'calendar', onclick: () => (ical = true) },
+    { label: 'RSS Sync', icon: 'rss', disabled: ids.length === 0, onclick: syncAll },
+    { label: 'Search for Missing', icon: 'search', disabled: missingCount === 0, onclick: () => (searching = true) },
+    { label: 'Options', icon: 'settings', onclick: () => (optioning = true) },
+  ]}
+>
+  <Menu label="View" icon="view" iconly>
+    {#each calendarViews as v (v.key)}
+      <button class="btn" class:primary={view === v.key} aria-pressed={view === v.key} onclick={() => showView(v.key)}>{v.label}</button>
+    {/each}
+  </Menu>
+  <Menu label="Filter" icon="filter" iconly>
+    <button class="btn" class:primary={!monitoredOnly} aria-pressed={!monitoredOnly} onclick={() => showMonitored(false)}>All</button>
+    <button class="btn" class:primary={monitoredOnly} aria-pressed={monitoredOnly} onclick={() => showMonitored(true)}>Monitored Only</button>
+  </Menu>
+</Toolbar>
+
 <div class="page">
   <div class="bar">
-    <button class="btn small" aria-label="Previous month" onclick={() => step(-1)}><Icon name="chevron" size={16} /></button>
+    <button class="btn small" aria-label="Previous" onclick={() => step(-1)}><Icon name="chevron" size={16} /></button>
     <h2>{title}</h2>
-    <button class="btn small" aria-label="Next month" onclick={() => step(1)}><Icon name="chevron" size={16} /></button>
+    <button class="btn small" aria-label="Next" onclick={() => step(1)}><Icon name="chevron" size={16} /></button>
     <button class="btn small" onclick={goToday}>Today</button>
-    <div class="tabs" role="tablist" aria-label="View">
-      <button class="tab" role="tab" aria-selected={view === 'month'} onclick={() => (view = 'month')}>Month</button>
-      <button class="tab" role="tab" aria-selected={view === 'agenda'} onclick={() => (view = 'agenda')}>Agenda</button>
-    </div>
   </div>
 
   {#if error}
@@ -105,33 +263,36 @@
     <Notice>{e.error}</Notice>
   {/each}
 
-  {#if ids.length > 1}
-    <div class="legend">
-      {#each ids as id (id)}<span><span class="swatch" style:background={colorOf(id, ids)}></span>{name(id)}</span>{/each}
-    </div>
-  {/if}
-
   {#if data === null && !error}
     <Skeleton rows={3} label="Loading the calendar…" />
   {:else if view === 'month'}
     <div class="grid" role="grid" aria-label={title}>
       {#each weekdays as w (w)}<div class="weekday" role="columnheader">{w}</div>{/each}
-      {#each grid.flat() as cell (cell.day)}
-        {@const items = days.get(cell.day) ?? []}
-        <button class="cell" class:out={!cell.inMonth} class:today={cell.day === dayKey(today)} class:selected={cell.day === selected} onclick={() => (selected = cell.day)} aria-label="{dayLabel(cell.day)}, {items.length} entries">
-          <span class="num">{Number(cell.day.slice(8))}</span>
+      {#each days as day (day)}
+        {@const items = byDays.get(day) ?? []}
+        <button class="cell" class:out={day.slice(0, 7) !== dayKey(anchor).slice(0, 7)} class:today={day === dayKey(today)} class:selected={day === selected} onclick={() => (selected = day)} aria-label="{dayLabel(day)}, {items.length} entries">
+          <span class="num">{Number(day.slice(8))}</span>
           <span class="dots">
-            {#each items.slice(0, 3) as it (it.key)}
-              <span class="chip" style:border-color={colorOf(it.instance, ids)}>{it.title}</span>
-            {/each}
+            {#each items.slice(0, 3) as it (it.key)}{@render chip(it, false)}{/each}
             {#if items.length > 3}<span class="more dim">+{items.length - 3}</span>{/if}
-            {#each items.slice(0, 5) as it (it.key)}<span class="dot" style:background={colorOf(it.instance, ids)}></span>{/each}
+            {#each items.slice(0, 5) as it (it.key)}<span class="dot st-{statusOf(it)}"></span>{/each}
           </span>
         </button>
       {/each}
     </div>
     <h3 class="dayhead">{dayLabel(selected)}</h3>
-    {#each days.get(selected) ?? [] as item (item.key)}{@render entry(item)}{:else}<p class="dim">Nothing on this day</p>{/each}
+    {#each byDays.get(selected) ?? [] as item (item.key)}{@render entry(item)}{:else}<p class="dim">Nothing on this day</p>{/each}
+  {:else if columns}
+    <div class="grid week" role="grid" aria-label={title}>
+      {#each days as day (day)}
+        <div class="col" class:today={day === dayKey(today)} role="gridcell">
+          <span class="colhead">{shortLabel(day)}</span>
+          {#each byDays.get(day) ?? [] as it (it.key)}{@render chip(it, true)}{/each}
+        </div>
+      {/each}
+    </div>
+  {:else if view === 'day'}
+    {#each byDays.get(days[0]) ?? [] as item (item.key)}{@render entry(item)}{:else}<p class="dim">Nothing on this day</p>{/each}
   {:else}
     {#each agenda as [day, items] (day)}
       <h3 class="dayhead">{dayLabel(day)}</h3>
@@ -140,7 +301,30 @@
       <p class="dim">Nothing this month</p>
     {/each}
   {/if}
+
+  <div class="legend" aria-label="Legend">
+    {#each Object.entries(displayLabels) as [key, label] (key)}
+      <span><span class="swatch st-{key}"></span>{label}</span>
+    {/each}
+    {#if ids.length > 1}
+      {#each ids as id (id)}<span><span class="swatch" style:background={colorOf(id, ids)}></span>{name(id)}</span>{/each}
+    {/if}
+  </div>
 </div>
+
+<FieldPicker bind:open={optioning} title="Calendar options" options={calendarOptionLabels} value={calendarOptionLabels.filter((o) => options[o.key]).map((o) => o.key)} onchange={setOptions} />
+
+<ConfirmDialog bind:open={searching} title="Search for {missingCount} missing {missingCount === 1 ? 'item' : 'items'}?" label="Search" onconfirm={searchMissing}>
+  <p>Starts an automatic search for the {missingCount} missing {missingCount === 1 ? 'item' : 'items'} shown in this view.</p>
+</ConfirmDialog>
+
+<Dialog bind:open={ical} title="iCal">
+  <p>arrhub does not show a subscription link, because the link of the app contains its API key. Download the {listed.length} {listed.length === 1 ? 'entry' : 'entries'} of this view as a file and open it in your calendar app instead.</p>
+  <div class="actions">
+    <button class="btn" onclick={() => (ical = false)}>Close</button>
+    <button class="btn primary" disabled={listed.length === 0} onclick={download}><Icon name="download" size={16} />Download .ics</button>
+  </div>
+</Dialog>
 
 <style>
   .page {
@@ -170,28 +354,6 @@
     transform: rotate(-90deg);
   }
 
-  .tabs {
-    display: flex;
-    gap: var(--s1);
-    margin-left: auto;
-  }
-
-  .tab {
-    min-height: var(--tap);
-    padding: 0 var(--s3);
-    border: 0;
-    border-bottom: 3px solid transparent;
-    background: none;
-    color: var(--dim);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .tab[aria-selected='true'] {
-    border-bottom-color: var(--acc);
-    color: var(--txt);
-  }
-
   .legend {
     display: flex;
     flex-wrap: wrap;
@@ -206,6 +368,34 @@
     height: 10px;
     margin-right: var(--s1);
     border-radius: 50%;
+  }
+
+  .st-downloaded {
+    --st: var(--ok);
+  }
+
+  .st-downloading {
+    --st: var(--dl);
+  }
+
+  .st-onair {
+    --st: var(--warn);
+  }
+
+  .st-unaired {
+    --st: var(--acc);
+  }
+
+  .st-unmonitored {
+    --st: var(--dim);
+  }
+
+  .st-missing {
+    --st: var(--err);
+  }
+
+  .legend .swatch {
+    background: var(--st);
   }
 
   .grid {
@@ -226,7 +416,8 @@
     text-align: center;
   }
 
-  .cell {
+  .cell,
+  .col {
     display: flex;
     flex-direction: column;
     gap: var(--s1);
@@ -238,6 +429,9 @@
     color: var(--txt);
     font: inherit;
     text-align: left;
+  }
+
+  .cell {
     cursor: pointer;
   }
 
@@ -255,11 +449,21 @@
     outline-offset: -2px;
   }
 
+  .col {
+    min-height: 220px;
+  }
+
+  .colhead {
+    color: var(--dim);
+    font-size: var(--fs-s);
+  }
+
   .num {
     font-size: var(--fs-m);
   }
 
-  .today .num {
+  .today .num,
+  .today .colhead {
     color: var(--acc);
     font-weight: 700;
   }
@@ -272,12 +476,38 @@
   }
 
   .chip {
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     padding: 0 var(--s1);
-    border-left: 3px solid;
+    border-left: 3px solid var(--st, var(--line2));
+    color: inherit;
     font-size: var(--fs-s);
+    text-decoration: none;
+  }
+
+  .chip.full,
+  .entry.full {
+    background: color-mix(in srgb, var(--st) 28%, transparent);
+  }
+
+  .ct,
+  .ci {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .ci {
+    color: var(--dim);
+  }
+
+  .mark {
+    align-self: flex-start;
+    padding: 0 var(--s1);
+    border: 1px solid var(--st, var(--line2));
+    border-radius: var(--radius);
+    font-size: var(--fs-s);
   }
 
   .dot {
@@ -285,6 +515,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
+    background: var(--st);
   }
 
   .more {
@@ -304,6 +535,7 @@
     gap: var(--s3);
     padding: var(--s2) var(--s3);
     border: 1px solid var(--line2);
+    border-left: 3px solid var(--st, var(--line2));
     border-radius: var(--radius);
     background: var(--glass);
     box-shadow: var(--lg-edge);
@@ -323,6 +555,7 @@
 
   .facts {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--s3);
     font-size: var(--fs-s);
   }
@@ -341,7 +574,7 @@
       gap: 3px;
     }
 
-    .chip,
+    .cell .chip,
     .more {
       display: none;
     }
@@ -350,8 +583,12 @@
       display: inline-block;
     }
 
-    .tabs {
-      margin-left: 0;
+    .grid.week {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .col {
+      min-height: 0;
     }
 
     .entry {

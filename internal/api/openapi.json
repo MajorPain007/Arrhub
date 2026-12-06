@@ -2272,6 +2272,22 @@
           "id": {
             "type": "integer",
             "description": "Episode ID in Sonarr or movie ID in Radarr."
+          },
+          "runtime": {
+            "type": "integer",
+            "description": "Runtime of a Sonarr episode in minutes: the runtime of the series, else of the episode (as the Sonarr calendar shows it); missing when the app does not know it."
+          },
+          "finale": {
+            "type": "string",
+            "description": "Finale type of a Sonarr episode as the app reports it (series, season or midseason); missing for other episodes."
+          },
+          "special": {
+            "type": "boolean",
+            "description": "true for a Sonarr special (season 0); missing otherwise."
+          },
+          "cutoffUnmet": {
+            "type": "boolean",
+            "description": "true when the file of the episode or movie has not reached the quality cutoff; missing otherwise."
           }
         }
       },

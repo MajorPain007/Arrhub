@@ -160,7 +160,11 @@
       extras = more;
       error = '';
       const target = eps.find((e) => e.id === episode)?.seasonNumber;
-      if (first && target !== undefined) open = [target];
+      if (first && target !== undefined) {
+        open = [target];
+        shown = episode ?? null;
+        showEpisode = true;
+      }
       else if (first && fresh.seasons?.length) open = [Math.max(...fresh.seasons.map((s) => s.seasonNumber))];
     } catch (e) {
       error = messageOf(e);

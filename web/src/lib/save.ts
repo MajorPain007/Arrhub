@@ -7,10 +7,14 @@ export async function saveFile(path: string, fallback: string): Promise<void> {
     const type = res.headers.get('Content-Type');
     throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, await res.text()));
   }
-  const url = URL.createObjectURL(await res.blob());
+  saveBlob(await res.blob(), downloadName(res.headers.get('Content-Disposition'), fallback));
+}
+
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = downloadName(res.headers.get('Content-Disposition'), fallback);
+  a.download = name;
   a.click();
   URL.revokeObjectURL(url);
 }
