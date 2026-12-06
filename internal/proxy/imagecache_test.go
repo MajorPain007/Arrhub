@@ -1,7 +1,9 @@
 package proxy_test
 
 import (
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -84,5 +86,48 @@ func TestApiPathBehindMediaCoverDotDotGetsNoCoverCache(t *testing.T) {
 	e := newEnv(t, instance("x", "sonarr", coverApp(t).URL, sonarrKey))
 	if cc := e.do(http.MethodGet, "/api/i/x/MediaCover/../api/v3/series", nil).Header().Get("Cache-Control"); cc != "max-age=31536000, public" {
 		t.Errorf("Cache-Control = %q, want the header of the app unchanged", cc)
+	}
+}
+
+func TestMediaCoverRevalidationOverARealServer(t *testing.T) {
+	e := newEnv(t, instance("x", "sonarr", coverApp(t).URL, sonarrKey))
+	srv := httptest.NewServer(e.p)
+	t.Cleanup(srv.Close)
+	for _, c := range []struct {
+		method, path, ifNoneMatch string
+		status                    int
+		cache                     string
+	}{
+		{http.MethodGet, "MediaCover/1/poster-250.jpg", "", http.StatusNotModified, "private, max-age=3600"},
+		{http.MethodHead, "MediaCover/1/poster-250.jpg", "", http.StatusNotModified, "private, max-age=3600"},
+		{http.MethodGet, "MediaCover/1/poster-250.jpg", `"other"`, http.StatusOK, "private, max-age=3600"},
+		{http.MethodPost, "MediaCover/1/poster-250.jpg", "", http.StatusOK, "max-age=31536000, public"},
+		{http.MethodGet, "MediaCoverProxy/../MediaCover/1/poster-250.jpg", "", http.StatusNotModified, "private, max-age=3600"},
+	} {
+		t.Run(c.method+" "+c.path+" "+c.ifNoneMatch, func(t *testing.T) {
+			req, err := http.NewRequest(c.method, srv.URL+"/api/i/x/"+c.path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("If-Modified-Since", coverModified)
+			if c.ifNoneMatch != "" {
+				req.Header.Set("If-None-Match", c.ifNoneMatch)
+			}
+			resp, err := srv.Client().Do(req)
+			if err != nil {
+				t.Fatalf("request failed: %v", err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatalf("reading the answer failed: %v", err)
+			}
+			if resp.StatusCode != c.status || resp.Header.Get("Cache-Control") != c.cache {
+				t.Errorf("status %d, Cache-Control %q, want %d and %q", resp.StatusCode, resp.Header.Get("Cache-Control"), c.status, c.cache)
+			}
+			if c.status == http.StatusNotModified && len(body) != 0 {
+				t.Errorf("304 carries %d bytes", len(body))
+			}
+		})
 	}
 }

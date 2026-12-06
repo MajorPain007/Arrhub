@@ -110,7 +110,8 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	writes := in.Type != "sabnzbd" && (strings.EqualFold(r.Method, http.MethodPost) || strings.EqualFold(r.Method, http.MethodPut))
 	edits := in.Type != "sabnzbd" && !strings.EqualFold(r.Method, http.MethodGet) && !strings.EqualFold(r.Method, http.MethodHead)
 	backup := backupName(in.Type, r.Method, rest)
-	cover := (r.Method == http.MethodGet || r.Method == http.MethodHead) && auth.ImagePath(in.Type, strings.TrimPrefix(cleanPath(rest), "/"))
+	image := strings.TrimPrefix(cleanPath(rest), "/")
+	cover := (r.Method == http.MethodGet || r.Method == http.MethodHead) && auth.ImagePath(in.Type, image)
 	own := backup == "" && carriesKey(in.Type, rest)
 	host := in.Type != "sabnzbd" && hostConfig.MatchString(lower(rest))
 	grab := (in.Type == "sonarr" || in.Type == "radarr") && grabPath.MatchString(lower(rest)) || in.Type == "prowlarr" && searchPath.MatchString(lower(rest))
@@ -174,7 +175,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 				p.keepAnswer(in, resp)
 			}
 			if cover {
-				keepCover(r, rest, resp)
+				keepCover(r, image, resp)
 			}
 			params := edits && resp.StatusCode >= 400 || writes && testsProvider(rest)
 			if (params || buffered) && !media(resp.Header.Get("Content-Type")) {
@@ -235,20 +236,20 @@ const sabRestore = "a SABnzbd config backup replaces its API key and locks arrhu
 
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
 
-func keepCover(r *http.Request, rest string, resp *http.Response) {
+func keepCover(r *http.Request, image string, resp *http.Response) {
 	if resp.StatusCode != http.StatusOK {
 		resp.Header.Del("Cache-Control")
 		return
 	}
 	q := r.URL.Query()
-	if q.Get("lastWrite") != "" || q.Get("h") != "" || strings.HasPrefix(rest, "MediaCoverProxy/") {
+	if q.Get("lastWrite") != "" || q.Get("h") != "" || strings.HasPrefix(image, "MediaCoverProxy/") {
 		resp.Header.Set("Cache-Control", "private, max-age=31536000, immutable")
 	} else {
 		resp.Header.Set("Cache-Control", "private, max-age=3600")
 	}
 	since, err := http.ParseTime(r.Header.Get("If-Modified-Since"))
 	modified, merr := http.ParseTime(resp.Header.Get("Last-Modified"))
-	if err == nil && merr == nil && !modified.After(since) {
+	if err == nil && merr == nil && !modified.After(since) && r.Header.Get("If-None-Match") == "" {
 		_ = resp.Body.Close()
 		resp.Body = http.NoBody
 		resp.StatusCode, resp.Status, resp.ContentLength = http.StatusNotModified, "", 0
