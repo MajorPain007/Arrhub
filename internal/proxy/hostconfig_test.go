@@ -382,3 +382,13 @@ func TestOtherPathsAreNotTreatedAsHostConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestHostConfigRefusalNamesEachFieldOnce(t *testing.T) {
+	u := hostApp(t, hostCurrent(sonarrKey, "pw-hash", "cert-pw", "oidc-sec"), 200, `{"id":1}`)
+	e := newEnv(t, instance("x", "sonarr", u.URL, sonarrKey))
+	e.secrets = append(e.secrets, "pw-hash", "cert-pw", "oidc-sec", "pp-current")
+	rec := e.do(http.MethodPut, "/api/i/x/api/v3/config/host", strings.NewReader(`{"port":1,"PORT":2,"Port":3}`))
+	if msg := jsonError(t, rec, http.StatusForbidden); !strings.HasPrefix(msg, "port cannot be changed") {
+		t.Errorf("error = %q, want port named once", msg)
+	}
+}

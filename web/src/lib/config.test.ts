@@ -51,3 +51,14 @@ test('host fields are marked locked for the protected keys only', async () => {
   const f = Object.fromEntries(hostFieldsOf({ port: 1, apiKey: 'x', instanceName: 'a', logLevel: 'info' }, 'sonarr').map((x) => [x.key, x.locked]));
   assert.deepEqual(f, { port: true, apiKey: true, instanceName: false, logLevel: false });
 });
+
+test('shownValue writes Yes/No for switches and a dash for empty values', async () => {
+  const { shownValue } = await import('./config.ts');
+  assert.equal(shownValue(true), 'Yes');
+  assert.equal(shownValue(false), 'No');
+  assert.equal(shownValue(''), '–');
+  assert.equal(shownValue(null), '–');
+  assert.equal(shownValue(undefined), '–');
+  assert.equal(shownValue(8989), '8989');
+  assert.equal(shownValue('*'), '*');
+});

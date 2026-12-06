@@ -112,6 +112,8 @@ export function groupsOf(fields: CfgField[]): { title: string; fields: CfgField[
 
 export const hostFieldsOf = (config: Config, type: string): CfgField[] => fieldsOf(config, type, hostLocked, 'host');
 
+export const shownValue = (v: unknown): string => (v === '' || v === null || v === undefined ? '–' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v));
+
 export function draftOfConfig(config: Config): Config {
   return Object.fromEntries(Object.entries(config).map(([k, v]) => [k, typeof v === 'boolean' ? v : (v ?? '')]));
 }

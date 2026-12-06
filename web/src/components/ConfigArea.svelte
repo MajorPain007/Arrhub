@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { advanced } from '../lib/advanced.svelte.ts';
-  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, toConfig, type Config } from '../lib/config.ts';
+  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';
   import { hostPayload } from '../lib/host.ts';
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
@@ -91,7 +91,6 @@
     }
   }
 
-  const shown = (v: unknown) => (v === '' || v === null || v === undefined ? '–' : String(v));
   const hasText = (v: unknown) => typeof v === 'string' && v !== '';
 </script>
 
@@ -118,7 +117,7 @@
             <label for="cfg-{f.key}">{f.label}</label>
             {#if f.kind === 'select'}
               <select id="cfg-{f.key}" class="input" bind:value={draft[f.key]} onchange={changed}>
-                {#if !f.options?.some((o) => o.value === draft[f.key])}<option value={draft[f.key]}>{shown(draft[f.key])}</option>{/if}
+                {#if !f.options?.some((o) => o.value === draft[f.key])}<option value={draft[f.key]}>{shownValue(draft[f.key])}</option>{/if}
                 {#each f.options ?? [] as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
               </select>
             {:else}
@@ -164,7 +163,7 @@
       <dl class="examples">
         {#each locked as f (f.key)}
           <dt>{f.label}</dt>
-          <dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shown(config[f.key])}</dd>
+          <dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shownValue(config[f.key])}</dd>
         {/each}
       </dl>
     {/if}

@@ -242,3 +242,16 @@ test('Library renames only from the preview dialog after a confirm and never mov
     'onconfirm={rename}',
   ], why);
 });
+
+test('General settings show locked host fields read-only and send their original values', () => {
+  assert.deepEqual(uses('components/ConfigArea', ['isHost', 'hostPayload', 'locked']), [
+    "import { hostPayload } from '../lib/host.ts';",
+    "let isHost = $derived(path === 'host');",
+    'let fields = $derived(config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)) : []);',
+    'let editable = $derived(fields.filter((f) => !f.locked));',
+    'let locked = $derived(fields.filter((f) => f.locked));',
+    "config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, isHost ? hostPayload(config, edited) : edited);",
+    '{#if locked.length}',
+    '{#each locked as f (f.key)}',
+  ], why);
+});
