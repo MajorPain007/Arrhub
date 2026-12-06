@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -136,4 +138,177 @@ func TestSearchTimeoutLimitIsFifteenMinutes(t *testing.T) {
 			t.Errorf("status = %d, want 502", rec.Code)
 		}
 	})
+}
+
+func TestSearchTimeoutPathVariants(t *testing.T) {
+	const min = time.Minute
+	cases := []struct {
+		name, typ, method, path string
+		delay                   time.Duration
+		want                    int
+	}{
+		{"prowlarr grab 119s", "prowlarr", "POST", "api/v1/search", 119 * time.Second, 200},
+		{"prowlarr grab 121s", "prowlarr", "POST", "api/v1/search", 121 * time.Second, 502},
+		{"sonarr upper case slash 14m", "sonarr", "GET", "API/V3/Release/", 14 * min, 200},
+		{"sonarr upper case slash 16m", "sonarr", "GET", "API/V3/Release/", 16 * min, 502},
+		{"prowlarr search subpath 119s", "prowlarr", "GET", "api/v1/search/x", 119 * time.Second, 200},
+		{"prowlarr search subpath 121s", "prowlarr", "GET", "api/v1/search/x", 121 * time.Second, 502},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := newTypedTestProxy(t, c.typ, "http://upstream.test")
+				defer slowUpstream(p, c.delay)()
+				var body io.Reader
+				if c.method == "POST" {
+					body = strings.NewReader(`{"guid":"x","indexerId":1}`)
+				}
+				rec := httptest.NewRecorder()
+				p.ServeHTTP(rec, httptest.NewRequest(c.method, "/api/i/x/"+c.path, body))
+				if rec.Code != c.want {
+					t.Fatalf("status = %d %q, want %d", rec.Code, rec.Body.String(), c.want)
+				}
+			})
+		})
+	}
+}
+
+type countingConn struct {
+	net.Conn
+	closed *atomic.Int32
+	once   sync.Once
+}
+
+func (c *countingConn) Close() error {
+	c.once.Do(func() { c.closed.Add(1) })
+	return c.Conn.Close()
+}
+
+func countConnections(t *testing.T, path string) (dialed, closed int32) {
+	t.Helper()
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "[]")
+	}))
+	defer up.Close()
+	p := newTypedTestProxy(t, "sonarr", up.URL)
+	var d, c atomic.Int32
+	p.transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		d.Add(1)
+		return &countingConn{Conn: conn, closed: &c}, nil
+	}
+	defer p.transport.CloseIdleConnections()
+	rec := httptest.NewRecorder()
+	p.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/i/x/"+path, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d %q", rec.Code, rec.Body.String())
+	}
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for c.Load() < d.Load() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return d.Load(), c.Load()
+}
+
+func TestSearchClosesItsClonedTransportConnections(t *testing.T) {
+	dialed, closed := countConnections(t, "api/v3/release?seriesId=1")
+	if dialed == 0 {
+		t.Fatal("search opened no connection")
+	}
+	if closed != dialed {
+		t.Errorf("search closed %d of %d connections", closed, dialed)
+	}
+}
+
+func TestOrdinaryRequestKeepsItsConnectionOpen(t *testing.T) {
+	dialed, closed := countConnections(t, "api/v3/series")
+	if dialed == 0 || closed != 0 {
+		t.Errorf("dialed %d, closed %d, want the shared transport to keep the connection", dialed, closed)
+	}
+}
+
+type collectHandler struct {
+	mu      *sync.Mutex
+	records *[]slog.Record
+}
+
+func (h collectHandler) Enabled(context.Context, slog.Level) bool { return true }
+func (h collectHandler) Handle(_ context.Context, r slog.Record) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	*h.records = append(*h.records, r)
+	return nil
+}
+func (h collectHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h collectHandler) WithGroup(string) slog.Handler      { return h }
+
+func loggedProxy(t *testing.T, url string) (*Proxy, func(msg string) []slog.Level) {
+	t.Helper()
+	cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir(), "ARRHUB_X_TYPE=sonarr", "ARRHUB_X_URL=" + url, "ARRHUB_X_APIKEY=key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var records []slog.Record
+	p := New(cfg, slog.New(collectHandler{mu: &mu, records: &records}))
+	return p, func(msg string) []slog.Level {
+		mu.Lock()
+		defer mu.Unlock()
+		var levels []slog.Level
+		for _, r := range records {
+			if r.Message == msg {
+				levels = append(levels, r.Level)
+			}
+		}
+		return levels
+	}
+}
+
+func TestBrowserAbortIsLoggedAtDebug(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(started)
+		<-release
+		_, _ = io.WriteString(w, "late")
+	}))
+	defer up.Close()
+	defer close(release)
+	p, logged := loggedProxy(t, up.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	req := httptest.NewRequest(http.MethodGet, "/api/i/x/api/v3/series", nil).WithContext(ctx)
+	done := make(chan struct{})
+	go func() {
+		p.ServeHTTP(httptest.NewRecorder(), req)
+		close(done)
+	}()
+	<-started
+	cancel()
+	<-done
+	for _, l := range logged("instance unreachable") {
+		if l != slog.LevelDebug {
+			t.Errorf("aborted call logged at %v, want DEBUG", l)
+		}
+	}
+	if len(logged("instance unreachable")) != 1 {
+		t.Errorf("logged %v, want one debug entry", logged("instance unreachable"))
+	}
+}
+
+func TestRefusedConnectionIsLoggedAtWarn(t *testing.T) {
+	up := httptest.NewServer(http.NotFoundHandler())
+	url := up.URL
+	up.Close()
+	p, logged := loggedProxy(t, url)
+	rec := httptest.NewRecorder()
+	p.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/i/x/api/v3/series", nil))
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502", rec.Code)
+	}
+	if got := logged("instance unreachable"); len(got) != 1 || got[0] != slog.LevelWarn {
+		t.Errorf("logged %v, want one WARN", got)
+	}
 }

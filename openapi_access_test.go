@@ -52,7 +52,7 @@ func TestOpenAPIAccessLevelsAndStatusCodes(t *testing.T) {
 	up := newUpstream(t)
 	for _, op := range describedOperations(t) {
 		for _, cred := range []string{"none", "read", "full", "session"} {
-			if op.access == "public" && cred != "none" {
+			if op.access == "public" && (cred == "read" || cred == "full") {
 				continue
 			}
 			t.Run(op.method+" "+op.path+" "+cred, func(t *testing.T) {

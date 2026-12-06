@@ -105,6 +105,17 @@ test('the download label follows the status regardless of case', () => {
   assert.equal(downloadLabel({ status: 'whatever', progress: 0.4 }), 'Downloading');
 });
 
+test('the download label knows pending and warning states', () => {
+  assert.equal(downloadLabel({ status: 'delay', progress: 0 }), 'Pending');
+  assert.equal(downloadLabel({ status: 'Delay', progress: 0 }), 'Pending');
+  assert.equal(downloadLabel({ status: 'DELAY', progress: 0.2 }), 'Pending');
+  assert.equal(downloadLabel({ status: 'warning', progress: 0.5 }), 'Warning');
+  assert.equal(downloadLabel({ status: 'Warning', progress: 0 }), 'Warning');
+  assert.equal(downloadLabel({ status: 'downloadClientUnavailable', progress: 0 }), 'Pending');
+  assert.equal(downloadLabel({ status: 'fallback', progress: 0 }), 'Pending');
+  assert.equal(downloadLabel({ status: 'completed', progress: 1 }), 'Importing');
+});
+
 test('a movie download is found by instance and movie id or is null', () => {
   const items = [q({ movieId: 5, seriesId: undefined, episodes: undefined, status: 'queued', progress: 0 })];
   assert.deepEqual(movieDownload(items, 's', 5), { status: 'queued', progress: 0 });

@@ -49,3 +49,12 @@ test('a field with a validation error stays visible and the bulk delete sends th
   assert.match(code('components/ConfigArea.svelte'), /failuresFor\(failures, f\.key\)\.length \? \{ \.\.\.f, advanced: false \}/);
   assert.match(code('components/ProviderArea.svelte'), /bulkDeleteCall\(base, \$state\.snapshot\(picked\)\)/);
 });
+
+test('the two Add buttons of the Tags page have different accessible names', () => {
+  assert.match(code('components/RecordArea.svelte'), /<button class="btn primary" aria-label="Add to \{label\}".*>Add<\/button>/);
+  assert.match(code('components/AutoTagging.svelte'), /<button class="btn primary" aria-label="Add to Auto Tagging".*>Add<\/button>/);
+});
+
+test('ArrSettings guards every link of the page with a capturing click handler on the window', () => {
+  assert.match(code('pages/ArrSettings.svelte'), /<svelte:window onclickcapture=\{leave\} \/>/);
+});

@@ -12,16 +12,18 @@ export const blankAutoTag = (): AutoTag => ({ name: '', removeTagsAutomatically:
 
 export const newCondition = (schema: Spec): Spec => ({ ...structuredClone(schema), name: schema.implementationName, negate: false, required: false });
 
+const withDash = (f: Field, list: { value: string | number; name: string }[]) => (list.some((o) => o.value === f.value) ? list : [{ value: f.value as number, name: '–' }, ...list]);
+
 export function fillChoices(fields: Field[], choices: Choices): Field[] {
   return fields.map((f) => {
     switch (f.type) {
       case 'qualityProfile':
-        return { ...f, type: 'select', selectOptions: choices.profiles.map((p) => ({ value: p.id, name: p.name })) };
+        return { ...f, type: 'select', selectOptions: withDash(f, choices.profiles.map((p) => ({ value: p.id, name: p.name }))) };
       case 'rootFolder':
         return { ...f, type: 'select', selectOptions: choices.roots.map((r) => ({ value: r.path, name: r.path })) };
       case 'seriesTag':
       case 'movieTag':
-        return { ...f, type: 'select', selectOptions: choices.tags.map((t) => ({ value: t.id, name: t.label })) };
+        return { ...f, type: 'select', selectOptions: withDash(f, choices.tags.map((t) => ({ value: t.id, name: t.label }))) };
       default:
         return f;
     }

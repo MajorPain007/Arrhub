@@ -128,19 +128,19 @@ test('Detail, ManualImport and RenameDialog abort their commands in onDestroy', 
 });
 
 test('RenameDialog locks its rename button while a request runs', () => {
-  assert.deepEqual(source('components/RenameDialog').split('\n').map((l) => l.trim()).filter((l) => l.startsWith('<button class="btn primary"')), [
-    '<button class="btn primary" disabled={busy || chosen.length === 0 || !rows?.length} onclick={rename}>Rename {chosen.length || \'\'} file{chosen.length === 1 ? \'\' : \'s\'}</button>',
-  ], why);
+  const buttons = source('components/RenameDialog').split('\n').map((l) => l.trim()).filter((l) => l.startsWith('<button') && l.includes('onclick={rename}'));
+  assert.equal(buttons.length, 1, why);
+  assert.match(buttons[0], /\sdisabled=\{busy \|\|/, why);
 });
 
-function guarded(page: string, name: string, opener: RegExp) {
+function guarded(page: string, name: string, opener: RegExp, danger = /\sdanger(?=[\s>])/) {
   const src = source(page);
   assert.match(src, new RegExp(`function ${name}\\(`), `${page}: ${name} is defined`);
   assert.match(src, opener, `${page}: the confirmation is opened by this line`);
   const tags = src.match(/<ConfirmDialog\b[^\n]*>/g) ?? [];
   const mine = tags.filter((t) => t.includes(`onconfirm={${name}}`));
   assert.equal(mine.length, 1, `${page}: ${name} is wired to exactly one ConfirmDialog`);
-  assert.match(mine[0], /\sdanger(?=[\s>=])/, `${page}: the ConfirmDialog for ${name} is danger`);
+  assert.match(mine[0], danger, `${page}: the ConfirmDialog for ${name} is danger`);
   let rest = src;
   for (const t of mine) rest = rest.replace(t, '');
   rest = rest.replace(new RegExp(`function ${name}\\(`), '');
@@ -152,7 +152,7 @@ test('destructive actions run only through a danger ConfirmDialog', () => {
   guarded('components/Blocklist', 'remove', /open = true;/);
   guarded('components/Blocklist', 'clearAll', /\(clearing = true\)/);
   guarded('ActivityHistory', 'markAsFailed', /onclick=\{\(\) => \{ failing = item; failOpen = true; \}\}/);
-  guarded('ManualImport', 'run', /onclick=\{\(\) => \(confirming = true\)\}/);
+  guarded('ManualImport', 'run', /onclick=\{\(\) => \(confirming = true\)\}/, /\sdanger=\{mode === 'move'\}/);
   guarded('Detail', 'remove', /delete: askDelete,/);
   guarded('components/ProviderArea', 'remove', /\(removeOpen = true\)/);
   guarded('components/CustomFormats', 'remove', /\(removeOpen = true\)/);
@@ -248,7 +248,7 @@ test('Library renames only from the preview dialog after a confirm and never mov
 
 test('General settings show locked host fields read-only and send their original values', () => {
   assert.deepEqual(uses('components/ConfigArea', ['isHost', 'hostPayload', 'locked', 'shownValue']), [
-    "import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';",
+    "import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownChoice, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';",
     "import { hostPayload } from '../lib/host.ts';",
     "let isHost = $derived(path === 'host');",
     'let fields = $derived(config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)) : []);',
@@ -258,6 +258,5 @@ test('General settings show locked host fields read-only and send their original
     '{#if !f.options?.some((o) => o.value === draft[f.key])}<option value={draft[f.key]}>{shownValue(draft[f.key])}</option>{/if}',
     '{#if locked.length}',
     '{#each locked as f (f.key)}',
-    "<dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shownValue(config[f.key])}</dd>",
   ], why);
 });

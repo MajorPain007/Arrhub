@@ -7,6 +7,7 @@
   import FilesDialog from '../components/FilesDialog.svelte';
   import HistoryDialog from '../components/HistoryDialog.svelte';
   import Icon from '../components/Icon.svelte';
+  import Menu from '../components/Menu.svelte';
   import MonitoringDialog from '../components/MonitoringDialog.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -15,6 +16,8 @@
   import Toolbar from '../components/Toolbar.svelte';
   import { size } from '../lib/activity.ts';
   import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, sizeText, yearSpan } from '../lib/facts.ts';
+  import { episodeCell, episodeColumns, episodeColumnsKey, storedEpisodeColumns, toggleEpisodeColumn } from '../lib/epcolumns.ts';
+  import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { messageOf, request } from '../lib/api.ts';
   import {
@@ -45,6 +48,7 @@
     monitorSeason,
     neighbours,
     pathChanged,
+    rangeBetween,
     refreshCommand,
     searchCommand,
     seasonLabel,
@@ -77,6 +81,20 @@
   let actionError = $state('');
   let busy = $state(false);
   let open = $state<number[]>([]);
+  let columns = $state(storedEpisodeColumns(read(episodeColumnsKey)));
+  let marked = 0;
+
+  function setColumns(next: string[]) {
+    columns = next;
+    write(episodeColumnsKey, next);
+  }
+
+  function markEpisode(e: Episode, ids: number[], shift: boolean) {
+    const on = !e.monitored;
+    const targets = shift && marked ? rangeBetween(ids, marked, e.id) : [e.id];
+    marked = e.id;
+    return change(monitorEpisodes(instance.id, targets, on));
+  }
   const leave = new AbortController();
   let deleting = $state(false);
   let deleteFiles = $state(deleteDefaults().deleteFiles);
@@ -418,6 +436,15 @@
       {/if}
     {/if}
 
+    {#if groups.length}
+      <div class="colbar">
+        <Menu label="Columns" icon="view">
+          {#each episodeColumns as c (c.key)}
+            <label class="check"><input type="checkbox" checked={columns.includes(c.key)} onchange={() => setColumns(toggleEpisodeColumn(columns, c.key))} />{c.label}</label>
+          {/each}
+        </Menu>
+      </div>
+    {/if}
     {#each groups as g (g.number)}
       <section class="season scrim">
         <div class="season-head">
@@ -440,10 +467,14 @@
             {#each g.episodes as e (e.id)}
               {@const st = episodeState(e, now, downloads.get(episodeCode(e.seasonNumber, e.episodeNumber)))}
               <div class="episode" class:target={e.id === episode} aria-current={e.id === episode ? 'true' : undefined} use:reveal={e.id === episode}>
-                <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label="{e.monitored ? 'Unmonitor' : 'Monitor'} episode {e.episodeNumber}" onclick={() => change(monitorEpisodes(instance.id, [e.id], !e.monitored))}><Icon name="bookmark" size={16} /></button>
+                <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label="{e.monitored ? 'Unmonitor' : 'Monitor'} episode {e.episodeNumber}" onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button>
                 <span class="num dim">{e.episodeNumber}</span>
                 <span class="etitle"><button class="link" onclick={() => ((shown = e.id), (showEpisode = true))}>{e.title}</button>{#if episodeMarker(e)} <span class="badge marker">{episodeMarker(e)}</span>{/if}</span>
                 <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{day(e.airDateUtc)}</span>
+                {#each columns as k (k)}
+                  {@const text = episodeCell(k, e)}
+                  {#if text}<span class="dim cell" title={episodeColumns.find((c) => c.key === k)?.label}>{text}</span>{/if}
+                {/each}
                 <span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span>
                 <button class="btn small ghost" disabled={busy} title="Search" aria-label="Search episode {e.episodeNumber}" onclick={() => search({ kind: 'episode', id: e.id }, `Search of episode ${e.episodeNumber}`)}><Icon name="search" size={16} /></button>
                 <button class="btn small ghost" title="Interactive search" aria-label="Interactive search episode {e.episodeNumber}" onclick={() => interactive({ kind: 'episode', id: e.id }, `${seasonLabel(g.number)} episode ${e.episodeNumber}`)}><Icon name="user" size={16} /></button>
@@ -647,6 +678,21 @@
   .tone.err {
     border-color: var(--err);
     color: var(--err);
+  }
+
+  .tone.warn {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+
+  .colbar {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .cell {
+    flex: none;
+    font-size: var(--fs-s);
   }
 
   .tone.info {

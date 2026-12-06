@@ -14,6 +14,7 @@
   import Updates from '../components/Updates.svelte';
   import type { Instance } from '../lib/instances.ts';
   import type { Area } from '../lib/providers.ts';
+  import { leaveTarget } from '../lib/leave.ts';
   import { hrefFor } from '../lib/router.ts';
   import { sectionsFor, systemSections } from '../lib/settings.ts';
 
@@ -24,18 +25,21 @@
   let leaveOpen = $state(false);
   let section = $derived(list.find((a) => a.key === area) ?? list[0]);
 
-  function leave(e: MouseEvent, href: string) {
-    if (!dirty) return;
+  function leave(e: MouseEvent) {
+    const href = leaveTarget(e, dirty, location.hash);
+    if (!href) return;
     e.preventDefault();
     leaving = href;
     leaveOpen = true;
   }
 </script>
 
+<svelte:window onclickcapture={leave} />
+
 <nav class="sections" aria-label="{group === 'system' ? 'System' : 'Settings'} sections">
   {#each list as a (a.key)}
     {@const href = hrefFor({ page: 'app', id: instance.id, area: group, sub: a.key })}
-    <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined} onclick={(e) => leave(e, href)}>{a.label}</a>
+    <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined}>{a.label}</a>
   {/each}
 </nav>
 

@@ -222,7 +222,7 @@ export function removeMethods(items: QueueItem[]): RemovalMethod[] {
   return arr.length > 0 && arr.every((i) => i.canChangeCategory === true) ? ['removeFromClient', 'changeCategory', 'ignore'] : ['removeFromClient', 'ignore'];
 }
 
-const pendingStates = ['delay', 'downloadclientunavailable', 'fallback'];
+export const pendingStates = ['delay', 'downloadclientunavailable', 'fallback'];
 
 export const isPending = (item: QueueItem): boolean => !!item.queueIds?.length && pendingStates.includes(item.status.toLowerCase());
 

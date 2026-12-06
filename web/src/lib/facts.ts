@@ -1,4 +1,4 @@
-import { size, type QueueItem } from './activity.ts';
+import { pendingStates, size, type QueueItem } from './activity.ts';
 import { safeLink } from './url.ts';
 import type { ArrType } from './wanted.ts';
 
@@ -79,5 +79,6 @@ export function movieDownload(items: Queued[], instance: string, movieId: number
 
 export function downloadLabel(d: Download): string {
   const s = d.status.toLowerCase();
-  return s === 'paused' ? 'Paused' : s === 'queued' ? 'Queued' : s === 'completed' ? 'Importing' : 'Downloading';
+  if (pendingStates.includes(s)) return 'Pending';
+  return ({ paused: 'Paused', queued: 'Queued', completed: 'Importing', warning: 'Warning' } as Record<string, string>)[s] ?? 'Downloading';
 }

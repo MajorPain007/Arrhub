@@ -214,7 +214,8 @@ test('a queue entry of the same series and episode sets the status label', () =>
   assert.equal(label('queued'), 'Queued');
   assert.equal(label('completed'), 'Importing');
   assert.equal(label('downloading'), 'Downloading');
-  assert.equal(label('warning'), 'Downloading');
+  assert.equal(label('warning'), 'Warning');
+  assert.equal(label('delay'), 'Pending');
   assert.equal(label(''), 'Downloading');
   assert.equal(label('PAUSED'), 'Paused');
   assert.equal(label('Queued'), 'Queued');

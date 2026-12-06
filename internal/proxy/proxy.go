@@ -197,7 +197,11 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 				respond.Error(w, http.StatusBadGateway, err.Error())
 				return
 			}
-			p.log.Warn("instance unreachable", "instance", id, "error", err)
+			level := slog.LevelWarn
+			if errors.Is(err, context.Canceled) {
+				level = slog.LevelDebug
+			}
+			p.log.Log(r.Context(), level, "instance unreachable", "instance", id, "error", err)
 			respond.JSON(w, http.StatusBadGateway, map[string]string{"error": id + " unreachable: " + Explain(err), "detail": err.Error()})
 		},
 	}

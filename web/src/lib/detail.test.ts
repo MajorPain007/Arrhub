@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as detailModule from './detail.ts';
 import { awaitCommand, commandStatusUrl, coverUrl, deleteCall, deleteDefaults, detailUrls, editCall, editDefaults, editForm, episodeHistoryUrl, episodeMarker, episodeState, groupSeasons, historyRows, historyUrl, markFailedCall, mediaSummary, monitorEpisodes, monitorItem, monitorSeason, neighbours, pathChanged, refreshCommand, searchCommand, seasonLabel, type Episode } from './detail.ts';
 
 test('search commands carry the ids the apps expect', () => {
@@ -110,13 +111,14 @@ test('a season summary counts running downloads of episodes without a file', () 
   assert.equal(group.tone, 'info');
 });
 
-test('the season tone is ok when complete, info when downloading, err when missing and none otherwise', () => {
+test('the season tone is ok when complete, info when downloading, err when monitored and missing, warn when unmonitored and missing, none otherwise', () => {
   const stat = (have: number, all: number) => ({ episodeFileCount: have, episodeCount: all });
   const tone = (monitored: boolean, have: number, all: number, downloads = new Map<string, { status: string; progress: number }>(), episodes: Episode[] = []) => groupSeasons([{ seasonNumber: 1, monitored, statistics: stat(have, all) }], episodes, downloads)[0].tone;
   assert.equal(tone(true, 10, 10), 'ok');
   assert.equal(tone(false, 10, 10), 'ok');
   assert.equal(tone(true, 3, 10), 'err');
-  assert.equal(tone(false, 3, 10), 'none');
+  assert.equal(tone(false, 3, 10), 'warn');
+  assert.equal(tone(false, 0, 10), 'warn');
   assert.equal(tone(false, 0, 0), 'none');
   assert.equal(tone(true, 0, 0), 'none');
   assert.equal(tone(true, 3, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
@@ -311,6 +313,35 @@ test('leaving the page stops waiting for a command and asks no more', async () =
   assert.equal(calls, seen);
 });
 
+class CountingSignal extends EventTarget {
+  aborted = false;
+  open = 0;
+  addEventListener(type: string, fn: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) {
+    if (type === 'abort') this.open++;
+    super.addEventListener(type, fn, options);
+  }
+  removeEventListener(type: string, fn: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) {
+    if (type === 'abort') this.open--;
+    super.removeEventListener(type, fn, options);
+  }
+}
+
+test('no abort listener stays on the signal after the command ended', async () => {
+  const ends: Array<() => { status: string; message?: string }> = [
+    () => ({ status: 'completed' }),
+    () => ({ status: 'failed', message: 'Nope' }),
+    () => ({ status: 'started' }),
+  ];
+  for (const next of ends) {
+    const signal = new CountingSignal();
+    await awaitCommand(async () => next(), 0, 2, signal as unknown as AbortSignal, new FakeDoc());
+    assert.equal(signal.open, 0);
+  }
+  const signal = new CountingSignal();
+  await awaitCommand(async () => { throw new Error('boom'); }, 0, 2, signal as unknown as AbortSignal, new FakeDoc());
+  assert.equal(signal.open, 0);
+});
+
 test('a page left before the command started does not ask at all', async () => {
   const leave = new AbortController();
   leave.abort();
@@ -374,4 +405,34 @@ test('the media summary joins audio, video and dynamic range and skips what is m
   assert.equal(mediaSummary({ videoCodec: 'h264', videoDynamicRange: 'SDR' }), 'h264 · SDR');
   assert.equal(mediaSummary(undefined), '');
   assert.equal(mediaSummary({}), '');
+});
+
+test('rangeBetween returns the ids from one to the other in display order', () => {
+  const ids = [10, 20, 30, 40, 50];
+  assert.deepEqual(detailModule.rangeBetween(ids, 20, 40), [20, 30, 40]);
+  assert.deepEqual(detailModule.rangeBetween(ids, 40, 20), [20, 30, 40]);
+  assert.deepEqual(detailModule.rangeBetween(ids, 10, 50), ids);
+  assert.deepEqual(detailModule.rangeBetween(ids, 50, 10), ids);
+  assert.deepEqual(detailModule.rangeBetween(ids, 30, 40), [30, 40]);
+});
+
+test('rangeBetween follows the displayed order, not the numeric order', () => {
+  assert.deepEqual(detailModule.rangeBetween([9, 3, 7, 1], 9, 7), [9, 3, 7]);
+  assert.deepEqual(detailModule.rangeBetween([9, 3, 7, 1], 1, 3), [3, 7, 1]);
+});
+
+test('rangeBetween with the same id or an unknown id gives only the target', () => {
+  const ids = [10, 20, 30];
+  assert.deepEqual(detailModule.rangeBetween(ids, 20, 20), [20]);
+  assert.deepEqual(detailModule.rangeBetween(ids, 99, 20), [20]);
+  assert.deepEqual(detailModule.rangeBetween(ids, 20, 99), [99]);
+  assert.deepEqual(detailModule.rangeBetween(ids, 98, 99), [99]);
+  assert.deepEqual(detailModule.rangeBetween([], 1, 2), [2]);
+  assert.deepEqual(detailModule.rangeBetween(ids, 20, 20).length, 1);
+});
+
+test('rangeBetween does not change its input', () => {
+  const ids = [3, 2, 1];
+  detailModule.rangeBetween(ids, 1, 3);
+  assert.deepEqual(ids, [3, 2, 1]);
 });
