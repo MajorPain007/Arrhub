@@ -62,7 +62,8 @@
     type QueueItem,
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { heroUrl } from '../lib/detail.ts';
+  import { coverSet, heroUrl } from '../lib/detail.ts';
+  import { fanartUrl } from '../lib/library.ts';
   import { latestHead } from '../lib/library.ts';
   import { latestFor, latestStatus, type Latest, type Overview } from '../lib/overview.ts';
   import { segmentsOf } from '../lib/menu.ts';
@@ -321,7 +322,7 @@
   />
 
   {#if library && tab === 'history'}
-  <Backdrop src={added[0] ? heroUrl(added[0].instance, added[0].id) : ''}>
+  <Backdrop src={added[0] ? heroUrl(added[0].instance, added[0].id, added[0].fanartVersion) : ''} narrow={added[0] ? fanartUrl(added[0].instance, added[0].id, added[0].fanartVersion) : ''}>
     <p class="eyebrow">{head.eyebrow}</p>
     <h2>{head.title}</h2>
   </Backdrop>
@@ -334,7 +335,7 @@
         <div class="rise" style:--i={i}>
           {#if a}
             <a class="cover" href={detailHref(a.instance, a.id)}>
-              <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id, posterVersion: a.posterVersion })} title={a.title} />
+              <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id, posterVersion: a.posterVersion })} srcset={coverSet(a.instance, a.id, 'poster', a.posterVersion)} sizes="(max-width: 768px) 30vw, 15vw" title={a.title} />
               <span class="caption">{a.title}</span>
             </a>
           {:else}

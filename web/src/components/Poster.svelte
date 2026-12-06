@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
 
-  let { src = '', title = '', width = '100%', ratio = '', lift = false, caption = false }: { src?: string; title?: string; width?: string; ratio?: string; lift?: boolean; caption?: boolean } = $props();
+  let { src = '', srcset, sizes, title = '', width = '100%', ratio = '', lift = false, caption = false }: { src?: string; srcset?: string; sizes?: string; title?: string; width?: string; ratio?: string; lift?: boolean; caption?: boolean } = $props();
   let failedSrc = $state('');
   let loadedSrc = $state('');
 </script>
@@ -9,7 +9,7 @@
 <div class="poster" class:lift style:width style:aspect-ratio={ratio || undefined} role="img" aria-label={title || 'No poster'}>
   <span class="placeholder"><Icon name="film" size={24} />{#if caption && title}<span class="caption">{title}</span>{/if}</span>
   {#if src && failedSrc !== src}
-    <img {src} alt="" loading="lazy" class:loaded={loadedSrc === src} onload={() => (loadedSrc = src)} onerror={() => (failedSrc = src)} />
+    <img {src} {srcset} {sizes} alt="" loading="lazy" class:loaded={loadedSrc === src} onload={() => (loadedSrc = src)} onerror={() => (failedSrc = src)} />
   {/if}
 </div>
 

@@ -67,6 +67,15 @@ export function coverVersions(images: unknown): Record<string, string> {
   return out;
 }
 
+const sizes = {
+  poster: [['poster-250.jpg', 170], ['poster-500.jpg', 340], ['poster.jpg', 680]],
+  fanart: [['fanart-180.jpg', 320], ['fanart-360.jpg', 640], ['fanart.jpg', 1920]],
+  banner: [['banner-35.jpg', 190], ['banner-70.jpg', 379], ['banner.jpg', 758]],
+} as const;
+
+export const coverSet = (instance: string, id: number, kind: keyof typeof sizes, version = ''): string =>
+  sizes[kind].map(([file, width]) => `${coverUrl(instance, id, file, version)} ${width}w`).join(', ');
+
 export const heroUrl = (instance: string, id: number, version = '') => coverUrl(instance, id, 'fanart.jpg', version);
 
 export function searchCommand(type: ArrType, instance: string, id: number, target: Target): Call {

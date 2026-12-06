@@ -17,7 +17,7 @@
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import StatusBar from '../components/StatusBar.svelte';
-  import { posterUrl, shelfPosterUrl, size, type Call } from '../lib/activity.ts';
+  import { posterUrl, size, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
   import { paint, pixels } from '../lib/lowres.ts';
   import { averageRgb, spineOf } from '../lib/spine.ts';
@@ -29,7 +29,7 @@
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
   import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
-  import { monitorOptions } from '../lib/detail.ts';
+  import { coverSet, monitorOptions } from '../lib/detail.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
@@ -56,6 +56,7 @@
   let targets = $state<number[]>([]);
   let view = $state<View>(stored());
   let tile = $state(storedTile(readTile(), narrow.on ? 140 : 130));
+  let settled = $state(untrack(() => clampTile(tile)));
 
   let saved = $state<CustomFilter[]>(readFilters());
   let naming = $state(false);
@@ -102,7 +103,6 @@
   const href = (i: LibItem) => detailHref(instance.id, i.id);
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id, posterVersion: i.versions.poster });
 
-  let hires = $derived(tile > 170);
   let logoBad = $state<string[]>([]);
   let sized = $derived(view === 'grid' || view === 'fanart' || view === 'banner' || view === 'glass' || view === 'flip' || view === 'shelf');
   const noQuick = { monitored: 'all', missing: false, status: '', profile: 0, tag: 0, extra: '' } as const;
@@ -111,6 +111,7 @@
   $effect(() => {
     const value = String(clampTile(tile));
     const timer = setTimeout(() => {
+      settled = Number(value);
       try {
         localStorage.setItem(tileKey, value);
       } catch {}
@@ -567,7 +568,7 @@
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card" id="item-{i.id}">
             <div class="cover">
-              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id, posterVersion: i.versions.poster }) : cover(i)} title={i.title} lift /></a>
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} srcset={coverSet(instance.id, i.id, 'poster', i.versions.poster)} sizes="{settled}px" title={i.title} lift /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : st.kind === 'running' ? 'Not released' : i.info}{i.monitored ? '' : ', not monitored'}" />
@@ -603,7 +604,7 @@
         {#each shown as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card fcard" id="item-{i.id}">
-            <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id, i.versions.fanart)} title={i.title} ratio="16 / 9" lift /></a>
+            <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id, i.versions.fanart)} srcset={coverSet(instance.id, i.id, 'fanart', i.versions.fanart)} sizes="{settled * 2}px" title={i.title} ratio="16 / 9" lift /></a>
             {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             <div class="cap">
               <a class="title" href={href(i)}>{#if i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="logo" src={logoUrl(instance.id, i.id, i.versions.clearlogo)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} /><span class="sr">{i.title}</span>{:else}{i.title}{/if}</a>
@@ -618,7 +619,7 @@
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="bcard scrim" id="item-{i.id}">
             <div class="cover">
-              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={i.banner ? bannerUrl(instance.id, i.id, i.versions.banner) : fanartUrl(instance.id, i.id, i.versions.fanart)} title={i.title} ratio="758 / 140" /></a>
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={i.banner ? bannerUrl(instance.id, i.id, i.versions.banner) : fanartUrl(instance.id, i.id, i.versions.fanart)} srcset={i.banner ? coverSet(instance.id, i.id, 'banner', i.versions.banner) : coverSet(instance.id, i.id, 'fanart', i.versions.fanart)} sizes="{settled * 6}px" title={i.title} ratio="758 / 140" /></a>
               {#if !i.banner && i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="blogo" src={logoUrl(instance.id, i.id, i.versions.clearlogo)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} />{/if}
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
@@ -657,7 +658,7 @@
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="turn" class:held={held === i.id} id="item-{i.id}" role="presentation" onpointerdown={(e) => press(e, i.id)} onpointerup={release} onpointercancel={release} onpointerleave={release} oncontextmenu={(e) => touch && e.preventDefault()} onclick={click}>
             <div class="inner">
-              <div class="face front"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id, posterVersion: i.versions.poster }) : cover(i)} title={i.title} /></div>
+              <div class="face front"><Poster src={cover(i)} srcset={coverSet(instance.id, i.id, 'poster', i.versions.poster)} sizes="{settled}px" title={i.title} /></div>
               <div class="face back scrim">
                 <strong class="bname">{i.title}</strong>
                 <span class="small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</span>
@@ -1509,7 +1510,7 @@
     background: var(--glass);
     box-shadow: var(--lg-edge);
     content-visibility: auto;
-    contain-intrinsic-size: auto 150px;
+    contain-intrinsic-size: auto 170px;
   }
 
   .body {

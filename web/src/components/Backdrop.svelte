@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { src = '', height = '96px', children }: { src?: string; height?: string; children?: Snippet } = $props();
+  let { src = '', narrow = '', height = '96px', children }: { src?: string; narrow?: string; height?: string; children?: Snippet } = $props();
   let failedSrc = $state('');
   let loadedSrc = $state('');
 </script>
 
 <div class="backdrop" style:height>
   {#if src && failedSrc !== src}
-    <img {src} alt="" class:loaded={loadedSrc === src} onload={() => (loadedSrc = src)} onerror={() => (failedSrc = src)} />
+    <picture>
+      {#if narrow}<source media="(max-width: 768px)" srcset={narrow} />{/if}
+      <img {src} alt="" class:loaded={loadedSrc === src} onload={() => (loadedSrc = src)} onerror={() => (failedSrc = src)} />
+    </picture>
   {/if}
   <div class="content">{@render children?.()}</div>
 </div>

@@ -57,7 +57,7 @@
   import { scoresOf, type ReleaseTarget } from '../lib/releases.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
   import { availabilities, seriesTypes } from '../lib/add.ts';
-  import { libraryOrder, libraryUrls, type Named, type Tag } from '../lib/library.ts';
+  import { fanartUrl, libraryOrder, libraryUrls, type Named, type Tag } from '../lib/library.ts';
   import { when } from '../lib/tokens.ts';
   import { episodeCode } from '../lib/wanted.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -311,7 +311,7 @@
   {/if}
 
   {#if item}
-    <Backdrop src={heroUrl(instance.id, id, versions.fanart)} height="auto">
+    <Backdrop src={heroUrl(instance.id, id, versions.fanart)} narrow={fanartUrl(instance.id, id, versions.fanart)} height="auto">
       <div class="head">
         <Poster src={coverUrl(instance.id, id, 'poster-500.jpg', versions.poster)} title={item.title} width="clamp(80px, 14vw, 130px)" />
         <div class="titles">
