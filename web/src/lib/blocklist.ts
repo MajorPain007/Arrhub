@@ -1,4 +1,5 @@
 import type { Call } from './activity.ts';
+import type { AppRoute } from './router.ts';
 import type { ArrType } from './wanted.ts';
 
 export type BlocklistEntry = {
@@ -9,6 +10,8 @@ export type BlocklistEntry = {
   indexer?: string;
   message?: string;
   episodeIds?: number[];
+  seriesId?: number;
+  movieId?: number;
   languages?: { name: string }[];
   quality?: { quality?: { name?: string } };
   customFormats?: { name: string }[];
@@ -82,4 +85,11 @@ export async function blocklistAllIds(get: (url: string) => Promise<{ records: {
     ids.push(...res.records.map((r) => r.id));
     if (res.records.length === 0 || ids.length >= res.totalRecords) return ids;
   }
+}
+
+export function blocklistRoute(type: ArrType, instance: string, e: BlocklistEntry): AppRoute | null {
+  const item = type === 'sonarr' ? e.seriesId : e.movieId;
+  if (!item) return null;
+  const route: AppRoute = { page: 'app', id: instance, area: 'library', item };
+  return type === 'sonarr' && e.episodeIds?.length ? { ...route, episode: e.episodeIds[0] } : route;
 }

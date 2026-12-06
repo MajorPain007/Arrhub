@@ -20,6 +20,7 @@ type historyItem struct {
 	Quality   string `json:"quality"`
 	Time      string `json:"time"`
 	SeriesID  int    `json:"seriesId"`
+	EpisodeID int    `json:"episodeId"`
 	MovieID   int    `json:"movieId"`
 	HistoryID int    `json:"historyId"`
 	NzoID     string `json:"nzoId"`
@@ -254,6 +255,21 @@ func TestHistoryArrMessageComesFromData(t *testing.T) {
 	r := getHistory(t, e, "")
 	if len(r.Items) != 1 || r.Items[0].Message != "Disk full" {
 		t.Errorf("items = %+v", r.Items)
+	}
+}
+
+func TestHistorySonarrCarriesTheEpisodeID(t *testing.T) {
+	e := newEnv(t)
+	with := `{"id":1,"eventType":"grabbed","date":"2026-11-20T10:00:00Z","sourceTitle":"Show.S01E01","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"episodeId":77,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":1},"data":{}}`
+	without := `{"id":2,"eventType":"grabbed","date":"2026-11-20T09:00:00Z","sourceTitle":"Show.S01E02","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"series":{"title":"Show"},"data":{}}`
+	sonarr := newUpstream(t, jsonHandler(historyArrBody(2, with, without)))
+	addInstance(t, e, "tv", "sonarr", "TV", sonarr.URL, sonarrKey)
+	r := getHistory(t, e, "")
+	if len(r.Items) != 2 || r.Items[0].EpisodeID != 77 || r.Items[1].EpisodeID != 0 {
+		t.Errorf("items = %+v", r.Items)
+	}
+	if body := strings.Count(e.do(http.MethodGet, "/api/activity/history", "").Body.String(), `"episodeId"`); body != 1 {
+		t.Errorf("episodeId appears %d times in the JSON, want once (omitted when unknown)", body)
 	}
 }
 

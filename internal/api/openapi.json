@@ -2087,6 +2087,10 @@
             "type": "integer",
             "description": "Sonarr series; poster at /api/i/{instance}/MediaCover/{seriesId}/poster-250.jpg."
           },
+          "episodeId": {
+            "type": "integer",
+            "description": "Sonarr episode of the event, for the link to the series page; missing for Radarr and SABnzbd."
+          },
           "movieId": {
             "type": "integer",
             "description": "Radarr movie; poster at /api/i/{instance}/MediaCover/{movieId}/poster-250.jpg."

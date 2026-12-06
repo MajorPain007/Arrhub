@@ -251,3 +251,13 @@ test('canImport leaves needsImport unchanged for rows it rejects', () => {
   assert.equal(needsImport({ ...base, state: 'downloading', trackedStatus: 'warning' }), true);
   assert.equal(canImport({ ...base, state: 'downloading', trackedStatus: 'warning' }), false);
 });
+
+test('a history row links to its series with the episode, a movie row to its movie', async () => {
+  const { historyRoute } = await import('./activity.ts');
+  const base = { key: 'k', event: 'grabbed', title: 'T', time: '2026-11-20T10:00:00Z' };
+  assert.deepEqual(historyRoute({ ...base, instance: 'tv', type: 'sonarr', seriesId: 5, episodeId: 77 }), { page: 'app', id: 'tv', area: 'library', item: 5, episode: 77 });
+  assert.deepEqual(historyRoute({ ...base, instance: 'tv', type: 'sonarr', seriesId: 5 }), { page: 'app', id: 'tv', area: 'library', item: 5 });
+  assert.deepEqual(historyRoute({ ...base, instance: 'film', type: 'radarr', movieId: 8 }), { page: 'app', id: 'film', area: 'library', item: 8 });
+  assert.equal(historyRoute({ ...base, instance: 'sab', type: 'sabnzbd' }), null);
+  assert.equal(historyRoute({ ...base, instance: 'tv', type: 'sonarr' }), null);
+});

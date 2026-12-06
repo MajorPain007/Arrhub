@@ -1,5 +1,6 @@
 <script module lang="ts">
   import type { History } from '../lib/activity.ts';
+  import { hrefFor } from '../lib/router.ts';
 
   const kept = new Map<string, History>();
 </script>
@@ -13,7 +14,7 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyUrl, markFailed, posterUrl, sabRetry, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
+  import { hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, sabRetry, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
@@ -143,7 +144,7 @@
           <span class="name">
             <span class="badge">{name(item.instance)}</span>
             <span class="badge" class:err={item.event === 'failed'} class:ok={item.event === 'imported' || item.event === 'completed'}>{item.event}</span>
-            {item.title}
+            {#if historyRoute(item)}<a class="link" href={hrefFor(historyRoute(item)!)}>{item.title}</a>{:else}{item.title}{/if}
             {#if item.episode}<span class="dim">{item.episode}</span>{/if}
           </span>
           <span class="facts dim">

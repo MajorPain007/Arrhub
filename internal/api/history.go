@@ -46,6 +46,7 @@ type historyItem struct {
 	Quality   string `json:"quality,omitempty"`
 	Time      string `json:"time"`
 	SeriesID  int    `json:"seriesId,omitempty"`
+	EpisodeID int    `json:"episodeId,omitempty"`
 	MovieID   int    `json:"movieId,omitempty"`
 	HistoryID int    `json:"historyId,omitempty"`
 	NzoID     string `json:"nzoId,omitempty"`
@@ -77,6 +78,7 @@ type arrHistory struct {
 		Date        time.Time `json:"date"`
 		SourceTitle string    `json:"sourceTitle"`
 		SeriesID    int       `json:"seriesId"`
+		EpisodeID   int       `json:"episodeId"`
 		MovieID     int       `json:"movieId"`
 		Series      struct {
 			Title string `json:"title"`
@@ -327,7 +329,7 @@ func (a *api) fetchHistory(ctx context.Context, in config.Instance, n int) histo
 		it := historyItem{
 			Key: in.ID + "/" + strconv.Itoa(rec.ID), Instance: in.ID, Type: in.Type, Event: event,
 			Title: a.scrub(rec.Series.Title + rec.Movie.Title), Release: a.scrub(rec.SourceTitle), Quality: a.scrub(rec.Quality.Quality.Name),
-			Time: at.Format(time.RFC3339), SeriesID: rec.SeriesID, MovieID: rec.MovieID, HistoryID: rec.ID,
+			Time: at.Format(time.RFC3339), SeriesID: rec.SeriesID, EpisodeID: rec.EpisodeID, MovieID: rec.MovieID, HistoryID: rec.ID,
 			Message: a.scrub(rec.Data["message"]), at: at,
 			Score: rec.CustomFormatScore, Client: a.scrub(cmp.Or(rec.Data["downloadClientName"], rec.Data["downloadClient"])),
 			Indexer: a.scrub(rec.Data["indexer"]), Group: a.scrub(rec.Data["releaseGroup"]), AgeMinutes: ageMinutes(rec.Data),

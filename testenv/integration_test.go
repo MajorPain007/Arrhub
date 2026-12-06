@@ -642,7 +642,10 @@ func TestArrQueueRemovalsReachTheInstance(t *testing.T) {
 func TestHistoryAsksAllInstancesWithoutErrors(t *testing.T) {
 	c := session(t)
 	var h struct {
-		Items     []struct{ Instance, Event string }
+		Items []struct {
+			Instance, Event, Type string
+			EpisodeID             int
+		}
 		Page      int
 		PageSize  int
 		Total     int
@@ -658,6 +661,11 @@ func TestHistoryAsksAllInstancesWithoutErrors(t *testing.T) {
 	}
 	if !strings.Contains(string(a.body), `"items":[`) || !strings.Contains(string(a.body), `"errors":[]`) {
 		t.Errorf("items and errors must be lists, got %s", a.body)
+	}
+	for _, it := range h.Items {
+		if it.Type == "sonarr" && it.EpisodeID == 0 && it.Event != "other" {
+			t.Errorf("a Sonarr %s event of %s has no episodeId: %s", it.Event, it.Instance, a.body)
+		}
 	}
 	for _, q := range []string{"?instance=radarr&type=failed", "?instance=sabnzbd", "?page=2", "?type=grabbed", "?fresh=1"} {
 		if r := fetch(t, c, http.MethodGet, arrhub+"/api/activity/history"+q, nil, nil); r.status != http.StatusOK || !strings.Contains(string(r.body), `"errors":[]`) {

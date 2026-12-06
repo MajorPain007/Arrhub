@@ -74,3 +74,12 @@ test('clear calls', () => {
   assert.deepEqual(calls.map((c) => (c.body as { ids: number[] }).ids.length), [500, 500, 1]);
   assert.equal((calls[2].body as { ids: number[] }).ids[0], 1001);
 });
+
+test('a blocklist row links to its series with the first episode, a movie row to its movie', async () => {
+  const { blocklistRoute } = await import('./blocklist.ts');
+  const base = { id: 1, sourceTitle: 's', date: '2026-11-20T10:00:00Z' };
+  assert.deepEqual(blocklistRoute('sonarr', 'tv', { ...base, seriesId: 5, episodeIds: [77, 78] }), { page: 'app', id: 'tv', area: 'library', item: 5, episode: 77 });
+  assert.deepEqual(blocklistRoute('sonarr', 'tv', { ...base, seriesId: 5 }), { page: 'app', id: 'tv', area: 'library', item: 5 });
+  assert.deepEqual(blocklistRoute('radarr', 'film', { ...base, movieId: 8 }), { page: 'app', id: 'film', area: 'library', item: 8 });
+  assert.equal(blocklistRoute('radarr', 'film', base), null);
+});

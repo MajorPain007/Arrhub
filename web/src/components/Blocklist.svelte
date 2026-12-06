@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hrefFor } from '../lib/router.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
@@ -17,6 +18,7 @@
     blocklistPageUrl,
     blocklistQuality,
     blocklistSorts,
+    blocklistRoute,
     blocklistTitle,
     clearText,
     defaultBlocklistSort,
@@ -154,7 +156,7 @@
       {#each items as e (e.id)}
         <tr>
           <td><input type="checkbox" aria-label="Select {e.sourceTitle}" checked={chosen.includes(e.id)} onchange={(ev) => toggle(e.id, ev.currentTarget.checked)} /></td>
-          <td data-label={type === 'sonarr' ? 'Series' : 'Movie'}>{blocklistTitle(e)}</td>
+          <td data-label={type === 'sonarr' ? 'Series' : 'Movie'}>{#if blocklistRoute(type, instance.id, e)}<a class="link" href={hrefFor(blocklistRoute(type, instance.id, e)!)}>{blocklistTitle(e)}</a>{:else}{blocklistTitle(e)}{/if}</td>
           {#if type === 'sonarr'}<td data-label="Episode">{episodes ? episodeLabel(e.episodeIds, episodes) : '?'}</td>{/if}
           <td data-label="Source Title" class="msg">{e.sourceTitle}{#if e.message}<br /><small class="dim">{e.message}</small>{/if}</td>
           <td data-label="Languages">{blocklistLanguages(e)}</td>

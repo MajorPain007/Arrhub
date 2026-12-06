@@ -51,6 +51,7 @@ export type HistoryItem = {
   quality?: string;
   time: string;
   seriesId?: number;
+  episodeId?: number;
   movieId?: number;
   historyId?: number;
   nzoId?: string;
@@ -342,6 +343,13 @@ export function arrOwned(items: QueueItem[]): QueueItem[] {
 export function itemRoute(i: QueueItem): AppRoute | null {
   const item = i.type === 'sonarr' ? i.seriesId : i.type === 'radarr' ? i.movieId : undefined;
   return item ? { page: 'app', id: i.instance, area: 'library', item } : null;
+}
+
+export function historyRoute(i: HistoryItem): AppRoute | null {
+  const item = i.type === 'sonarr' ? i.seriesId : i.type === 'radarr' ? i.movieId : undefined;
+  if (!item) return null;
+  const route: AppRoute = { page: 'app', id: i.instance, area: 'library', item };
+  return i.type === 'sonarr' && i.episodeId ? { ...route, episode: i.episodeId } : route;
 }
 
 export function selectedOf(items: QueueItem[], selected: Record<string, boolean>, instance: string): QueueItem[] {
