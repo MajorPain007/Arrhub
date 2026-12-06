@@ -9,7 +9,7 @@ const click = (href: string | null, over: Partial<{ button: number; metaKey: boo
   shiftKey: false,
   altKey: false,
   defaultPrevented: false,
-  target: { closest: () => (href === null ? null : { getAttribute: () => href }) },
+  target: { closest: (selector: string) => (href === null || selector !== 'a[href^="#/"]' || !href.startsWith('#/') ? null : { getAttribute: () => href }) },
   ...over,
 });
 
@@ -30,4 +30,8 @@ test('clicks that are not a plain left click on an app link are left alone', () 
 
 test('a link to the page that is already open is not held back', () => {
   assert.equal(leaveTarget(click('#/same'), true, '#/same'), null);
+});
+
+test('a link that leaves the app is not held back', () => {
+  assert.equal(leaveTarget(click('https://www.thetvdb.com'), true, '#/x'), null);
 });
