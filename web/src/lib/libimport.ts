@@ -39,3 +39,10 @@ export function importCall(type: ArrType, instance: string, rows: ImportRow[], r
   });
   return { method: 'POST', path: importUrls(type, instance).create, body };
 }
+
+export function doubled(rows: ImportRow[]): Set<string> {
+  const chosen = rows.filter((r) => r.selected && canImport(r));
+  const count = new Map<string, number>();
+  for (const r of chosen) count.set(r.choice!.key, (count.get(r.choice!.key) ?? 0) + 1);
+  return new Set(chosen.filter((r) => count.get(r.choice!.key)! > 1).map((r) => r.path));
+}

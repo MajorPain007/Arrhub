@@ -16,9 +16,14 @@
   class="score"
   aria-label="Score {score}, show custom formats"
   aria-expanded={!!tip}
-  onmouseenter={(e) => show(e.currentTarget)}
-  onmouseleave={() => (tip = null)}
-  onclick={(e) => show(e.currentTarget)}
+  onpointerenter={(e) => e.pointerType === 'mouse' && show(e.currentTarget)}
+  onpointerleave={(e) => e.pointerType === 'mouse' && (tip = null)}
+  onclick={(e) => (tip ? (tip = null) : show(e.currentTarget))}
+  onkeydown={(e) => {
+    if (e.key !== 'Escape' || !tip) return;
+    e.preventDefault();
+    tip = null;
+  }}
   onblur={() => (tip = null)}
 >{score}</button>
 {#if tip}

@@ -9,7 +9,7 @@
   import { lookupResults, monitorOptions, movieMonitors, availabilities, seriesTypes } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { applyDefaults, canImport, importCall, folderTerm, importRow, importUrls, unmappedOf, type ImportDefaults, type ImportRow, type RootFolderRecord } from '../lib/libimport.ts';
+  import { applyDefaults, canImport, doubled, importCall, folderTerm, importRow, importUrls, unmappedOf, type ImportDefaults, type ImportRow, type RootFolderRecord } from '../lib/libimport.ts';
   import type { Named } from '../lib/library.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { parseHash } from '../lib/router.ts';
@@ -32,6 +32,7 @@
   let stop: AbortController | undefined;
   let again: AbortController | undefined;
   let chosen = $derived(rows.filter((r) => r.selected && canImport(r)));
+  let twice = $derived(doubled(rows));
   let all = $derived(rows.some(canImport) && rows.filter(canImport).every((r) => r.selected));
 
   onDestroy(() => {
@@ -186,6 +187,7 @@
                         {#each r.matches as m, n (m.key)}<option value={n} selected={r.choice === m}>{m.title} {m.year || ''}{m.id ? ' (already added)' : ''}</option>{/each}
                         {#if r.matches.length === 0}<option value={-1}>{waiting.includes(r.path) ? 'Looking up…' : 'No match'}</option>{/if}
                       </select>
+                      {#if twice.has(r.path)}<span class="twice">Same match as another folder</span>{/if}
                       <input class="input" type="search" placeholder="Search again" aria-label="Search again for {r.name}" bind:value={r.term} onkeydown={(e) => e.key === 'Enter' && search(r.path)} />
                     </div>
                   </div>
@@ -210,6 +212,7 @@
             {/each}
           </tbody>
         </table>
+        {#if twice.size}<Notice>{twice.size} folders share a match. Importing a title twice can make the app refuse the whole import: pick another match or leave all but one out.</Notice>{/if}
         <div class="actions">
           <span class="dim count" role="status">{chosen.length} of {rows.length} selected</span>
           <button class="btn primary" disabled={!chosen.length || waiting.length > 0} onclick={() => (confirming = true)}><Icon name="plus" size={16} />Import {chosen.length || ''}</button>
@@ -270,6 +273,11 @@
     flex-direction: column;
     gap: var(--s1);
     min-width: 12rem;
+  }
+
+  .twice {
+    color: var(--warn);
+    font-size: var(--fs-s);
   }
 
   tr.picked {

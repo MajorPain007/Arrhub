@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Result } from './add.ts';
-import { applyDefaults, canImport, folderTerm, importCall, importRow, importUrls, unmappedOf, type ImportDefaults, type ImportRow, type RootFolderRecord } from './libimport.ts';
+import { applyDefaults, canImport, doubled, folderTerm, importCall, importRow, importUrls, unmappedOf, type ImportDefaults, type ImportRow, type RootFolderRecord } from './libimport.ts';
 
 const defaults: ImportDefaults = { monitor: 'all', profile: 4, seriesType: 'standard', seasonFolder: true, availability: 'released' };
 
@@ -150,4 +150,12 @@ test('importing nothing throws', () => {
   assert.throws(() => importCall('sonarr', 's', [], '/tv'), { message: 'Nothing to import' });
   assert.throws(() => importCall('radarr', 'r', [row('A', result('1'), { selected: false }), row('B', null)], '/m'), { message: 'Nothing to import' });
   assert.throws(() => importCall('radarr', 'r', [row('A', result('1', 3), { selected: true })], '/m'), { message: 'Nothing to import' });
+});
+
+test('doubled names the selected rows that share their match with another selected row', () => {
+  const a = result('1');
+  const rows = [row('A', a), row('B', a), row('C', result('2')), row('D', a, { selected: false }), row('E', result('3', 9))];
+  assert.deepEqual([...doubled(rows)].sort(), ['/tv/A', '/tv/B']);
+  assert.equal(doubled([row('A', a), row('B', result('2'))]).size, 0);
+  assert.equal(doubled([row('A', null), row('B', null)]).size, 0);
 });
