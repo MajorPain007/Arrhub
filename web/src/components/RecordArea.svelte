@@ -102,7 +102,7 @@
 {#if def}
   <div class="bar">
     <h2>{label}</h2>
-    <button class="btn primary" onclick={() => edit(def.fresh())}>Add</button>
+    <button class="btn primary" aria-label="Add to {label}" onclick={() => edit(def.fresh())}>Add</button>
   </div>
 
   {#if error}

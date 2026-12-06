@@ -86,3 +86,13 @@ test('the summary shows negate and required', () => {
   assert.equal(conditionSummary({ ...base, negate: false, required: true }), 'Kids (required)');
   assert.equal(conditionSummary({ ...base, negate: true, required: true }), 'Kids (negated) (required)');
 });
+
+test('the schema default 0 of a quality profile or tag condition is shown as a dash, not as a raw value', () => {
+  for (const type of ['qualityProfile', 'seriesTag', 'movieTag']) {
+    const [f] = fillChoices([{ name: 'value', type, value: 0 }], choices);
+    assert.deepEqual(f.selectOptions![0], { value: 0, name: '–' }, type);
+    assert.equal(f.selectOptions!.length, 3, type);
+  }
+  const [known] = fillChoices([{ name: 'value', type: 'qualityProfile', value: 3 }], choices);
+  assert.equal(known.selectOptions!.length, 2);
+});

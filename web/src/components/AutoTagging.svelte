@@ -118,7 +118,7 @@
 
 <div class="bar">
   <h3>Auto Tagging</h3>
-  <button class="btn primary" onclick={() => edit(blankAutoTag())}>Add</button>
+  <button class="btn primary" aria-label="Add to Auto Tagging" onclick={() => edit(blankAutoTag())}>Add</button>
 </div>
 
 {#if error}
