@@ -29,7 +29,7 @@
   .backdrop::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(to bottom, transparent, var(--shade-strong));
+    background: linear-gradient(to bottom, transparent, var(--shade-strong) 40%);
     content: '';
     pointer-events: none;
   }
