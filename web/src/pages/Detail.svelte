@@ -816,7 +816,6 @@
 
   .episode.target {
     border-radius: var(--radius);
-    background: color-mix(in srgb, var(--acc) 18%, transparent);
     outline: 2px solid var(--acc);
     outline-offset: -2px;
   }

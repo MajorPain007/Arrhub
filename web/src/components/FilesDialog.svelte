@@ -228,7 +228,7 @@
   }
 
   tr.picked {
-    background: color-mix(in srgb, var(--acc) 14%, transparent);
+    background: color-mix(in srgb, var(--acc) 12%, transparent);
   }
 
   .actions {

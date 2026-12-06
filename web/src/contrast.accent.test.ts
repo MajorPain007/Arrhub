@@ -40,15 +40,15 @@ const percents = () => {
   for (const f of ['app.css', ...files()]) {
     for (const r of rules(read(f))) {
       for (const m of r.body.matchAll(/color-mix\(in srgb,\s*var\(--acc\)\s+(\d+(?:\.\d+)?)%,\s*transparent\)/g)) {
-        found.push({ file: f, n: Number(m[1]), texts: /(?<![\w-])color:\s*var\(--txt\)/.test(r.body) ? ['--txt'] : ['--txt', '--dim'] });
+        found.push({ file: f, n: Number(m[1]), texts: /(?<![\w-])color:\s*var\(--txt\)/.test(r.body) ? ['--txt'] : ['--txt', '--dim', '--warn'] });
       }
     }
   }
   return found;
 };
 
-test('at least five accent tints are found in the sources', () => {
-  assert.ok(percents().length >= 5, String(percents().length));
+test('at least four accent tints are found in the sources', () => {
+  assert.ok(percents().length >= 4, String(percents().length));
 });
 
 test('text stays readable on every accent tint over glass, with and without scrim', () => {

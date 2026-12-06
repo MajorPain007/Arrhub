@@ -90,6 +90,19 @@ test('a list inside a scrim element gets no second scrim', () => {
   assert.ok(phoneRules(css).some((r) => r.selector.includes('.scrim') && r.selector.includes('.list tbody tr::before') && hide(r)), 'no phone rule');
 });
 
+test('the table rows get the scrim on the phone only', () => {
+  const row = (r: { selector: string }) => r.selector.split(',').some((x) => x.trim() === '.list tbody tr::before');
+  const shared = rules(withoutMedia(css)).filter((r) => row(r) && /background\s*:\s*var\(--scrim\)/.test(r.body));
+  assert.equal(shared.length, 1, 'the row scrim is not part of the shared rule');
+  assert.ok(rules(withoutMedia(css)).some((r) => row(r) && /display\s*:\s*none/.test(r.body)), 'rows keep a scrim on the desktop');
+  assert.ok(phoneRules(css).some((r) => r.selector.trim() === '.list tbody tr::before' && /display\s*:\s*block/.test(r.body)), 'rows lose the scrim on the phone');
+});
+
+test('the facts, overview and season blocks of the detail page carry the scrim class', () => {
+  const tags = scrimTags(markupOf(read('pages/Detail.svelte')));
+  for (const t of ['dl', 'p', 'section']) assert.ok(tags.includes(t), t);
+});
+
 test('.list and the phone cards in app.css get the scrim', () => {
   const hit = (re: RegExp) => all.some((r) => re.test(r.selector) && (r.selector.includes('scrim') || r.body.includes('var(--scrim)')));
   assert.ok(hit(/\.list(?![\w-])/), '.list has no scrim');
