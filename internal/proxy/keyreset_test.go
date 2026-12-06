@@ -198,3 +198,34 @@ func TestArrCommandWithBodyFieldIsRejected(t *testing.T) {
 		})
 	}
 }
+
+func TestSABnzbdConfigRestoreIsRejected(t *testing.T) {
+	multi, multiType := multipartBody(t, "config_backup_file", "zip")
+	for _, c := range []struct{ method, target string }{
+		{http.MethodPost, "config/general/uploadConfig"},
+		{http.MethodPost, "sabnzbd/config/general/uploadConfig/"},
+		{http.MethodPost, "Config/General/UPLOADCONFIG?ajax=1"},
+		{http.MethodGet, "config/general/uploadconfig"},
+		{http.MethodPost, "config/general/x/../uploadConfig"},
+	} {
+		t.Run(c.method+" "+c.target, func(t *testing.T) {
+			u := newUpstream(t, nil)
+			e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+			rec := e.do(c.method, "/api/i/sab/"+c.target, strings.NewReader(multi), withHeader("Content-Type", multiType))
+			if msg := jsonError(t, rec, http.StatusForbidden); !strings.Contains(msg, "SABnzbd") {
+				t.Errorf("message %q does not say where to restore", msg)
+			}
+			if u.count() != 0 {
+				t.Errorf("upstream got the request")
+			}
+		})
+	}
+}
+
+func TestSABnzbdOtherConfigPagesPass(t *testing.T) {
+	u := newUpstream(t, nil)
+	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+	if rec := e.do(http.MethodGet, "/api/i/sab/config/general/", nil); rec.Code != http.StatusOK {
+		t.Errorf("status = %d, want 200", rec.Code)
+	}
+}

@@ -116,6 +116,8 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	var form url.Values
 	status, msg := 0, ""
 	switch {
+	case in.Type == "sabnzbd" && slices.Contains(strings.Split(lower(rest), "/"), "uploadconfig"):
+		status, msg = http.StatusForbidden, sabRestore
 	case in.Type == "sabnzbd":
 		form, status, msg = sabForm(r)
 	case writes && host:
@@ -224,6 +226,8 @@ var (
 var errTooLarge = errors.New("the answer of the app is larger than 10 MB and cannot be checked for secrets, ask for less (paging, filters)")
 
 const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_"
+
+const sabRestore = "a SABnzbd config backup replaces its API key and locks arrhub out: restore it in SABnzbd itself, then enter the new key in the arrhub settings"
 
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
 
