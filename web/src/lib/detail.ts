@@ -52,11 +52,22 @@ export function detailUrls(type: ArrType, instance: string, id: number) {
   return { item: `${base(instance)}/series/${id}`, episodes: `${base(instance)}/episode?seriesId=${id}&includeEpisodeFile=true` };
 }
 
-export function coverUrl(instance: string, id: number, file: string): string {
-  return `/api/i/${encodeURIComponent(instance)}/MediaCover/${id}/${file}`;
+export function coverUrl(instance: string, id: number, file: string, version = ''): string {
+  return `/api/i/${encodeURIComponent(instance)}/MediaCover/${id}/${file}${version ? `?${version}` : ''}`;
 }
 
-export const heroUrl = (instance: string, id: number) => coverUrl(instance, id, 'fanart.jpg');
+const versionPart = /^[^?#]*\?(lastWrite=[0-9]+|h=[0-9a-f]+)$/;
+
+export function coverVersions(images: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const i of Array.isArray(images) ? images : []) {
+    const version = typeof i?.coverType === 'string' && typeof i.url === 'string' ? versionPart.exec(i.url)?.[1] : undefined;
+    if (version) out[i.coverType] = version;
+  }
+  return out;
+}
+
+export const heroUrl = (instance: string, id: number, version = '') => coverUrl(instance, id, 'fanart.jpg', version);
 
 export function searchCommand(type: ArrType, instance: string, id: number, target: Target): Call {
   if (target.kind === 'season') return command(instance, { name: 'SeasonSearch', seriesId: id, seasonNumber: target.season });
@@ -179,6 +190,7 @@ export type DetailItem = {
   minimumAvailability?: string;
   statistics?: { sizeOnDisk?: number };
   sizeOnDisk?: number;
+  images?: unknown;
 };
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });

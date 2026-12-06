@@ -1,5 +1,6 @@
 import type { Call } from './activity.ts';
 import type { ArrType } from './wanted.ts';
+import { coverUrl } from './detail.ts';
 
 export type Result = { key: string; title: string; year: number; overview: string; id: number; network: string; seasons: number; rating: number; poster: string; raw: Record<string, unknown> };
 
@@ -32,7 +33,7 @@ export function addUrls(type: ArrType, instance: string) {
 }
 
 const proxied = /^(?:\/[A-Za-z0-9_-]+){0,3}(\/MediaCoverProxy\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/;
-const owned = /^(?:\/[A-Za-z0-9_-]+){0,3}\/MediaCover\/([1-9][0-9]{0,8})\/[A-Za-z0-9._-]+(?:\?(?:lastWrite=[0-9]+|h=[0-9a-f]+))?$/;
+const owned = /^(?:\/[A-Za-z0-9_-]+){0,3}\/MediaCover\/([1-9][0-9]{0,8})\/[A-Za-z0-9._-]+(?:\?(lastWrite=[0-9]+|h=[0-9a-f]+))?$/;
 const coverSize: Record<string, string> = { poster: 'poster-250.jpg', fanart: 'fanart-360.jpg', banner: 'banner-70.jpg' };
 
 export const searchDelay = 400;
@@ -54,8 +55,8 @@ function posterOf(instance: string, images: unknown): string {
       if (i.coverType !== kind || typeof i.url !== 'string' || i.url.includes('..')) continue;
       const proxy = proxied.exec(i.url)?.[1];
       if (proxy) return base + proxy;
-      const id = owned.exec(i.url)?.[1];
-      if (id) return `${base}/MediaCover/${id}/${coverSize[kind]}`;
+      const mine = owned.exec(i.url);
+      if (mine) return coverUrl(instance, Number(mine[1]), coverSize[kind], mine[2]);
     }
   }
   return '';

@@ -21,6 +21,7 @@
     awaitCommand,
     commandStatusUrl,
     coverUrl,
+    coverVersions,
     creditRows,
     creditsUrl,
     extraFilesUrl,
@@ -68,6 +69,7 @@
   let { instance, id, episode }: { instance: Instance; id: number; episode?: number } = $props();
   let type = $derived(instance.type as ArrType);
   let item = $state<DetailItem | null>(null);
+  let versions = $derived(coverVersions(item?.images));
   let episodes = $state<Episode[]>([]);
   let profiles = $state<(Named & { formatItems?: { format: number; score: number }[] })[]>([]);
   let tags = $state<Tag[]>([]);
@@ -309,9 +311,9 @@
   {/if}
 
   {#if item}
-    <Backdrop src={heroUrl(instance.id, id)} height="auto">
+    <Backdrop src={heroUrl(instance.id, id, versions.fanart)} height="auto">
       <div class="head">
-        <Poster src={coverUrl(instance.id, id, 'poster-500.jpg')} title={item.title} width="clamp(80px, 14vw, 130px)" />
+        <Poster src={coverUrl(instance.id, id, 'poster-500.jpg', versions.poster)} title={item.title} width="clamp(80px, 14vw, 130px)" />
         <div class="titles">
           <h2>
             <button class="mark" aria-pressed={item.monitored} disabled={busy} aria-label={item.monitored ? 'Monitored, click to stop monitoring' : 'Not monitored, click to monitor'} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}><Icon name="bookmark" size={28} /></button>

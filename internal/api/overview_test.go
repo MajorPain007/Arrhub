@@ -58,11 +58,13 @@ type ovTotals struct {
 }
 
 type ovLatest struct {
-	Instance string `json:"instance"`
-	Type     string `json:"type"`
-	ID       int    `json:"id"`
-	Title    string `json:"title"`
-	Added    string `json:"added"`
+	Instance      string `json:"instance"`
+	Type          string `json:"type"`
+	ID            int    `json:"id"`
+	Title         string `json:"title"`
+	Added         string `json:"added"`
+	PosterVersion string `json:"posterVersion"`
+	FanartVersion string `json:"fanartVersion"`
 }
 
 type ovReply struct {
@@ -832,5 +834,23 @@ func TestOverviewInstanceCarriesItsOwnNewestTitles(t *testing.T) {
 	}
 	if len(got["movies"]) != 5 || got["movies"][0] != "movies/radarr/1/M1" {
 		t.Errorf("movies latest = %v, want the 5 newest of this instance", got["movies"])
+	}
+}
+
+func TestOverviewLatestCarriesPosterAndFanartVersions(t *testing.T) {
+	e := newEnv(t)
+	son := &ovState{lib: `[{"id":4,"title":"Show","added":"2026-01-01T00:00:00Z","images":[{"coverType":"poster","url":"/MediaCover/4/poster.jpg?lastWrite=638"},{"coverType":"fanart","url":"/MediaCover/4/fanart.jpg?lastWrite=639"}],"statistics":{}}]`}
+	rad := &ovState{lib: `[{"id":2,"title":"Film","added":"2026-01-02T00:00:00Z","images":[{"coverType":"poster","url":"/MediaCover/2/poster.jpg?h=ab"},{"coverType":"fanart","url":"/MediaCover/2/fanart.jpg?h=x y"}],"statistics":{}}]`}
+	addInstance(t, e, "tv", "sonarr", "TV", ovLive(t, "sonarr", son).URL, sonarrKey)
+	addInstance(t, e, "movies", "radarr", "Movies", ovLive(t, "radarr", rad).URL, radarrKey)
+	r, _ := ovGet(t, e)
+	if len(r.Latest) != 2 {
+		t.Fatalf("latest = %+v", r.Latest)
+	}
+	if l := r.Latest[0]; l.PosterVersion != "h=ab" || l.FanartVersion != "" {
+		t.Errorf("movie versions = %q/%q, want h=ab and none", l.PosterVersion, l.FanartVersion)
+	}
+	if l := r.Latest[1]; l.PosterVersion != "lastWrite=638" || l.FanartVersion != "lastWrite=639" {
+		t.Errorf("series versions = %q/%q", l.PosterVersion, l.FanartVersion)
 	}
 }

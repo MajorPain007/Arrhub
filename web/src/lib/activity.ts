@@ -13,6 +13,7 @@ export type QueueItem = {
   queueIds?: number[];
   seriesId?: number;
   movieId?: number;
+  posterVersion?: string;
   downloadId?: string;
   quality?: string;
   size: number;
@@ -173,14 +174,16 @@ export function historyPages(h: History): number {
 
 export const queueInterval = 4000;
 
-export function posterUrl(item: { instance: string; seriesId?: number; movieId?: number }): string {
+type Covered = { instance: string; seriesId?: number; movieId?: number; posterVersion?: string };
+
+export function posterUrl(item: Covered): string {
   const id = item.seriesId || item.movieId;
-  return id ? coverUrl(item.instance, id, 'poster-250.jpg') : '';
+  return id ? coverUrl(item.instance, id, 'poster-250.jpg', item.posterVersion) : '';
 }
 
-export function shelfPosterUrl(item: { instance: string; seriesId?: number; movieId?: number }): string {
+export function shelfPosterUrl(item: Covered): string {
   const id = item.seriesId || item.movieId;
-  return id ? coverUrl(item.instance, id, 'poster-500.jpg') : '';
+  return id ? coverUrl(item.instance, id, 'poster-500.jpg', item.posterVersion) : '';
 }
 
 export type Call = { method: string; path: string; body?: unknown };

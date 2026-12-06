@@ -250,7 +250,7 @@
           <div class="rise" style:--i={i}>
             {#if a}
               <a class="cover" href={detailHref(a.instance, a.id)}>
-                <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id })} title={a.title} />
+                <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id, posterVersion: a.posterVersion })} title={a.title} />
                 <span class="caption">{a.title}</span>
               </a>
             {:else}

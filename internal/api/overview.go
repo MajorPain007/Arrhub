@@ -56,11 +56,13 @@ type ovInstance struct {
 }
 
 type ovLatest struct {
-	Instance string `json:"instance"`
-	Type     string `json:"type"`
-	ID       int    `json:"id"`
-	Title    string `json:"title"`
-	Added    string `json:"added"`
+	Instance      string `json:"instance"`
+	Type          string `json:"type"`
+	ID            int    `json:"id"`
+	Title         string `json:"title"`
+	Added         string `json:"added"`
+	PosterVersion string `json:"posterVersion,omitempty"`
+	FanartVersion string `json:"fanartVersion,omitempty"`
 }
 
 type ovFetch struct {
@@ -131,9 +133,10 @@ func (a *api) fetchSlow(ctx context.Context, in config.Instance) ovSlow {
 		FreeSpace int64  `json:"freeSpace"`
 	}
 	var library []struct {
-		ID         int    `json:"id"`
-		Title      string `json:"title"`
-		Added      string `json:"added"`
+		ID         int          `json:"id"`
+		Title      string       `json:"title"`
+		Added      string       `json:"added"`
+		Images     []coverImage `json:"images"`
 		Statistics struct {
 			EpisodeFileCount int   `json:"episodeFileCount"`
 			SizeOnDisk       int64 `json:"sizeOnDisk"`
@@ -172,7 +175,7 @@ func (a *api) fetchSlow(ctx context.Context, in config.Instance) ovSlow {
 	for _, item := range library {
 		s.episodes += item.Statistics.EpisodeFileCount
 		s.size += item.Statistics.SizeOnDisk
-		s.latest = append(s.latest, ovLatest{in.ID, in.Type, item.ID, item.Title, item.Added})
+		s.latest = append(s.latest, ovLatest{in.ID, in.Type, item.ID, item.Title, item.Added, coverVersion(item.Images, "poster"), coverVersion(item.Images, "fanart")})
 	}
 	s.latest = newest(s.latest)
 	for i, l := range s.latest {

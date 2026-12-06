@@ -100,7 +100,7 @@
   const count = (n: number) => `${n} ${n === 1 ? (type === 'sonarr' ? 'series' : 'movie') : noun}`;
   const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
   const href = (i: LibItem) => detailHref(instance.id, i.id);
-  const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id });
+  const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id, posterVersion: i.versions.poster });
 
   let hires = $derived(tile > 170);
   let logoBad = $state<string[]>([]);
@@ -567,7 +567,7 @@
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card" id="item-{i.id}">
             <div class="cover">
-              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id }) : cover(i)} title={i.title} lift /></a>
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id, posterVersion: i.versions.poster }) : cover(i)} title={i.title} lift /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : st.kind === 'running' ? 'Not released' : i.info}{i.monitored ? '' : ', not monitored'}" />
@@ -603,10 +603,10 @@
         {#each shown as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card fcard" id="item-{i.id}">
-            <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id)} title={i.title} ratio="16 / 9" lift /></a>
+            <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id, i.versions.fanart)} title={i.title} ratio="16 / 9" lift /></a>
             {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             <div class="cap">
-              <a class="title" href={href(i)}>{#if i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="logo" src={logoUrl(instance.id, i.id)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} /><span class="sr">{i.title}</span>{:else}{i.title}{/if}</a>
+              <a class="title" href={href(i)}>{#if i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="logo" src={logoUrl(instance.id, i.id, i.versions.clearlogo)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} /><span class="sr">{i.title}</span>{:else}{i.title}{/if}</a>
               <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
             </div>
           </div>
@@ -618,8 +618,8 @@
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="bcard scrim" id="item-{i.id}">
             <div class="cover">
-              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={i.banner ? bannerUrl(instance.id, i.id) : fanartUrl(instance.id, i.id)} title={i.title} ratio="758 / 140" /></a>
-              {#if !i.banner && i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="blogo" src={logoUrl(instance.id, i.id)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} />{/if}
+              <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={i.banner ? bannerUrl(instance.id, i.id, i.versions.banner) : fanartUrl(instance.id, i.id, i.versions.fanart)} title={i.title} ratio="758 / 140" /></a>
+              {#if !i.banner && i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="blogo" src={logoUrl(instance.id, i.id, i.versions.clearlogo)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} />{/if}
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <div class="binfo">
@@ -636,7 +636,7 @@
         {#each shown as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="gcard scrim" id="item-{i.id}">
-            <img class="gsrc" src={blurUrl(instance.id, i.id)} alt="" loading="lazy" onload={paint} /><canvas class="gbg" aria-hidden="true"></canvas>
+            <img class="gsrc" src={blurUrl(instance.id, i.id, i.versions.fanart)} alt="" loading="lazy" onload={paint} /><canvas class="gbg" aria-hidden="true"></canvas>
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
@@ -657,7 +657,7 @@
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="turn" class:held={held === i.id} id="item-{i.id}" role="presentation" onpointerdown={(e) => press(e, i.id)} onpointerup={release} onpointercancel={release} onpointerleave={release} oncontextmenu={(e) => touch && e.preventDefault()} onclick={click}>
             <div class="inner">
-              <div class="face front"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id }) : cover(i)} title={i.title} /></div>
+              <div class="face front"><Poster src={hires ? shelfPosterUrl({ instance: instance.id, seriesId: i.id, posterVersion: i.versions.poster }) : cover(i)} title={i.title} /></div>
               <div class="face back scrim">
                 <strong class="bname">{i.title}</strong>
                 <span class="small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</span>

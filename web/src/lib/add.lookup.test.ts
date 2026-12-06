@@ -138,20 +138,20 @@ test('the search waits 400 ms after typing', () => {
 
 
 test('a title that is already in the library gets its own cover, in the small size', () => {
-  assert.equal(one('sonarr', { images: [cover('/MediaCover/1162/poster.jpg?lastWrite=639320996453759036')] }, 'as').poster, '/api/i/as/MediaCover/1162/poster-250.jpg');
+  assert.equal(one('sonarr', { images: [cover('/MediaCover/1162/poster.jpg?lastWrite=639320996453759036')] }, 'as').poster, '/api/i/as/MediaCover/1162/poster-250.jpg?lastWrite=639320996453759036');
   assert.equal(one('radarr', { images: [cover('/MediaCover/1245/poster.jpg')] }, 'film').poster, '/api/i/film/MediaCover/1245/poster-250.jpg');
 });
 
 test('Radarr marks the cover of a title in the library with a hash instead of lastWrite', () => {
-  assert.equal(one('radarr', { images: [cover('/MediaCover/1451/poster.jpg?h=97afcd54e9da15938c6f')] }, 'radarr').poster, '/api/i/radarr/MediaCover/1451/poster-250.jpg');
-  assert.equal(one('radarr', { images: [cover('/MediaCover/1451/fanart.jpg?h=51f762477b091abc1260', 'fanart')] }, 'radarr').poster, '/api/i/radarr/MediaCover/1451/fanart-360.jpg');
+  assert.equal(one('radarr', { images: [cover('/MediaCover/1451/poster.jpg?h=97afcd54e9da15938c6f')] }, 'radarr').poster, '/api/i/radarr/MediaCover/1451/poster-250.jpg?h=97afcd54e9da15938c6f');
+  assert.equal(one('radarr', { images: [cover('/MediaCover/1451/fanart.jpg?h=51f762477b091abc1260', 'fanart')] }, 'radarr').poster, '/api/i/radarr/MediaCover/1451/fanart-360.jpg?h=51f762477b091abc1260');
   for (const bad of ['/MediaCover/1/poster.jpg?h=', '/MediaCover/1/poster.jpg?h=xyz', '/MediaCover/1/poster.jpg?h=ab&x=1', '/MediaCover/1/poster.jpg?h=ab?lastWrite=1']) assert.equal(one('radarr', { images: [cover(bad)] }).poster, '', bad);
 });
 
 test('without a poster the fanart and then the banner stand in, in small sizes', () => {
   assert.equal(one('sonarr', { images: [cover('/MediaCoverProxy/a/b.jpg', 'banner'), cover('/MediaCoverProxy/a/f.jpg', 'fanart')] }).poster, '/api/i/inst/MediaCoverProxy/a/f.jpg');
   assert.equal(one('sonarr', { images: [cover('/MediaCoverProxy/a/b.jpg', 'banner')] }).poster, '/api/i/inst/MediaCoverProxy/a/b.jpg');
-  assert.equal(one('sonarr', { images: [cover('/MediaCover/5/fanart.jpg?lastWrite=1', 'fanart')] }).poster, '/api/i/inst/MediaCover/5/fanart-360.jpg');
+  assert.equal(one('sonarr', { images: [cover('/MediaCover/5/fanart.jpg?lastWrite=1', 'fanart')] }).poster, '/api/i/inst/MediaCover/5/fanart-360.jpg?lastWrite=1');
   assert.equal(one('sonarr', { images: [cover('/MediaCover/5/banner.jpg', 'banner')] }).poster, '/api/i/inst/MediaCover/5/banner-70.jpg');
 });
 
@@ -161,7 +161,7 @@ test('a poster wins over fanart and banner whatever the order', () => {
 });
 
 test('a URL base of the app is cut off and never reaches the proxy path', () => {
-  assert.equal(one('sonarr', { images: [cover('/sonarr/MediaCover/7/poster.jpg?lastWrite=1')] }).poster, '/api/i/inst/MediaCover/7/poster-250.jpg');
+  assert.equal(one('sonarr', { images: [cover('/sonarr/MediaCover/7/poster.jpg?lastWrite=1')] }).poster, '/api/i/inst/MediaCover/7/poster-250.jpg?lastWrite=1');
   assert.equal(one('sonarr', { images: [cover('/sonarr/MediaCoverProxy/abc/p.jpg')] }).poster, '/api/i/inst/MediaCoverProxy/abc/p.jpg');
   assert.equal(one('radarr', { images: [cover('/apps/radarr/MediaCover/3/poster.jpg')] }).poster, '/api/i/inst/MediaCover/3/poster-250.jpg');
 });

@@ -1,6 +1,6 @@
 import { size, type Call } from './activity.ts';
 import { addedDate } from './dates.ts';
-import { coverUrl } from './detail.ts';
+import { coverUrl, coverVersions } from './detail.ts';
 import { command, type ArrType } from './wanted.ts';
 
 export type LibItem = {
@@ -22,6 +22,7 @@ export type LibItem = {
   seasons: number;
   banner: boolean;
   logo: boolean;
+  versions: Record<string, string>;
   next: string;
   previous: string;
   path: string;
@@ -64,7 +65,7 @@ type RawItem = {
   added: string;
   qualityProfileId: number;
   tags: number[];
-  images?: { coverType: string }[];
+  images?: { coverType: string; url?: string }[];
   nextAiring?: string;
   previousAiring?: string;
   path?: string;
@@ -194,6 +195,7 @@ export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
       overview: (r.overview ?? '').slice(0, overviewLimit),
       banner: hasImage(r, 'banner'),
       logo: hasImage(r, 'clearlogo'),
+      versions: coverVersions(r.images),
       next: r.nextAiring ?? '',
       previous: r.previousAiring ?? '',
       path: r.path ?? '',
@@ -551,13 +553,13 @@ export const views: { key: View; label: string }[] = [
 
 export const storedView = (raw: string | null): View => views.find((v) => v.key === raw)?.key ?? 'table';
 
-export const fanartUrl = (instance: string, id: number): string => coverUrl(instance, id, 'fanart-360.jpg');
+export const fanartUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'fanart-360.jpg', version);
 
-export const bannerUrl = (instance: string, id: number): string => coverUrl(instance, id, 'banner.jpg');
+export const bannerUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'banner.jpg', version);
 
-export const logoUrl = (instance: string, id: number): string => coverUrl(instance, id, 'clearlogo.png');
+export const logoUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'clearlogo.png', version);
 
-export const blurUrl = (instance: string, id: number): string => coverUrl(instance, id, 'fanart-180.jpg');
+export const blurUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'fanart-180.jpg', version);
 
 export const nextOf = (i: LibItem): string => (i.next ? `Next episode ${addedDate(i.next)}` : '');
 

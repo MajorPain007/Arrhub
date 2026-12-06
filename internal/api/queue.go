@@ -30,26 +30,27 @@ var queueQueries = map[string]string{
 }
 
 type queueItem struct {
-	Key        string   `json:"key"`
-	Instance   string   `json:"instance"`
-	Type       string   `json:"type"`
-	Title      string   `json:"title"`
-	Release    string   `json:"release,omitempty"`
-	Episodes   []string `json:"episodes,omitempty"`
-	QueueIDs   []int    `json:"queueIds,omitempty"`
-	SeriesID   int      `json:"seriesId,omitempty"`
-	MovieID    int      `json:"movieId,omitempty"`
-	DownloadID string   `json:"downloadId,omitempty"`
-	Quality    string   `json:"quality,omitempty"`
-	Size       int64    `json:"size"`
-	Left       int64    `json:"left"`
-	Progress   float64  `json:"progress"`
-	TimeLeft   int64    `json:"timeLeft"`
-	Status     string   `json:"status"`
-	State      string   `json:"state,omitempty"`
-	Tracked    string   `json:"trackedStatus,omitempty"`
-	Warnings   []string `json:"warnings"`
-	Sab        *sabPart `json:"sab,omitempty"`
+	Key           string   `json:"key"`
+	Instance      string   `json:"instance"`
+	Type          string   `json:"type"`
+	Title         string   `json:"title"`
+	Release       string   `json:"release,omitempty"`
+	Episodes      []string `json:"episodes,omitempty"`
+	QueueIDs      []int    `json:"queueIds,omitempty"`
+	SeriesID      int      `json:"seriesId,omitempty"`
+	MovieID       int      `json:"movieId,omitempty"`
+	PosterVersion string   `json:"posterVersion,omitempty"`
+	DownloadID    string   `json:"downloadId,omitempty"`
+	Quality       string   `json:"quality,omitempty"`
+	Size          int64    `json:"size"`
+	Left          int64    `json:"left"`
+	Progress      float64  `json:"progress"`
+	TimeLeft      int64    `json:"timeLeft"`
+	Status        string   `json:"status"`
+	State         string   `json:"state,omitempty"`
+	Tracked       string   `json:"trackedStatus,omitempty"`
+	Warnings      []string `json:"warnings"`
+	Sab           *sabPart `json:"sab,omitempty"`
 
 	EpisodeTitles []string `json:"episodeTitles,omitempty"`
 	Languages     []string `json:"languages,omitempty"`
@@ -93,10 +94,12 @@ type arrQueue struct {
 		MovieID  int    `json:"movieId"`
 		Title    string `json:"title"`
 		Series   struct {
-			Title string `json:"title"`
+			Title  string       `json:"title"`
+			Images []coverImage `json:"images"`
 		} `json:"series"`
 		Movie struct {
-			Title string `json:"title"`
+			Title  string       `json:"title"`
+			Images []coverImage `json:"images"`
 		} `json:"movie"`
 		Episode *struct {
 			SeasonNumber  int    `json:"seasonNumber"`
@@ -246,7 +249,8 @@ func merge(results []*fetched) any {
 					Key: f.in.ID + "/" + strconv.Itoa(rec.ID), Instance: f.in.ID, Type: f.in.Type,
 					Title: rec.Series.Title + rec.Movie.Title, Release: rec.Title,
 					SeriesID: rec.SeriesID, MovieID: rec.MovieID, DownloadID: rec.DownloadID,
-					Quality: rec.Quality.Quality.Name, Size: int64(rec.Size), Left: int64(rec.SizeLeft),
+					PosterVersion: coverVersion(append(rec.Series.Images, rec.Movie.Images...), "poster"),
+					Quality:       rec.Quality.Quality.Name, Size: int64(rec.Size), Left: int64(rec.SizeLeft),
 					Progress: percent(rec.Size, rec.SizeLeft), TimeLeft: seconds(rec.TimeLeft),
 					Status: rec.Status, State: rec.TrackedDownloadState, Warnings: []string{},
 					Score: rec.CustomFormatScore, Protocol: rec.Protocol, Indexer: rec.Indexer, Client: rec.DownloadClient,

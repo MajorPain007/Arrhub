@@ -6,11 +6,11 @@ import type { Route } from './router.ts';
 
 export type Backdrop = { src: string; tint: string };
 
-const fanart = (instance: string, id: number) => coverUrl(instance, id, 'fanart-1280.jpg');
+const fanart = (instance: string, id: number, version = '') => coverUrl(instance, id, 'fanart-1280.jpg', version);
 
 export function ambientFor(route: Route, instances: Instance[] | null, latest: Latest[], rand: number): Backdrop {
   if (route.page !== 'app' && route.page !== 'notfound') {
-    return { src: latest[0] ? fanart(latest[0].instance, latest[0].id) : '', tint: '' };
+    return { src: latest[0] ? fanart(latest[0].instance, latest[0].id, latest[0].fanartVersion) : '', tint: '' };
   }
   if (route.page !== 'app') return { src: '', tint: '' };
   const instance = instances?.find((i) => i.id === route.id);
@@ -19,7 +19,7 @@ export function ambientFor(route: Route, instances: Instance[] | null, latest: L
   if (page === 'detail' && route.item) return { src: fanart(instance.id, route.item), tint: instance.type };
   const own = latest.filter((l) => l.instance === instance.id);
   const pick = own[Math.min(Math.floor(rand * own.length), own.length - 1)];
-  return { src: pick ? fanart(pick.instance, pick.id) : '', tint: instance.type };
+  return { src: pick ? fanart(pick.instance, pick.id, pick.fanartVersion) : '', tint: instance.type };
 }
 
 export function latestOf(o: Overview): Latest[] {

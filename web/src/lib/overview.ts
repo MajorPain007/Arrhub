@@ -25,7 +25,7 @@ export type OverviewInstance = Totals & {
   latest: Latest[];
 };
 
-export type Latest = { instance: string; type: string; id: number; title: string; added: string };
+export type Latest = { instance: string; type: string; id: number; title: string; added: string; posterVersion?: string; fanartVersion?: string };
 
 export type Overview = { instances: OverviewInstance[]; totals: Totals; latest: Latest[] };
 

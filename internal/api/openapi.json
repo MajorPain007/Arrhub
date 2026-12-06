@@ -1870,6 +1870,10 @@
             "type": "integer",
             "description": "Radarr movie; poster at /api/i/{instance}/MediaCover/{movieId}/poster-250.jpg."
           },
+          "posterVersion": {
+            "type": "string",
+            "description": "Version of the poster (lastWrite=… or h=…) as query for the poster URL, so the browser keeps it a year; missing if the app gives none."
+          },
           "downloadId": {
             "type": "string",
             "description": "ID in the download client."
@@ -2526,6 +2530,14 @@
           "added": {
             "type": "string",
             "description": "When the title was added, as the app reports it; empty if unknown."
+          },
+          "posterVersion": {
+            "type": "string",
+            "description": "Version of the poster (lastWrite=… or h=…) as query for /api/i/{instance}/MediaCover/{id}/poster-500.jpg; missing if the app gives none."
+          },
+          "fanartVersion": {
+            "type": "string",
+            "description": "Version of the fanart as query for the fanart URL; missing if the app gives none."
           }
         }
       },
