@@ -1,28 +1,35 @@
 # arrhub
 
+> **This project is vibe coded.** arrhub was built with Claude (Claude Code), an AI coding assistant, under the direction of a homelab admin who is not a professional programmer. The code is reviewed by tests, linters, security scanners and mutation tests, but not line by line by a human expert. Read the [Security](#security) section and decide for yourself whether you want to run it.
+
+> **Beta (0.x).** arrhub is usable every day, but things may still change between versions, including settings and the API. Pin a version (`ghcr.io/majorpain007/arrhub:0.1`) if you do not want surprises.
+
 One web interface for all your Sonarr, Radarr, SABnzbd, Prowlarr and Seerr instances.
 
 arrhub runs as a single small container. It keeps the API keys of your instances on the server side and talks to the instances on behalf of the browser. It hides keys and other secrets in the answers of the instances as `(hidden)`, with the gaps listed under [Security](#security); a backup ZIP of Sonarr, Radarr or Prowlarr downloaded through arrhub contains the API key of that app.
 
-Status: early development. The current version covers instance management, login with a first-run setup (onboarding), API tokens with API documentation, diagnostics, a library of every Sonarr and Radarr instance (list, poster and detail pages, adding, editing, deleting, files, rename, interactive search, manual import, history), the settings and system pages of Sonarr and Radarr including logs, and the merged download queue of all Sonarr, Radarr and SABnzbd instances on the Activity page (`GET /api/activity/queue`, refreshed every 4 s while the page is visible) and the merged history (`GET /api/activity/history`, newest 500 events of each instance mixed by time, 50 per page, filter by instance and event) and the merged calendar (`GET /api/calendar?start&end`, episodes and movie releases of all Sonarr and Radarr instances) on the Calendar page. `GET /api/overview` gives status, version, health messages, queue size, free space and library numbers of every instance and in total, asked in parallel with at most 4 s per request, plus the 5 newest titles; `GET`/`PUT /api/overview/layout` keep the order and visibility of the overview sections (Customize on the dashboard, saved in arrhub.json for all devices); root folders and library numbers are kept in memory for 5 minutes and then fetched again in the background on the next call. The start page is a dashboard with a tile per app, totals, what needs attention, recently added titles and what is coming up. A narrow app bar on the left (expandable, short labels settable with `ARRHUB_<ID>_SHORT`) leads to every app, whose menu follows the structure of the original; on a phone a row of app symbols, a bottom bar and tabs take over. Each Sonarr and Radarr instance page lists Wanted (Missing, Cutoff Unmet) with Search selected and Search all.
+![Overview](docs/overview.webp)
 
-## Installation
+| Library | Activity |
+|---|---|
+| ![Library](docs/library.webp) | ![Activity](docs/activity.webp) |
 
-There is no prebuilt image yet. Build it from a clone of this repository (Docker Engine 25 or newer):
+## Features
 
-```bash
-docker build --build-arg VERSION=2026.11.20.01 -t arrhub:latest .
-```
+- **Overview**: a dashboard with a tile per app, totals, what needs attention, recently added titles and what is coming up. Sections can be reordered and hidden (Customize).
+- **Library** of every Sonarr and Radarr instance: list and poster views, filters, detail pages, adding, editing, deleting, files, rename, interactive search, manual import, mass editing, history; Radarr collections and discover.
+- **Activity**: the merged download queue of all Sonarr, Radarr and SABnzbd instances (refreshed every 4 s while the page is visible) and the merged history, with actions such as pause, resume, delete, priority, category and import of stuck downloads.
+- **Calendar** of all Sonarr and Radarr instances (month, week, forecast, day, agenda) and **Wanted** (missing, cutoff unmet) per instance.
+- **Settings and system pages** of Sonarr, Radarr and SABnzbd (indexers, download clients, profiles, custom formats, naming, servers, categories, scheduling, logs, backups and more), following the menu structure of the original apps.
+- **Login** with a first-run setup, or no login behind another authentication layer; **API tokens** (`read` or `full`) with an API page and OpenAPI description; a **Homepage** widget endpoint; a **diagnostics** page.
+- Search across all instances, dark and light mode, works on phones.
+- Prowlarr and Seerr are listed with status and health; their own pages are not done yet.
 
-Then copy `compose.example.yml` to your compose folder as `compose.yml`, remove the instances you do not have, adjust the rest and put the API keys into a `.env` file next to it:
+## Quick start
 
-```bash
-PUID=99
-PGID=100
-SONARR_APIKEY=...
-RADARR_APIKEY=...
-SABNZBD_APIKEY=...
-```
+1. Copy [`compose.example.yml`](compose.example.yml) as `compose.yml` and [`.env.example`](.env.example) as `.env` into a new folder.
+2. Fill in `.env`: the host name of arrhub, the subnet of your reverse proxy network and the API keys of your instances (Settings → General in each app). Remove the instances you do not have from `compose.yml`.
+3. Create the config folder for the user that runs arrhub and start it:
 
 ```bash
 mkdir config && chown 99:100 config
@@ -45,6 +52,8 @@ Notes:
 - `ARRHUB_TRUSTED_PROXIES` must be the subnet of that network, so that arrhub sees the address of each client instead of Traefik's, see [Reverse proxy](#reverse-proxy). Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`.
 - The config folder must belong to `PUID:PGID`. On Unraid the defaults `99:100` (nobody:users) match, and `/mnt/user/appdata/arrhub:/config` is the usual volume.
 - To reach arrhub without a reverse proxy, add `ports: ["9797:9797"]` to the service.
+- The example uses the Traefik entrypoint `websecure`; use the name of your HTTPS entrypoint.
+- `ARRHUB_CONFIG` in `.env` is the host folder for `/config`, `./config` by default.
 - The container needs no capabilities and works with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change, and a short check file on start.
 
 ## Configuration
@@ -85,7 +94,7 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
 - Tokens are managed by a logged-in user (or by anyone in login mode `none`) under Settings → API tokens. The same works by API: `GET /api/tokens` lists them, `POST /api/tokens` with `{"name": "home-assistant", "scope": "read"}` creates one, `DELETE /api/tokens/<id>` revokes it. Changing requests from the browser need the header `X-Arrhub: 1`.
 - The token is shown only once, right after creating it (in the dialog or in the answer to `POST /api/tokens`). arrhub stores only its SHA-256 hash in `arrhub.json`. A lost token cannot be shown again; revoke it and create a new one.
 - `full`: everything a logged-in user may do, except managing logins and tokens (`/api/auth/*`, `/api/tokens`), which answer 403.
-- `read`: only `GET` and `HEAD` on arrhub's own endpoints and on a fixed list of instance endpoints: Sonarr/Radarr `queue`, `history`, `calendar`, `wanted`, `series`, `movie`, `episode`, `episodefile`, `moviefile`, `system/status`, `health`, `diskspace`, `command`, `MediaCover`; Prowlarr `indexer`, `indexerstats`, `history`, `health`, `system/status`; SABnzbd `mode=queue`, `history`, `version`, `warnings`, `server_stats` (without `name`, which SABnzbd uses for actions); Seerr `request`, `issue`, `status`, `movie`, `tv`. Everything else answers 403 "read token". In every answer to a read token arrhub replaces secrets in URLs with `(hidden)`: parameters whose name contains `key`, `pass`, `token`, `secret` or `auth`, the Newznab `r`, a key as path segment after `/api/`, user info and the keys of all instances. Images, audio and video pass unchanged. Read tokens cannot read logs (except the SABnzbd warnings) or download backups. New instance endpoints stay blocked for read tokens until they are added to the list. `GET /api/diag` answers a read token without addresses and configuration, see [Diagnostics](#diagnostics).
+- `read`: only `GET` and `HEAD` on arrhub's own endpoints and on a fixed list of instance endpoints: Sonarr/Radarr `queue`, `history`, `calendar`, `wanted`, `series`, `movie`, `episode`, `episodefile`, `moviefile`, `system/status`, `health`, `diskspace`, `command`, `MediaCover`; Prowlarr `indexer`, `indexerstats`, `history`, `health`, `system/status`; SABnzbd `mode=queue`, `history`, `version`, `warnings`, `server_stats` (without `name`, which SABnzbd uses for actions); Seerr `request`, `issue`, `status`, `movie`, `tv`. Everything else answers 403 "read token". In every answer to a read token arrhub replaces secrets in URLs with `(hidden)`: parameters whose name contains `key`, `pass`, `token`, `secret` or `auth`, the Newznab `r`, a key as path segment after `/api/`, long key-like path segments (16 or more hex digits, or 32 or more letters and digits), tracker URLs in magnet links, user info and the keys of all instances. Images, audio and video pass unchanged. Read tokens cannot read logs (except the SABnzbd warnings) or download backups. New instance endpoints stay blocked for read tokens until they are added to the list. `GET /api/diag` answers a read token without addresses and configuration, see [Diagnostics](#diagnostics).
 - A token is checked wherever it is sent, also on public paths such as `/healthz` and the web interface, where a wrong token answers 401. `/api/auth/*` (also `/api/auth/status`) answers 403 to every token. Do not add a token to health checks.
 - Requests with a token need no `X-Arrhub` header. A missing, wrong or revoked token answers 401. Wrong tokens are limited per client address, see [Failed logins and wrong tokens](#failed-logins-and-wrong-tokens). A valid token is never blocked.
 - "Last used" is kept in memory and written to `arrhub.json` with the next other change, so token requests cause no disk writes.
@@ -206,8 +215,8 @@ The page Diagnostics (`GET /api/diag`) asks every instance for its version. If a
 - arrhub replaces secrets in the answers of the instances with `(hidden)`:
   - the stored API keys of all instances and key values (`apiKey`, `api_key`, `nzb_key` …) in the host settings and `initialize.json` of Sonarr and Radarr and in every answer of Prowlarr and SABnzbd, also the NZB key on the SABnzbd settings pages;
   - in the answers to connection tests, actions and failed saves of Sonarr, Radarr and Prowlarr, secret URL parameters and user info, because the apps write stored keys into their error messages;
-  - in download URLs, which carry the keys of Prowlarr and of your indexers: parameters whose name contains `key`, `pass`, `token`, `secret` or `auth`, the Newznab `r`, a key as path segment and user info, in `history` and `release` (interactive search) of Sonarr and Radarr, `history` and `release` of Prowlarr and `mode=history` and `mode=queue` of SABnzbd, and in the Activity pages of arrhub. The rest of the URL stays. A release grabbed with a hidden `guid` within 30 minutes of the search reaches the app with the original one.
-  Images, audio and video pass unchanged. Answers that arrhub changes are read up to 10 MB. SABnzbd answers also hide the notification tokens (Prowl, Pushover, Pushbullet, Apprise), the e-mail password, the SOCKS5 proxy URL and RSS feed URLs that carry a key (JSON, XML and the settings pages); a save that still holds `(hidden)` gets the stored value put back by arrhub (400 when it is not known any more). Not hidden yet for a session (read tokens get none of them): secrets of indexers in the `guid` and `infoUrl` of Prowlarr search results, the `additionalParameters` of Prowlarr indexers (kept so that saving them works) and the first characters of the keys in the full SABnzbd log (`mode=showlog`).
+  - in download URLs, which carry the keys of Prowlarr and of your indexers: parameters whose name contains `key`, `pass`, `token`, `secret` or `auth`, the Newznab `r`, a key as path segment after `/api/`, long key-like path segments such as tracker passkeys (16 or more hex digits, or 32 or more letters and digits), the tracker URLs (`tr`) of magnet links and user info, in `history` and `release` (interactive search) of Sonarr and Radarr, `history` and `release` of Prowlarr and `mode=history` and `mode=queue` of SABnzbd, and in the Activity pages of arrhub. The rest of the URL stays. A release grabbed with a hidden `guid` within 30 minutes of the search reaches the app with the original one.
+  Images, audio and video pass unchanged. Answers that arrhub changes are read up to 10 MB. SABnzbd answers also hide the notification tokens (Prowl, Pushover, Pushbullet, Apprise), the e-mail password, the SOCKS5 proxy URL and RSS feed URLs that carry a key (JSON, XML and the settings pages); a save that still holds `(hidden)` gets the stored value put back by arrhub (400 when it is not known any more). Not hidden yet for a session (read tokens get none of them): secrets of indexers in the `guid` and `infoUrl` of Prowlarr search results, the `additionalParameters` of Prowlarr indexers (kept so that saving them works) and the first characters of the keys in the full SABnzbd log (`mode=showlog`). Not recognised for anyone: URL-encoded secrets inside another URL (`%3Fapikey%3D`), parameter names with `-` or `.` (`api-key`) and passkeys in the path that are shorter than the limits above.
 - arrhub blocks the usual ways to change an API key, because a new key would lock arrhub out: the command `ResetApiKey` of Sonarr, Radarr and Prowlarr and the SABnzbd calls `set_apikey` and `set_nzbkey` and every SABnzbd request with `keyword=api_key` or `keyword=nzb_key` answer 403. Command names may only contain the letters A-Z, digits, spaces, `-` and `_` (otherwise 400), because the apps read look-alike characters such as `Ⓚ` as `K`. Change the key in the app, then enter it in arrhub. SABnzbd settings that could lock arrhub out (host, port, HTTPS, user name, password, API and NZB key, URL base, host whitelist, local ranges, exposure) cannot be set through `set_config`, `set_config_default` or the forms `saveGeneral` and `saveSpecial` (403), and a SABnzbd config backup cannot be restored. SABnzbd requests in another character set than UTF-8 and multipart parts that are not plain form fields answer 400, because SABnzbd reads them differently from arrhub. Not blocked yet: restoring a backup of Sonarr, Radarr or Prowlarr through arrhub, which replaces the key as well, and Seerr.
 - Backups of Sonarr, Radarr and Prowlarr can be downloaded through arrhub with a session or a `full` token. The ZIP contains the API key of the app and is passed on unchanged. Read tokens cannot download backups.
 - Logs: Sonarr, Radarr and Prowlarr replace keys in their logs themselves (`apikey=(removed)`, checked at the default log level). Read tokens cannot read logs, except the SABnzbd warnings (`mode=warnings`). For SABnzbd arrhub shows only the warnings, its full log contains the first characters of the keys.
@@ -220,13 +229,17 @@ The page Diagnostics (`GET /api/diag`) asks every instance for its version. If a
 - Do not expose arrhub to the internet without TLS and login.
 - The image is based on distroless `static`, runs as non-root (UID 65532 or `PUID:PGID`) and contains no shell. arrhub makes no requests except to your instances: no telemetry, no external fonts or scripts.
 
+## Versions and updates
+
+Images are built by GitHub Actions from version tags and published as `ghcr.io/majorpain007/arrhub` with the tags `0.x.y`, `0.x` and `latest`, for `linux/amd64`. The version follows [SemVer](https://semver.org); while it starts with `0.`, a new minor version may change settings or the API. The version is shown on the diagnostics page and in the log.
+
 ## Building from source
 
 Requirements: Node.js 22.18 or newer, Go 1.27.4 or newer.
 
 ```bash
 cd web && npm ci && npm run build && cd ..
-go build -trimpath -ldflags "-X main.version=2026.11.20.01" -o arrhub .
+go build -trimpath -ldflags "-X main.version=0.1.0" -o arrhub .
 ARRHUB_CONFIG_DIR=./data ./arrhub
 ```
 

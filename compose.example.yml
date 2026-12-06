@@ -1,6 +1,6 @@
 services:
   arrhub:
-    image: arrhub:latest
+    image: ghcr.io/majorpain007/arrhub:latest
     container_name: arrhub
     restart: unless-stopped
     user: "${PUID:-99}:${PGID:-100}"
@@ -10,24 +10,32 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      ARRHUB_HOSTS: arrhub.example.com
-      ARRHUB_TRUSTED_PROXIES: 172.18.0.0/16
+      ARRHUB_HOSTS: ${ARRHUB_DOMAIN:?set ARRHUB_DOMAIN in .env}
+      ARRHUB_TRUSTED_PROXIES: ${PROXY_SUBNET:?set PROXY_SUBNET in .env}
       ARRHUB_SONARR_TYPE: sonarr
+      ARRHUB_SONARR_NAME: Sonarr
       ARRHUB_SONARR_URL: http://sonarr:8989
       ARRHUB_SONARR_APIKEY: ${SONARR_APIKEY:?set SONARR_APIKEY in .env}
       ARRHUB_RADARR_TYPE: radarr
+      ARRHUB_RADARR_NAME: Radarr
       ARRHUB_RADARR_URL: http://radarr:7878
       ARRHUB_RADARR_APIKEY: ${RADARR_APIKEY:?set RADARR_APIKEY in .env}
       ARRHUB_SABNZBD_TYPE: sabnzbd
+      ARRHUB_SABNZBD_NAME: SABnzbd
       ARRHUB_SABNZBD_URL: http://sabnzbd:8080
       ARRHUB_SABNZBD_APIKEY: ${SABNZBD_APIKEY:?set SABNZBD_APIKEY in .env}
+      ARRHUB_PROWLARR_TYPE: prowlarr
+      ARRHUB_PROWLARR_NAME: Prowlarr
+      ARRHUB_PROWLARR_URL: http://prowlarr:9696
+      ARRHUB_PROWLARR_APIKEY: ${PROWLARR_APIKEY:?set PROWLARR_APIKEY in .env}
     volumes:
-      - ./config:/config
+      - ${ARRHUB_CONFIG:-./config}:/config
     networks:
       - proxy
     labels:
       traefik.enable: "true"
-      traefik.http.routers.arrhub.rule: Host(`arrhub.example.com`)
+      traefik.docker.network: proxy
+      traefik.http.routers.arrhub.rule: Host(`${ARRHUB_DOMAIN}`)
       traefik.http.routers.arrhub.entrypoints: websecure
       traefik.http.routers.arrhub.tls: "true"
       traefik.http.services.arrhub.loadbalancer.server.port: "9797"
