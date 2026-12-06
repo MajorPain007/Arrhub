@@ -1,0 +1,151 @@
+<script lang="ts">
+  import ConfirmDialog from './ConfirmDialog.svelte';
+  import Dialog from './Dialog.svelte';
+  import Notice from './Notice.svelte';
+  import Skeleton from './Skeleton.svelte';
+  import { messageOf } from '../lib/api.ts';
+  import { deleteCall, listOf, sabRun, sectionCall, serverCall, serverDraftOf, serverTestCall, serverVerify, testResult, type ServerDraft } from '../lib/sab.ts';
+  import { toast } from '../lib/toast.svelte.ts';
+
+  type Server = Record<string, unknown>;
+
+  let { instance }: { instance: string } = $props();
+  let servers = $state<Server[] | null>(null);
+  let error = $state('');
+  let open = $state(false);
+  let name = $state('');
+  let draft = $state<ServerDraft>(serverDraftOf());
+  let hasPassword = $state(false);
+  let message = $state('');
+  let tested = $state<{ ok: boolean; message: string } | null>(null);
+  let busy = $state(false);
+  let removing = $state<Server | null>(null);
+  let removeOpen = $state(false);
+
+  async function load() {
+    try {
+      servers = listOf(await sabRun(sectionCall(instance, 'servers')), 'servers');
+      error = '';
+    } catch (e) {
+      error = messageOf(e);
+    }
+  }
+
+  load();
+
+  function edit(s?: Server) {
+    name = s ? String(s.name) : '';
+    draft = serverDraftOf(s);
+    hasPassword = !!s?.password;
+    message = '';
+    tested = null;
+    open = true;
+  }
+
+  async function save() {
+    busy = true;
+    message = '';
+    try {
+      await sabRun(serverCall(instance, $state.snapshot(draft), name));
+      open = false;
+      toast('Server saved');
+      await load();
+    } catch (e) {
+      message = messageOf(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function test() {
+    busy = true;
+    tested = null;
+    try {
+      const a = await sabRun<{ value?: unknown }>(serverTestCall(instance, $state.snapshot(draft), name));
+      tested = testResult(a.value);
+    } catch (e) {
+      tested = { ok: false, message: messageOf(e) };
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function remove() {
+    await sabRun(deleteCall(instance, 'servers', String(removing!.name)));
+    toast(`${removing!.displayname || removing!.name} deleted`);
+    await load();
+  }
+</script>
+
+<div class="bar">
+  <h2>Servers</h2>
+  <button class="btn primary" onclick={() => edit()}>Add Server</button>
+</div>
+
+{#if error}
+  <Notice>Servers could not be loaded: {error}</Notice>
+{:else if !servers}
+  <Skeleton rows={3} label="Loading Servers…" />
+{:else if servers.length === 0}
+  <p class="dim">No servers yet. SABnzbd cannot download without one.</p>
+{:else}
+  <table class="list">
+    <thead><tr><th>Server</th><th>Address</th><th>Connections</th><th>Status</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+    <tbody>
+      {#each servers as s (s.name)}
+        <tr>
+          <td data-label="Server">{s.displayname || s.name}</td>
+          <td data-label="Address">{s.host}:{s.port}{s.ssl ? ' (SSL)' : ''}</td>
+          <td data-label="Connections">{s.connections}</td>
+          <td data-label="Status"><span class="badge" class:err={!s.enable}>{s.enable ? 'Enabled' : 'Disabled'}</span></td>
+          <td class="end">
+            <button class="btn small" onclick={() => edit(s)}>Edit</button>
+            <button class="btn small danger" onclick={() => ((removing = s), (removeOpen = true))}>Delete</button>
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+{/if}
+
+<Dialog bind:open title={name ? `Edit ${draft.displayname || name}` : 'Add Server'} {busy}>
+  <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
+    <div class="field"><label for="srv-displayname">Server name</label><input id="srv-displayname" class="input" bind:value={draft.displayname as string} autocomplete="off" /></div>
+    <div class="field"><label for="srv-host">Host</label><input id="srv-host" class="input" bind:value={draft.host as string} autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
+    <div class="field"><label for="srv-port">Port</label><input id="srv-port" class="input" type="number" bind:value={draft.port as string} /></div>
+    <div class="field"><label for="srv-username">Username</label><input id="srv-username" class="input" bind:value={draft.username as string} autocomplete="off" autocapitalize="none" /></div>
+    <div class="field">
+      <label for="srv-password">Password</label>
+      <input id="srv-password" class="input" type="password" autocomplete="new-password" placeholder={hasPassword ? 'Saved, empty keeps it' : ''} bind:value={draft.password as string} />
+    </div>
+    <div class="field"><label for="srv-connections">Connections</label><input id="srv-connections" class="input" type="number" bind:value={draft.connections as string} /></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.ssl as boolean} /> SSL</label></div>
+    <div class="field">
+      <label for="srv-verify">Certificate verification</label>
+      <select id="srv-verify" class="input" bind:value={draft.ssl_verify}>
+        {#each serverVerify as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
+      </select>
+    </div>
+    <div class="field"><label for="srv-timeout">Timeout in seconds</label><input id="srv-timeout" class="input" type="number" bind:value={draft.timeout as string} /></div>
+    <div class="field"><label for="srv-retention">Retention in days</label><input id="srv-retention" class="input" type="number" bind:value={draft.retention as string} /></div>
+    <div class="field"><label for="srv-priority">Priority</label><input id="srv-priority" class="input" type="number" bind:value={draft.priority as string} /><small class="dim">0 is the highest priority.</small></div>
+    <div class="field"><label for="srv-pipelining">Article requests per connection</label><input id="srv-pipelining" class="input" type="number" bind:value={draft.pipelining_requests as string} /></div>
+    <div class="field"><label for="srv-quota">Quota</label><input id="srv-quota" class="input" bind:value={draft.quota as string} placeholder="For example 100G" /></div>
+    <div class="field"><label for="srv-ciphers">Cipher string</label><input id="srv-ciphers" class="input" bind:value={draft.ssl_ciphers as string} autocapitalize="none" spellcheck="false" /></div>
+    <div class="field"><label for="srv-notes">Notes</label><input id="srv-notes" class="input" bind:value={draft.notes as string} /></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.enable as boolean} /> Enable</label></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.required as boolean} /> Required</label><small class="dim">Downloading pauses when this server cannot be reached.</small></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.optional as boolean} /> Optional</label><small class="dim">Temporary disabled for 10 minutes when the connection fails.</small></div>
+    {#if tested}<Notice kind={tested.ok ? 'ok' : 'error'}>{tested.message}</Notice>{/if}
+    {#if message}<Notice>{message}</Notice>{/if}
+    <div class="actions">
+      <button type="button" class="btn" disabled={busy} onclick={test}>Test Server</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
+      <button class="btn primary" disabled={busy || !String(draft.displayname).trim() || !String(draft.host).trim()}>Save</button>
+    </div>
+  </form>
+</Dialog>
+
+<ConfirmDialog bind:open={removeOpen} title="Delete {removing?.displayname || removing?.name}?" label="Delete" danger onconfirm={remove}>
+  <p>The server is removed from SABnzbd. Downloads that use only this server cannot finish.</p>
+</ConfirmDialog>

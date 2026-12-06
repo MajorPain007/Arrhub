@@ -1,6 +1,6 @@
 import { homeArea } from './apps.ts';
 import { hrefFor, type AppRoute, type Area, type Route } from './router.ts';
-import { sectionsFor, systemSections } from './settings.ts';
+import { sabSections, sabSystem, sectionsFor, systemSections } from './settings.ts';
 
 export type MenuItem = { label: string; area: Area; sub?: string; children?: MenuItem[] };
 
@@ -19,7 +19,13 @@ export function appMenu(type: string): MenuItem[] {
       group('System', 'system', systemSections.map((s) => item(s.label, 'system', s.key))),
     ];
   }
-  if (type === 'sabnzbd') return [group('Activity', 'activity', [item('Queue', 'activity'), item('History', 'activity', 'history')]), group('System', 'system', [item('Logs', 'system', 'logs')])];
+  if (type === 'sabnzbd') {
+    return [
+      group('Activity', 'activity', [item('Queue', 'activity'), item('History', 'activity', 'history')]),
+      group('Settings', 'settings', sabSections.map((s) => item(s.label, 'settings', s.key))),
+      group('System', 'system', sabSystem.map((s) => item(s.label, 'system', s.key))),
+    ];
+  }
   if (type === 'prowlarr') return [group('System', 'system', [item('Logs', 'system', 'logs')])];
   return [];
 }

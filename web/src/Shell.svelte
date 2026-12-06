@@ -7,7 +7,6 @@
   import Header from './components/Header.svelte';
   import PageTabs from './components/PageTabs.svelte';
   import LogView from './components/LogView.svelte';
-  import SabLog from './components/SabLog.svelte';
   import Notice from './components/Notice.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Activity from './pages/Activity.svelte';
@@ -26,6 +25,7 @@
   import Placeholder from './pages/Placeholder.svelte';
   import Settings from './pages/Settings.svelte';
   import ArrSettings from './pages/ArrSettings.svelte';
+  import SabSettings from './pages/SabSettings.svelte';
   import ManualImport from './pages/ManualImport.svelte';
   import Wanted from './pages/Wanted.svelte';
   import { ambientFor, latestOf } from './lib/ambient.ts';
@@ -119,6 +119,8 @@
             <ManualImport {instance} />
           {:else if page === 'blocklist'}
             <Blocklist {instance} />
+          {:else if instance.type === 'sabnzbd' && (page === 'settings' || page === 'system')}
+            <SabSettings {instance} group={page} area={route.sub} />
           {:else if page === 'settings' || page === 'system'}
             <ArrSettings {instance} group={page} area={route.sub} />
           {:else if page === 'wanted'}
@@ -129,8 +131,6 @@
             <Calendar {instances} only={instance.id} />
           {:else if page === 'queue' || page === 'history'}
             <Activity {instances} only={instance.id} tab={page} tabHref={(t) => hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: t === 'history' ? t : undefined })} />
-          {:else if instance.type === 'sabnzbd'}
-            <SabLog id={instance.id} />
           {:else}
             <LogView {instance} />
           {/if}

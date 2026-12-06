@@ -66,7 +66,7 @@ test('the open app lists its menu outline with one active entry', () => {
   const names = (type: string, id: string) => labels(sidebarOf({ page: 'app', id }, apps).apps.find((a) => a.id === id)!.items);
   assert.deepEqual(names('sonarr', 'tv'), ['Series', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
   assert.deepEqual(names('radarr', 'film'), ['Movies', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
-  assert.deepEqual(names('sabnzbd', 'sab'), ['Activity', 'System']);
+  assert.deepEqual(names('sabnzbd', 'sab'), ['Activity', 'Settings', 'System']);
   assert.deepEqual(names('prowlarr', 'prow'), ['System']);
 });
 

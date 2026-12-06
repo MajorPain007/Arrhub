@@ -1,6 +1,6 @@
 import { areas } from './providers.ts';
 
-export type Kind = 'provider' | 'qualityprofile' | 'qualitydefinition' | 'customformat' | 'config' | 'records' | 'system' | 'tasks' | 'logs' | 'backups' | 'updates' | 'info';
+export type Kind = 'sab' | 'provider' | 'qualityprofile' | 'qualitydefinition' | 'customformat' | 'config' | 'records' | 'system' | 'tasks' | 'logs' | 'backups' | 'updates' | 'info';
 
 export type SettingsSection = { key: string; label: string; kind: Kind; only?: string };
 
@@ -31,3 +31,18 @@ export const systemSections: SettingsSection[] = [
 ];
 
 export const sectionsFor = (type: string): SettingsSection[] => sections.filter((s) => !s.only || s.only === type);
+
+export const sabSections: SettingsSection[] = [
+  { key: 'general', label: 'General', kind: 'sab' },
+  { key: 'folders', label: 'Folders', kind: 'sab' },
+  { key: 'switches', label: 'Switches', kind: 'sab' },
+  { key: 'servers', label: 'Servers', kind: 'sab' },
+  { key: 'categories', label: 'Categories', kind: 'sab' },
+  { key: 'sorting', label: 'Sorting', kind: 'sab' },
+  { key: 'notifications', label: 'Notifications', kind: 'sab' },
+  { key: 'scheduling', label: 'Scheduling', kind: 'sab' },
+];
+
+export const sabSystem: SettingsSection[] = [
+  { key: 'logs', label: 'Logs', kind: 'sab' },
+];

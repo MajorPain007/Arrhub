@@ -25,7 +25,7 @@ test('Sonarr and Radarr have the structure of the original apps', () => {
 });
 
 test('SABnzbd and Prowlarr show only what exists, Seerr nothing', () => {
-  assert.deepEqual(appMenu('sabnzbd').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Activity', ['Queue', 'History']], ['System', ['Logs']]]);
+  assert.deepEqual(appMenu('sabnzbd').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Activity', ['Queue', 'History']], ['Settings', ['General', 'Folders', 'Switches', 'Servers', 'Categories', 'Sorting', 'Notifications', 'Scheduling']], ['System', ['Logs']]]);
   assert.deepEqual(appMenu('prowlarr').map((m) => [m.label, m.children?.map((c) => c.label)]), [['System', ['Logs']]]);
   assert.deepEqual(appMenu('seerr'), []);
 });
@@ -93,7 +93,7 @@ test('the bottom bar of an app has its four main points and More for the rest', 
 
 test('an app with up to five points shows all of them and no More', () => {
   const bar = barOf(parseHash('#/app/x'), { id: 'x', type: 'sabnzbd' });
-  assert.deepEqual(bar.items.map((e) => e.label), ['Activity', 'System']);
+  assert.deepEqual(bar.items.map((e) => e.label), ['Activity', 'Settings', 'System']);
   assert.deepEqual(bar.more, []);
   assert.deepEqual(barOf(parseHash('#/app/x'), { id: 'x', type: 'seerr' }).items, []);
 });
