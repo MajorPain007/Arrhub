@@ -57,7 +57,9 @@ test('the title select renders the whole library list only while its row is bein
   const src = read('pages/ManualImport.svelte');
   const select = src.match(/<select[^>]*for \{r\.name\}[^>]*>[\s\S]*?<\/select>/);
   assert.ok(select, 'no title select');
-  assert.match(select[0], /onfocus=|onpointerdown=/);
+  assert.match(select[0], /onfocus=\{\(\) => \(using = r\.path\)\}/);
+  assert.match(select[0], /onpointerdown=\{\(\) => \(using = r\.path\)\}/);
+  assert.match(select[0], /\{#if using === r\.path\}\s*\{#each titles as t \(t\.id\)\}\s*\{#if t\.id !== r\.itemId\}/);
   const loop = select[0].indexOf('{#each titles');
   assert.ok(loop > 0, 'no option loop over titles');
   const before = select[0].slice(0, loop);
