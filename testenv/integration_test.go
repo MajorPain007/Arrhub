@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -2864,52 +2865,75 @@ func TestSavingWithAWarningNeedsForceSaveAndThenWorksThroughTheProxy(t *testing.
 
 func TestLogsOfTheAppsCarryNoKeysAfterAFailedConnectionTest(t *testing.T) {
 	c := session(t)
-	base := arrhub + "/api/i/sonarr/api/v3/downloadclient"
-	var schemas []map[string]any
-	if err := json.Unmarshal(fetch(t, c, http.MethodGet, base+"/schema", nil, nil).body, &schemas); err != nil {
-		t.Fatal(err)
+	marker := fmt.Sprintf("arrhubprobe%d", time.Now().UnixNano())
+	sabKey := instances[4].key
+	probe := func(app, api, kind, implementation string, set map[string]string) {
+		base := arrhub + "/api/i/" + app + "/api/" + api + "/" + kind
+		var schemas []map[string]any
+		if err := json.Unmarshal(fetch(t, c, http.MethodGet, base+"/schema", nil, nil).body, &schemas); err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(schemas, func(s map[string]any) bool {
+			return s["implementation"] == implementation && (s["definitionName"] == nil || s["definitionName"] == implementation)
+		})
+		if i < 0 {
+			t.Fatalf("%s %s schema has no %s", app, kind, implementation)
+		}
+		item := schemas[i]
+		item["name"] = marker
+		item["appProfileId"] = 1
+		for k, v := range set {
+			setField(t, item, k, v)
+		}
+		if a := fetch(t, c, http.MethodPost, base+"/test", item, nil); a.status != http.StatusBadRequest {
+			t.Fatalf("%s %s test with a wrong URL answered %d %s, want 400", app, kind, a.status, a.body)
+		}
 	}
-	i := slices.IndexFunc(schemas, func(s map[string]any) bool { return s["implementation"] == "Sabnzbd" })
-	if i < 0 {
-		t.Fatal("schema has no Sabnzbd")
+	for _, app := range []string{"sonarr", "radarr"} {
+		probe(app, "v3", "downloadclient", "Sabnzbd", map[string]string{"host": "sabnzbd", "urlBase": marker, "apiKey": sabKey})
 	}
-	sab := schemas[i]
-	sab["name"] = fmt.Sprintf("arrhub log probe %d", time.Now().UnixNano())
-	setField(t, sab, "host", "sabnzbd")
-	setField(t, sab, "urlBase", "nope")
-	setField(t, sab, "apiKey", instances[4].key)
-	if a := fetch(t, c, http.MethodPost, base+"/test", sab, nil); a.status != http.StatusBadRequest {
-		t.Fatalf("test with a wrong URL base answered %d %s, want 400", a.status, a.body)
-	}
+	probe("prowlarr", "v1", "indexer", "Newznab", map[string]string{"baseUrl": "http://sabnzbd:8080/" + marker, "apiKey": sabKey})
 
-	leak := func(where string, body []byte) {
-		for _, in := range instances {
-			if strings.Contains(string(body), in.key) {
-				t.Errorf("%s contains the key of %s", where, in.id)
+	leak := func(where string, body []byte, keys ...string) {
+		for _, key := range keys {
+			if strings.Contains(string(body), key) {
+				t.Errorf("%s contains a key or the start of one (%d characters)", where, len(key))
 			}
 		}
 	}
-	for _, app := range []struct{ id, api string }{{"sonarr", "v3"}, {"sonarr2", "v3"}, {"radarr", "v3"}, {"prowlarr", "v1"}} {
+	var all []string
+	for _, in := range instances {
+		all = append(all, in.key)
+	}
+	for _, app := range []struct {
+		id, api string
+		probed  bool
+	}{{"sonarr", "v3", true}, {"sonarr2", "v3", false}, {"radarr", "v3", true}, {"prowlarr", "v1", true}} {
 		root := arrhub + "/api/i/" + app.id + "/api/" + app.api + "/log"
 		a := fetch(t, c, http.MethodGet, root+"?page=1&pageSize=1000&sortKey=time&sortDirection=descending", nil, nil)
 		if a.status != http.StatusOK {
 			t.Fatalf("%s log table answered %d", app.id, a.status)
 		}
-		leak(app.id+" log table", a.body)
+		leak(app.id+" log table", a.body, all...)
+		logs := string(a.body)
 		for _, f := range listOf(t, c, root+"/file") {
 			name := f["filename"].(string)
 			a := fetch(t, c, http.MethodGet, root+"/file/"+name, nil, nil)
 			if a.status != http.StatusOK {
 				t.Fatalf("%s %s answered %d", app.id, name, a.status)
 			}
-			leak(app.id+" "+name, a.body)
+			leak(app.id+" "+name, a.body, all...)
+			logs += string(a.body)
+		}
+		if app.probed && !regexp.MustCompile(marker+`/api\?[^\s\]]*apikey=\(removed\)`).MatchString(logs) {
+			t.Errorf("%s logs do not show the provoked request with apikey=(removed)", app.id)
 		}
 	}
 	a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?mode=warnings&output=json", nil, nil)
 	if a.status != http.StatusOK {
 		t.Fatalf("sabnzbd warnings answered %d", a.status)
 	}
-	leak("sabnzbd warnings", a.body)
+	leak("sabnzbd warnings", a.body, append(all, sabKey[:7])...)
 }
 
 func TestHistoryThroughTheProxyMatchesTheAppForSessionAndReadToken(t *testing.T) {
