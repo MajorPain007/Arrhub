@@ -303,7 +303,9 @@ func merge(results []*fetched) any {
 			for _, it := range arrItems {
 				if it.Sab == nil && it.DownloadID != "" && strings.EqualFold(it.DownloadID, s.NzoID) {
 					it.Sab, matched = part, true
-					it.Size, it.Left, it.Progress, it.TimeLeft = int64(size), int64(left), percent(size, left), seconds(s.TimeLeft)
+					if size > 0 {
+						it.Size, it.Left, it.Progress, it.TimeLeft = int64(size), int64(left), percent(size, left), seconds(s.TimeLeft)
+					}
 				}
 			}
 			if matched {
