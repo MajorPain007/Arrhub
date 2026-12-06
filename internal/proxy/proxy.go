@@ -218,7 +218,11 @@ var (
 	hostSecret  = regexp.MustCompile(`(?i)("(?:password|proxypassword|sslcertpassword|oidcclientsecret)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
 	command     = regexp.MustCompile(`(^|/)command$`)
 	urlSecret   = regexp.MustCompile(`(?i)([?&;]|\\u0026)([a-z0-9_]*(?:key|pass|token|secret|auth)[a-z0-9_]*|r)=[^&;\s"'\\<>]+`)
-	keyInPath   = regexp.MustCompile(`(/api/)[0-9A-Za-z]{16,}/`)
+	keyInPath   = regexp.MustCompile(`(/api/)[0-9A-Za-z]{16,}([/?#&;"'\s<>\\]|$)`)
+	webPath     = regexp.MustCompile(`(?i)\b(?:https?|udp)://[^/\s"'<>\\]+/[^?#\s"'<>\\]*`)
+	pathSecret  = regexp.MustCompile(`^(?:[0-9A-Fa-f]{16,}|[0-9A-Za-z]{32,})$`)
+	magnetLink  = regexp.MustCompile(`(?i)magnet:\?[^\s"'<>]+`)
+	tracker     = regexp.MustCompile(`(?i)([?&;]|\\u0026)(tr(?:\.[0-9]+)?)=[^&;\s"'\\<>]+`)
 	urlPath     = regexp.MustCompile(`^/api/v[0-9]+/(history|release)(/|$)`)
 	searchPath  = regexp.MustCompile(`^/api/v[0-9]+/search$`)
 	grabPath    = regexp.MustCompile(`^/api/v[0-9]+/release$`)
@@ -634,8 +638,20 @@ func (p *Proxy) hideSecrets(resp *http.Response, params, host, urls, grab bool, 
 
 func hideURLs(b []byte) []byte {
 	b = urlSecret.ReplaceAll(b, []byte("${1}${2}=(hidden)"))
-	b = keyInPath.ReplaceAll(b, []byte("${1}(hidden)/"))
+	b = keyInPath.ReplaceAll(b, []byte("${1}(hidden)${2}"))
+	b = webPath.ReplaceAllFunc(b, hidePathSecrets)
+	b = magnetLink.ReplaceAllFunc(b, func(m []byte) []byte { return tracker.ReplaceAll(m, []byte("${1}${2}=(hidden)")) })
 	return userinfo.ReplaceAll(b, []byte("://(hidden)@"))
+}
+
+func hidePathSecrets(u []byte) []byte {
+	parts := bytes.Split(u, []byte("/"))
+	for i, part := range parts {
+		if pathSecret.Match(part) {
+			parts[i] = []byte("(hidden)")
+		}
+	}
+	return bytes.Join(parts, []byte("/"))
 }
 
 func (p *Proxy) hideKeys(b []byte) []byte {
