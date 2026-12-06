@@ -20,7 +20,8 @@ test('Sonarr and Radarr have the structure of the original apps', () => {
   const settings = children('sonarr', 'Settings') ?? [];
   for (const l of ['Media Management', 'Profiles', 'Quality', 'Custom Formats', 'Indexers', 'Download Clients', 'Import Lists', 'Connect', 'Metadata', 'Tags', 'General', 'UI']) assert.ok(settings.includes(l), l);
   assert.ok(settings.includes('Release Profiles'));
-  assert.ok(!(children('radarr', 'Settings') ?? []).includes('Release Profiles'));
+  assert.ok((children('radarr', 'Settings') ?? []).includes('Release Profiles'));
+  assert.ok(settings.includes('Metadata Source'));
 });
 
 test('SABnzbd and Prowlarr show only what exists, Seerr nothing', () => {

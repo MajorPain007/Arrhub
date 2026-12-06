@@ -1811,6 +1811,13 @@ func sweepTestData(t *testing.T, c *http.Client) {
 		del := func(area string, id any) {
 			fetch(t, c, http.MethodDelete, fmt.Sprintf("%s%s/%v", base, area, id), nil, nil)
 		}
+		for _, area := range []string{"autotagging", "downloadclient"} {
+			for _, p := range listOf(t, c, base+area) {
+				if strings.HasPrefix(p["name"].(string), testPrefix) {
+					del(area, numberID(p))
+				}
+			}
+		}
 		for _, p := range listOf(t, c, base+"qualityprofile") {
 			if strings.HasPrefix(p["name"].(string), testPrefix) {
 				del("qualityprofile", numberID(p))
@@ -1838,12 +1845,14 @@ func sweepTestData(t *testing.T, c *http.Client) {
 			del("tag", id)
 		}
 	}
-	base := appBase("sonarr")
-	for _, p := range listOf(t, c, base+"releaseprofile") {
-		if strings.HasPrefix(p["name"].(string), testPrefix) {
-			fetch(t, c, http.MethodDelete, fmt.Sprintf("%sreleaseprofile/%d", base, numberID(p)), nil, nil)
+	for _, app := range []string{"sonarr", "radarr"} {
+		for _, p := range listOf(t, c, appBase(app)+"releaseprofile") {
+			if strings.HasPrefix(p["name"].(string), testPrefix) {
+				fetch(t, c, http.MethodDelete, fmt.Sprintf("%sreleaseprofile/%d", appBase(app), numberID(p)), nil, nil)
+			}
 		}
 	}
+	base := appBase("sonarr")
 	for _, m := range listOf(t, c, base+"remotepathmapping") {
 		if strings.HasPrefix(m["host"].(string), "arrhubtest") {
 			fetch(t, c, http.MethodDelete, fmt.Sprintf("%sremotepathmapping/%d", base, numberID(m)), nil, nil)

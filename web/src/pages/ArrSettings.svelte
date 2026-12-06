@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AutoTagging from '../components/AutoTagging.svelte';
   import Backups from '../components/Backups.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import ConfigArea from '../components/ConfigArea.svelte';
@@ -40,15 +41,19 @@
 
 {#key section.key}
   {#if section.kind === 'provider'}
-    <ProviderArea {instance} area={section.key as Area} label={section.label} />
+    <ProviderArea {instance} area={section.key as Area} label={section.label} bind:dirty />
   {:else if section.kind === 'config'}
     <ConfigArea {instance} path={section.key} label={section.label} bind:dirty />
   {:else if section.kind === 'records'}
     <RecordArea {instance} section={section.key} label={section.label} />
+    {#if section.key === 'tag'}<AutoTagging {instance} />{/if}
   {:else if section.kind === 'qualityprofile'}
     <QualityProfiles {instance} />
   {:else if section.kind === 'qualitydefinition'}
     <QualityDefinitions {instance} bind:dirty />
+  {:else if section.kind === 'info'}
+    <h2>TheTVDB</h2>
+    <p>Series and episode information is provided by <a href="https://www.thetvdb.com" target="_blank" rel="noopener noreferrer">TheTVDB.com</a>. Please consider supporting them.</p>
   {:else if section.kind === 'system'}
     <SystemInfo {instance} />
   {:else if section.kind === 'tasks'}

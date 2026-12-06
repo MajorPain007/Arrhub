@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { read } from './testkit.ts';
+
+const code = (p: string) => read(p);
+const exists = (p: string) => existsSync(new URL(p, import.meta.url));
+
+test('SchemaForm filters by isVisible and offers the advanced switch', () => {
+  const s = code('components/SchemaForm.svelte');
+  assert.match(s, /\bisVisible\b/);
+  assert.match(s, /AdvancedToggle|Show Advanced|Hide Advanced/);
+});
+
+test('ConfigArea shows fields through shownFields and groupsOf', () => {
+  const s = code('components/ConfigArea.svelte');
+  assert.match(s, /\bshownFields\b/);
+  assert.match(s, /\bgroupsOf\b/);
+});
+
+test('ProviderArea has the test all and manage buttons for the tool areas', () => {
+  const s = code('components/ProviderArea.svelte');
+  assert.match(s, /Test All/);
+  assert.match(s, /Manage/);
+  assert.match(s, /\btoolAreas\b/);
+});
+
+test('the auto tagging component exists and uses its base path', () => {
+  assert.ok(exists('components/AutoTagging.svelte'));
+  assert.match(code('components/AutoTagging.svelte'), /\bautoTagBase\b/);
+});
+
+test('the naming token help exists and uses the token helpers', () => {
+  assert.ok(exists('components/NamingTokens.svelte'));
+  const s = code('components/NamingTokens.svelte');
+  assert.match(s, /\btokensFor\b/);
+  assert.match(s, /\binsertToken\b/);
+});
+
+test('unsaved changes of the options and the page wiring stay connected', () => {
+  assert.match(code('components/ProviderArea.svelte'), /<ConfigArea [^>]*embedded bind:dirty/);
+  assert.match(code('pages/ArrSettings.svelte'), /<ProviderArea [^>]*bind:dirty/);
+  assert.match(code('pages/ArrSettings.svelte'), /section\.key === 'tag'\}<AutoTagging/);
+  assert.match(code('components/ConfigArea.svelte'), /<AdvancedToggle/);
+  assert.match(code('components/ProviderArea.svelte'), /<AdvancedToggle/);
+});
+
+test('a field with a validation error stays visible and the bulk delete sends the picked ids', () => {
+  assert.match(code('components/ConfigArea.svelte'), /failuresFor\(failures, f\.key\)\.length \? \{ \.\.\.f, advanced: false \}/);
+  assert.match(code('components/ProviderArea.svelte'), /bulkDeleteCall\(base, \$state\.snapshot\(picked\)\)/);
+});
