@@ -311,6 +311,35 @@ test('leaving the page stops waiting for a command and asks no more', async () =
   assert.equal(calls, seen);
 });
 
+class CountingSignal extends EventTarget {
+  aborted = false;
+  open = 0;
+  addEventListener(type: string, fn: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) {
+    if (type === 'abort') this.open++;
+    super.addEventListener(type, fn, options);
+  }
+  removeEventListener(type: string, fn: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) {
+    if (type === 'abort') this.open--;
+    super.removeEventListener(type, fn, options);
+  }
+}
+
+test('no abort listener stays on the signal after the command ended', async () => {
+  const ends: Array<() => { status: string; message?: string }> = [
+    () => ({ status: 'completed' }),
+    () => ({ status: 'failed', message: 'Nope' }),
+    () => ({ status: 'started' }),
+  ];
+  for (const next of ends) {
+    const signal = new CountingSignal();
+    await awaitCommand(async () => next(), 0, 2, signal as unknown as AbortSignal, new FakeDoc());
+    assert.equal(signal.open, 0);
+  }
+  const signal = new CountingSignal();
+  await awaitCommand(async () => { throw new Error('boom'); }, 0, 2, signal as unknown as AbortSignal, new FakeDoc());
+  assert.equal(signal.open, 0);
+});
+
 test('a page left before the command started does not ask at all', async () => {
   const leave = new AbortController();
   leave.abort();
