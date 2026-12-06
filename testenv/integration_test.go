@@ -1079,7 +1079,7 @@ func (tc testTitle) waitForRefresh(t *testing.T, c *http.Client, id int) {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	t.Fatalf("%s: the refresh after adding title %d did not end within 60 seconds", tc.id, id)
+	t.Errorf("%s: the refresh after adding title %d did not end within 60 seconds", tc.id, id)
 }
 
 func (tc testTitle) remove(t *testing.T, c *http.Client, id int, deleteFiles bool) answer {
@@ -2995,27 +2995,55 @@ func TestMediaCoversReachReadTokensUnchanged(t *testing.T) {
 }
 
 func TestHangingImportShowsInTheQueueAndImportsFromThere(t *testing.T) {
+	for _, h := range []struct {
+		in        instance
+		title     testTitle
+		container string
+		release   string
+	}{
+		{instances[0], testTitles[0], "arrhubtest-sonarr-1", "Zzz.Hanging.Show.S01E02.720p.HDTV.x264-TEST"},
+		{instances[2], testTitles[1], "arrhubtest-radarr-1", "Zzz.Hanging.Movie.2001.720p.BluRay.x264-TEST"},
+	} {
+		t.Run(h.in.id, func(t *testing.T) {
+			checkHangingImport(t, h.in, h.title, h.container, h.release)
+		})
+	}
+}
+
+func checkHangingImport(t *testing.T, app instance, tc testTitle, container, release string) {
 	c := session(t)
-	sonarr := instances[0]
-	tc := testTitles[0]
-	auth := http.Header{"X-Api-Key": {sonarr.key}}
-	container := "arrhubtest-sonarr-1"
+	auth := http.Header{"X-Api-Key": {app.key}}
 	root := "/tmp/arrhub-hanging"
-	release := "Zzz.Hanging.Show.S01E02.720p.HDTV.x264-TEST"
+	clientName := "arrhub-test-blackhole"
+	clients := app.url + "/api/v3/downloadclient"
+
+	var leftovers []struct {
+		ID   int
+		Name string
+	}
+	_ = json.Unmarshal(fetch(t, http.DefaultClient, http.MethodGet, clients, nil, auth).body, &leftovers)
+	for _, l := range leftovers {
+		if l.Name == clientName {
+			fetch(t, http.DefaultClient, http.MethodDelete, fmt.Sprintf("%s/%d", clients, l.ID), nil, auth)
+		}
+	}
+	if old, _ := tc.lookup(t, c)[0]["id"].(float64); old != 0 {
+		tc.remove(t, c, int(old), true)
+	}
 
 	client := map[string]any{
-		"enable": true, "name": "arrhub-test-blackhole", "implementation": "UsenetBlackhole", "configContract": "UsenetBlackholeSettings", "protocol": "usenet", "priority": 2,
+		"enable": true, "name": clientName, "implementation": "UsenetBlackhole", "configContract": "UsenetBlackholeSettings", "protocol": "usenet", "priority": 2,
 		"fields": []map[string]any{{"name": "nzbFolder", "value": root + "/nzb"}, {"name": "watchFolder", "value": root + "/watch"}},
 	}
 	t.Cleanup(func() { inContainer(t, container, "rm -rf '"+root+"'") })
 	inContainer(t, container, "rm -rf '"+root+"' && mkdir -p '"+root+"/nzb' '"+root+"/watch/"+release+"' && echo dummy > '"+root+"/watch/"+release+"/"+release+".mkv' && touch -d @"+strconv.FormatInt(time.Now().Add(-time.Hour).Unix(), 10)+" '"+root+"/watch/"+release+"/"+release+".mkv' '"+root+"/watch/"+release+"'")
-	created := fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/downloadclient", client, auth)
+	created := fetch(t, http.DefaultClient, http.MethodPost, clients, client, auth)
 	var made struct{ ID int }
 	if err := json.Unmarshal(created.body, &made); err != nil || created.status != http.StatusCreated {
-		t.Fatalf("Sonarr did not take the blackhole client: %d %s", created.status, created.body)
+		t.Fatalf("%s did not take the blackhole client: %d %s", app.id, created.status, created.body)
 	}
 	t.Cleanup(func() {
-		fetch(t, http.DefaultClient, http.MethodDelete, fmt.Sprintf("%s/api/v3/downloadclient/%d", sonarr.url, made.ID), nil, auth)
+		fetch(t, http.DefaultClient, http.MethodDelete, fmt.Sprintf("%s/%d", clients, made.ID), nil, auth)
 	})
 
 	type row struct {
@@ -3023,20 +3051,20 @@ func TestHangingImportShowsInTheQueueAndImportsFromThere(t *testing.T) {
 		Warnings                                                []string
 	}
 	find := func() *row {
-		fetch(t, http.DefaultClient, http.MethodPost, sonarr.url+"/api/v3/command", map[string]string{"name": "RefreshMonitoredDownloads"}, auth)
+		runCommand(t, c, tc.base(), map[string]any{"name": "RefreshMonitoredDownloads"})
 		var q struct{ Items []row }
 		if err := json.Unmarshal(fetch(t, c, http.MethodGet, arrhub+"/api/activity/queue", nil, nil).body, &q); err != nil {
 			t.Fatal(err)
 		}
 		for _, r := range q.Items {
-			if r.Instance == sonarr.id && r.Title == release {
+			if r.Instance == app.id && r.Title == release {
 				return &r
 			}
 		}
 		return nil
 	}
 	var hanging *row
-	for deadline := time.Now().Add(6 * time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Second) {
+	for deadline := time.Now().Add(2 * time.Minute); time.Now().Before(deadline); time.Sleep(time.Second) {
 		if hanging = find(); hanging != nil && hanging.State == "importBlocked" {
 			break
 		}
@@ -3058,34 +3086,42 @@ func TestHangingImportShowsInTheQueueAndImportsFromThere(t *testing.T) {
 		t.Fatalf("manualimport of the download found %v, want only %s.mkv", found, release)
 	}
 	rec := found[0]
-	var episodes []struct{ ID, SeasonNumber, EpisodeNumber int }
-	var episodeID int
-	for deadline := time.Now().Add(30 * time.Second); episodeID == 0; time.Sleep(500 * time.Millisecond) {
-		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%sepisode?seriesId=%d", base, id), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &episodes) != nil {
-			t.Fatalf("episode answered %d %s", a.status, a.body)
-		}
-		for _, e := range episodes {
-			if e.SeasonNumber == 1 && e.EpisodeNumber == 2 {
-				episodeID = e.ID
-			}
-		}
-		if episodeID == 0 && time.Now().After(deadline) {
-			t.Fatalf("no S01E02 in %d episodes after 30 seconds", len(episodes))
-		}
+	file := map[string]any{"path": rec["path"], "quality": rec["quality"], "languages": rec["languages"], "releaseGroup": "", "downloadId": hanging.DownloadID, "indexerFlags": 0}
+	if tc.id == "radarr" {
+		file["movieId"] = id
+	} else {
+		file["seriesId"], file["episodeIds"], file["releaseType"] = id, []int{episodeOf(t, c, base, id, 1, 2)}, "singleEpisode"
 	}
-	file := map[string]any{"path": rec["path"], "quality": rec["quality"], "languages": rec["languages"], "releaseGroup": "", "downloadId": hanging.DownloadID, "indexerFlags": 0, "seriesId": id, "episodeIds": []int{episodeID}, "releaseType": "singleEpisode"}
 	runCommand(t, c, base, map[string]any{"name": "ManualImport", "files": []any{file}, "importMode": "copy"})
 
 	if imported := strings.TrimSpace(inContainer(t, container, "find '"+path+"' -type f")); imported == "" || strings.Contains(imported, "\n") {
 		t.Fatalf("below %s there should be exactly one file, got %q", path, imported)
 	}
-	for deadline := time.Now().Add(time.Minute); ; time.Sleep(3 * time.Second) {
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(time.Second) {
 		after := find()
 		if after == nil || after.State != "importBlocked" {
 			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("the queue row still needs attention after the import: %+v", after)
+		}
+	}
+}
+
+func episodeOf(t *testing.T, c *http.Client, base string, seriesID, season, episode int) int {
+	t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(500 * time.Millisecond) {
+		var episodes []struct{ ID, SeasonNumber, EpisodeNumber int }
+		if a := fetch(t, c, http.MethodGet, fmt.Sprintf("%sepisode?seriesId=%d", base, seriesID), nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &episodes) != nil {
+			t.Fatalf("episode answered %d %s", a.status, a.body)
+		}
+		for _, e := range episodes {
+			if e.SeasonNumber == season && e.EpisodeNumber == episode {
+				return e.ID
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no S%02dE%02d in %d episodes after 30 seconds", season, episode, len(episodes))
 		}
 	}
 }
