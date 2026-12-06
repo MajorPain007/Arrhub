@@ -1,6 +1,6 @@
 import type { AppRoute, Area } from './router.ts';
 
-export type AppPage = 'library' | 'add' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'import' | 'wanted' | 'settings' | 'system' | 'logs';
+export type AppPage = 'library' | 'add' | 'libimport' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'import' | 'wanted' | 'settings' | 'system' | 'logs';
 
 const homes: Record<string, Area> = { sonarr: 'library', radarr: 'library', sabnzbd: 'activity', prowlarr: 'system' };
 
@@ -10,7 +10,7 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
   const area = route.area ?? homeArea(type);
   const sub = route.sub ?? '';
   if (type === 'sonarr' || type === 'radarr') {
-    if (area === 'library') return route.item ? 'detail' : sub === 'add' ? 'add' : 'library';
+    if (area === 'library') return route.item ? 'detail' : sub === 'add' ? 'add' : sub === 'import' ? 'libimport' : 'library';
     if (area === 'activity') return sub === 'history' || sub === 'blocklist' || sub === 'import' ? sub : 'queue';
     return area ?? null;
   }

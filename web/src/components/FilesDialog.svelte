@@ -3,11 +3,12 @@
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
+  import ScoreCell from './ScoreCell.svelte';
   import Skeleton from './Skeleton.svelte';
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { base } from '../lib/detail.ts';
-  import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, qualityChoices, withRevision, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
+  import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, qualityChoices, sortByScore, withRevision, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -20,8 +21,9 @@
     title,
     episodes = [],
     preselect,
+    scores = new Map(),
     onchanged,
-  }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; episodes?: FileEpisode[]; preselect?: number; onchanged: () => void } = $props();
+  }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; episodes?: FileEpisode[]; preselect?: number; scores?: Map<number, number>; onchanged: () => void } = $props();
   let files = $state<FileRow[] | null>(null);
   let chosen = $state<number[]>([]);
   let error = $state('');
@@ -36,12 +38,14 @@
   let real = $state(false);
   let group = $state('');
 
+  let byScore = $state<'asc' | 'desc' | null>(null);
+  let shown = $derived(files && byScore ? sortByScore(files, byScore) : (files ?? []));
   let picked = $derived((files ?? []).filter((f) => chosen.includes(f.id)));
   let all = $derived(!!files?.length && chosen.length === files.length);
 
   async function load() {
     try {
-      files = fileRows(await request<FileRecord[]>('GET', filesUrl(type, instance, id)), season, episodes);
+      files = fileRows(await request<FileRecord[]>('GET', filesUrl(type, instance, id)), season, episodes, scores);
       chosen = chosen.filter((c) => files!.some((f) => f.id === c));
       error = '';
     } catch (e) {
@@ -52,6 +56,7 @@
   $effect(() => {
     if (!open) return;
     files = null;
+    byScore = null;
     chosen = preselect === undefined ? [] : [preselect];
     error = '';
     void load();
@@ -127,7 +132,10 @@
     {#if files.length === 0}
       <p class="dim">No files</p>
     {:else}
-      <label class="check selectall"><input type="checkbox" checked={all} onchange={toggleAll} />Select all</label>
+      <div class="selectall">
+        <label class="check"><input type="checkbox" checked={all} onchange={toggleAll} />Select all</label>
+        <button class="btn small" onclick={() => (byScore = byScore === 'desc' ? 'asc' : byScore === 'asc' ? null : 'desc')}>Sort by score{byScore === 'desc' ? ' ↓' : byScore === 'asc' ? ' ↑' : ''}</button>
+      </div>
       <table class="list">
         <thead>
           <tr>
@@ -137,11 +145,12 @@
             <th>Language</th>
             <th>Quality</th>
             <th>Release group</th>
+            <th aria-sort={byScore === 'asc' ? 'ascending' : byScore === 'desc' ? 'descending' : 'none'}>Score</th>
             <th>Size</th>
           </tr>
         </thead>
         <tbody>
-          {#each files as f (f.id)}
+          {#each shown as f (f.id)}
             <tr class:picked={chosen.includes(f.id)}>
               <td class="pick"><input type="checkbox" checked={chosen.includes(f.id)} onchange={() => toggle(f.id)} aria-label="Select {f.name}" /></td>
               {#if type === 'sonarr'}<td data-label="Episode">{f.episode}</td>{/if}
@@ -149,6 +158,7 @@
               <td data-label="Language">{f.languages}</td>
               <td data-label="Quality"><span class="badge">{f.quality}</span></td>
               <td data-label="Release group">{f.releaseGroup}</td>
+              <td data-label="Score"><ScoreCell score={f.score} formats={f.formats} /></td>
               <td data-label="Size">{size(f.size)}</td>
             </tr>
           {/each}
@@ -211,6 +221,9 @@
   }
 
   .selectall {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin-bottom: var(--s2);
   }
 

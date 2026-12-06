@@ -4,6 +4,7 @@ package testenv
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"os"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -19,8 +21,9 @@ import (
 	"time"
 )
 
+var arrhub = cmp.Or(os.Getenv("ARRHUB_TESTENV_URL"), "http://127.0.0.1:9797")
+
 const (
-	arrhub    = "http://127.0.0.1:9797"
 	user      = "admin"
 	password  = "arrhub-testenv"
 	sabNzbKey = "66666666666666666666666666666666"

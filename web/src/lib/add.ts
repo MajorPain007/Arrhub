@@ -1,7 +1,7 @@
 import type { Call } from './activity.ts';
 import type { ArrType } from './wanted.ts';
 
-export type Result = { key: string; title: string; year: number; overview: string; id: number; raw: Record<string, unknown> };
+export type Result = { key: string; title: string; year: number; overview: string; id: number; network: string; seasons: number; rating: number; poster: string; raw: Record<string, unknown> };
 
 export type AddForm = {
   rootFolder: string;
@@ -9,15 +9,20 @@ export type AddForm = {
   seriesType: string;
   seasonFolder: boolean;
   monitor: string;
+  monitorNewItems: string;
+  movieMonitor: string;
   availability: string;
   tags: number[];
   search: boolean;
+  searchCutoff: boolean;
 };
 
 export type Folder = { id: number; path: string };
 
 export const seriesTypes = ['standard', 'daily', 'anime'];
 export const monitorOptions = ['all', 'future', 'missing', 'existing', 'firstSeason', 'lastSeason', 'pilot', 'none'];
+export const newItems = ['all', 'none'];
+export const movieMonitors = ['movieOnly', 'movieAndCollection', 'none'];
 export const availabilities = ['announced', 'inCinemas', 'released'];
 
 export function addUrls(type: ArrType, instance: string) {
@@ -26,19 +31,63 @@ export function addUrls(type: ArrType, instance: string) {
   return { lookup: `${base}/${list}/lookup?term=`, rootFolders: `${base}/rootfolder`, profiles: `${base}/qualityprofile`, tags: `${base}/tag`, create: `${base}/${list}` };
 }
 
-export function lookupResults(type: ArrType, raw: Record<string, unknown>[]): Result[] {
+const posterPath = /^\/MediaCoverProxy\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+
+export const searchDelay = 400;
+export const searchable = (term: string) => term.trim().length >= 3;
+
+type Rating = { value?: number };
+
+function ratingOf(type: ArrType, ratings: Record<string, unknown> | undefined): number {
+  if (type === 'sonarr') return Number((ratings as Rating | undefined)?.value ?? 0);
+  const r = ratings as { tmdb?: Rating; imdb?: Rating } | undefined;
+  return Number(r?.tmdb?.value ?? r?.imdb?.value ?? 0);
+}
+
+function posterOf(instance: string, images: unknown): string {
+  const list = Array.isArray(images) ? (images as { coverType?: string; url?: string }[]) : [];
+  const url = list.find((i) => i.coverType === 'poster' && i.url && posterPath.test(i.url) && !i.url.includes('..'))?.url;
+  return url ? `/api/i/${encodeURIComponent(instance)}${url}` : '';
+}
+
+export function lookupResults(type: ArrType, raw: Record<string, unknown>[], instance = ''): Result[] {
   const idField = type === 'sonarr' ? 'tvdbId' : 'tmdbId';
   return raw
     .filter((r) => r[idField])
-    .map((r) => ({ key: String(r[idField]), title: String(r.title ?? ''), year: Number(r.year ?? 0), overview: String(r.overview ?? ''), id: Number(r.id ?? 0), raw: r }));
+    .map((r) => ({
+      key: String(r[idField]),
+      title: String(r.title ?? ''),
+      year: Number(r.year ?? 0),
+      overview: String(r.overview ?? ''),
+      id: Number(r.id ?? 0),
+      network: String((type === 'sonarr' ? r.network : r.studio) ?? ''),
+      seasons: type === 'sonarr' ? Number((r.statistics as { seasonCount?: number } | undefined)?.seasonCount ?? 0) : 0,
+      rating: ratingOf(type, r.ratings as Record<string, unknown> | undefined),
+      poster: posterOf(instance, r.images),
+      raw: r,
+    }));
 }
+
+export function resultFacts(type: ArrType, r: Result): string[] {
+  const facts = r.network ? [r.network] : [];
+  if (type === 'sonarr' && r.seasons > 0) facts.push(`${r.seasons} season${r.seasons === 1 ? '' : 's'}`);
+  if (r.rating > 0) facts.push(`Rating ${r.rating.toFixed(1)}`);
+  return facts;
+}
+
+export function tagLabel(input: string): string {
+  const label = input.trim().toLowerCase().replace(/\s+/g, '-');
+  return /^[a-z0-9-]+$/.test(label) ? label : '';
+}
+
+export const tagCall = (instance: string, label: string): Call => ({ method: 'POST', path: `/api/i/${encodeURIComponent(instance)}/api/v3/tag`, body: { label } });
 
 export function addCall(type: ArrType, instance: string, result: Result, f: AddForm): Call {
   const { path: _path, added: _added, id: _id, ...suggestion } = result.raw;
   const chosen = { qualityProfileId: f.profile, rootFolderPath: f.rootFolder, monitored: true, tags: f.tags };
   const body =
     type === 'sonarr'
-      ? { ...suggestion, ...chosen, seasonFolder: f.seasonFolder, seriesType: f.seriesType, addOptions: { monitor: f.monitor, searchForMissingEpisodes: f.search, searchForCutoffUnmetEpisodes: false } }
-      : { ...suggestion, ...chosen, minimumAvailability: f.availability, addOptions: { monitor: 'movieOnly', searchForMovie: f.search } };
+      ? { ...suggestion, ...chosen, seasonFolder: f.seasonFolder, seriesType: f.seriesType, monitorNewItems: f.monitorNewItems, addOptions: { monitor: f.monitor, searchForMissingEpisodes: f.search, searchForCutoffUnmetEpisodes: f.searchCutoff } }
+      : { ...suggestion, ...chosen, minimumAvailability: f.availability, addOptions: { monitor: f.movieMonitor, searchForMovie: f.search } };
   return { method: 'POST', path: addUrls(type, instance).create, body };
 }

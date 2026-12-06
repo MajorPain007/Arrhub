@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
 import { messageOf } from './api.ts';
 import { poll, type Visibility } from './poll.ts';
+import { formatRows } from './releases.ts';
 import { downloadLabel, type Download } from './facts.ts';
 import { command, episodeCode, type ArrType } from './wanted.ts';
 
@@ -31,6 +32,8 @@ export type EpisodeFile = {
   quality?: { quality?: { name?: string } };
   languages?: { name?: string }[];
   releaseGroup?: string;
+  customFormats?: { id?: number; name?: string }[];
+  customFormatScore?: number;
   mediaInfo?: MediaInfo;
 };
 
@@ -342,14 +345,14 @@ export type MovieFileRecord = {
   size?: number;
   quality?: { quality?: { name?: string } };
   languages?: { name?: string }[];
-  customFormats?: { name?: string }[];
+  customFormats?: { id?: number; name?: string }[];
   customFormatScore?: number;
   mediaInfo?: MediaInfo;
 };
 
 const names = (list?: { name?: string }[]) => (list ?? []).map((x) => x.name).filter(Boolean).join(', ');
 
-export function movieFileRow(f: MovieFileRecord) {
+export function movieFileRow(f: MovieFileRecord, scores: Map<number, number> = new Map()) {
   return {
     id: f.id,
     path: f.relativePath ?? f.path ?? '',
@@ -357,6 +360,7 @@ export function movieFileRow(f: MovieFileRecord) {
     languages: names(f.languages),
     quality: f.quality?.quality?.name ?? 'Unknown',
     formats: names(f.customFormats),
+    formatList: formatRows(f.customFormats, scores),
     score: f.customFormatScore ?? 0,
     size: f.size ?? 0,
   };

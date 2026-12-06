@@ -3,6 +3,7 @@
   import EpisodeDialog from '../components/EpisodeDialog.svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import ScoreCell from '../components/ScoreCell.svelte';
   import FilesDialog from '../components/FilesDialog.svelte';
   import HistoryDialog from '../components/HistoryDialog.svelte';
   import Icon from '../components/Icon.svelte';
@@ -52,7 +53,7 @@
     type Target,
   } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
-  import type { ReleaseTarget } from '../lib/releases.ts';
+  import { scoresOf, type ReleaseTarget } from '../lib/releases.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
   import { availabilities, seriesTypes } from '../lib/add.ts';
   import { libraryOrder, libraryUrls, type Named, type Tag } from '../lib/library.ts';
@@ -68,7 +69,7 @@
   let type = $derived(instance.type as ArrType);
   let item = $state<DetailItem | null>(null);
   let episodes = $state<Episode[]>([]);
-  let profiles = $state<Named[]>([]);
+  let profiles = $state<(Named & { formatItems?: { format: number; score: number }[] })[]>([]);
   let tags = $state<Tag[]>([]);
   let error = $state('');
   let actionError = $state('');
@@ -102,7 +103,8 @@
   let links = $derived(item ? linksOf(type, item) : []);
   let movieLoad = $derived(type === 'radarr' ? movieDownload(live.queue?.items ?? [], instance.id, id) : null);
   let ratings = $derived(type === 'radarr' ? movieRatings(item?.ratings as Parameters<typeof movieRatings>[0]) : []);
-  let fileList = $derived(movieFiles.map((f) => movieFileRow(f)));
+  let scores = $derived(scoresOf(profiles.find((p) => p.id === item?.qualityProfileId)));
+  let fileList = $derived(movieFiles.map((f) => movieFileRow(f, scores)));
   let people = $derived(creditRows(credits));
   let current = $derived(episodes.find((e) => e.id === shown) ?? null);
   let allOpen = $derived(groups.length > 0 && groups.every((g) => open.includes(g.number)));
@@ -143,7 +145,7 @@
       const [fresh, eps, p, t, files, more] = await Promise.all([
         request<DetailItem>('GET', urls.item),
         urls.episodes ? request<Episode[]>('GET', urls.episodes) : Promise.resolve([]),
-        request<Named[]>('GET', lists.profiles),
+        request<typeof profiles>('GET', lists.profiles),
         request<Tag[]>('GET', lists.tags),
         type === 'radarr' ? request<MovieFileRecord[]>('GET', filesUrl(type, instance.id, id)) : Promise.resolve([]),
         type === 'radarr' ? request<typeof extras>('GET', extraFilesUrl(instance.id, id)) : Promise.resolve([]),
@@ -374,7 +376,7 @@
                   <td data-label="Languages">{f.languages}</td>
                   <td data-label="Quality"><span class="badge">{f.quality}</span></td>
                   <td data-label="Formats">{f.formats}</td>
-                  <td data-label="Score">{f.score}</td>
+                  <td data-label="Score"><ScoreCell score={f.score} formats={f.formatList} /></td>
                   <td data-label="Size">{size(f.size)}</td>
                   <td class="row-actions">
                     <button class="btn small ghost" disabled={busy} title="Edit file" aria-label="Edit file {f.path}" onclick={() => editFile(f.id)}><Icon name="edit" size={16} /></button>
@@ -451,7 +453,7 @@
 </div>
 
 <RenameDialog bind:open={renaming} {type} instance={instance.id} {id} season={scope} title={scopeTitle} onrenamed={load} />
-<FilesDialog bind:open={showFiles} preselect={fileEdit} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} onchanged={load} />
+<FilesDialog bind:open={showFiles} preselect={fileEdit} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} {scores} onchanged={load} />
 <HistoryDialog bind:open={showHistory} {type} instance={instance.id} {id} season={scope} {episodes} title={scopeTitle} />
 <EpisodeDialog
   bind:open={showEpisode}
@@ -461,6 +463,7 @@
   status={current ? episodeState(current, now, downloads.get(episodeCode(current.seasonNumber, current.episodeNumber))) : null}
   network={item?.network ?? ''}
   {profile}
+  {scores}
   {busy}
   onmonitor={() => current && change(monitorEpisodes(instance.id, [current.id], !current.monitored))}
   onsearch={() => current && search({ kind: 'episode', id: current.id }, `Search of episode ${current.episodeNumber}`)}

@@ -58,8 +58,8 @@ export function scoresOf(profile: { formatItems?: { format: number; score: numbe
   return new Map((profile?.formatItems ?? []).map((f) => [f.format, f.score]));
 }
 
-function formatsOf(r: ReleaseRecord, scores: Map<number, number>): ReleaseRow['formats'] {
-  return (r.customFormats ?? [])
+export function formatRows(list: { id?: number; name?: string }[] | undefined, scores: Map<number, number>): ReleaseRow['formats'] {
+  return (list ?? [])
     .filter((f): f is { id?: number; name: string } => !!f.name)
     .map((f) => ({ name: f.name, score: f.id === undefined ? null : (scores.get(f.id) ?? null) }))
     .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.name.localeCompare(b.name));
@@ -75,7 +75,7 @@ export async function profileScores(get: (url: string) => Promise<unknown>, inst
   return scoresOf((await get(`${api}/qualityprofile/${qualityProfileId}`)) as Parameters<typeof scoresOf>[0]);
 }
 
-export function formatsTip(row: ReleaseRow): string {
+export function formatsTip(row: Pick<ReleaseRow, 'formats'>): string {
   if (!row.formats.length) return 'No custom formats';
   return row.formats.map((f) => (f.score === null ? f.name : `${f.name}: ${f.score > 0 ? '+' : ''}${f.score}`)).join('\n');
 }
@@ -94,7 +94,7 @@ export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = 
     seeders: r.seeders ?? null,
     leechers: r.leechers ?? null,
     score: r.customFormatScore ?? 0,
-    formats: formatsOf(r, scores),
+    formats: formatRows(r.customFormats, scores),
     rejected: r.rejected ?? false,
     rejections: r.rejections ?? [],
   }));

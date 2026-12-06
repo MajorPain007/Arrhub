@@ -91,7 +91,7 @@ test('the active child follows the sub page', () => {
 test('the app home opens its default entry', () => {
   const app = sidebarOf({ page: 'app', id: 'tv' }, apps).apps.find((a) => a.id === 'tv')!;
   assert.deepEqual(labels(app.items.filter((i) => i.active)), ['Series']);
-  assert.deepEqual(app.items.find((i) => i.active)!.children.map((c) => c.active), [true, false]);
+  assert.deepEqual(app.items.find((i) => i.active)!.children.map((c) => c.active), [true, false, false]);
 });
 
 test('exactly one entry and at most one child is active in every area', () => {
@@ -136,19 +136,19 @@ test('old instance addresses still redirect', () => {
 
 test('segments are the children of the active group', () => {
   const lib = segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'library' }, 'tv');
-  assert.deepEqual(lib.map((s) => [s.label, s.active]), [['Library', true], ['Add New', false]]);
-  assert.deepEqual(lib.map((s) => s.href), ['#/app/tv/library', '#/app/tv/library/add']);
+  assert.deepEqual(lib.map((s) => [s.label, s.active]), [['Library', true], ['Add New', false], ['Library Import', false]]);
+  assert.deepEqual(lib.map((s) => s.href), ['#/app/tv/library', '#/app/tv/library/add', '#/app/tv/library/import']);
   const wanted = segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'wanted', sub: 'cutoff' }, 'tv');
   assert.deepEqual(wanted.map((s) => [s.label, s.active]), [['Missing', false], ['Cutoff Unmet', true]]);
 });
 
 test('a detail page keeps the library segment active', () => {
   const s = segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'library', item: 7 }, 'tv');
-  assert.deepEqual(s.map((x) => [x.label, x.active]), [['Library', true], ['Add New', false]]);
+  assert.deepEqual(s.map((x) => [x.label, x.active]), [['Library', true], ['Add New', false], ['Library Import', false]]);
 });
 
 test('segments of the home page and of radarr follow the menu', () => {
-  assert.deepEqual(segmentsOf('radarr', { page: 'app', id: 'film' }, 'film').map((s) => s.label), ['Library', 'Add New']);
+  assert.deepEqual(segmentsOf('radarr', { page: 'app', id: 'film' }, 'film').map((s) => s.label), ['Library', 'Add New', 'Library Import']);
   assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'activity', sub: 'import' }, 'tv').map((s) => [s.label, s.active]), [['Queue', false], ['History', false], ['Blocklist', false], ['Manual Import', true]]);
 });
 

@@ -4,10 +4,12 @@
   import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
   import Progress from './Progress.svelte';
+  import ScoreCell from './ScoreCell.svelte';
   import Skeleton from './Skeleton.svelte';
   import { size } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { episodeHistoryUrl, episodeMarker, historyRows, markFailedCall, mediaSummary, type Episode, type EpisodeState, type HistoryRecord } from '../lib/detail.ts';
+  import { formatRows } from '../lib/releases.ts';
   import { when } from '../lib/tokens.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { episodeCode } from '../lib/wanted.ts';
@@ -20,6 +22,7 @@
     status,
     network,
     profile,
+    scores = new Map(),
     busy,
     onmonitor,
     onsearch,
@@ -32,6 +35,7 @@
     status: EpisodeState | null;
     network: string;
     profile: string;
+    scores?: Map<number, number>;
     busy: boolean;
     onmonitor: () => void;
     onsearch: () => void;
@@ -120,6 +124,7 @@
           <dt>Path</dt><dd>{file.relativePath ?? ''}</dd>
           <dt>Quality</dt><dd>{file.quality?.quality?.name ?? 'Unknown'}</dd>
           <dt>Size</dt><dd>{size(file.size ?? 0)}</dd>
+          <dt>Custom format score</dt><dd><ScoreCell score={file.customFormatScore ?? 0} formats={formatRows(file.customFormats, scores)} /></dd>
           {#if file.languages?.length}<dt>Languages</dt><dd>{file.languages.map((l) => l.name).join(', ')}</dd>{/if}
           {#if file.releaseGroup}<dt>Release group</dt><dd>{file.releaseGroup}</dd>{/if}
           {#if mediaSummary(file.mediaInfo)}<dt>Media info</dt><dd>{mediaSummary(file.mediaInfo)}</dd>{/if}

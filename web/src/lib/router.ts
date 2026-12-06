@@ -13,7 +13,7 @@ const instanceID = /^[a-z0-9_-]{1,32}$/;
 const itemID = /^[1-9][0-9]{0,8}$/;
 
 export const subAreas: Record<Area, readonly string[]> = {
-  library: ['add'],
+  library: ['add', 'import'],
   calendar: [],
   activity: ['history', 'blocklist', 'import'],
   wanted: ['cutoff'],
