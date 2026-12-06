@@ -101,3 +101,35 @@ func TestMergeKeepsArrNumbersWhenNoSabSlotMatches(t *testing.T) {
 func sprintfArr(id string) string {
 	return strings.Replace(staleArr, "%s", id, 1)
 }
+
+func TestMergeGivesAnArrRowOnlyTheFirstSabSlotOfTwoSabInstances(t *testing.T) {
+	arr := &fetched{in: config.Instance{ID: "sonarr", Type: "sonarr"}}
+	first := &fetched{in: config.Instance{ID: "sab1", Type: "sabnzbd"}}
+	second := &fetched{in: config.Instance{ID: "sab2", Type: "sabnzbd"}}
+	for _, c := range []struct {
+		into any
+		body string
+	}{
+		{&arr.arr, sprintfArr("SABnzd_same")},
+		{&first.sab, `{"queue":{"slots":[{"nzo_id":"SABnzd_same","filename":"one","mb":"2","mbleft":"1","status":"Downloading"}]}}`},
+		{&second.sab, `{"queue":{"slots":[{"nzo_id":"SABnzd_same","filename":"two","mb":"8","mbleft":"2","status":"Queued"}]}}`},
+	} {
+		if err := json.Unmarshal([]byte(c.body), c.into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items := merge([]*fetched{arr, first, second}).(struct {
+		Items       []*queueItem `json:"items"`
+		Downloaders []downloader `json:"downloaders"`
+		Errors      []queueError `json:"errors"`
+	}).Items
+	if len(items) != 2 {
+		t.Fatalf("got %d rows, want the arr row and one SAB row", len(items))
+	}
+	if s := items[0].Sab; s == nil || s.Instance != "sab1" || items[0].Size != 2*1024*1024 {
+		t.Errorf("arr row = %+v with sab %+v, want the first slot of sab1", items[0], s)
+	}
+	if s := items[1].Sab; items[1].Type != "sabnzbd" || s == nil || s.Instance != "sab2" || items[1].Title != "two" {
+		t.Errorf("second row = %+v, want its own row for sab2", items[1])
+	}
+}
