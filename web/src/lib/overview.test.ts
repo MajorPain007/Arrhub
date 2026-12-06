@@ -93,3 +93,18 @@ test('failed downloads of an app that is not in the overview are not listed', ()
   const list = attention(overview([inst({ id: 'shown' })]), [download({ instance: 'hidden', title: 'Bad', status: 'failed' }), download({ key: 'j', instance: 'shown', title: 'Worse', status: 'failed' })]);
   assert.deepEqual(list.map((a) => a.text), ['Sonarr: download failed, Worse']);
 });
+
+const lat = (instance: string, id: number): Latest => ({ instance, type: 'sonarr', id, title: `T${id}`, added: '2026-01-01T00:00:00Z' });
+
+test('latestFor takes the titles of the chosen instance from the instance itself', () => {
+  const o = overview([inst({ id: 'A', latest: [lat('A', 1)] }), inst({ id: 'B', latest: [lat('B', 2), lat('B', 3)] })]);
+  o.latest = [lat('A', 1)];
+  assert.deepEqual(latestFor(o, 'B').map((l) => l.id), [2, 3]);
+});
+
+test('latestFor of an unknown instance is empty and without a choice it is the global list', () => {
+  const o = overview([inst({ id: 'A', latest: [lat('A', 1)] })]);
+  o.latest = [lat('A', 1), lat('A', 9)];
+  assert.deepEqual(latestFor(o, 'nope'), []);
+  assert.equal(latestFor(o), o.latest);
+});

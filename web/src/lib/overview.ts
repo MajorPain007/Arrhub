@@ -42,7 +42,7 @@ export function tilesOf(o: Overview | null, instances: Instance[] | null, health
   }));
 }
 
-export const latestFor = (o: Overview, only?: string): Latest[] => (only ? o.latest.filter((l) => l.instance === only) : o.latest);
+export const latestFor = (o: Overview, only?: string): Latest[] => (only ? (o.instances.find((i) => i.id === only)?.latest ?? []) : o.latest);
 
 export function latestStatus(o: Overview | null, only?: string): AddedStatus {
   if (!o) return 'loading';
