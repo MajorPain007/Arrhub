@@ -60,3 +60,26 @@ func TestSABnzbdKeyWithSpecialCharactersArrivesUnchanged(t *testing.T) {
 		t.Errorf("upstream query = %v, want mode, output and apikey only", q)
 	}
 }
+
+func TestBrowserAPIKeyBehindSemicolonIsRemoved(t *testing.T) {
+	for _, typ := range []string{"sonarr", "sabnzbd"} {
+		for _, query := range []string{"keep=1;apikey=" + browserQuery, "apikey=" + browserQuery + ";keep=1", "keep=1&x=2;%61pikey=" + browserQuery + ";y=3"} {
+			t.Run(typ+" "+query, func(t *testing.T) {
+				u := newUpstream(t, nil)
+				e := newEnv(t, instance("x", typ, u.URL, sabKey))
+				e.do(http.MethodGet, "/api/i/x/api?"+query, nil)
+				got := u.last(t).rawQuery
+				if strings.Contains(got, browserQuery) {
+					t.Errorf("upstream query carries the browser key: %q", got)
+				}
+				q, err := url.ParseQuery(strings.ReplaceAll(got, ";", "&"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if typ == "sabnzbd" && len(q["apikey"]) != 1 {
+					t.Errorf("upstream apikey = %v, want only the configured key", q["apikey"])
+				}
+			})
+		}
+	}
+}
