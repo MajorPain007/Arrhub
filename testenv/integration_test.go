@@ -1054,7 +1054,32 @@ func (tc testTitle) add(t *testing.T, c *http.Client) (id int, path, root string
 	if json.Unmarshal(a.body, &created) != nil || a.status >= 300 || created.ID == 0 {
 		t.Fatalf("%s add answered %d %s", tc.id, a.status, a.body)
 	}
+	tc.waitForRefresh(t, c, created.ID)
 	return created.ID, created.Path, roots[0].Path
+}
+
+func (tc testTitle) waitForRefresh(t *testing.T, c *http.Client, id int) {
+	t.Helper()
+	name, ids := "RefreshSeries", "seriesIds"
+	if tc.id == "radarr" {
+		name, ids = "RefreshMovie", "movieIds"
+	}
+	deadline := time.Now().Add(60 * time.Second)
+	for time.Now().Before(deadline) {
+		var commands []struct {
+			Name, Status string
+			Body         map[string]any
+		}
+		_ = json.Unmarshal(fetch(t, c, http.MethodGet, tc.base()+"command", nil, nil).body, &commands)
+		for _, cmd := range commands {
+			list, _ := cmd.Body[ids].([]any)
+			if cmd.Name == name && slices.Contains(list, any(float64(id))) && cmd.Status != "queued" && cmd.Status != "started" {
+				return
+			}
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	t.Fatalf("%s: the refresh after adding title %d did not end within 60 seconds", tc.id, id)
 }
 
 func (tc testTitle) remove(t *testing.T, c *http.Client, id int, deleteFiles bool) answer {
