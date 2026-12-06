@@ -112,7 +112,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	backup := backupName(in.Type, r.Method, rest)
 	own := backup == "" && carriesKey(in.Type, rest)
 	host := in.Type != "sabnzbd" && hostConfig.MatchString(lower(rest))
-	grab := (in.Type == "sonarr" || in.Type == "radarr") && grabPath.MatchString(lower(rest))
+	grab := (in.Type == "sonarr" || in.Type == "radarr") && grabPath.MatchString(lower(rest)) || in.Type == "prowlarr" && searchPath.MatchString(lower(rest))
 	var form url.Values
 	status, msg := 0, ""
 	switch {
@@ -236,7 +236,8 @@ func carriesKey(typ, rest string) bool {
 }
 
 func carriesURLs(typ, rest string) bool {
-	return (typ == "sonarr" || typ == "radarr" || typ == "prowlarr") && urlPath.MatchString(lower(rest))
+	p := lower(rest)
+	return (typ == "sonarr" || typ == "radarr" || typ == "prowlarr") && urlPath.MatchString(p) || typ == "prowlarr" && searchPath.MatchString(p)
 }
 
 func media(ctype string) bool {
