@@ -8,21 +8,24 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/MajorPain007/arrhub/internal/config"
 )
 
-const sabSecretNames = `prowl_apikey|pushover_token|pushover_userkey|pushbullet_apikey|apprise_urls|apprise_target_[a-z_]+|email_pwd`
+const sabHiddenNames = `prowl_apikey|pushover_token|pushover_userkey|pushbullet_apikey|apprise_urls|apprise_target_[a-z_]+|email_pwd`
 
 const sabPlaceholder = "(hidden)"
 
 var (
-	sabSecretJSON = regexp.MustCompile(`(?i)("(?:` + sabSecretNames + `)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
-	sabSecretXML  = regexp.MustCompile(`(?i)<((?:` + sabSecretNames + `))>[^<]+</`)
-	sabSecretTag  = regexp.MustCompile(`(?i)<[^<>]*\b(?:id|name)\s*=\s*["']?(?:` + sabSecretNames + `)["'\s/>][^<>]*>`)
-	sabTagValue   = regexp.MustCompile(`(?i)(\bvalue\s*=\s*)(?:"[^"]+"|'[^']+')`)
-	sabFeedURI    = regexp.MustCompile(`(?i)("uri"\s*:\s*)"((?:[^"\\]|\\.)*)"`)
+	sabSecretJSON = regexp.MustCompile(`(?i)("(?:` + sabHiddenNames + `)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
+	sabSecretXML  = regexp.MustCompile(`(?i)<((?:` + sabHiddenNames + `))>[^<]+</`)
+	sabSecretTag  = regexp.MustCompile(`(?i)<[^<>]*\b(?:id|name)\s*=\s*["']?((?:` + sabHiddenNames + `))["'\s/>][^<>]*>`)
+	sabURITag     = regexp.MustCompile(`(?i)<[^<>]*\b(?:id|name)\s*=\s*["']?uri["'\s/>][^<>]*>`)
+	sabTagValue   = regexp.MustCompile(`(?i)(\bvalue\s*=\s*)(?:"[^"]+"|'[^']+'|[^\s"'>/][^\s>]*)`)
+	sabFeedURI    = regexp.MustCompile(`(?i)("uri"\s*:\s*)(\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]|"(?:[^"\\]|\\.)*")`)
+	sabURIElement = regexp.MustCompile(`(?i)(<uri>)([^<]+)(</uri>)`)
 	sabLocked     = map[string]bool{
 		"host": true, "port": true, "https_port": true, "enable_https": true, "https_cert": true, "https_key": true,
 		"https_chain": true, "api_key": true, "nzb_key": true, "username": true, "password": true, "url_base": true,
@@ -40,14 +43,35 @@ func hideSab(b []byte) []byte {
 		return []byte("<" + name + ">" + sabPlaceholder + "</")
 	})
 	b = sabSecretTag.ReplaceAllFunc(b, func(tag []byte) []byte {
+		if strings.HasSuffix(strings.ToLower(string(sabSecretTag.FindSubmatch(tag)[1])), "_enable") {
+			return tag
+		}
 		return sabTagValue.ReplaceAll(tag, []byte(`${1}"`+sabPlaceholder+`"`))
+	})
+	b = sabURITag.ReplaceAllFunc(b, func(tag []byte) []byte {
+		return sabTagValue.ReplaceAllFunc(tag, func(v []byte) []byte {
+			if bytes.Equal(hideURLs(v), v) {
+				return v
+			}
+			return sabTagValue.ReplaceAll(v, []byte(`${1}"`+sabPlaceholder+`"`))
+		})
+	})
+	b = sabURIElement.ReplaceAllFunc(b, func(m []byte) []byte {
+		if bytes.Equal(hideURLs(m), m) {
+			return m
+		}
+		return []byte("<uri>" + sabPlaceholder + "</uri>")
 	})
 	return sabFeedURI.ReplaceAllFunc(b, func(m []byte) []byte {
 		parts := sabFeedURI.FindSubmatch(m)
 		if bytes.Equal(hideURLs(parts[2]), parts[2]) {
 			return m
 		}
-		return append(slices.Clone(parts[1]), []byte(`"`+sabPlaceholder+`"`)...)
+		hidden := `"` + sabPlaceholder + `"`
+		if parts[2][0] == '[' {
+			hidden = "[" + hidden + "]"
+		}
+		return append(slices.Clone(parts[1]), hidden...)
 	})
 }
 
@@ -73,7 +97,7 @@ func sabLockedField(form url.Values) string {
 	}
 	set := hasValue(form, "mode", "set_config")
 	reset := hasValue(form, "mode", "set_config_default")
-	if !reset && !(set && hasValue(form, "section", "misc")) {
+	if !reset && (!set || !hasValue(form, "section", "misc")) {
 		return ""
 	}
 	for _, k := range formValues(form, "keyword") {
@@ -100,14 +124,17 @@ func (p *Proxy) sabCheck(r *http.Request, in config.Instance, form url.Values) (
 	if len(held) == 0 {
 		return 0, ""
 	}
-	return p.sabRestore(r, in, form, held)
+	return p.restoreSaved(r, in, form, held)
 }
 
-func (p *Proxy) sabRestore(r *http.Request, in config.Instance, form url.Values, held []string) (int, string) {
-	section := first(formValues(form, "section"))
-	keyword := first(formValues(form, "keyword"))
+func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Values, held []string) (int, string) {
+	if len(form["section"]) > 1 || len(form["keyword"]) > 1 || len(form["name"]) > 1 {
+		return http.StatusBadRequest, "section, keyword and name may be given once each"
+	}
+	section := first(form["section"])
+	keyword := first(form["keyword"])
 	if keyword == "" {
-		keyword = first(formValues(form, "name"))
+		keyword = first(form["name"])
 	}
 	resp, err := p.Get(r.Context(), in, "api", "mode=get_config&output=json&section="+url.QueryEscape(section))
 	if err != nil {
@@ -181,6 +208,17 @@ func text(raw json.RawMessage) (string, bool) {
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
 		return s, true
+	}
+	var list []string
+	if json.Unmarshal(raw, &list) == nil && len(list) > 0 {
+		if len(list) == 1 {
+			return list[0], true
+		}
+		quoted := make([]string, len(list))
+		for i, v := range list {
+			quoted[i] = strconv.Quote(v)
+		}
+		return strings.Join(quoted, ","), true
 	}
 	if raw[0] == '{' || raw[0] == '[' || bytes.Equal(raw, []byte("null")) {
 		return "", false

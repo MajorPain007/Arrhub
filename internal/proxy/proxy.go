@@ -118,7 +118,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	var form url.Values
 	status, msg := 0, ""
 	switch {
-	case in.Type == "sabnzbd" && slices.ContainsFunc(strings.Split(lower(rest), "/"), func(s string) bool { return s == "uploadconfig" || s == "savegeneral" }):
+	case in.Type == "sabnzbd" && slices.ContainsFunc(strings.Split(lower(rest), "/"), func(s string) bool { return s == "uploadconfig" || s == "savegeneral" || s == "savespecial" }):
 		status, msg = http.StatusForbidden, sabRestore
 	case in.Type == "sabnzbd":
 		form, status, msg = sabForm(r)
