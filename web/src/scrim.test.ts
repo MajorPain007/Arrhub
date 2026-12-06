@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { markupOf, read, rules, styleOf } from './testkit.ts';
+import { markupOf, mediaBlocks, phoneRules, read, rules, styleOf, withoutMedia } from './testkit.ts';
 
 const css = read('app.css');
 const all = rules(css);
@@ -59,10 +59,35 @@ test('components and pages never define --scrim or colour a scrim rule', () => {
   assert.deepEqual(bad, []);
 });
 
-test('the dense text areas carry the scrim class', () => {
+const BRACED = '\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\}';
+const ATTR = `\\s+[^\\s=>/{}"']+(?:=(?:"[^"]*"|'[^']*'|${BRACED}|[^\\s>]+))?`;
+const openTag = new RegExp(`<([a-zA-Z][\\w-]*)((?:${ATTR})*)\\s*/?>`, 'g');
+
+const scrimTags = (markup: string) =>
+  [...markup.matchAll(openTag)]
+    .filter((m) => /\sclass="([^"]*)"/.exec(m[2])?.[1].split(/\s+/).includes('scrim'))
+    .map((m) => m[1]);
+
+test('the dense text areas have an element with the scrim class', () => {
   const files = ['components/Dialog.svelte', 'pages/Detail.svelte', 'pages/Library.svelte', 'pages/Activity.svelte', 'pages/ActivityHistory.svelte', 'pages/Wanted.svelte'];
-  const missing = files.filter((f) => !/(?<![\w-])scrim(?![\w-])/.test(markupOf(read(f))));
-  assert.deepEqual(missing, []);
+  assert.deepEqual(files.filter((f) => scrimTags(markupOf(read(f))).length === 0), []);
+  assert.ok(scrimTags(markupOf(read('components/Dialog.svelte'))).includes('dialog'));
+});
+
+test('scrimTags ignores comments-like text, class directives and look-alike classes', () => {
+  assert.deepEqual(scrimTags('<div class="a scrim b"></div>'), ['div']);
+  assert.deepEqual(scrimTags('<div class:scrim={x}></div><p class="scrimmed"></p>scrim'), []);
+});
+
+test('background var(--scrim) is set in exactly one rule of app.css', () => {
+  const every = [...rules(withoutMedia(css)), ...mediaBlocks(css).flatMap((b) => rules(b.css))];
+  assert.equal(every.filter((r) => /background\s*:\s*var\(--scrim\)/.test(r.body)).length, 1);
+});
+
+test('a list inside a scrim element gets no second scrim', () => {
+  const hide = (r: { selector: string; body: string }) => /display\s*:\s*none/.test(r.body);
+  assert.ok(rules(withoutMedia(css)).some((r) => /\.scrim\s[^{]*\.list[^{]*::before/.test(r.selector) && hide(r)), 'no desktop rule');
+  assert.ok(phoneRules(css).some((r) => r.selector.includes('.scrim') && r.selector.includes('.list tbody tr::before') && hide(r)), 'no phone rule');
 });
 
 test('.list and the phone cards in app.css get the scrim', () => {

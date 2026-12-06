@@ -426,6 +426,7 @@ a:focus-visible {
 }
 
 table.list::before,
+.list tbody tr::before,
 .scrim::before {
   position: absolute;
   inset: 0;
@@ -434,6 +435,11 @@ table.list::before,
   background: var(--scrim);
   content: "";
   pointer-events: none;
+}
+
+.list tbody tr::before,
+.scrim table.list::before {
+  display: none;
 }
 
 .list {
@@ -613,13 +619,11 @@ table.list::before,
   }
 
   .list tbody tr::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: var(--scrim);
-    content: "";
-    pointer-events: none;
+    display: block;
+  }
+
+  .scrim .list tbody tr::before {
+    display: none;
   }
 
   .list thead {
