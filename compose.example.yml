@@ -3,7 +3,7 @@ services:
     image: ghcr.io/majorpain007/arrhub:latest
     container_name: arrhub
     restart: unless-stopped
-    user: "${PUID:-99}:${PGID:-100}"
+    user: "${PUID:-1000}:${PGID:-1000}"
     read_only: true
     cap_drop:
       - ALL

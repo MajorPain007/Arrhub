@@ -28,13 +28,15 @@ arrhub runs as a single small container. It keeps the API keys of your instances
 ## Quick start
 
 1. Copy [`compose.example.yml`](compose.example.yml) as `compose.yml` and [`.env.example`](.env.example) as `.env` into a new folder.
-2. Fill in `.env`: the host name of arrhub, the subnet of your reverse proxy network and the API keys of your instances (Settings → General in each app). Remove the instances you do not have from `compose.yml`.
+2. Fill in `.env`: the user and group that run arrhub (`PUID`, `PGID`), the host name of arrhub, the subnet of your reverse proxy network and the API keys of your instances (Settings → General in each app). Remove the instances you do not have from `compose.yml`.
 3. Create the config folder for the user that runs arrhub and start it:
 
 ```bash
-mkdir config && chown 99:100 config
+mkdir config && chown 1000:1000 config
 docker compose up -d
 ```
+
+The config folder must belong to the user set in `PUID` and `PGID`. On Unraid that is `99:100` (nobody:users): set `PUID=99` and `PGID=100` in `.env` and use `chown 99:100 config`.
 
 Open arrhub in the browser within 30 minutes after the container starts. On the first visit it asks how arrhub should be protected:
 
@@ -50,7 +52,7 @@ Notes:
 - The example joins an existing external Docker network called `proxy`, where Traefik and the instances are reachable by their container names. Adjust the network and the instance URLs to your setup.
 - `ARRHUB_HOSTS` must contain the host name of the Traefik rule, otherwise arrhub rejects the requests, see [Host names](#host-names).
 - `ARRHUB_TRUSTED_PROXIES` must be the subnet of that network, so that arrhub sees the address of each client instead of Traefik's, see [Reverse proxy](#reverse-proxy). Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`.
-- The config folder must belong to `PUID:PGID`. On Unraid the defaults `99:100` (nobody:users) match, and `/mnt/user/appdata/arrhub:/config` is the usual volume.
+- The config folder must belong to `PUID:PGID` (`1000:1000` by default). On Unraid use `99:100` (nobody:users), with `/mnt/user/appdata/arrhub` as `ARRHUB_CONFIG`.
 - To reach arrhub without a reverse proxy, add `ports: ["9797:9797"]` to the service.
 - The example uses the Traefik entrypoint `websecure`; use the name of your HTTPS entrypoint.
 - `ARRHUB_CONFIG` in `.env` is the host folder for `/config`, `./config` by default.
