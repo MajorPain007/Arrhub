@@ -28,7 +28,7 @@ test('Sonarr records become rows with series title, episode and air date', () =>
     totalRecords: 1,
     records: [{ id: 9, seriesId: 5, seasonNumber: 1, episodeNumber: 2, title: 'Ep', airDateUtc: '2026-11-20T01:00:00Z', series: { title: 'Show' } }],
   };
-  assert.deepEqual(wantedRows('sonarr', page), [{ id: 9, title: 'Show', detail: 'S01E02 Ep', date: '2026-11-20T01:00:00Z', seriesId: 5 }]);
+  assert.deepEqual(wantedRows('sonarr', page), [{ id: 9, title: 'Show', detail: 'S01E02 Ep', seriesId: 5 }]);
 });
 
 test('Radarr records become rows with title, year and the best known release date', () => {
@@ -42,8 +42,8 @@ test('Radarr records become rows with title, year and the best known release dat
     ],
   };
   assert.deepEqual(wantedRows('radarr', page), [
-    { id: 8, title: 'Film', detail: '2024', date: '2024-05-01', movieId: 8 },
-    { id: 9, title: 'Other', detail: '2020', date: '', movieId: 9 },
+    { id: 8, title: 'Film', detail: '2024', movieId: 8 },
+    { id: 9, title: 'Other', detail: '2020', movieId: 9 },
   ]);
 });
 

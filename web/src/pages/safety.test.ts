@@ -187,9 +187,32 @@ test('Wanted locks both search buttons while a search starts', () => {
     'let busy = $state(false);',
     'busy = true;',
     'busy = false;',
+    'busy = true;',
+    'busy = false;',
     "{ label: 'Search selected', icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },",
     "{ label: 'Search all', icon: 'search', disabled: busy, onclick: () => (allOpen = true) },",
+    "{ label: 'Unmonitor Selected', icon: 'bookmark', disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },",
+    'disabled={busy}',
   ], why);
+});
+
+test('Wanted row buttons search exactly their own row', () => {
+  const src = source('Wanted');
+  assert.match(src, /aria-label="Automatic search [^"]*" disabled=\{busy\} onclick=\{\(\) => searchOne\(row\)\}/);
+  assert.match(src, /aria-label="Interactive search [^"]*" onclick=\{\(\) => interactive\(row\)\}/);
+  assert.match(src, /await send\(searchSelected\(type, instance\.id, \[row\.id\]\)\);/);
+  assert.match(src, /startSearch\(instance\.id, type, interactiveTarget\(type, row\), /);
+  assert.equal(src.match(/\bsearchSelected\(/g)?.length, 2);
+  assert.match(src, /\$\{wantedFieldsKey\(instance\.type as ArrType\)\}\.\$\{kind\}/);
+});
+
+test('Wanted unmonitors only the selection and only after a confirmation that names the number', () => {
+  const src = source('Wanted');
+  const tags = src.match(/<ConfirmDialog\b[^\n]*>/g)?.filter((t) => t.includes('onconfirm={unmonitor}')) ?? [];
+  assert.equal(tags.length, 1);
+  assert.match(tags[0], /title="Unmonitor \{selected\.length\}/);
+  assert.equal(src.match(/\bunmonitor\(/g)?.length, 1);
+  assert.match(src, /const ids = selected;\n\s+actionError = '';\n\s+await send\(unmonitorCall\(type, instance\.id, ids\)\);/);
 });
 
 test('Setup and CreateLogin reload the status on a 409 like on a 403', () => {

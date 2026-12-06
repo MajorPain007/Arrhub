@@ -1,4 +1,5 @@
 import { size, type Call } from './activity.ts';
+import { addedDate } from './dates.ts';
 import { coverUrl } from './detail.ts';
 import { command, type ArrType } from './wanted.ts';
 
@@ -168,9 +169,7 @@ export function libraryUrls(type: ArrType, instance: string) {
   return { items: `${base}/${type === 'sonarr' ? 'series' : 'movie'}`, profiles: `${base}/qualityprofile`, tags: `${base}/tag` };
 }
 
-const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
-export const addedDate = (iso: string): string => (iso ? dateOnly.format(new Date(iso)) : '');
+export { addedDate };
 
 const overviewLimit = 400;
 

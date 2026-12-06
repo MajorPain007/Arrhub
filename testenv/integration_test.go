@@ -790,6 +790,31 @@ func TestOverviewLatestIsBoundedAndSecondCallIsServedFromCache(t *testing.T) {
 	}
 }
 
+func TestWantedViewParametersAndUnmonitorReachTheApps(t *testing.T) {
+	c := session(t)
+	for _, tc := range []struct{ id, extra, sort string }{
+		{"sonarr", "&includeSeries=true&includeEpisodeFile=true", "series.sortTitle"},
+		{"radarr", "", "movieMetadata.year"},
+	} {
+		for _, filter := range []string{"true", "false"} {
+			a := fetch(t, c, http.MethodGet, arrhub+"/api/i/"+tc.id+"/api/v3/wanted/cutoff?page=1&pageSize=50&monitored="+filter+tc.extra+"&sortKey="+tc.sort+"&sortDirection=descending", nil, nil)
+			var page struct {
+				SortKey       string
+				SortDirection string
+				Records       []any
+			}
+			if err := json.Unmarshal(a.body, &page); err != nil || a.status != http.StatusOK || page.SortKey != tc.sort || page.SortDirection != "descending" || page.Records == nil {
+				t.Errorf("%s wanted/cutoff monitored=%s answered %d %s", tc.id, filter, a.status, a.body)
+			}
+		}
+	}
+	sonarr := fetch(t, c, http.MethodPut, arrhub+"/api/i/sonarr/api/v3/episode/monitor", map[string]any{"episodeIds": []int{}, "monitored": false}, nil)
+	radarr := fetch(t, c, http.MethodPut, arrhub+"/api/i/radarr/api/v3/movie/editor", map[string]any{"movieIds": []int{}, "monitored": false}, nil)
+	if sonarr.status >= 300 || radarr.status >= 300 {
+		t.Errorf("unmonitor answered %d %s and %d %s", sonarr.status, sonarr.body, radarr.status, radarr.body)
+	}
+}
+
 func TestWantedListsAndSearchCommandsReachTheApps(t *testing.T) {
 	c := session(t)
 	for _, tc := range []struct{ id, extra string }{{"sonarr", "&includeSeries=true"}, {"sonarr2", "&includeSeries=true"}, {"radarr", ""}} {
