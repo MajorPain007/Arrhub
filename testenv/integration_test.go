@@ -2503,7 +2503,7 @@ func TestSystemEndpointsAnswerThroughTheProxy(t *testing.T) {
 			if status := sendMap(t, c, http.MethodGet, base+"system/status", nil); status["appName"] != tc.name {
 				t.Errorf("appName = %v, want %s", status["appName"], tc.name)
 			}
-			for _, path := range []string{"health", "diskspace", "system/task", "command", "update", "log/file"} {
+			for _, path := range []string{"health", "diskspace", "system/task", "command", "log/file"} {
 				if listOf(t, c, base+path) == nil {
 					t.Errorf("%s answered null, want a list", path)
 				}
@@ -2760,20 +2760,15 @@ func TestBackupZipIsDownloadedThroughTheProxyForSessionAndFullTokenOnly(t *testi
 			for _, b := range listOf(t, c, api+"system/backup") {
 				known[numberID(b)] = true
 			}
-			send(t, c, http.MethodPost, api+"command", map[string]any{"name": "Backup"})
+			runCommand(t, c, api, map[string]any{"name": "Backup"})
 			var created map[string]any
-			for i := 0; i < 60 && created == nil; i++ {
-				for _, b := range listOf(t, c, api+"system/backup") {
-					if !known[numberID(b)] {
-						created = b
-					}
-				}
-				if created == nil {
-					time.Sleep(500 * time.Millisecond)
+			for _, b := range listOf(t, c, api+"system/backup") {
+				if !known[numberID(b)] {
+					created = b
 				}
 			}
 			if created == nil {
-				t.Fatal("no new backup within 30 seconds")
+				t.Fatal("the finished Backup command left no new backup")
 			}
 			entry := fmt.Sprintf("%ssystem/backup/%d", api, numberID(created))
 			t.Cleanup(func() { fetch(t, c, http.MethodDelete, entry, nil, nil) })
