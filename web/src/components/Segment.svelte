@@ -8,6 +8,7 @@
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
   let current = $derived(segments.find((s) => s.active)?.label ?? segments[0]?.label ?? '');
+  let queued = $derived(segments.find((s) => s.queue !== undefined));
 
   function escape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || !open) return;
@@ -27,12 +28,12 @@
     </nav>
     {#if collapsed}
       <button class="btn pick" aria-haspopup="menu" aria-expanded={open} aria-label="{label}: {current}" onclick={() => (open = !open)}>
-        <span>{current}</span><Icon name="chevron" size={16} />
+        <span>{current}</span>{#if queued}<QueueCount id={queued.queue} />{/if}<Icon name="chevron" size={16} />
       </button>
       {#if open}
         <div class="drop" role="menu" aria-label={label}>
           {#each segments as s (s.label)}
-            <a role="menuitem" href={s.href} aria-current={s.active ? 'page' : undefined} onclick={() => (open = false)}>{s.label}</a>
+            <a role="menuitem" href={s.href} aria-current={s.active ? 'page' : undefined} onclick={() => (open = false)}>{s.label}{#if s.queue !== undefined}<QueueCount id={s.queue} />{/if}</a>
           {/each}
         </div>
       {/if}
@@ -113,7 +114,8 @@
     color: var(--txt);
   }
 
-  a :global(.qc) {
+  a :global(.qc),
+  .pick :global(.qc) {
     margin-left: var(--s2);
   }
 
