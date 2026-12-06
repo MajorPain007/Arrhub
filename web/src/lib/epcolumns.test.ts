@@ -124,9 +124,12 @@ test('formats are joined with a comma', () => {
 });
 
 test('score is the custom format score as text, also zero and negative', () => {
-  assert.equal(episodeCell('score', withFile({ customFormatScore: 120 })), '120');
-  assert.equal(episodeCell('score', withFile({ customFormatScore: 0 })), '0');
-  assert.equal(episodeCell('score', withFile({ customFormatScore: -5 })), '-5');
+  const cf = [{ id: 1, name: 'x265' }];
+  assert.equal(episodeCell('score', withFile({ customFormatScore: 120, customFormats: cf })), '+120');
+  assert.equal(episodeCell('score', withFile({ customFormatScore: 0, customFormats: cf })), '+0');
+  assert.equal(episodeCell('score', withFile({ customFormatScore: -5, customFormats: cf })), '-5');
+  assert.equal(episodeCell('score', withFile({ customFormatScore: 120 })), '');
+  assert.equal(episodeCell('score', withFile({ customFormatScore: 0, customFormats: [] })), '');
   assert.equal(episodeCell('score', ep()), '');
 });
 

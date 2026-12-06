@@ -111,6 +111,8 @@ test('the download label knows pending and warning states', () => {
   assert.equal(downloadLabel({ status: 'DELAY', progress: 0.2 }), 'Pending');
   assert.equal(downloadLabel({ status: 'warning', progress: 0.5 }), 'Warning');
   assert.equal(downloadLabel({ status: 'Warning', progress: 0 }), 'Warning');
+  assert.equal(downloadLabel({ status: 'downloadClientUnavailable', progress: 0 }), 'Pending');
+  assert.equal(downloadLabel({ status: 'fallback', progress: 0 }), 'Pending');
   assert.equal(downloadLabel({ status: 'completed', progress: 1 }), 'Importing');
 });
 

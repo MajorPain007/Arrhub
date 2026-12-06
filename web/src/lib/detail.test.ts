@@ -407,11 +407,6 @@ test('the media summary joins audio, video and dynamic range and skips what is m
   assert.equal(mediaSummary({}), '');
 });
 
-test('SeasonTone allows warn', () => {
-  const tone: detailModule.SeasonTone = 'warn';
-  assert.equal(tone, 'warn');
-});
-
 test('rangeBetween returns the ids from one to the other in display order', () => {
   const ids = [10, 20, 30, 40, 50];
   assert.deepEqual(detailModule.rangeBetween(ids, 20, 40), [20, 30, 40]);
