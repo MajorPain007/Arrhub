@@ -108,6 +108,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	writes := in.Type != "sabnzbd" && (strings.EqualFold(r.Method, http.MethodPost) || strings.EqualFold(r.Method, http.MethodPut))
+	edits := in.Type != "sabnzbd" && !strings.EqualFold(r.Method, http.MethodGet) && !strings.EqualFold(r.Method, http.MethodHead)
 	backup := backupName(in.Type, r.Method, rest)
 	own := backup == "" && carriesKey(in.Type, rest)
 	host := in.Type != "sabnzbd" && hostConfig.MatchString(lower(rest))
@@ -145,7 +146,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			aim(pr.Out, in, rest)
-			if writes || buffered || cached {
+			if edits || buffered || cached {
 				pr.Out.Header.Del("Accept-Encoding")
 			}
 			if cached && acceptsGzip(r) {
@@ -169,7 +170,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 			if cached {
 				p.keepAnswer(in, resp)
 			}
-			params := writes && (resp.StatusCode >= 400 || testsProvider(rest))
+			params := edits && resp.StatusCode >= 400 || writes && testsProvider(rest)
 			if (params || buffered) && !media(resp.Header.Get("Content-Type")) {
 				return p.hideSecrets(resp, params, host, urls, grab, in.ID)
 			}
@@ -178,6 +179,11 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 				respond.Error(w, http.StatusRequestEntityTooLarge, "request body is larger than 10 MB")
+				return
+			}
+			if errors.Is(err, errTooLarge) {
+				p.log.Warn("answer too large to hide secrets", "instance", id, "path", "/"+rest)
+				respond.Error(w, http.StatusBadGateway, err.Error())
 				return
 			}
 			p.log.Warn("instance unreachable", "instance", id, "error", err)
@@ -214,6 +220,8 @@ var (
 	}
 	secretHost = map[string]bool{"apikey": true, "password": true, "sslcertpassword": true, "oidcclientsecret": true}
 )
+
+var errTooLarge = errors.New("the answer of the app is larger than 10 MB and cannot be checked for secrets, ask for less (paging, filters)")
 
 const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_"
 
@@ -498,27 +506,39 @@ func testsProvider(rest string) bool {
 }
 
 func (p *Proxy) hideSecrets(resp *http.Response, params, host, urls, grab bool, id string) error {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	hide := func(b []byte) []byte {
+		if params {
+			b = secretParam.ReplaceAll(b, []byte("${1}(hidden)"))
+			b = userinfo.ReplaceAll(b, []byte("://(hidden)@"))
+		}
+		if host {
+			b = hostSecret.ReplaceAll(b, []byte(`${1}"(hidden)"`))
+		}
+		if urls {
+			b = hideURLs(b)
+		}
+		return p.hideKeys(b)
+	}
+	if loc := resp.Header.Get("Location"); loc != "" {
+		resp.Header.Set("Location", string(hide([]byte(loc))))
+	}
+	if resp.Request.Method == http.MethodHead {
+		return nil
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if cerr := resp.Body.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		return err
 	}
-	if params {
-		body = secretParam.ReplaceAll(body, []byte("${1}(hidden)"))
-		body = userinfo.ReplaceAll(body, []byte("://(hidden)@"))
-	}
-	if host {
-		body = hostSecret.ReplaceAll(body, []byte(`${1}"(hidden)"`))
+	if len(body) > maxBody {
+		return errTooLarge
 	}
 	if grab {
 		p.remember(id, body)
 	}
-	if urls {
-		body = hideURLs(body)
-	}
-	body = p.hideKeys(body)
+	body = hide(body)
 	resp.Body = io.NopCloser(bytes.NewReader(body))
 	resp.ContentLength = int64(len(body))
 	resp.Header.Set("Content-Length", strconv.Itoa(len(body)))
