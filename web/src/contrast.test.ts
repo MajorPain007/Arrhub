@@ -171,17 +171,19 @@ test('text and status colours stay readable on the opaque surfaces in both modes
   assert.deepEqual(bad, []);
 });
 
-test('the app colours stay readable as text on every light glass frame over the lightest and darkest background', () => {
+test('the app colours stay readable as text on every glass frame in both modes over the lightest and darkest background', () => {
   const bad: string[] = [];
-  for (const level of LEVELS) {
-    const v = effective('light', level);
-    for (const bg of BACKGROUNDS) {
-      const peak = composite(v['--ambient-shade'], bg);
-      for (const frame of ['--glass-side', '--glass-rail', '--glass-bar']) {
-        const surface = composite(v[frame], peak);
-        for (const name of ['--app-sonarr', '--app-radarr', '--app-prowlarr', '--app-sabnzbd', '--app-seerr']) {
-          const c = contrast(v[name], surface);
-          if (c < 4.5) bad.push(`${level}/${bg}: ${name} on ${frame} is ${c.toFixed(2)}`);
+  for (const mode of MODES) {
+    for (const level of LEVELS) {
+      const v = effective(mode, level);
+      for (const bg of BACKGROUNDS) {
+        const peak = composite(v['--ambient-shade'], bg);
+        for (const frame of FRAMES) {
+          const surface = composite(v[frame], peak);
+          for (const name of ['--app-sonarr', '--app-radarr', '--app-prowlarr', '--app-sabnzbd', '--app-seerr']) {
+            const c = contrast(v[name], surface);
+            if (c < 4.5) bad.push(`${mode}/${level}/${bg}: ${name} on ${frame} is ${c.toFixed(2)}`);
+          }
         }
       }
     }
