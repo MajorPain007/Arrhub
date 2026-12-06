@@ -149,7 +149,8 @@ function guarded(page: string, name: string, opener: RegExp) {
 
 test('destructive actions run only through a danger ConfirmDialog', () => {
   guarded('components/FilesDialog', 'remove', /onclick=\{ask\}/);
-  guarded('components/Blocklist', 'remove', /onclick=\{\(\) => \(open = true\)\}/);
+  guarded('components/Blocklist', 'remove', /open = true;/);
+  guarded('components/Blocklist', 'clearAll', /\(clearing = true\)/);
   guarded('ActivityHistory', 'markAsFailed', /onclick=\{\(\) => \{ failing = item; failOpen = true; \}\}/);
   guarded('ManualImport', 'run', /onclick=\{\(\) => \(confirming = true\)\}/);
   guarded('Detail', 'remove', /delete: askDelete,/);

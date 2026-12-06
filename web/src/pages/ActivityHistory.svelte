@@ -6,14 +6,19 @@
 
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Dialog from '../components/Dialog.svelte';
+  import FieldPicker from '../components/FieldPicker.svelte';
   import Empty from '../components/Empty.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { historyEvents, historyPages, historyUrl, markFailed, posterUrl, sabRetry, send, type Call, type HistoryItem } from '../lib/activity.ts';
+  import { hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyUrl, markFailed, posterUrl, sabRetry, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
+  import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
+  import { read, write } from '../lib/pick.ts';
+  import { safeLink } from '../lib/url.ts';
   import type { Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when } from '../lib/tokens.ts';
@@ -29,6 +34,10 @@
   let event = $state('');
   let failing = $state<HistoryItem | null>(null);
   let failOpen = $state(false);
+  let fields = $state(storedHistoryFields(read(historyFieldsKey)));
+  let optioning = $state(false);
+  let info = $state<HistoryItem | null>(null);
+  let infoOpen = $state(false);
 
   let sources = $derived((instances ?? []).filter((i) => ['sonarr', 'radarr', 'sabnzbd'].includes(i.type)));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
@@ -73,6 +82,11 @@
     }
   }
 
+  function setFields(next: string[]) {
+    fields = storedHistoryFields(JSON.stringify(next));
+    write(historyFieldsKey, fields);
+  }
+
   async function markAsFailed() {
     const item = failing!;
     actionError = '';
@@ -99,6 +113,7 @@
       </select>
     </label>
     <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />Refresh</button>
+    <button class="btn small" onclick={() => (optioning = true)}><Icon name="settings" size={16} />Options</button>
   </div>
 
   {#if error}
@@ -133,13 +148,19 @@
           </span>
           <span class="facts dim">
             <span>{when(item.time)}</span>
-            {#if item.quality}<span>{item.quality}</span>{/if}
-            {#if item.category}<span>{item.category}</span>{/if}
-            {#if item.release}<span class="release">{item.release}</span>{/if}
+            {#each historyFields.filter((f) => fields.includes(f.key)) as f (f.key)}
+              {@const text = historyFieldText(item, f.key)}
+              {#if text}<span title={f.label} class:release={f.key === 'release'}>{text}</span>{/if}
+            {/each}
           </span>
           {#if item.message}<span class="warning">{item.message}</span>{/if}
         </div>
         <div class="buttons">
+          {#if hasDetails(item)}
+            <button class="btn small ghost" aria-label="Details of {item.title}" title="Details" onclick={() => { info = item; infoOpen = true; }}>
+              <Icon name="file" size={16} />
+            </button>
+          {/if}
           {#if item.event === 'failed' && item.nzoId}
             <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabRetry(item.instance, item.nzoId!), `${item.title} retried`)}>
               <Icon name="refresh" size={16} />Retry
@@ -160,6 +181,18 @@
     </div>
   {/if}
 </section>
+
+<FieldPicker bind:open={optioning} title="History options" options={historyFields} value={fields} onchange={setFields} />
+
+<Dialog bind:open={infoOpen} title="{info?.title ?? ''} {info?.episode ?? ''}" wide>
+  <dl class="details">
+    {#each info ? historyDetails(info) : [] as d (d.label)}
+      <dt>{d.label}</dt>
+      <dd>{#if d.label === 'Info URL' && safeLink(d.value)}<a href={safeLink(d.value)} target="_blank" rel="noreferrer noopener">{d.value}</a>{:else if d.label === 'Published Date'}{whenText(d.value)}{:else}{d.value}{/if}</dd>
+    {/each}
+  </dl>
+  <div class="actions"><button class="btn primary" onclick={() => (infoOpen = false)}>Close</button></div>
+</Dialog>
 
 <ConfirmDialog bind:open={failOpen} title="Mark {failing?.title} as failed?" label="Mark as failed" danger onconfirm={markAsFailed}>
   <p>{name(failing?.instance ?? '')} treats the grab as failed, removes it from the download client and searches for another release.</p>
@@ -214,6 +247,22 @@
     overflow-wrap: anywhere;
   }
 
+  .details {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--s2) var(--s3);
+    margin: 0;
+  }
+
+  .details dt {
+    color: var(--dim);
+  }
+
+  .details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
   .warning {
     color: var(--warn);
     font-size: var(--fs-s);
@@ -248,7 +297,7 @@
     }
 
     .filters > .field {
-      flex: 1;
+      flex: 1 1 140px;
     }
   }
 </style>

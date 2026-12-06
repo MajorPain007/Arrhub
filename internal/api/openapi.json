@@ -915,6 +915,7 @@
                 "failed",
                 "deleted",
                 "renamed",
+                "ignored",
                 "completed",
                 "other"
               ]
@@ -2055,6 +2056,7 @@
               "failed",
               "deleted",
               "renamed",
+              "ignored",
               "completed",
               "other"
             ],
@@ -2104,6 +2106,68 @@
           "message": {
             "type": "string",
             "description": "Failure text of SABnzbd or the message of the app."
+          },
+          "episodeTitle": {
+            "type": "string",
+            "description": "Episode title of a Sonarr event."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages of the release (Sonarr/Radarr)."
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Custom formats of the release (Sonarr/Radarr)."
+          },
+          "score": {
+            "type": "integer",
+            "description": "Custom format score; 0 for SABnzbd."
+          },
+          "client": {
+            "type": "string",
+            "description": "Download client of the event (Sonarr/Radarr)."
+          },
+          "indexer": {
+            "type": "string",
+            "description": "Indexer of the release."
+          },
+          "group": {
+            "type": "string",
+            "description": "Release group."
+          },
+          "ageMinutes": {
+            "type": "integer",
+            "description": "Age of the release when it was grabbed, in minutes."
+          },
+          "published": {
+            "type": "string",
+            "description": "Published date of the release as the app reports it."
+          },
+          "downloadUrl": {
+            "type": "string",
+            "description": "Download URL of the release, secrets hidden."
+          },
+          "infoUrl": {
+            "type": "string",
+            "description": "Info URL of the release, secrets hidden."
+          },
+          "source": {
+            "type": "string",
+            "description": "Source path of an import."
+          },
+          "destination": {
+            "type": "string",
+            "description": "Destination path of an import."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Reason given by the app, for example of a deleted file."
           }
         }
       },

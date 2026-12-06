@@ -20,7 +20,7 @@ const (
 	historyPage   = 50
 )
 
-var historyEvents = []string{"grabbed", "imported", "failed", "deleted", "renamed", "completed", "other"}
+var historyEvents = []string{"grabbed", "imported", "failed", "deleted", "renamed", "ignored", "completed", "other"}
 
 var arrEvents = map[string]string{
 	"grabbed":                "grabbed",
@@ -32,6 +32,7 @@ var arrEvents = map[string]string{
 	"movieFileDeleted":       "deleted",
 	"episodeFileRenamed":     "renamed",
 	"movieFileRenamed":       "renamed",
+	"downloadIgnored":        "ignored",
 }
 
 type historyItem struct {
@@ -50,7 +51,22 @@ type historyItem struct {
 	NzoID     string `json:"nzoId,omitempty"`
 	Category  string `json:"category,omitempty"`
 	Message   string `json:"message,omitempty"`
-	at        time.Time
+
+	EpisodeTitle string   `json:"episodeTitle,omitempty"`
+	Languages    []string `json:"languages,omitempty"`
+	Formats      []string `json:"formats,omitempty"`
+	Score        int      `json:"score"`
+	Client       string   `json:"client,omitempty"`
+	Indexer      string   `json:"indexer,omitempty"`
+	Group        string   `json:"group,omitempty"`
+	AgeMinutes   int      `json:"ageMinutes,omitempty"`
+	Published    string   `json:"published,omitempty"`
+	DownloadURL  string   `json:"downloadUrl,omitempty"`
+	InfoURL      string   `json:"infoUrl,omitempty"`
+	Source       string   `json:"source,omitempty"`
+	Destination  string   `json:"destination,omitempty"`
+	Reason       string   `json:"reason,omitempty"`
+	at           time.Time
 }
 
 type arrHistory struct {
@@ -69,17 +85,23 @@ type arrHistory struct {
 			Title string `json:"title"`
 		} `json:"movie"`
 		Episode *struct {
-			SeasonNumber  int `json:"seasonNumber"`
-			EpisodeNumber int `json:"episodeNumber"`
+			SeasonNumber  int    `json:"seasonNumber"`
+			EpisodeNumber int    `json:"episodeNumber"`
+			Title         string `json:"title"`
 		} `json:"episode"`
 		Quality struct {
 			Quality struct {
 				Name string `json:"name"`
 			} `json:"quality"`
 		} `json:"quality"`
-		Data struct {
-			Message string `json:"message"`
-		} `json:"data"`
+		Languages []struct {
+			Name string `json:"name"`
+		} `json:"languages"`
+		CustomFormats []struct {
+			Name string `json:"name"`
+		} `json:"customFormats"`
+		CustomFormatScore int               `json:"customFormatScore"`
+		Data              map[string]string `json:"data"`
 	} `json:"records"`
 }
 
@@ -306,15 +328,38 @@ func (a *api) fetchHistory(ctx context.Context, in config.Instance, n int) histo
 			Key: in.ID + "/" + strconv.Itoa(rec.ID), Instance: in.ID, Type: in.Type, Event: event,
 			Title: a.scrub(rec.Series.Title + rec.Movie.Title), Release: a.scrub(rec.SourceTitle), Quality: a.scrub(rec.Quality.Quality.Name),
 			Time: at.Format(time.RFC3339), SeriesID: rec.SeriesID, MovieID: rec.MovieID, HistoryID: rec.ID,
-			Message: a.scrub(rec.Data.Message), at: at,
+			Message: a.scrub(rec.Data["message"]), at: at,
+			Score: rec.CustomFormatScore, Client: a.scrub(cmp.Or(rec.Data["downloadClientName"], rec.Data["downloadClient"])),
+			Indexer: a.scrub(rec.Data["indexer"]), Group: a.scrub(rec.Data["releaseGroup"]), AgeMinutes: ageMinutes(rec.Data),
+			Published: a.scrub(rec.Data["publishedDate"]), DownloadURL: a.scrub(rec.Data["downloadUrl"]), InfoURL: a.scrub(rec.Data["nzbInfoUrl"]),
+			Source: a.scrub(rec.Data["droppedPath"]), Destination: a.scrub(rec.Data["importedPath"]), Reason: a.scrub(rec.Data["reason"]),
+		}
+		for _, l := range rec.Languages {
+			it.Languages = appendNew(it.Languages, a.scrub(l.Name))
+		}
+		for _, c := range rec.CustomFormats {
+			it.Formats = appendNew(it.Formats, a.scrub(c.Name))
 		}
 		if it.Title == "" {
 			it.Title = it.Release
 		}
 		if rec.Episode != nil {
 			it.Episode = fmt.Sprintf("S%02dE%02d", rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber)
+			it.EpisodeTitle = a.scrub(rec.Episode.Title)
 		}
 		h.items = append(h.items, it)
 	}
 	return h
+}
+
+func ageMinutes(data map[string]string) int {
+	for _, f := range []struct {
+		key   string
+		scale float64
+	}{{"ageMinutes", 1}, {"ageHours", 60}, {"age", 1440}} {
+		if n, err := strconv.ParseFloat(data[f.key], 64); err == nil && n > 0 {
+			return int(n*f.scale + 0.5)
+		}
+	}
+	return 0
 }

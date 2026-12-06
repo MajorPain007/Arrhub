@@ -184,7 +184,7 @@ func TestHistoryEventMappingTable(t *testing.T) {
 		"downloadFailed":         "failed",
 		"episodeFileDeleted":     "deleted",
 		"episodeFileRenamed":     "renamed",
-		"downloadIgnored":        "other",
+		"downloadIgnored":        "ignored",
 	}
 	var recs []string
 	want := map[int]string{}

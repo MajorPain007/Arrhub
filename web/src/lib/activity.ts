@@ -56,6 +56,20 @@ export type HistoryItem = {
   nzoId?: string;
   category?: string;
   message?: string;
+  episodeTitle?: string;
+  languages?: string[];
+  formats?: string[];
+  score?: number;
+  client?: string;
+  indexer?: string;
+  group?: string;
+  ageMinutes?: number;
+  published?: string;
+  downloadUrl?: string;
+  infoUrl?: string;
+  source?: string;
+  destination?: string;
+  reason?: string;
 };
 
 export type History = {
@@ -67,7 +81,82 @@ export type History = {
   errors: { instance: string; error: string }[];
 };
 
-export const historyEvents = ['grabbed', 'imported', 'failed', 'deleted', 'renamed', 'completed', 'other'];
+export const historyEvents = ['grabbed', 'imported', 'failed', 'deleted', 'renamed', 'ignored', 'completed', 'other'];
+
+export const historyFields = [
+  { key: 'episodeTitle', label: 'Episode Title' },
+  { key: 'languages', label: 'Languages' },
+  { key: 'quality', label: 'Quality' },
+  { key: 'formats', label: 'Custom Formats' },
+  { key: 'score', label: 'Score' },
+  { key: 'client', label: 'Download Client' },
+  { key: 'indexer', label: 'Indexer' },
+  { key: 'group', label: 'Release Group' },
+  { key: 'release', label: 'Source Title' },
+  { key: 'category', label: 'Category' },
+];
+
+export const defaultHistoryFields = (): string[] => ['episodeTitle', 'languages', 'quality', 'release', 'category'];
+
+export const historyFieldsKey = 'arrhub.history.fields';
+
+export function storedHistoryFields(raw: string | null): string[] {
+  const list = known(historyFields.map((f) => f.key), raw, defaultHistoryFields());
+  return historyFields.map((f) => f.key).filter((k) => list.includes(k));
+}
+
+const signed = (n = 0): string => (n > 0 ? `+${n}` : String(n));
+
+export function historyFieldText(item: HistoryItem, key: string): string {
+  switch (key) {
+    case 'languages':
+    case 'formats':
+      return (item[key] ?? []).join(', ');
+    case 'score':
+      return item.type === 'sabnzbd' ? '' : signed(item.score);
+    case 'release':
+      return item.release ?? '';
+    case 'category':
+      return item.category ?? '';
+    case 'quality':
+    case 'episodeTitle':
+    case 'client':
+    case 'indexer':
+    case 'group':
+      return item[key] ?? '';
+    default:
+      return '';
+  }
+}
+
+function unit(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+export function ageText(minutes: number): string {
+  if (minutes < 60) return unit(minutes, 'minute');
+  if (minutes < 1440) return unit(Math.floor(minutes / 60), 'hour');
+  return unit(Math.floor(minutes / 1440), 'day');
+}
+
+export function historyDetails(item: HistoryItem): { label: string; value: string }[] {
+  const rows: [string, string | undefined][] = [
+    ['Indexer', item.indexer],
+    ['Release Group', item.group],
+    ['Age', item.ageMinutes && item.ageMinutes > 0 ? ageText(item.ageMinutes) : ''],
+    ['Published Date', item.published],
+    ['Download Client', item.client],
+    ['Download URL', item.downloadUrl],
+    ['Info URL', item.infoUrl],
+    ['Source', item.source],
+    ['Destination', item.destination],
+    ['Reason', item.reason],
+    ['Message', item.message],
+  ];
+  return rows.filter((r): r is [string, string] => !!r[1]).map(([label, value]) => ({ label, value }));
+}
+
+export const hasDetails = (item: HistoryItem): boolean => historyDetails(item).length > 0;
 
 export function historyUrl(page: number, instance: string, event: string, fresh = false): string {
   const q = new URLSearchParams({ page: String(page) });
