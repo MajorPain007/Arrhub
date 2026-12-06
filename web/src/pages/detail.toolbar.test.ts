@@ -17,3 +17,11 @@ test('Detail uses no browser popups', () => {
   assert.ok(!/\bconfirm\(/.test(src));
   assert.ok(!/\balert\(/.test(src));
 });
+
+test('the episode rows show the chosen columns, remember the choice and monitor a range on shift-click', () => {
+  assert.match(src, /storedEpisodeColumns\(read\(episodeColumnsKey\)\)/);
+  assert.match(src, /write\(episodeColumnsKey, next\)/);
+  assert.match(src, /episodeCell\(k, e\)/);
+  assert.match(src, /markEpisode\(e, g\.episodes\.map\(\(x\) => x\.id\), ev\.shiftKey\)/);
+  assert.match(src, /\.tone\.warn \{/);
+});

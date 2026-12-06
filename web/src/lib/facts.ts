@@ -79,5 +79,5 @@ export function movieDownload(items: Queued[], instance: string, movieId: number
 
 export function downloadLabel(d: Download): string {
   const s = d.status.toLowerCase();
-  return s === 'paused' ? 'Paused' : s === 'queued' ? 'Queued' : s === 'completed' ? 'Importing' : 'Downloading';
+  return ({ paused: 'Paused', queued: 'Queued', completed: 'Importing', delay: 'Pending', warning: 'Warning' } as Record<string, string>)[s] ?? 'Downloading';
 }
