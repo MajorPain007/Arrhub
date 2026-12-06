@@ -62,3 +62,18 @@ test('shownValue writes Yes/No for switches and a dash for empty values', async 
   assert.equal(shownValue(8989), '8989');
   assert.equal(shownValue('*'), '*');
 });
+
+test('a locked choice shows the label of the choice, an unknown value shows itself', async () => {
+  const { hostFieldsOf, shownChoice } = await import('./config.ts');
+  const f = Object.fromEntries(hostFieldsOf({ authenticationMethod: 'external', authenticationRequired: 'enabled', port: 1, bindAddress: '*', logLevel: 'info', branch: 'weird' }, 'sonarr').map((x) => [x.key, x]));
+  const method = f.authenticationMethod;
+  assert.equal(method.kind, 'select');
+  const label = method.options!.find((o) => o.value === 'external')!.name;
+  assert.notEqual(label, 'external');
+  assert.equal(shownChoice(method, 'external'), label);
+  assert.equal(shownChoice(f.authenticationRequired, 'enabled'), f.authenticationRequired.options!.find((o) => o.value === 'enabled')!.name);
+  assert.equal(shownChoice(method, 'nope'), 'nope');
+  assert.equal(shownChoice(method, ''), '–');
+  assert.equal(shownChoice(f.port, 1), '1');
+  assert.equal(shownChoice(f.bindAddress, '*'), '*');
+});

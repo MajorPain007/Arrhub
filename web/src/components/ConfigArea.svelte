@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { advanced } from '../lib/advanced.svelte.ts';
-  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';
+  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownChoice, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';
   import { hostPayload } from '../lib/host.ts';
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
@@ -163,7 +163,7 @@
       <dl class="examples">
         {#each locked as f (f.key)}
           <dt>{f.label}</dt>
-          <dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shownValue(config[f.key])}</dd>
+          <dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shownChoice(f, config[f.key])}</dd>
         {/each}
       </dl>
     {/if}

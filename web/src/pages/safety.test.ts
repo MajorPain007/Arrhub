@@ -248,7 +248,7 @@ test('Library renames only from the preview dialog after a confirm and never mov
 
 test('General settings show locked host fields read-only and send their original values', () => {
   assert.deepEqual(uses('components/ConfigArea', ['isHost', 'hostPayload', 'locked', 'shownValue']), [
-    "import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';",
+    "import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownChoice, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';",
     "import { hostPayload } from '../lib/host.ts';",
     "let isHost = $derived(path === 'host');",
     'let fields = $derived(config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)) : []);',
@@ -258,6 +258,5 @@ test('General settings show locked host fields read-only and send their original
     '{#if !f.options?.some((o) => o.value === draft[f.key])}<option value={draft[f.key]}>{shownValue(draft[f.key])}</option>{/if}',
     '{#if locked.length}',
     '{#each locked as f (f.key)}',
-    "<dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shownValue(config[f.key])}</dd>",
   ], why);
 });

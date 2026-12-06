@@ -22,6 +22,8 @@ const choices: Record<string, Option[]> = {
   downloadPropersAndRepacks: pairs(['preferAndUpgrade', 'Prefer and Upgrade'], ['doNotUpgrade', 'Do not Upgrade Automatically'], ['doNotPrefer', 'Do not Prefer']),
   rescanAfterRefresh: pairs(['always', 'Always'], ['afterManual', 'After Manual Refresh'], ['never', 'Never']),
   episodeTitleRequired: pairs(['always', 'Always'], ['bulkSeasonReleases', 'Only for Bulk Season Releases'], ['never', 'Never']),
+  authenticationMethod: pairs(['none', 'None'], ['basic', 'Basic (Browser Popup)'], ['forms', 'Forms (Login Page)'], ['external', 'External']),
+  authenticationRequired: pairs(['enabled', 'Enabled'], ['disabledForLocalAddresses', 'Disabled for Local Addresses']),
   logLevel: pairs(['info', 'Info'], ['debug', 'Debug'], ['trace', 'Trace']),
   certificateValidation: pairs(['enabled', 'Enabled'], ['disabledForLocalAddresses', 'Disabled for Local Addresses'], ['disabled', 'Disabled']),
   proxyType: pairs(['http', 'HTTP(S)'], ['socks4', 'SOCKS4'], ['socks5', 'SOCKS5']),
@@ -113,6 +115,8 @@ export function groupsOf(fields: CfgField[]): { title: string; fields: CfgField[
 export const hostFieldsOf = (config: Config, type: string): CfgField[] => fieldsOf(config, type, hostLocked, 'host');
 
 export const shownValue = (v: unknown): string => (v === '' || v === null || v === undefined ? '–' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v));
+
+export const shownChoice = (f: CfgField, v: unknown): string => f.options?.find((o) => o.value === v)?.name ?? shownValue(v);
 
 export function draftOfConfig(config: Config): Config {
   return Object.fromEntries(Object.entries(config).map(([k, v]) => [k, typeof v === 'boolean' ? v : (v ?? '')]));
