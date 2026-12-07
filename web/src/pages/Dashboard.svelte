@@ -276,7 +276,7 @@
             <li class="rise" style:--i={n}>
               <a href={hrefFor(calendarRoute(c))}>
                 <span class="when dim">{new Date(c.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                <span class="what">{c.title}{#if c.episode} <span class="dim">{c.episode}</span>{/if}</span>
+                <span class="what">{c.title} {#if c.episode}<span class="dim">{c.episode}</span>{/if}</span>
                 <span class="badge">{name(c.instance)}</span>
                 <span class="dim kind">{kindLabels[c.kind]}</span>
               </a>
