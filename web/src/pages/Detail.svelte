@@ -48,7 +48,7 @@
     monitorSeason,
     neighbours,
     pathChanged,
-    rangeBetween,
+    markRange,
     refreshCommand,
     searchCommand,
     seasonLabel,
@@ -90,10 +90,9 @@
   }
 
   function markEpisode(e: Episode, ids: number[], shift: boolean) {
-    const on = !e.monitored;
-    const targets = shift && marked ? rangeBetween(ids, marked, e.id) : [e.id];
+    const m = markRange(e, ids, marked, shift);
     marked = e.id;
-    return change(monitorEpisodes(instance.id, targets, on));
+    return change(monitorEpisodes(instance.id, m.ids, m.monitored));
   }
   const leave = new AbortController();
   let deleting = $state(false);
@@ -475,7 +474,7 @@
                   {@const text = episodeCell(k, e)}
                   {#if text}
                     {@const label = episodeColumns.find((c) => c.key === k)?.label}
-                    <span class="dim cell" class:long={k === 'path' || k === 'relativePath'} title={k === 'score' ? undefined : label}>{#if k === 'score'}<ScoreCell score={e.episodeFile?.customFormatScore ?? 0} formats={formatRows(e.episodeFile?.customFormats, scores)} />{:else}{text}{/if}</span>
+                    <span class="dim cell" class:long={k === 'path' || k === 'relativePath'} title={k === 'score' ? undefined : label} data-label={label}>{#if k === 'score'}<ScoreCell score={e.episodeFile?.customFormatScore ?? 0} formats={formatRows(e.episodeFile?.customFormats, scores)} />{:else}{text}{/if}</span>
                   {/if}
                 {/each}
                 <span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span>
@@ -898,6 +897,10 @@
   }
 
   @media (max-width: 768px) {
+    .cell::before {
+      content: attr(data-label) ': ';
+    }
+
     .etitle {
       flex-basis: calc(100% - 140px);
     }

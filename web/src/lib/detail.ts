@@ -41,7 +41,7 @@ export type EpisodeFile = {
 
 export type MediaInfo = { audioCodec?: string; audioChannels?: number; videoCodec?: string; videoDynamicRange?: string; videoDynamicRangeType?: string; resolution?: string; subtitles?: string; audioLanguages?: string; runTime?: string };
 
-export type SeasonTone = 'ok' | 'info' | 'err' | 'warn' | 'none';
+export type SeasonTone = 'ok' | 'info' | 'err' | 'warn';
 
 export type SeasonGroup = { number: number; monitored: boolean; summary: string; size: number; tone: SeasonTone; episodes: Episode[] };
 
@@ -131,6 +131,10 @@ export function rangeBetween(ids: number[], from: number, to: number): number[] 
   return a < 0 || b < 0 ? [to] : ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 
+export function markRange(e: { id: number; monitored: boolean }, ids: number[], anchor: number, shift: boolean): { ids: number[]; monitored: boolean } {
+  return { ids: shift && anchor ? rangeBetween(ids, anchor, e.id) : [e.id], monitored: !e.monitored };
+}
+
 export function groupSeasons(seasons: Season[], episodes: Episode[], downloads: Map<string, Download> = new Map()): SeasonGroup[] {
   return [...seasons]
     .sort((a, b) => b.seasonNumber - a.seasonNumber)
@@ -139,7 +143,7 @@ export function groupSeasons(seasons: Season[], episodes: Episode[], downloads: 
       const have = s.statistics?.episodeFileCount ?? 0;
       const expected = s.statistics?.episodeCount ?? 0;
       const loading = mine.filter((e) => !e.hasFile && downloads.has(episodeCode(e.seasonNumber, e.episodeNumber))).length;
-      const tone: SeasonTone = expected > 0 && have >= expected ? 'ok' : loading > 0 ? 'info' : have < expected ? (s.monitored ? 'err' : 'warn') : 'none';
+      const tone: SeasonTone = expected > 0 && have >= expected ? 'ok' : loading > 0 ? 'info' : s.monitored ? 'err' : 'warn';
       return { number: s.seasonNumber, monitored: s.monitored, summary: `${have}${loading ? ` + ${loading}` : ''} / ${expected}`, size: s.statistics?.sizeOnDisk ?? 0, tone, episodes: mine };
     });
 }

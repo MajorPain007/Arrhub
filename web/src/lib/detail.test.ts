@@ -111,7 +111,7 @@ test('a season summary counts running downloads of episodes without a file', () 
   assert.equal(group.tone, 'info');
 });
 
-test('the season tone is ok when complete, info when downloading, err when monitored and missing, warn when unmonitored and missing, none otherwise', () => {
+test('the season tone is ok when complete, info when downloading, err when monitored and missing, warn when unmonitored and missing, also for an empty season', () => {
   const stat = (have: number, all: number) => ({ episodeFileCount: have, episodeCount: all });
   const tone = (monitored: boolean, have: number, all: number, downloads = new Map<string, { status: string; progress: number }>(), episodes: Episode[] = []) => groupSeasons([{ seasonNumber: 1, monitored, statistics: stat(have, all) }], episodes, downloads)[0].tone;
   assert.equal(tone(true, 10, 10), 'ok');
@@ -119,8 +119,8 @@ test('the season tone is ok when complete, info when downloading, err when monit
   assert.equal(tone(true, 3, 10), 'err');
   assert.equal(tone(false, 3, 10), 'warn');
   assert.equal(tone(false, 0, 10), 'warn');
-  assert.equal(tone(false, 0, 0), 'none');
-  assert.equal(tone(true, 0, 0), 'none');
+  assert.equal(tone(false, 0, 0), 'warn');
+  assert.equal(tone(true, 0, 0), 'err');
   assert.equal(tone(true, 3, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
   assert.equal(tone(false, 3, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
   assert.equal(tone(true, 10, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'ok');
@@ -435,4 +435,26 @@ test('rangeBetween does not change its input', () => {
   const ids = [3, 2, 1];
   detailModule.rangeBetween(ids, 1, 3);
   assert.deepEqual(ids, [3, 2, 1]);
+});
+
+test('markRange toggles the clicked episode to the opposite of its state', () => {
+  const ids = [10, 20, 30];
+  assert.deepEqual(detailModule.markRange({ id: 20, monitored: true }, ids, 0, false), { ids: [20], monitored: false });
+  assert.deepEqual(detailModule.markRange({ id: 20, monitored: false }, ids, 0, false), { ids: [20], monitored: true });
+});
+
+test('markRange with shift marks from the anchor to the clicked episode', () => {
+  const ids = [10, 20, 30, 40];
+  assert.deepEqual(detailModule.markRange({ id: 40, monitored: false }, ids, 20, true), { ids: [20, 30, 40], monitored: true });
+  assert.deepEqual(detailModule.markRange({ id: 10, monitored: true }, ids, 30, true), { ids: [10, 20, 30], monitored: false });
+});
+
+test('markRange without shift or without an anchor marks only the clicked episode', () => {
+  const ids = [10, 20, 30];
+  assert.deepEqual(detailModule.markRange({ id: 30, monitored: true }, ids, 10, false), { ids: [30], monitored: false });
+  assert.deepEqual(detailModule.markRange({ id: 30, monitored: true }, ids, 0, true), { ids: [30], monitored: false });
+});
+
+test('markRange stays in the season when the anchor is in another one', () => {
+  assert.deepEqual(detailModule.markRange({ id: 20, monitored: false }, [10, 20, 30], 99, true), { ids: [20], monitored: true });
 });

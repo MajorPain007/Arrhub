@@ -23,5 +23,11 @@ test('the episode rows show the chosen columns, remember the choice and monitor 
   assert.match(src, /write\(episodeColumnsKey, next\)/);
   assert.match(src, /episodeCell\(k, e\)/);
   assert.match(src, /markEpisode\(e, g\.episodes\.map\(\(x\) => x\.id\), ev\.shiftKey\)/);
+  assert.match(src, /markRange\(e, ids, marked, shift\)/);
   assert.match(src, /\.tone\.warn \{/);
+});
+
+test('the column cells carry their label and show it on the phone', () => {
+  assert.match(src, /class="dim cell"[^>]*data-label=\{label\}/);
+  assert.match(src, /@media \(max-width: 768px\) \{[^}]*\.cell::before \{\s*content: attr\(data-label\) ': ';/);
 });
