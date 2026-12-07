@@ -14,7 +14,7 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, sabRetry, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
+  import { hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
@@ -39,6 +39,18 @@
   let optioning = $state(false);
   let info = $state<HistoryItem | null>(null);
   let infoOpen = $state(false);
+  let archive = $state(false);
+  let selected = $state<Record<string, boolean>>({});
+  let deleting = $state<HistoryItem[]>([]);
+  let deleteOpen = $state(false);
+  let permanent = $state(purgeDefaults().permanent);
+  let purgeOpen = $state(false);
+  let purgeWhat = $state(purgeDefaults().what);
+  let purgeFiles = $state(purgeDefaults().deleteFiles);
+  let retryAllOpen = $state(false);
+
+  let inSab = $derived(!!only && instances?.some((i) => i.id === only && i.type === 'sabnzbd'));
+  let chosen = $derived((history?.items ?? []).filter((i) => selected[i.key] && i.nzoId));
 
   let sources = $derived((instances ?? []).filter((i) => ['sonarr', 'radarr', 'sabnzbd'].includes(i.type)));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
@@ -48,9 +60,10 @@
 
   async function load(fresh = false) {
     const mine = ++latest;
-    const url = historyUrl(page, instance, event);
+    const shownArchive = inSab && archive;
+    const url = historyUrl(page, instance, event, false, shownArchive);
     try {
-      await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh)), (h) => {
+      await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh && !shownArchive, shownArchive)), (h) => {
         if (mine === latest) history = h;
       });
       if (mine === latest) error = '';
@@ -60,7 +73,8 @@
   }
 
   $effect(() => {
-    void [page, instance, event];
+    void [page, instance, event, archive];
+    selected = {};
     void load();
   });
 
@@ -88,6 +102,32 @@
     write(historyFieldsKey, fields);
   }
 
+  async function many(call: Call, done: string) {
+    actionError = '';
+    try {
+      await send(call);
+      toast(done);
+    } catch (e) {
+      actionError = messageOf(e);
+    } finally {
+      selected = {};
+      await load(true);
+    }
+  }
+
+  function askDelete(items: HistoryItem[]) {
+    deleting = items;
+    permanent = purgeDefaults().permanent;
+    deleteOpen = true;
+  }
+
+  function askPurge() {
+    ({ what: purgeWhat, deleteFiles: purgeFiles, permanent } = purgeDefaults());
+    purgeOpen = true;
+  }
+
+  const count = (n: number) => (n === 1 ? '1 job' : `${n} jobs`);
+
   async function markAsFailed() {
     const item = failing!;
     actionError = '';
@@ -113,9 +153,30 @@
         {#each historyEvents as ev (ev)}<option value={ev}>{ev}</option>{/each}
       </select>
     </label>
+    {#if inSab}
+      <label class="field"><span>Show</span>
+        <select class="input" value={archive ? 'archive' : 'history'} onchange={(e) => filter(() => (archive = e.currentTarget.value === 'archive'))}>
+          <option value="history">History</option>
+          <option value="archive">Archive</option>
+        </select>
+      </label>
+    {/if}
     <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />Refresh</button>
     <button class="btn small" onclick={() => (optioning = true)}><Icon name="settings" size={16} />Options</button>
+    {#if inSab && only}
+      <button class="btn small" onclick={() => (retryAllOpen = true)}><Icon name="refresh" size={16} />Retry all failed</button>
+      {#if !archive}<button class="btn small danger" onclick={askPurge}><Icon name="trash" size={16} />Purge…</button>{/if}
+    {/if}
   </div>
+
+  {#if inSab && only && chosen.length}
+    <div class="selection">
+      <span>{chosen.length} selected</span>
+      <button class="btn small" onclick={() => many(sabMarkCompleted(only, chosen.map((i) => i.nzoId!)), `${count(chosen.length)} marked as completed`)}>Mark as completed</button>
+      <button class="btn small danger" onclick={() => askDelete(chosen)}><Icon name="trash" size={16} />Delete…</button>
+      <button class="btn small ghost" onclick={() => (selected = {})}>Clear</button>
+    </div>
+  {/if}
 
   {#if error}
     <Notice>The history could not be loaded: {error}</Notice>
@@ -140,6 +201,7 @@
     {#each history?.items ?? [] as item, i (item.key)}
       {@const route = historyRoute(item)}
       <div class="row scrim rise" style:--i={i}>
+        {#if inSab && item.nzoId}<input type="checkbox" aria-label="Select {item.title}" bind:checked={selected[item.key]} />{/if}
         {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
         <div class="meta">
           <span class="name">
@@ -167,8 +229,14 @@
             <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabRetry(item.instance, item.nzoId!), `${item.title} retried`)}>
               <Icon name="refresh" size={16} />Retry
             </button>
+            {#if inSab}
+              <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabMarkCompleted(item.instance, [item.nzoId!]), `${item.title} marked as completed`)}>Mark as completed</button>
+            {/if}
           {:else if item.event === 'grabbed' && item.historyId}
             <button class="btn small" disabled={busy[item.key]} onclick={() => { failing = item; failOpen = true; }}>Mark as failed</button>
+          {/if}
+          {#if inSab && item.nzoId}
+            <button class="btn small ghost" disabled={busy[item.key]} aria-label="Delete {item.title}" title="Delete" onclick={() => askDelete([item])}><Icon name="trash" size={16} /></button>
           {/if}
         </div>
       </div>
@@ -200,7 +268,46 @@
   <p>{name(failing?.instance ?? '')} treats the grab as failed, removes it from the download client and searches for another release.</p>
 </ConfirmDialog>
 
+<ConfirmDialog bind:open={deleteOpen} title="Delete {deleting.length === 1 ? deleting[0].title : count(deleting.length)}?" label="Delete" danger onconfirm={() => many(sabHistoryDelete(only!, deleting.map((i) => i.nzoId!), archive || permanent), `${count(deleting.length)} deleted`)}>
+  {#if archive}
+    <p>{name(only ?? '')} deletes {deleting.length === 1 ? 'the job' : count(deleting.length)} from the archive for good.</p>
+  {:else}
+    <p>{name(only ?? '')} moves {deleting.length === 1 ? 'the job' : count(deleting.length)} to the archive.</p>
+    <label class="check"><input type="checkbox" bind:checked={permanent} />Delete permanently instead</label>
+  {/if}
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={purgeOpen} title="Purge history?" label="Purge" danger onconfirm={() => many(sabPurge(only!, purgeWhat, purgeFiles, permanent), 'History purged')}>
+  <fieldset class="choices">
+    <legend>Remove</legend>
+    <label class="check"><input type="radio" bind:group={purgeWhat} value="failed" />Failed jobs</label>
+    <label class="check"><input type="radio" bind:group={purgeWhat} value="completed" />Completed jobs</label>
+  </fieldset>
+  {#if purgeWhat === 'failed'}<label class="check"><input type="checkbox" bind:checked={purgeFiles} />Also delete the files of failed jobs</label>{/if}
+  <label class="check"><input type="checkbox" bind:checked={permanent} />Delete permanently instead of moving to the archive</label>
+</ConfirmDialog>
+
+<ConfirmDialog bind:open={retryAllOpen} title="Retry all failed jobs?" label="Retry all" onconfirm={() => many(sabRetryAll(only!), 'Failed jobs retried')}>
+  <p>{name(only ?? '')} puts every failed job back into the queue.</p>
+</ConfirmDialog>
+
 <style>
+  .selection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    margin: 0 0 var(--s2);
+    padding: 0;
+    border: 0;
+  }
+
   section,
   .list {
     display: flex;

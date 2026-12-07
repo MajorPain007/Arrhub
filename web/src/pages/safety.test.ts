@@ -260,3 +260,26 @@ test('General settings show locked host fields read-only and send their original
     '{#each locked as f (f.key)}',
   ], why);
 });
+
+test('SABnzbd history moves to the archive and keeps files by default, every delete and purge asks first', () => {
+  assert.deepEqual(uses('ActivityHistory', ['permanent', 'purgeFiles', 'purgeWhat', 'askDelete', 'askPurge']), [
+    'let permanent = $state(purgeDefaults().permanent);',
+    'let purgeWhat = $state(purgeDefaults().what);',
+    'let purgeFiles = $state(purgeDefaults().deleteFiles);',
+    'function askDelete(items: HistoryItem[]) {',
+    'permanent = purgeDefaults().permanent;',
+    'function askPurge() {',
+    '({ what: purgeWhat, deleteFiles: purgeFiles, permanent } = purgeDefaults());',
+    'onclick={askPurge}',
+    'onclick={() => askDelete(chosen)}',
+    'onclick={() => askDelete([item])}',
+    '<ConfirmDialog bind:open={deleteOpen} title="Delete {deleting.length === 1 ? deleting[0].title : count(deleting.length)}?" label="Delete" danger onconfirm={() => many(sabHistoryDelete(only!, deleting.map((i) => i.nzoId!), archive || permanent), `${count(deleting.length)} deleted`)}>',
+    'bind:checked={permanent}',
+    "onconfirm={() => many(sabPurge(only!, purgeWhat, purgeFiles, permanent), 'History purged')}",
+    'bind:group={purgeWhat}',
+    'bind:group={purgeWhat}',
+    "{#if purgeWhat === 'failed'}",
+    'bind:checked={purgeFiles}',
+    'bind:checked={permanent}',
+  ], why);
+});

@@ -920,6 +920,18 @@
                 "other"
               ]
             }
+          },
+          {
+            "name": "archive",
+            "in": "query",
+            "required": false,
+            "description": "1 reads the archive of one SABnzbd instance instead of its history, always fresh from SABnzbd. Needs instance set to a SABnzbd instance.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
           }
         ],
         "responses": {

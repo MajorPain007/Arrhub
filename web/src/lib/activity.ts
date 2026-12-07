@@ -160,11 +160,12 @@ export function historyDetails(item: HistoryItem): { label: string; value: strin
 
 export const hasDetails = (item: HistoryItem): boolean => historyDetails(item).length > 0;
 
-export function historyUrl(page: number, instance: string, event: string, fresh = false): string {
+export function historyUrl(page: number, instance: string, event: string, fresh = false, archive = false): string {
   const q = new URLSearchParams({ page: String(page) });
   if (instance) q.set('instance', instance);
   if (event) q.set('type', event);
   if (fresh) q.set('fresh', '1');
+  if (archive) q.set('archive', '1');
   return `/api/activity/history?${q}`;
 }
 
@@ -317,6 +318,18 @@ export function sabRetry(instance: string, nzoId: string): Call {
   return sabCall(instance, [['mode', 'retry'], ['value', nzoId]]);
 }
 
+const archived = (permanent: boolean): [string, string] => ['archive', permanent ? '0' : '1'];
+
+export const sabHistoryDelete = (instance: string, ids: string[], permanent: boolean): Call =>
+  sabCall(instance, [['mode', 'history'], ['name', 'delete'], ['value', ids.join(',')], archived(permanent), ['del_files', '0']]);
+
+export const sabPurge = (instance: string, what: 'failed' | 'completed', deleteFiles: boolean, permanent: boolean): Call =>
+  sabCall(instance, [['mode', 'history'], ['name', 'delete'], ['value', what], archived(permanent), ['del_files', what === 'failed' && deleteFiles ? '1' : '0']]);
+
+export const sabRetryAll = (instance: string): Call => sabCall(instance, [['mode', 'retry_all']]);
+
+export const sabMarkCompleted = (instance: string, ids: string[]): Call => sabCall(instance, [['mode', 'history'], ['name', 'mark_as_completed'], ['value', ids.join(',')]]);
+
 export function markFailed(instance: string, historyId: number): Call {
   return { method: 'POST', path: `/api/i/${encodeURIComponent(instance)}/api/v3/history/failed/${historyId}` };
 }
@@ -454,6 +467,8 @@ export function badgeText(q: Queue): string {
   const speed = q.downloaders.reduce((sum, d) => sum + d.speed, 0);
   return `${n} ${n === 1 ? 'download' : 'downloads'} · ${rate(speed)}`;
 }
+
+export const purgeDefaults = () => ({ what: 'failed' as 'failed' | 'completed', deleteFiles: false, permanent: false });
 
 export const removeDefaults = () => ({ method: 'removeFromClient' as RemovalMethod, blocklist: 'none' as BlocklistMode, deleteFiles: false });
 

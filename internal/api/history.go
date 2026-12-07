@@ -176,6 +176,15 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	only := q.Get("instance")
+	archive := q.Get("archive")
+	if archive != "" && archive != "1" {
+		respond.Error(w, http.StatusBadRequest, "archive must be 1 or left out")
+		return
+	}
+	if in, ok := a.cfg.Instance(only); archive == "1" && (!ok || in.Type != "sabnzbd") {
+		respond.Error(w, http.StatusBadRequest, "archive=1 needs instance set to a SABnzbd instance")
+		return
+	}
 	var results []*historyResult
 	for _, in := range a.cfg.Instances() {
 		if _, ok := historyQueries[in.Type]; ok && (only == "" || only == in.ID) {
@@ -192,11 +201,17 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 	}
 	var wg sync.WaitGroup
 	for _, h := range results {
-		wg.Go(func() { *h = a.historyOf(r.Context(), h.in, need, fresh != "") })
+		wg.Go(func() {
+			if archive == "1" {
+				*h = a.fetchHistory(r.Context(), h.in, need, "&archive=1")
+				return
+			}
+			*h = a.historyOf(r.Context(), h.in, need, fresh != "")
+		})
 	}
 	wg.Wait()
 	for _, h := range results {
-		if h.err == "" && !h.complete() {
+		if archive == "" && h.err == "" && !h.complete() {
 			a.fillHistory(r.Context(), h.in)
 		}
 	}
@@ -257,7 +272,7 @@ func (a *api) historyOf(ctx context.Context, in config.Instance, need int, fresh
 		case <-ctx.Done():
 		}
 	}
-	h := a.fetchHistory(ctx, in, need)
+	h := a.fetchHistory(ctx, in, need, "")
 	a.keepHistory(h)
 	return h
 }
@@ -271,7 +286,7 @@ func (a *api) fillHistory(ctx context.Context, in config.Instance) {
 	done := make(chan struct{})
 	a.histFill[in.ID] = done
 	go func() {
-		a.keepHistory(a.fetchHistory(context.WithoutCancel(ctx), in, historyWindow))
+		a.keepHistory(a.fetchHistory(context.WithoutCancel(ctx), in, historyWindow, ""))
 		a.histMu.Lock()
 		delete(a.histFill, in.ID)
 		a.histMu.Unlock()
@@ -290,9 +305,9 @@ func (a *api) keepHistory(h historyResult) {
 	}
 }
 
-func (a *api) fetchHistory(ctx context.Context, in config.Instance, n int) historyResult {
+func (a *api) fetchHistory(ctx context.Context, in config.Instance, n int, extra string) historyResult {
 	h := historyResult{in: in, asked: n, at: time.Now()}
-	query := fmt.Sprintf(historyQueries[in.Type], n)
+	query := fmt.Sprintf(historyQueries[in.Type], n) + extra
 	if in.Type == "sabnzbd" {
 		var s sabHistory
 		if h.err = a.fetchJSON(ctx, in, "api", query, &s, "history", unchanged, historyTimeout); h.err != "" {
