@@ -17,6 +17,9 @@ func TestSabnzbdNotificationTestGetsTheSavedSecretsForPlaceholders(t *testing.T)
 		{"pushover", "mode=test_pushover&pushover_token=(hidden)&pushover_userkey=(hidden)&pushover_device=tablet", map[string]string{"pushover_token": "PO-TOKEN-1", "pushover_userkey": "PO-USER-1", "pushover_device": "tablet"}},
 		{"apprise", "mode=test_apprise&apprise_urls=(hidden)&apprise_target_complete=(hidden)", map[string]string{"apprise_urls": "mailto://real", "apprise_target_complete": "json://target"}},
 		{"typed value", "mode=test_prowl&prowl_apikey=typed", map[string]string{"prowl_apikey": "typed"}},
+		{"mode in capitals", "mode=TEST_prowl&prowl_apikey=(hidden)", map[string]string{"prowl_apikey": "PROWL-REAL-1"}},
+		{"mode with spaces", "mode=%20test_prowl%20&prowl_apikey=(hidden)", map[string]string{"prowl_apikey": "PROWL-REAL-1"}},
+		{"section of another service", "mode=test_prowl&section=misc&prowl_apikey=(hidden)", map[string]string{"prowl_apikey": "PROWL-REAL-1"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -47,13 +50,16 @@ func TestSabnzbdNotificationTestRestoresOnlyNotificationSecrets(t *testing.T) {
 		"mode=test_email&email_server=(hidden)",
 		"mode=test_prowl&prowl_apikey=x&api_key=(hidden)",
 		"mode=test_prowl&prowl_apikey=x&pushover_device=(hidden)",
+		"mode=test_prowl&prowl_apikey=x&xprowl_apikey=(hidden)&prowl_apikey_x=(hidden)",
 	} {
 		t.Run(query, func(t *testing.T) {
 			u := sabStoreUpstream(t, sabStore{config: sabNotifyStore})
 			e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
-			e.do(http.MethodGet, "/api/i/sab/api?output=json&"+query, nil)
+			if rec := e.do(http.MethodGet, "/api/i/sab/api?output=json&"+query, nil); rec.Code != http.StatusOK {
+				t.Errorf("status = %d, want 200: a placeholder in a field that is no notification secret stays as it is", rec.Code)
+			}
 			for _, s := range sabSetUpstream(u) {
-				if strings.Contains(s.rawQuery+string(s.body), "smtp.example") || strings.Contains(s.rawQuery+string(s.body), "=phone") || strings.Count(s.rawQuery+string(s.body), sabKey) > 1 {
+				if strings.Contains(s.rawQuery+string(s.body), "smtp.example") || strings.Contains(s.rawQuery+string(s.body), "=phone") || strings.Count(s.rawQuery+string(s.body), sabKey) > 1 || strings.Contains(s.rawQuery+string(s.body), "PROWL-REAL-1") {
 					t.Errorf("a value that is no notification secret was filled in: %s %s", s.rawQuery, s.body)
 				}
 			}

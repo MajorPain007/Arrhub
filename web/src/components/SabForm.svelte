@@ -3,8 +3,7 @@
   import Notice from './Notice.svelte';
   import SabRestart from './SabRestart.svelte';
   import Skeleton from './Skeleton.svelte';
-  import { messageOf } from '../lib/api.ts';
-  import { request } from '../lib/api.ts';
+  import { messageOf, request } from '../lib/api.ts';
   import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, notifyTestCall, restartNeeded, sabAreas, sabRun, savedSecret, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -176,7 +175,7 @@
 {/if}
 
 <ConfirmDialog bind:open={resetOpen} title="Reset {resetting?.label ?? ''}?" label="Restore defaults" danger onconfirm={resetGroup}>
-  <p>SABnzbd sets every setting of {resetting?.label ?? 'this group'} back to its default.</p>
+  <p>SABnzbd sets every setting of {resetting?.label ?? 'this group'} back to its default. Unsaved changes on this page are discarded.</p>
 </ConfirmDialog>
 
 <style>

@@ -468,14 +468,23 @@ export function listOf(answer: unknown, section: string): Record<string, unknown
 
 export const sabLoginNeeded = 'SABnzbd asks for its own login on this page. arrhub reaches SABnzbd only through its API key, so use SABnzbd itself for this or remove the login of SABnzbd.';
 
-export async function sabWeb(instance: string, path: string, params: [string, string][]): Promise<string> {
+export async function sabWeb(instance: string, path: string, params: [string, string][] = []): Promise<string> {
   const res = await fetch(`/api/i/${encodeURIComponent(instance)}/${path}?${new URLSearchParams(params)}`, { headers: { 'X-Arrhub': '1' }, credentials: 'same-origin', redirect: 'manual' });
-  if (res.type === 'opaqueredirect') return '';
+  if (res.type === 'opaqueredirect') throw new Error(sabLoginNeeded);
   const body = await res.text();
   if (!res.ok) throw new ApiError(res.status, errorMessage(res.status, res.statusText, res.headers.get('Content-Type'), body));
   return body;
 }
 
-export const clearServerCounters = (instance: string, server: string): Promise<string> => sabWeb(instance, 'config/server/clrServer', [['server', server]]);
+export async function sabWebAction(instance: string, path: string, params: [string, string][]): Promise<void> {
+  await sabWeb(instance, 'config/');
+  try {
+    await sabWeb(instance, path, params);
+  } catch (e) {
+    if (!(e instanceof Error) || e.message !== sabLoginNeeded) throw e;
+  }
+}
+
+export const clearServerCounters = (instance: string, server: string): Promise<void> => sabWebAction(instance, 'config/server/clrServer', [['server', server]]);
 
 export const serverVerify = opts(['0', 'Disabled'], ['1', 'Minimal'], ['2', 'Medium'], ['3', 'Strict']);
