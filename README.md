@@ -33,7 +33,7 @@ docker compose up -d
 
 The folder must belong to the user in `PUID` and `PGID`. On Unraid that is `99:100`: set `PUID=99` and `PGID=100` in `.env` and use `chown 99:100 config`.
 
-Open `http://<server>:9797`. The example expects the instances in an external Docker network `proxy`; adjust it to yours. Labels for Traefik are included as a commented-out example, see [docs/configuration.md](docs/configuration.md#compose-file).
+Open `http://<server>:9797`. The example expects the instances in an external Docker network `proxy`; adjust it to yours. Behind Traefik, Caddy or Nginx Proxy Manager see [Reverse proxy](docs/advanced.md#reverse-proxy).
 
 Open arrhub within 30 minutes after the start. The first visit asks whether arrhub uses a login (user name and password) or none. After 30 minutes the setup closes until the next restart, so nobody else on your network can take over a forgotten instance.
 

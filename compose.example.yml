@@ -11,7 +11,7 @@ services:
       - no-new-privileges:true
     environment:
       TZ: ${TZ:-Etc/UTC}
-      # Optional: Traefik
+      # Optional, behind a reverse proxy, see docs/advanced.md#reverse-proxy
       # ARRHUB_HOSTS: ${ARRHUB_DOMAIN}
       # ARRHUB_TRUSTED_PROXIES: ${PROXY_SUBNET}
       ARRHUB_SONARR_TYPE: sonarr
@@ -37,14 +37,6 @@ services:
     # Docker network in which arrhub reaches the instances by container name
     networks:
       - proxy
-    # Optional: Traefik
-    # labels:
-    #   traefik.enable: "true"
-    #   traefik.docker.network: proxy
-    #   traefik.http.routers.arrhub.rule: Host(`${ARRHUB_DOMAIN}`)
-    #   traefik.http.routers.arrhub.entrypoints: websecure
-    #   traefik.http.routers.arrhub.tls: "true"
-    #   traefik.http.services.arrhub.loadbalancer.server.port: "9797"
 
 networks:
   proxy:

@@ -49,12 +49,36 @@ The block view shows the first four fields; `display: list` shows all of them.
 
 ## Reverse proxy
 
-- Pass the `Host` header unchanged (Traefik does; nginx: `proxy_set_header Host $host;`) and add the name to `ARRHUB_HOSTS`.
-- Set `X-Forwarded-Proto: https` when the proxy terminates TLS, so the session cookie is marked `Secure`.
-- Serve arrhub at the root of its own host name. Sub paths such as `/arrhub/` are not supported.
-- The interactive search may take up to 15 minutes. Keep the proxy timeout at least that long, or without an answer timeout (Traefik default).
-- Set `ARRHUB_TRUSTED_PROXIES` to the proxy network. Only from these addresses arrhub reads the client address from `X-Forwarded-For` or `X-Real-IP`. Without it, all clients share the proxy's address and its failure counter.
-- Check it on the diagnostics page through the proxy: "Your address" must be your device, "Connected from" the proxy.
+Any reverse proxy works. arrhub needs:
+
+- `ARRHUB_HOSTS` with the domain, e.g. `arrhub.example.com`. The proxy must pass the `Host` header unchanged; arrhub does not read `X-Forwarded-Host`.
+- `ARRHUB_TRUSTED_PROXIES` with the network or address of the proxy. Only from these addresses arrhub reads the client address from `X-Forwarded-For` or `X-Real-IP`, so failed logins are counted per device and the log shows the real client. Without it, all clients share the proxy's address and its failure counter.
+- `X-Forwarded-Proto: https` when the proxy terminates TLS, so the session cookie is marked `Secure`.
+- The root of its own host name. Sub paths such as `/arrhub/` are not supported.
+- A response timeout of at least 15 minutes, because the interactive search can take that long.
+
+arrhub uses no WebSockets. Check the setup on the diagnostics page through the proxy: "Your address" must be your device, "Connected from" the proxy.
+
+Traefik (labels on the arrhub service, sets all headers itself and has no response timeout by default):
+
+```yaml
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.arrhub.rule: Host(`arrhub.example.com`)
+      traefik.http.routers.arrhub.entrypoints: websecure
+      traefik.http.routers.arrhub.tls: "true"
+      traefik.http.services.arrhub.loadbalancer.server.port: "9797"
+```
+
+Caddy (Caddyfile, sets all headers itself and has no response timeout by default):
+
+```
+arrhub.example.com {
+	reverse_proxy arrhub:9797
+}
+```
+
+Nginx Proxy Manager: a Proxy Host for `arrhub.example.com` to `http`, `arrhub`, `9797`, with an SSL certificate. It sets the headers itself; "Websockets Support" is not needed. Under Advanced add `proxy_read_timeout 900s;`, otherwise nginx ends the interactive search after 60 seconds.
 
 ## Host names
 
