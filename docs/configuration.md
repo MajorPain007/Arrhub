@@ -9,6 +9,7 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_PORT` | `9797` | HTTP port inside the container |
 | `ARRHUB_CONFIG_DIR` | `/config` | Folder for `arrhub.json` |
 | `ARRHUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `TZ` | `UTC` | Time zone of the times in the log, e.g. `Europe/Berlin` |
 | `ARRHUB_AUTH_MODE` | – | `local` (login) or `none` (no login). Wins over the choice in the web interface; without it, the first-run setup asks |
 | `ARRHUB_RESET_PASSWORD` | – | A new value deletes the login on the next start, see [Password reset](advanced.md#password-reset) |
 | `ARRHUB_HOSTS` | – | Comma-separated host names under which arrhub is opened, without scheme and port, e.g. `arrhub.example.com,nas.local`. IP addresses and `localhost` always work, see [Host names](advanced.md#host-names) |
@@ -37,6 +38,7 @@ These are used by [`compose.example.yml`](../compose.example.yml) and set in `.e
 | Variable | Default | Meaning |
 |---|---|---|
 | `PUID`, `PGID` | `1000` | User and group that run arrhub. The config folder must belong to them. Unraid: `99` and `100` |
+| `TZ` | `Etc/UTC` | Time zone, e.g. `Europe/Berlin` |
 | `ARRHUB_CONFIG` | `./config` | Host folder for `/config`. Unraid: `/mnt/user/appdata/arrhub` |
 | `ARRHUB_DOMAIN` | – | Host name in the Traefik rule and in `ARRHUB_HOSTS` |
 | `PROXY_SUBNET` | – | Subnet of the proxy network, used as `ARRHUB_TRUSTED_PROXIES`. Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'` |

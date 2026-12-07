@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/MajorPain007/arrhub/internal/api"
 	"github.com/MajorPain007/arrhub/internal/auth"
