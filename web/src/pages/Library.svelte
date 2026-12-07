@@ -480,7 +480,7 @@
   ]}
 >
   {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size" title="Size" bind:value={tile} />{/if}
-  {#if !narrow.on}<input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />{/if}
+  {#if !narrow.on}<input class="input search" type="search" placeholder="Search" aria-label="Search the title" bind:value={filter.query} />{/if}
   <button class="btn tool optbtn" title="Options" aria-label="Options" onclick={() => (optioning = true)}><Icon name="settings" size={18} /></button>
   <Menu label="View" icon="view" iconly>
     {#each views as v (v.key)}

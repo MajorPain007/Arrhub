@@ -55,3 +55,9 @@ test('the frame lays the content and the jump column side by side', () => {
 test('the content column may shrink so that only the table scrolls', () => {
   assert.match(first('.page'), /min-width\s*:\s*0/);
 });
+
+test('the search field in the toolbar has a placeholder short enough for its narrow width', () => {
+  const field = markup.match(/\{#if !narrow\.on\}<input class="input search"[^>]*>/)?.[0] ?? '';
+  assert.match(field, /placeholder="Search"/);
+  assert.match(field, /aria-label="Search the title"/);
+});
