@@ -164,8 +164,10 @@
     <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />Refresh</button>
     <button class="btn small" onclick={() => (optioning = true)}><Icon name="settings" size={16} />Options</button>
     {#if inSab && only}
-      <button class="btn small" onclick={() => (retryAllOpen = true)}><Icon name="refresh" size={16} />Retry all failed</button>
-      {#if !archive}<button class="btn small danger" onclick={askPurge}><Icon name="trash" size={16} />Purge…</button>{/if}
+      {#if !archive}
+        <button class="btn small" onclick={() => (retryAllOpen = true)}><Icon name="refresh" size={16} />Retry all failed</button>
+        <button class="btn small danger" onclick={askPurge}><Icon name="trash" size={16} />Purge…</button>
+      {/if}
     {/if}
   </div>
 
