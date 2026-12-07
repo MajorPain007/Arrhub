@@ -40,6 +40,9 @@
   let route = $state<Route>({ page: 'overview' });
   let instances = $state<Instance[] | null>(null);
   let error = $state('');
+  let top = $state(0);
+
+  $effect(() => document.documentElement.style.setProperty('--top', `${top}px`));
 
   const titles = { overview: 'Overview', activity: 'Activity', calendar: 'Calendar', instances: 'Instances', logs: 'Logs', settings: 'Settings', diagnostics: 'Diagnostics', api: 'API', notfound: 'Page not found' };
   let instance = $derived.by(() => {
@@ -91,11 +94,13 @@
   <Sidebar {route} {instances} />
   <BottomNav {route} {instances} />
   <div class="main">
-    <AppStrip {route} {instances} />
-    <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
-    {#if route.page === 'app' && instance && page}
-      <PageTabs {instance} {route} />
-    {/if}
+    <div class="top" bind:clientHeight={top}>
+      <AppStrip {route} {instances} />
+      <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
+      {#if route.page === 'app' && instance && page}
+        <PageTabs {instance} {route} />
+      {/if}
+    </div>
     <main class="content">
       {#if error && route.page === 'overview'}
         <Notice>Instances could not be loaded: {error}</Notice>
@@ -174,7 +179,7 @@
     position: relative;
     isolation: isolate;
     display: flex;
-    height: 100%;
+    min-height: 100%;
   }
 
   .main {
@@ -184,12 +189,19 @@
     min-width: 0;
   }
 
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+  }
+
   .content {
     display: flex;
     flex: 1;
     flex-direction: column;
     padding: var(--s4) calc(var(--s4) + var(--safe-right)) calc(var(--s4) + var(--safe-bottom)) calc(var(--s4) + var(--safe-left));
-    overflow: auto;
   }
 
   .enter {

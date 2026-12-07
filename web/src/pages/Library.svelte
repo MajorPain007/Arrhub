@@ -219,10 +219,8 @@
 
   function measure() {
     const main = document.querySelector('main');
-    if (!main) return;
-    const cs = getComputedStyle(main);
-    const lead = frame ? frame.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - parseFloat(cs.paddingTop) : 0;
-    barHeight = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - lead;
+    if (!main || !frame) return;
+    barHeight = innerHeight - frame.getBoundingClientRect().top - scrollY - parseFloat(getComputedStyle(main).paddingBottom);
   }
 
   $effect(() => {
@@ -466,7 +464,7 @@
   {/if}
 {/snippet}
 
-<svelte:window onpointerdown={away} />
+<svelte:window onpointerdown={away} onresize={measure} />
 
 <div class="lib">
 <Toolbar
@@ -1073,7 +1071,7 @@
   .jumpcol {
     align-self: flex-start;
     position: sticky;
-    top: var(--s4);
+    top: calc(var(--top) + var(--s4));
     order: 2;
     flex: none;
     animation: unhide 0s var(--dur) backwards;

@@ -136,7 +136,7 @@
   @media (max-width: 768px) {
     .toolbar {
       position: sticky;
-      top: calc(var(--s4) * -1);
+      top: var(--top);
       z-index: 6;
       height: calc(var(--tap) + var(--s2));
       margin-top: var(--float-gap);

@@ -82,10 +82,14 @@
 
 <style>
   .side {
+    position: sticky;
+    top: var(--float-gap);
+    align-self: flex-start;
     display: flex;
     flex: none;
     flex-direction: column;
     width: var(--side-open);
+    height: calc(100dvh - var(--float-gap) * 2);
     margin: var(--float-gap) 0 var(--float-gap) var(--float-gap);
     padding: var(--s2);
     --float-bg: var(--glass-side);

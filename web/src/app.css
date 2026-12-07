@@ -253,6 +253,25 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+html {
+  scroll-padding-top: calc(var(--top) + var(--s2));
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 768px) {
+  html {
+    scroll-padding-bottom: calc(var(--bottom-nav) + var(--safe-bottom) + var(--float-gap) * 2);
+  }
+}
+
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+body > svg {
+  position: absolute;
+}
+
 a {
   color: var(--acc);
   text-decoration: none;
