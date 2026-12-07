@@ -58,7 +58,7 @@
     type Target,
   } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { scoresOf, type ReleaseTarget } from '../lib/releases.ts';
+  import { formatRows, scoresOf, type ReleaseTarget } from '../lib/releases.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
   import { availabilities, seriesTypes } from '../lib/add.ts';
   import { fanartUrl, libraryOrder, libraryUrls, type Named, type Tag } from '../lib/library.ts';
@@ -473,7 +473,10 @@
                 <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{day(e.airDateUtc)}</span>
                 {#each columns as k (k)}
                   {@const text = episodeCell(k, e)}
-                  {#if text}<span class="dim cell" title={episodeColumns.find((c) => c.key === k)?.label}>{text}</span>{/if}
+                  {#if text}
+                    {@const label = episodeColumns.find((c) => c.key === k)?.label}
+                    <span class="dim cell" class:long={k === 'path' || k === 'relativePath'} title={k === 'score' ? undefined : label}>{#if k === 'score'}<ScoreCell score={e.episodeFile?.customFormatScore ?? 0} formats={formatRows(e.episodeFile?.customFormats, scores)} />{:else}{text}{/if}</span>
+                  {/if}
                 {/each}
                 <span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span>
                 <button class="btn small ghost" disabled={busy} title="Search" aria-label="Search episode {e.episodeNumber}" onclick={() => search({ kind: 'episode', id: e.id }, `Search of episode ${e.episodeNumber}`)}><Icon name="search" size={16} /></button>
@@ -695,6 +698,12 @@
     font-size: var(--fs-s);
   }
 
+  .cell.long {
+    flex: 1 1 16rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .tone.info {
     border-color: var(--acc);
     color: var(--acc);
@@ -854,6 +863,7 @@
 
   .episode {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s3);
     padding: var(--s1) var(--s3);
@@ -877,7 +887,7 @@
   }
 
   .etitle {
-    flex: 1;
+    flex: 1 1 12rem;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -888,10 +898,6 @@
   }
 
   @media (max-width: 768px) {
-    .episode {
-      flex-wrap: wrap;
-    }
-
     .etitle {
       flex-basis: calc(100% - 140px);
     }

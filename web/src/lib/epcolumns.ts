@@ -7,15 +7,37 @@ export const episodeColumnsKey = 'arrhub.episode.columns';
 
 export const episodeColumns = [
   { key: 'absolute', label: 'Absolute #' },
+  { key: 'path', label: 'Path' },
+  { key: 'relativePath', label: 'Relative Path' },
   { key: 'runtime', label: 'Runtime' },
-  { key: 'size', label: 'Size' },
   { key: 'languages', label: 'Languages' },
   { key: 'audio', label: 'Audio' },
   { key: 'video', label: 'Video' },
+  { key: 'dynamicRange', label: 'Video Dynamic Range' },
+  { key: 'audioLanguages', label: 'Audio Languages' },
   { key: 'subtitles', label: 'Subtitles' },
+  { key: 'size', label: 'Size' },
+  { key: 'releaseGroup', label: 'Release Group' },
   { key: 'formats', label: 'Formats' },
   { key: 'score', label: 'Score' },
+  { key: 'indexerFlags', label: 'Indexer Flags' },
 ];
+
+const flags = ['Freeleech', 'Halfleech', 'DoubleUpload', 'Internal', 'Scene', 'Freeleech75', 'Freeleech25', 'Nuked'];
+
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+
+function languageName(code: string): string {
+  const short = code.split('_')[0];
+  if (short === 'und') return 'Unknown';
+  try {
+    return languageNames.of(short) ?? short;
+  } catch {
+    return short;
+  }
+}
+
+const languageList = (raw?: string) => [...new Set((raw ?? '').split('/').filter(Boolean).map(languageName))].join(', ');
 
 const inOrder = (list: string[]) => episodeColumns.map((c) => c.key).filter((k) => list.includes(k));
 
@@ -39,10 +61,22 @@ export function episodeCell(key: string, e: Episode): string {
       return names(f?.languages);
     case 'audio':
       return [m?.audioCodec, m?.audioChannels].filter(Boolean).join(' ');
+    case 'path':
+      return f?.path ?? '';
+    case 'relativePath':
+      return f?.relativePath ?? '';
     case 'video':
-      return [m?.videoCodec, m?.videoDynamicRangeType || m?.videoDynamicRange].filter(Boolean).join(' ');
+      return m?.videoCodec ?? '';
+    case 'dynamicRange':
+      return m?.videoDynamicRangeType || m?.videoDynamicRange || '';
+    case 'audioLanguages':
+      return languageList(m?.audioLanguages);
     case 'subtitles':
-      return m?.subtitles ?? '';
+      return languageList(m?.subtitles);
+    case 'releaseGroup':
+      return f?.releaseGroup ?? '';
+    case 'indexerFlags':
+      return flags.filter((_, i) => (f?.indexerFlags ?? 0) & (1 << i)).join(', ');
     case 'formats':
       return names(f?.customFormats);
     case 'score':

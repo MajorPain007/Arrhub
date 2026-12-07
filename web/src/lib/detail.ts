@@ -27,7 +27,9 @@ export type Episode = {
 };
 
 export type EpisodeFile = {
+  path?: string;
   relativePath?: string;
+  indexerFlags?: number;
   size?: number;
   quality?: { quality?: { name?: string } };
   languages?: { name?: string }[];
