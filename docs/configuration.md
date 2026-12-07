@@ -40,10 +40,10 @@ These are used by [`compose.example.yml`](../compose.example.yml) and set in `.e
 | `PUID`, `PGID` | `1000` | User and group that run arrhub. The config folder must belong to them. Unraid: `99` and `100` |
 | `TZ` | `Etc/UTC` | Time zone, e.g. `Europe/Berlin` |
 | `ARRHUB_CONFIG` | `./config` | Host folder for `/config`. Unraid: `/mnt/user/appdata/arrhub` |
-| `ARRHUB_DOMAIN` | – | Host name in the Traefik rule and in `ARRHUB_HOSTS` |
-| `PROXY_SUBNET` | – | Subnet of the proxy network, used as `ARRHUB_TRUSTED_PROXIES`. Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'` |
+| `ARRHUB_DOMAIN` | – | Optional, Traefik: host name in the Traefik rule and in `ARRHUB_HOSTS` |
+| `PROXY_SUBNET` | – | Optional, Traefik: subnet of the proxy network, used as `ARRHUB_TRUSTED_PROXIES`. Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'` |
 | `SONARR_APIKEY`, `RADARR_APIKEY`, `SABNZBD_APIKEY`, `PROWLARR_APIKEY` | – | API keys of the example instances |
 
-The example joins an external Docker network `proxy` in which Traefik and the instances are reachable by container name, and uses the Traefik entrypoint `websecure`. Adjust both to your setup. Without a reverse proxy, add `ports: ["9797:9797"]`.
+The example publishes port 9797 and joins an external Docker network `proxy` in which the instances are reachable by container name; adjust the network to your setup. The Traefik part (labels, `ARRHUB_HOSTS`, `ARRHUB_TRUSTED_PROXIES`) is commented out. To use it, remove the `#` there and in `.env`, check the entrypoint `websecure`, and drop `ports` if arrhub should only be reachable through Traefik.
 
 The container needs no capabilities and runs with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change, and a short check file on start.

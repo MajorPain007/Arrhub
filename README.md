@@ -23,7 +23,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd, Prowlarr and Seerr insta
 ## Quick start
 
 1. Copy [`compose.example.yml`](compose.example.yml) as `compose.yml` and [`.env.example`](.env.example) as `.env` into a new folder.
-2. Fill in `.env` (user, host name, proxy subnet, API keys from Settings → General of each app) and remove the instances you do not have from `compose.yml`.
+2. Fill in `.env` (user, time zone, API keys from Settings → General of each app) and remove the instances you do not have from `compose.yml`.
 3. Create the config folder and start arrhub:
 
 ```bash
@@ -33,7 +33,7 @@ docker compose up -d
 
 The folder must belong to the user in `PUID` and `PGID`. On Unraid that is `99:100`: set `PUID=99` and `PGID=100` in `.env` and use `chown 99:100 config`.
 
-The example expects Traefik and the instances in an external Docker network `proxy`. Without a reverse proxy, add `ports: ["9797:9797"]` to the service and open `http://<server>:9797`.
+Open `http://<server>:9797`. The example expects the instances in an external Docker network `proxy`; adjust it to yours. Labels for Traefik are included as a commented-out example, see [docs/configuration.md](docs/configuration.md#compose-file).
 
 Open arrhub within 30 minutes after the start. The first visit asks whether arrhub uses a login (user name and password) or none. After 30 minutes the setup closes until the next restart, so nobody else on your network can take over a forgotten instance.
 
