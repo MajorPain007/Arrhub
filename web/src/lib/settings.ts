@@ -41,6 +41,8 @@ export const sabSections: SettingsSection[] = [
   { key: 'sorting', label: 'Sorting', kind: 'sab' },
   { key: 'notifications', label: 'Notifications', kind: 'sab' },
   { key: 'scheduling', label: 'Scheduling', kind: 'sab' },
+  { key: 'rss', label: 'RSS', kind: 'sab' },
+  { key: 'special', label: 'Special', kind: 'sab' },
 ];
 
 export const sabSystem: SettingsSection[] = [

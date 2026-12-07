@@ -31,7 +31,7 @@ var (
 	sabLocked     = map[string]bool{
 		"host": true, "port": true, "https_port": true, "enable_https": true, "https_cert": true, "https_key": true,
 		"https_chain": true, "api_key": true, "nzb_key": true, "username": true, "password": true, "url_base": true,
-		"host_whitelist": true, "local_ranges": true, "inet_exposure": true,
+		"host_whitelist": true, "local_ranges": true, "inet_exposure": true, "disable_api_key": true,
 	}
 )
 

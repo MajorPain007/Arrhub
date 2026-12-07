@@ -3,6 +3,7 @@
   import SabCategories from '../components/SabCategories.svelte';
   import SabForm from '../components/SabForm.svelte';
   import SabLog from '../components/SabLog.svelte';
+  import SabRSS from '../components/SabRSS.svelte';
   import SabRestart from '../components/SabRestart.svelte';
   import SabScheduling from '../components/SabScheduling.svelte';
   import SabServers from '../components/SabServers.svelte';
@@ -53,6 +54,8 @@
     <SabSorting instance={instance.id} />
   {:else if section.key === 'scheduling'}
     <SabScheduling instance={instance.id} />
+  {:else if section.key === 'rss'}
+    <SabRSS instance={instance.id} />
   {:else}
     <SabForm instance={instance.id} area={section.key} bind:dirty />
   {/if}

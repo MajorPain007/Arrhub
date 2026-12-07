@@ -25,7 +25,7 @@ test('Sonarr and Radarr have the structure of the original apps', () => {
 });
 
 test('SABnzbd and Prowlarr show only what exists, Seerr nothing', () => {
-  assert.deepEqual(appMenu('sabnzbd').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Activity', ['Queue', 'History']], ['Settings', ['General', 'Folders', 'Servers', 'Categories', 'Switches', 'Sorting', 'Notifications', 'Scheduling']], ['System', ['Status', 'Logs']]]);
+  assert.deepEqual(appMenu('sabnzbd').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Activity', ['Queue', 'History']], ['Settings', ['General', 'Folders', 'Servers', 'Categories', 'Switches', 'Sorting', 'Notifications', 'Scheduling', 'RSS', 'Special']], ['System', ['Status', 'Logs']]]);
   assert.deepEqual(appMenu('prowlarr').map((m) => [m.label, m.children?.map((c) => c.label)]), [['System', ['Logs']]]);
   assert.deepEqual(appMenu('seerr'), []);
 });

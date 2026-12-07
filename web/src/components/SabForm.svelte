@@ -103,6 +103,7 @@
 </script>
 
 <div class="bar"><h2>{def.label}</h2></div>
+{#if def.note}<Notice kind="info">{def.note} <a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/{def.key}" target="_blank" rel="noreferrer noopener">SABnzbd wiki</a></Notice>{/if}
 
 {#if error}
   <Notice>{def.label} could not be loaded: {error}</Notice>

@@ -20,13 +20,13 @@ const locked: SabField = { section: 'misc', key: 'api_key', label: 'K', kind: 't
 const fields = [sw, num, txt, sel, lst, sec, locked];
 
 test('areas in order', () => {
-  assert.deepEqual(sabAreas.map((a) => a.key), ['general', 'folders', 'switches', 'notifications']);
+  assert.deepEqual(sabAreas.map((a) => a.key), ['general', 'folders', 'switches', 'notifications', 'special']);
 });
 
 test('locked keys', () => {
   assert.deepEqual([...sabLockedKeys].sort(), [
     'host', 'port', 'https_port', 'enable_https', 'https_cert', 'https_key', 'https_chain', 'api_key', 'nzb_key',
-    'username', 'password', 'url_base', 'host_whitelist', 'local_ranges', 'inet_exposure',
+    'username', 'password', 'url_base', 'host_whitelist', 'local_ranges', 'inet_exposure', 'disable_api_key',
   ].sort());
 });
 
@@ -208,6 +208,19 @@ test('general offers the theme and language as choices and a backup group, the l
   assert.equal(field('general', 'misc', 'web_dir')?.kind, 'select');
   assert.ok(area('general').groups.some((g) => g.backup));
   for (const k of area('general').locked!) assert.ok(isLocked('misc', k), k);
+});
+
+test('special has every switch and value of the original with its default, html_login stays changeable and the locked values are listed', () => {
+  const groups = area('special').groups;
+  assert.deepEqual(groups.map((g) => [g.label, g.fields.length]), [['Switches', 37], ['Values', 18]]);
+  assert.ok(groups[0].fields.every((x) => x.kind === 'switch' && x.label === x.key && x.section === 'misc'));
+  assert.equal(field('special', 'misc', 'html_login')?.help, 'Default: on');
+  assert.equal(field('special', 'misc', 'rss_odd_titles')?.kind, 'list');
+  assert.equal(field('special', 'misc', 'nomedia_marker')?.help, 'Default: empty');
+  assert.deepEqual(area('special').locked, ['url_base', 'host_whitelist', 'local_ranges']);
+  for (const k of area('special').locked!) assert.ok(isLocked('misc', k), k);
+  assert.ok(isLocked('misc', 'disable_api_key'));
+  assert.ok(area('special').note);
 });
 
 test('switches has the five groups of the original, each with restore defaults, and scripts as choices', () => {

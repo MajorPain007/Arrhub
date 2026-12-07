@@ -39,7 +39,7 @@ export type SabField = { section: string; key: string; label: string; kind: SabK
 
 export type SabGroup = { label: string; fields: SabField[]; test?: string; defaults?: boolean; backup?: boolean };
 
-type SabArea = { key: string; label: string; groups: SabGroup[]; locked?: string[] };
+type SabArea = { key: string; label: string; groups: SabGroup[]; locked?: string[]; note?: string };
 
 export type SabConfig = Record<string, Record<string, unknown> | undefined>;
 
@@ -47,7 +47,7 @@ export type Change = { section: string; key: string; value: string };
 
 export const sabLockedKeys = [
   'host', 'port', 'https_port', 'enable_https', 'https_cert', 'https_key', 'https_chain', 'api_key', 'nzb_key',
-  'username', 'password', 'url_base', 'host_whitelist', 'local_ranges', 'inet_exposure',
+  'username', 'password', 'url_base', 'host_whitelist', 'local_ranges', 'inet_exposure', 'disable_api_key',
 ];
 
 export const isLocked = (section: string, key: string): boolean => section.toLowerCase() === 'misc' && sabLockedKeys.includes(key.toLowerCase());
@@ -227,11 +227,84 @@ const notifications: SabGroup[] = [
   ] },
 ];
 
+const specialSwitches: [string, string][] = [
+  ['start_paused', 'off'],
+  ['preserve_paused_state', 'off'],
+  ['no_penalties', 'off'],
+  ['ipv6_servers', 'on'],
+  ['ipv6_staging', 'off'],
+  ['fast_fail', 'on'],
+  ['overwrite_files', 'off'],
+  ['enable_par_cleanup', 'on'],
+  ['process_unpacked_par2', 'on'],
+  ['queue_complete_pers', 'off'],
+  ['api_warnings', 'on'],
+  ['helpful_warnings', 'on'],
+  ['ampm', 'off'],
+  ['enable_unrar', 'on'],
+  ['enable_7zip', 'on'],
+  ['enable_filejoin', 'on'],
+  ['enable_tsjoin', 'on'],
+  ['enable_tar', 'on'],
+  ['ignore_unrar_dates', 'off'],
+  ['tray_icon', 'on'],
+  ['allow_incomplete_nzb', 'off'],
+  ['rss_filenames', 'off'],
+  ['ipv6_hosting', 'off'],
+  ['keep_awake', 'on'],
+  ['new_nzb_on_failure', 'off'],
+  ['html_login', 'on'],
+  ['disable_archive', 'off'],
+  ['wait_for_dfolder', 'off'],
+  ['enable_broadcast', 'on'],
+  ['warn_dupl_jobs', 'off'],
+  ['backup_for_duplicates', 'off'],
+  ['api_logging', 'on'],
+  ['x_frame_options', 'on'],
+  ['allow_old_ssl_tls', 'off'],
+  ['enable_season_sorting', 'on'],
+  ['verify_xff_header', 'on'],
+  ['direct_write', 'on'],
+];
+
+const specialValues: [string, string][] = [
+  ['downloader_sleep_time', '10'],
+  ['size_limit', '0'],
+  ['nomedia_marker', ''],
+  ['max_url_retries', '10'],
+  ['req_completion_rate', '100.2'],
+  ['wait_ext_drive', '5'],
+  ['max_foldername_length', '246'],
+  ['receive_threads', '2'],
+  ['assembler_max_queue_size', '12'],
+  ['switchinterval', '0.005'],
+  ['direct_unpack_threads', '3'],
+  ['selftest_host', 'self-test.sabnzbd.org'],
+  ['ssdp_broadcast_interval', '15'],
+  ['unrar_parameters', ''],
+  ['outgoing_nntp_ip', ''],
+  ['rss_odd_titles', 'nzbindex.nl/, nzbindex.com/, nzbclub.com/'],
+  ['quick_check_ext_ignore', 'nfo, sfv, srr'],
+  ['ext_rename_ignore', ''],
+];
+
+const special: SabGroup[] = [
+  { label: 'Switches', fields: specialSwitches.map(([k, d]) => f('misc', k, k, 'switch', { help: `Default: ${d}` })) },
+  { label: 'Values', fields: specialValues.map(([k, d]) => f('misc', k, k, ['rss_odd_titles', 'quick_check_ext_ignore', 'ext_rename_ignore'].includes(k) ? 'list' : 'text', { help: `Default: ${d || 'empty'}` })) },
+];
+
 export const sabAreas: SabArea[] = [
   { key: 'general', label: 'General', groups: general, locked: ['host', 'port', 'enable_https', 'https_port', 'https_cert', 'https_key', 'https_chain', 'username', 'password', 'inet_exposure', 'api_key', 'nzb_key'] },
   { key: 'folders', label: 'Folders', groups: folders },
   { key: 'switches', label: 'Switches', groups: switches },
   { key: 'notifications', label: 'Notifications', groups: notifications },
+  {
+    key: 'special',
+    label: 'Special',
+    groups: special,
+    locked: ['url_base', 'host_whitelist', 'local_ranges'],
+    note: 'Rarely used options. Check the SABnzbd wiki before you change them, some have serious side effects.',
+  },
 ];
 
 export const fieldsOf = (groups: SabGroup[]): SabField[] => groups.flatMap((g) => g.fields);

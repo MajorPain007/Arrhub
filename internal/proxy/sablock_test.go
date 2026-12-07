@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-var sabLockedKeys = []string{"host", "port", "https_port", "enable_https", "https_cert", "https_key", "https_chain", "api_key", "nzb_key", "username", "password", "url_base", "host_whitelist", "local_ranges", "inet_exposure"}
+var sabLockedKeys = []string{"host", "port", "https_port", "enable_https", "https_cert", "https_key", "https_chain", "api_key", "nzb_key", "username", "password", "url_base", "host_whitelist", "local_ranges", "inet_exposure", "disable_api_key"}
 
 func sabLockedError(t *testing.T, method, target, body, field string) {
 	t.Helper()

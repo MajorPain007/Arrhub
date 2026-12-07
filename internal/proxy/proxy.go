@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"mime"
@@ -115,7 +116,8 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	cover := (r.Method == http.MethodGet || r.Method == http.MethodHead) && auth.ImagePath(in.Type, image)
 	own := backup == "" && carriesKey(in.Type, rest)
 	host := in.Type != "sabnzbd" && hostConfig.MatchString(lower(rest))
-	grab := (in.Type == "sonarr" || in.Type == "radarr") && grabPath.MatchString(lower(rest)) || in.Type == "prowlarr" && searchPath.MatchString(lower(rest))
+	rss := in.Type == "sabnzbd" && sabRSSPath.MatchString(lower(rest))
+	grab := (in.Type == "sonarr" || in.Type == "radarr") && grabPath.MatchString(lower(rest)) || in.Type == "prowlarr" && searchPath.MatchString(lower(rest)) || rss
 	var form url.Values
 	status, msg := 0, ""
 	switch {
@@ -125,6 +127,9 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		form, status, msg = sabForm(r)
 		if status == 0 {
 			status, msg = p.sabCheck(r, in, form)
+		}
+		if status == 0 && rss && path.Base(lower(rest)) == "download" {
+			status, msg = p.restoreLink(r, in.ID)
 		}
 	case writes && host:
 		status, msg = p.guardHost(r, in, rest)
@@ -143,7 +148,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		transport.ResponseHeaderTimeout = searchTimeout
 		defer transport.CloseIdleConnections()
 	}
-	urls := auth.ReadOnly(r) || carriesURLs(in.Type, rest) || sabListing(form)
+	urls := auth.ReadOnly(r) || carriesURLs(in.Type, rest) || sabListing(form) || rss
 	buffered := own || urls
 	cached := !urls && r.Method == http.MethodGet && r.URL.RawQuery == "" && r.Header.Get("Range") == "" && rest != "" && rest == listPath(in.Type)
 	if cached && p.serveList(w, r, in) {
@@ -227,6 +232,8 @@ var (
 	searchPath  = regexp.MustCompile(`^/api/v[0-9]+/search$`)
 	grabPath    = regexp.MustCompile(`^/api/v[0-9]+/release$`)
 	guidField   = regexp.MustCompile(`(?i)"guid"\s*:\s*("(?:[^"\\]|\\.)*")`)
+	sabItemLink = regexp.MustCompile(`(?i)\bname\s*=\s*["']url["'][^<>]*?\bvalue\s*=\s*"([^"]*)"`)
+	sabRSSPath  = regexp.MustCompile(`^/config/rss(/|$)`)
 	backupFile  = regexp.MustCompile(`(?i)^/backup/(?:manual|scheduled|update)/([A-Za-z0-9._-]+)$`)
 )
 
@@ -406,15 +413,40 @@ func (p *Proxy) restoreGUID(r *http.Request, id string) (int, string) {
 		if !strings.EqualFold(k, "guid") || json.Unmarshal(v, &shown) != nil {
 			continue
 		}
-		p.mu.Lock()
-		g, ok := p.guids[id+"\n"+shown]
-		p.mu.Unlock()
-		if ok && time.Since(g.at) < guidLife {
-			fields[k], _ = json.Marshal(g.original)
+		if original, ok := p.original(id, shown); ok {
+			fields[k], _ = json.Marshal(original)
 			setBody(r, fields)
 		}
 	}
 	return 0, ""
+}
+
+func (p *Proxy) restoreLink(r *http.Request, id string) (int, string) {
+	q := r.URL.Query()
+	for k, values := range q {
+		if !strings.EqualFold(k, "url") {
+			continue
+		}
+		for i, v := range values {
+			if !strings.Contains(v, sabPlaceholder) {
+				continue
+			}
+			original, ok := p.original(id, v)
+			if !ok {
+				return http.StatusBadRequest, "arrhub no longer knows the link of this RSS result (it keeps links for 30 minutes): read the feed again"
+			}
+			values[i] = original
+		}
+	}
+	r.URL.RawQuery = q.Encode()
+	return 0, ""
+}
+
+func (p *Proxy) original(id, shown string) (string, bool) {
+	p.mu.Lock()
+	g, ok := p.guids[id+"\n"+shown]
+	p.mu.Unlock()
+	return g.original, ok && time.Since(g.at) < guidLife
 }
 
 func (p *Proxy) remember(id string, body []byte) {
@@ -426,11 +458,19 @@ func (p *Proxy) remember(id string, body []byte) {
 			delete(p.guids, k)
 		}
 	}
-	for _, m := range guidField.FindAllSubmatch(body, -1) {
-		var original, shown string
-		if len(p.guids) < maxGuids && json.Unmarshal(m[1], &original) == nil && json.Unmarshal(p.Scrub(m[1]), &shown) == nil && shown != original {
+	keep := func(original, shown string) {
+		if len(p.guids) < maxGuids && shown != original {
 			p.guids[id+"\n"+shown] = guid{original, now}
 		}
+	}
+	for _, m := range guidField.FindAllSubmatch(body, -1) {
+		var original, shown string
+		if json.Unmarshal(m[1], &original) == nil && json.Unmarshal(p.Scrub(m[1]), &shown) == nil {
+			keep(original, shown)
+		}
+	}
+	for _, m := range sabItemLink.FindAllSubmatch(body, -1) {
+		keep(html.UnescapeString(string(m[1])), html.UnescapeString(string(p.Scrub(m[1]))))
 	}
 }
 
