@@ -2,7 +2,7 @@
 
 > **Beta (0.x).** Usable every day, but settings and the API may still change between versions. Pin a version (`ghcr.io/majorpain007/arrhub:0.1`) if you do not want surprises.
 
-One web interface for all your Sonarr, Radarr, SABnzbd, Prowlarr and Seerr instances, in a single small container that keeps the API keys on the server.
+One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, in a single small container that keeps the API keys on the server.
 
 ![Overview](docs/overview.webp)
 
@@ -18,7 +18,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd, Prowlarr and Seerr insta
 - **Calendar** of all instances and **Wanted** (missing, cutoff unmet) per instance.
 - **Settings and system pages** of Sonarr, Radarr and SABnzbd, following the menus of the original apps.
 - **Login** or no login behind another authentication layer, **API tokens** (`read`/`full`) with OpenAPI description, a **Homepage** widget and a **diagnostics** page.
-- Search across all instances, dark and light mode, works on phones. Prowlarr and Seerr show status and health; their own pages are not done yet.
+- Search across all instances, dark and light mode, works on phones. Prowlarr shows status and health; its own pages are not done yet.
 
 ## Quick start
 
@@ -43,7 +43,7 @@ All settings are environment variables. The most important ones:
 
 | Variable | Meaning |
 |---|---|
-| `ARRHUB_<ID>_TYPE`, `_URL`, `_APIKEY` | One instance: type (`sonarr`, `radarr`, `sabnzbd`, `prowlarr`, `seerr`), base URL and API key, e.g. `ARRHUB_SONARR_TYPE=sonarr`. Instances can also be added in the web interface |
+| `ARRHUB_<ID>_TYPE`, `_URL`, `_APIKEY` | One instance: type (`sonarr`, `radarr`, `sabnzbd`, `prowlarr`), base URL and API key, e.g. `ARRHUB_SONARR_TYPE=sonarr`. Instances can also be added in the web interface |
 | `ARRHUB_AUTH_MODE` | `local` (login) or `none`. Without it, the first-run setup asks |
 | `ARRHUB_HOSTS` | Host names under which arrhub is opened, e.g. `arrhub.example.com`. IP addresses and `localhost` always work |
 | `ARRHUB_TRUSTED_PROXIES` | Address or network of your reverse proxy, e.g. `172.18.0.0/16` |

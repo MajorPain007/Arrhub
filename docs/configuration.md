@@ -19,7 +19,7 @@ All settings are environment variables. Instances can also be added in the web i
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ARRHUB_<ID>_TYPE` | – | `sonarr`, `radarr`, `sabnzbd`, `prowlarr` or `seerr` |
+| `ARRHUB_<ID>_TYPE` | – | `sonarr`, `radarr`, `sabnzbd` or `prowlarr` |
 | `ARRHUB_<ID>_URL` | – | Base URL, e.g. `http://sonarr:8989` or `http://host:8989/sonarr` |
 | `ARRHUB_<ID>_APIKEY` | – | API key of the instance |
 | `ARRHUB_<ID>_NAME` | ID | Display name |
