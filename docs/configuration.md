@@ -10,7 +10,7 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_CONFIG_DIR` | `/config` | Folder for `arrhub.json` |
 | `ARRHUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `TZ` | `UTC` | Time zone of the times in the log, e.g. `Europe/Berlin` |
-| `ARRHUB_AUTH_MODE` | – | `local` (login) or `none` (no login). Wins over the choice in the web interface; without it, the first-run setup asks |
+| `ARRHUB_AUTH_MODE` | – | `local` (login) or `none` (no login). Wins over the choice in the web interface. Without it, the first-run setup asks |
 | `ARRHUB_RESET_PASSWORD` | – | A new value deletes the login on the next start, see [Password reset](advanced.md#password-reset) |
 | `ARRHUB_HOSTS` | – | Comma-separated host names under which arrhub is opened, without scheme and port, e.g. `arrhub.example.com,nas.local`. IP addresses and `localhost` always work, see [Host names](advanced.md#host-names) |
 | `ARRHUB_TRUSTED_PROXIES` | – | Comma-separated IP addresses or CIDR networks of reverse proxies whose `X-Forwarded-For` and `X-Real-IP` arrhub trusts, e.g. `172.18.0.0/16`, see [Reverse proxy](advanced.md#reverse-proxy) |
@@ -25,7 +25,7 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_<ID>_NAME` | ID | Display name |
 | `ARRHUB_<ID>_SHORT` | from the name | Short label in the app bar, up to 3 letters or digits |
 | `ARRHUB_<ID>_CALENDAR` | `true` | `false` hides the instance in the mixed calendar and in Coming up |
-| `ARRHUB_<ID>_DASHBOARD` | `true` | `false` hides the instance on the dashboard; its own pages stay |
+| `ARRHUB_<ID>_DASHBOARD` | `true` | `false` hides the instance on the dashboard, its own pages stay |
 
 `<ID>` becomes the instance ID in lower case: `ARRHUB_SONARR_4K_TYPE` defines `sonarr_4k`. IDs may contain `a-z`, `0-9`, `_` and `-`, up to 32 characters.
 
@@ -44,6 +44,6 @@ These are used by [`compose.example.yml`](../compose.example.yml) and set in `.e
 | `PROXY_SUBNET` | – | Optional, behind a reverse proxy: subnet of the proxy network, used as `ARRHUB_TRUSTED_PROXIES`. Show it with `docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'` |
 | `SONARR_APIKEY`, `RADARR_APIKEY`, `SABNZBD_APIKEY`, `PROWLARR_APIKEY` | – | API keys of the example instances |
 
-The example publishes port 9797 and joins an external Docker network `proxy` in which the instances are reachable by container name; adjust the network to your setup. `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES` are commented out; behind a reverse proxy remove the `#` there and in `.env`, see [Reverse proxy](advanced.md#reverse-proxy).
+The example publishes port 9797 and joins an external Docker network `proxy` in which the instances are reachable by container name. Adjust the network to your setup. `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES` are commented out. Behind a reverse proxy remove the `#` there and in `.env`, see [Reverse proxy](advanced.md#reverse-proxy).
 
 The container needs no capabilities and runs with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change, and a short check file on start.

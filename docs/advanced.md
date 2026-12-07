@@ -8,10 +8,10 @@ Scripts, Home Assistant, n8n and similar tools use the same API as the web inter
 curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/api/v3/queue
 ```
 
-- Create and revoke tokens under Settings → API tokens, or with `GET`/`POST /api/tokens` and `DELETE /api/tokens/<id>`. The token is shown once; arrhub stores only its SHA-256 hash.
+- Create and revoke tokens under Settings → API tokens, or with `GET`/`POST /api/tokens` and `DELETE /api/tokens/<id>`. The token is shown once, arrhub stores only its SHA-256 hash.
 - `full`: everything a logged-in user may do, except managing logins and tokens.
 - `read`: only `GET` and `HEAD` on arrhub's own endpoints and a fixed list of instance endpoints (queue, history, calendar, wanted, library, status, health, disk space, posters). Answers to read tokens have secrets in URLs replaced by `(hidden)`. Read tokens cannot read logs (except SABnzbd warnings) or download backups.
-- A wrong token answers 401 on every path, also `/healthz`, so do not add a token to health checks. Wrong tokens are limited per address; a valid token is never blocked.
+- A wrong token answers 401 on every path, also `/healthz`, so do not add a token to health checks. Wrong tokens are limited per address, a valid token is never blocked.
 - The page API in the web interface lists all endpoints with curl examples. The OpenAPI 3.1 description is at `GET /api/openapi.json`.
 
 ## Homepage widget
@@ -45,13 +45,13 @@ curl -H "Authorization: Bearer ah_..." https://arrhub.example.com/api/i/sonarr/a
               format: relativeDate
 ```
 
-The block view shows the first four fields; `display: list` shows all of them.
+The block view shows the first four fields, `display: list` shows all of them.
 
 ## Reverse proxy
 
 Any reverse proxy works. arrhub needs:
 
-- `ARRHUB_HOSTS` with the domain, e.g. `arrhub.example.com`. The proxy must pass the `Host` header unchanged; arrhub does not read `X-Forwarded-Host`.
+- `ARRHUB_HOSTS` with the domain, e.g. `arrhub.example.com`. The proxy must pass the `Host` header unchanged. arrhub does not read `X-Forwarded-Host`.
 - `ARRHUB_TRUSTED_PROXIES` with the network or address of the proxy. Only from these addresses arrhub reads the client address from `X-Forwarded-For` or `X-Real-IP`, so failed logins are counted per device and the log shows the real client. Without it, all clients share the proxy's address and its failure counter.
 - `X-Forwarded-Proto: https` when the proxy terminates TLS, so the session cookie is marked `Secure`.
 - The root of its own host name. Sub paths such as `/arrhub/` are not supported.
@@ -78,11 +78,11 @@ arrhub.example.com {
 }
 ```
 
-Nginx Proxy Manager: a Proxy Host for `arrhub.example.com` to `http`, `arrhub`, `9797`, with an SSL certificate. It sets the headers itself; "Websockets Support" is not needed. Under Advanced add `proxy_read_timeout 900s;`, otherwise nginx ends the interactive search after 60 seconds.
+Nginx Proxy Manager: a Proxy Host for `arrhub.example.com` to `http`, `arrhub`, `9797`, with an SSL certificate. It sets the headers itself. "Websockets Support" is not needed. Under Advanced add `proxy_read_timeout 900s;`, otherwise nginx ends the interactive search after 60 seconds.
 
 ## Host names
 
-arrhub answers only to IP addresses, `localhost` and the names in `ARRHUB_HOSTS`; other names get 403 with a hint. This protects against DNS rebinding. Names are compared without port and case; sub domains and wildcards are not covered. `/healthz` and requests with a token are not checked. Rejected names are listed in the log and on the diagnostics page.
+arrhub answers only to IP addresses, `localhost` and the names in `ARRHUB_HOSTS`. Other names get 403 with a hint. This protects against DNS rebinding. Names are compared without port and case. Sub domains and wildcards are not covered. `/healthz` and requests with a token are not checked. Rejected names are listed in the log and on the diagnostics page.
 
 ## Failed logins and wrong tokens
 
@@ -96,7 +96,7 @@ arrhub answers only to IP addresses, `localhost` and the names in `ARRHUB_HOSTS`
 2. Open arrhub within 30 minutes and set it up again.
 3. Remove the variable.
 
-The same value resets only once, so a forgotten variable does no harm; the log warns until it is removed. API tokens stay valid.
+The same value resets only once, so a forgotten variable does no harm. The log warns until it is removed. API tokens stay valid.
 
 ## Diagnostics
 
@@ -111,7 +111,7 @@ The diagnostics page (`GET /api/diag`) asks every instance for its version and e
 - The browser talks only to arrhub. arrhub adds the API key when it forwards a request and removes cookies, `Authorization` and keys sent by the browser.
 - arrhub replaces secrets in instance answers with `(hidden)`: the API keys of all instances, key fields in the host settings, secrets in download URLs (parameters named like `key`, `pass`, `token`, `secret`, `auth`, the Newznab `r`, keys and passkeys in the path, tracker URLs of magnet links, user info) in history, release and queue answers, and SABnzbd notification tokens, passwords and feed URLs. Images pass unchanged.
 - Not hidden yet: indexer secrets in Prowlarr search results and indexer `additionalParameters` (for a session), the first characters of keys in the full SABnzbd log, URL-encoded secrets inside another URL and parameter names with `-` or `.`.
-- Changing API keys and the host, port, authentication or URL base of an app through arrhub is blocked (403), because it would lock arrhub out. Restoring a SABnzbd config backup is blocked; restoring Sonarr, Radarr or Prowlarr backups is not.
+- Changing API keys and the host, port, authentication or URL base of an app through arrhub is blocked (403), because it would lock arrhub out. Restoring a SABnzbd config backup is blocked, restoring Sonarr, Radarr or Prowlarr backups is not.
 - Backup ZIPs of Sonarr, Radarr and Prowlarr contain their API key and are passed on unchanged (session or `full` token only).
 - Requests to instances without a token need the header `X-Arrhub: 1` and must come from arrhub's own pages, so other web pages and links cannot trigger actions. CORS headers and `Set-Cookie` of the instances are removed.
 - `/config/arrhub.json` (mode 0600) holds the API keys of instances added in the web interface, the password hash (PBKDF2-SHA256) and token hashes. Protect it and its backups.

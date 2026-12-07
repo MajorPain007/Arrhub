@@ -12,13 +12,13 @@ One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, i
 
 ## Features
 
-- **Overview** dashboard: a tile per app, totals, what needs attention, recently added and coming up; sections can be reordered and hidden.
-- **Library** of every Sonarr and Radarr instance: list and poster views, filters, detail pages, add, edit, delete, files, rename, interactive search, manual import, mass editing; Radarr collections and discover.
+- **Overview** dashboard: a tile per app, totals, what needs attention, recently added and coming up. Sections can be reordered and hidden.
+- **Library** of every Sonarr and Radarr instance: list and poster views, filters, detail pages, add, edit, delete, files, rename, interactive search, manual import, mass editing, Radarr collections and discover.
 - **Activity**: one merged queue and history of all Sonarr, Radarr and SABnzbd instances, with pause, resume, delete, priority, category and import of stuck downloads.
 - **Calendar** of all instances and **Wanted** (missing, cutoff unmet) per instance.
 - **Settings and system pages** of Sonarr, Radarr and SABnzbd, following the menus of the original apps.
 - **Login** or no login behind another authentication layer, **API tokens** (`read`/`full`) with OpenAPI description, a **Homepage** widget and a **diagnostics** page.
-- Search across all instances, dark and light mode, works on phones. Prowlarr shows status and health; its own pages are not done yet.
+- Search across all instances, dark and light mode, works on phones. Prowlarr shows status and health, its own pages are not done yet.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ docker compose up -d
 
 The folder must belong to the user in `PUID` and `PGID`. On Unraid that is `99:100`: set `PUID=99` and `PGID=100` in `.env` and use `chown 99:100 config`.
 
-Open `http://<server>:9797`. The example expects the instances in an external Docker network `proxy`; adjust it to yours. Behind Traefik, Caddy or Nginx Proxy Manager see [Reverse proxy](docs/advanced.md#reverse-proxy).
+Open `http://<server>:9797`. The example expects the instances in an external Docker network `proxy`. Adjust it to yours. Behind Traefik, Caddy or Nginx Proxy Manager see [Reverse proxy](docs/advanced.md#reverse-proxy).
 
 Open arrhub within 30 minutes after the start. The first visit asks whether arrhub uses a login (user name and password) or none. After 30 minutes the setup closes until the next restart, so nobody else on your network can take over a forgotten instance.
 
@@ -53,15 +53,13 @@ The full list, including the variables of the example compose file: [docs/config
 
 ## Security
 
-- The browser talks only to arrhub. API keys and other secrets in the answers of the instances are replaced by `(hidden)`; the remaining gaps are listed in [docs/advanced.md](docs/advanced.md#security-details).
+- The browser talks only to arrhub. API keys and other secrets in the answers of the instances are replaced by `(hidden)`. The remaining gaps are listed in [docs/advanced.md](docs/advanced.md#security-details).
 - Use the login, or `none` only behind another authentication layer: with `none`, everyone who can reach arrhub controls all instances.
 - Put arrhub behind a reverse proxy with TLS, set `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES`, and do not expose it to the internet without login.
 - API tokens are shown once and stored as hashes. Give scripts a `read` token where possible.
 - `/config/arrhub.json` holds the API keys of instances added in the web interface and the password hash. Protect the folder and its backups.
 
-## Versions and updates
-
-Images are built from version tags and published as `ghcr.io/majorpain007/arrhub` with the tags `0.x.y`, `0.x` and `latest` (`linux/amd64`). Versions follow [SemVer](https://semver.org); while they start with `0.`, a new minor version may change settings or the API.
+## Updates
 
 To update:
 
