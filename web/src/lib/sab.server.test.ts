@@ -10,14 +10,14 @@ test('new server defaults', () => {
   assert.deepEqual(serverDraftOf(), {
     displayname: '', host: '', port: '563', username: '', password: '', connections: '8', ssl: true, ssl_verify: '3',
     timeout: '60', retention: '0', priority: '0', enable: true, required: false, optional: false,
-    pipelining_requests: '1', quota: '', ssl_ciphers: '', notes: '',
+    pipelining_requests: '1', quota: '', ssl_ciphers: '', notes: '', expire_date: '',
   });
 });
 
 test('server draft keys in order', () => {
   assert.deepEqual(Object.keys(serverDraftOf()), [
     'displayname', 'host', 'port', 'username', 'password', 'connections', 'ssl', 'ssl_verify', 'timeout', 'retention',
-    'priority', 'enable', 'required', 'optional', 'pipelining_requests', 'quota', 'ssl_ciphers', 'notes',
+    'priority', 'enable', 'required', 'optional', 'pipelining_requests', 'quota', 'ssl_ciphers', 'notes', 'expire_date',
   ]);
 });
 
@@ -25,12 +25,12 @@ test('server draft from an existing server stringifies and drops the password', 
   const d = serverDraftOf({
     displayname: 'News', host: 'news.test', port: 119, username: 'u', password: 'secret', connections: 20, ssl: 0,
     ssl_verify: 2, timeout: 30, retention: 3000, priority: 1, enable: 1, required: 0, optional: 1,
-    pipelining_requests: 5, quota: '100G', ssl_ciphers: 'HIGH', notes: 'n',
+    pipelining_requests: 5, quota: '100G', ssl_ciphers: 'HIGH', notes: 'n', expire_date: '',
   });
   assert.deepEqual(d, {
     displayname: 'News', host: 'news.test', port: '119', username: 'u', password: '', connections: '20', ssl: false,
     ssl_verify: '2', timeout: '30', retention: '3000', priority: '1', enable: true, required: false, optional: true,
-    pipelining_requests: '5', quota: '100G', ssl_ciphers: 'HIGH', notes: 'n',
+    pipelining_requests: '5', quota: '100G', ssl_ciphers: 'HIGH', notes: 'n', expire_date: '',
   });
 });
 
@@ -38,14 +38,14 @@ test('server call without a password', () => {
   const d = { ...serverDraftOf(), displayname: 'News', host: 'h.test', username: 'u' };
   assert.deepEqual(serverCall('sab', d, 'News'), {
     method: 'GET',
-    path: `${base}mode=set_config&section=servers&name=News&displayname=News&host=h.test&port=563&username=u&connections=8&ssl=1&ssl_verify=3&timeout=60&retention=0&priority=0&enable=1&required=0&optional=0&pipelining_requests=1&quota=&ssl_ciphers=&notes=`,
+    path: `${base}mode=set_config&section=servers&name=News&displayname=News&host=h.test&port=563&username=u&connections=8&ssl=1&ssl_verify=3&timeout=60&retention=0&priority=0&enable=1&required=0&optional=0&pipelining_requests=1&quota=&ssl_ciphers=&notes=&expire_date=`,
   });
 });
 
 test('server call appends a filled password at the end', () => {
   const d = { ...serverDraftOf(), displayname: 'N', password: 'p&w' };
   const path = serverCall('sab', d, 'N').path;
-  assert.ok(path.endsWith('&notes=&password=p%26w'));
+  assert.ok(path.endsWith('&notes=&expire_date=&password=p%26w'));
 });
 
 test('server call for a new server uses the display name', () => {
@@ -58,7 +58,7 @@ test('server call encodes values and switches booleans', () => {
   const path = serverCall('sab', d, 'N').path;
   assert.match(path, /&ssl=0&/);
   assert.match(path, /&enable=0&required=1&/);
-  assert.match(path, /&notes=a%20b$/);
+  assert.match(path, /&notes=a%20b&expire_date=$/);
 });
 
 test('server test call for an existing server with empty password sends the mask', () => {

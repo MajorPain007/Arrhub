@@ -27,6 +27,7 @@ var (
 	sabTagValue   = regexp.MustCompile(`(?i)(\bvalue\s*=\s*)(?:"[^"]+"|'[^']+'|[^\s"'>/][^\s>]*)`)
 	sabFeedURI    = regexp.MustCompile(`(?i)("uri"\s*:\s*)(\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]|"(?:[^"\\]|\\.)*")`)
 	sabURIElement = regexp.MustCompile(`(?i)(<uri>)([^<]+)(</uri>)`)
+	sabSecretName = regexp.MustCompile(`^(?:` + sabHiddenNames + `)$`)
 	sabLocked     = map[string]bool{
 		"host": true, "port": true, "https_port": true, "enable_https": true, "https_cert": true, "https_key": true,
 		"https_chain": true, "api_key": true, "nzb_key": true, "username": true, "password": true, "url_base": true,
@@ -126,22 +127,23 @@ func (p *Proxy) sabCheck(r *http.Request, in config.Instance, form url.Values) (
 	if field := sabLockedField(form); field != "" {
 		return http.StatusForbidden, "the SABnzbd setting " + field + " cannot be changed through arrhub: change it in the app itself (SABnzbd)"
 	}
-	if !hasValue(form, "mode", "set_config") {
+	test := slices.ContainsFunc(formValues(form, "mode"), func(m string) bool { return strings.HasPrefix(strings.ToLower(strings.TrimSpace(m)), "test_") })
+	if !test && !hasValue(form, "mode", "set_config") {
 		return 0, ""
 	}
 	var held []string
 	for k, v := range form {
-		if slices.ContainsFunc(v, func(s string) bool { return strings.TrimSpace(s) == sabPlaceholder }) {
+		if (!test || sabSecretName.MatchString(k)) && slices.ContainsFunc(v, func(s string) bool { return strings.TrimSpace(s) == sabPlaceholder }) {
 			held = append(held, k)
 		}
 	}
 	if len(held) == 0 {
 		return 0, ""
 	}
-	return p.restoreSaved(r, in, form, held)
+	return p.restoreSaved(r, in, form, held, test)
 }
 
-func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Values, held []string) (int, string) {
+func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Values, held []string, test bool) (int, string) {
 	if len(form["section"]) > 1 || len(form["keyword"]) > 1 || len(form["name"]) > 1 {
 		return http.StatusBadRequest, "section, keyword and name may be given once each"
 	}
@@ -150,7 +152,11 @@ func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Value
 	if keyword == "" {
 		keyword = first(form["name"])
 	}
-	resp, err := p.Get(r.Context(), in, "api", "mode=get_config&output=json&section="+url.QueryEscape(section))
+	query := "mode=get_config&output=json&section=" + url.QueryEscape(section)
+	if test {
+		query = "mode=get_config&output=json"
+	}
+	resp, err := p.Get(r.Context(), in, "api", query)
 	if err != nil {
 		p.log.Warn("saved value lookup failed", "instance", in.ID, "error", err)
 		return http.StatusBadGateway, in.ID + " unreachable: " + Explain(err)
@@ -165,6 +171,9 @@ func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Value
 	}
 	for _, k := range held {
 		value, ok := savedValue(stored.Config[section], keyword, k)
+		if test {
+			value, ok = savedAnywhere(stored.Config, k)
+		}
 		if !ok {
 			return http.StatusBadRequest, "the saved value of " + k + " is not known any more: enter it again"
 		}
@@ -185,6 +194,18 @@ func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Value
 	r.Body = io.NopCloser(strings.NewReader(encoded))
 	r.ContentLength = int64(len(encoded))
 	return 0, ""
+}
+
+func savedAnywhere(sections map[string]json.RawMessage, key string) (string, bool) {
+	for _, section := range sections {
+		var dict map[string]json.RawMessage
+		if json.Unmarshal(section, &dict) == nil {
+			if raw, ok := dict[key]; ok {
+				return text(raw)
+			}
+		}
+	}
+	return "", false
 }
 
 func first(v []string) string {

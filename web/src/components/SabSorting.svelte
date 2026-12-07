@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { sabCategories } from '../lib/activity.ts';
-  import { deleteCall, listOf, sabRun, sectionCall, sorterCall, sorterDraftOf, sortTypes, type SorterDraft } from '../lib/sab.ts';
+  import { deleteCall, listOf, previewCall, sabRun, sectionCall, sorterCall, sorterDraftOf, sortTypes, type SorterDraft } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   type Sorter = Record<string, unknown>;
@@ -18,6 +18,8 @@
   let name = $state('');
   let draft = $state<SorterDraft>(sorterDraftOf());
   let message = $state('');
+  let sample = $state('Show.Name.S01E05.Episode.Name.1080p.WEB.H264-GRP');
+  let preview = $state('');
   let busy = $state(false);
   let removing = $state<Sorter | null>(null);
   let removeOpen = $state(false);
@@ -35,6 +37,7 @@
   load();
 
   function edit(s?: Sorter) {
+    preview = '';
     name = s ? String(s.name) : '';
     draft = sorterDraftOf(s);
     message = '';
@@ -67,6 +70,15 @@
   }
 
   const typeNames = (s: Sorter) => ((s.sort_type as number[] | undefined) ?? []).map((t) => sortTypes.find((o) => o.value === String(t))?.name ?? t).join(', ');
+
+  async function showPreview() {
+    try {
+      const a = await request<{ result?: unknown; status?: unknown }>('GET', previewCall(instance, $state.snapshot(draft), sample).path);
+      preview = typeof a.result === 'string' ? a.result : 'SABnzbd could not evaluate the sort string';
+    } catch (e) {
+      preview = messageOf(e);
+    }
+  }
 </script>
 
 <div class="bar">
@@ -122,6 +134,13 @@
     </div>
     <div class="field"><label for="sort-min">Minimum file size</label><input id="sort-min" class="input" bind:value={draft.min_size} /></div>
     <div class="field"><label for="sort-multi">Multipart label</label><input id="sort-multi" class="input" bind:value={draft.multipart_label} /></div>
+    <div class="field">
+      <label for="sort-sample">Preview with this job name</label>
+      <input id="sort-sample" class="input" bind:value={sample} autocapitalize="none" spellcheck="false" />
+      <button type="button" class="btn small" disabled={!draft.sort_string.trim()} onclick={showPreview}>Preview</button>
+      {#if preview}<small class="dim preview">{preview}</small>{/if}
+      <small class="dim"><a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/sorting" target="_blank" rel="noreferrer noopener">Pattern key in the SABnzbd wiki</a></small>
+    </div>
     {#if message}<Notice>{message}</Notice>{/if}
     <div class="actions">
       <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
@@ -135,6 +154,10 @@
 </ConfirmDialog>
 
 <style>
+  .preview {
+    overflow-wrap: anywhere;
+  }
+
   .choices {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

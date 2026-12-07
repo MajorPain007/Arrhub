@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sabAreas, sabLockedKeys, isLocked, valueOf, draftOf, savedSecret, changesOf, setConfigCall, restartNeeded,
+  sabAreas, fieldsOf, notifyTestCall, defaultsCall, backupCall, sabLockedKeys, isLocked, valueOf, draftOf, savedSecret, changesOf, setConfigCall, restartNeeded,
   configCall, unwrapConfig, type SabField,
 } from './sab.ts';
 
 const base = '/api/i/sab/api?output=json&';
-const all = sabAreas.flatMap((a) => a.fields);
+const all = sabAreas.flatMap((a) => fieldsOf(a.groups));
 const area = (key: string) => sabAreas.find((a) => a.key === key)!;
-const field = (key: string, section: string, k: string) => area(key).fields.find((f) => f.section === section && f.key === k);
+const field = (key: string, section: string, k: string) => fieldsOf(area(key).groups).find((f) => f.section === section && f.key === k);
 
 const sw: SabField = { section: 'misc', key: 'a', label: 'A', kind: 'switch' };
 const num: SabField = { section: 'misc', key: 'n', label: 'N', kind: 'number', restart: true };
@@ -46,7 +46,7 @@ test('no catalogue field is locked', () => {
 
 test('keys are unique per area', () => {
   for (const a of sabAreas) {
-    const ids = a.fields.map((f) => `${f.section}.${f.key}`);
+    const ids = fieldsOf(a.groups).map((f) => `${f.section}.${f.key}`);
     assert.equal(new Set(ids).size, ids.length, a.key);
   }
 });
@@ -85,7 +85,7 @@ test('notification secrets', () => {
 });
 
 test('notification switches', () => {
-  for (const [s, k] of [['prowl', 'prowl_enable'], ['ntfosd', 'ntfosd_enable'], ['misc', 'email_endjob']]) {
+  for (const [s, k] of [['prowl', 'prowl_enable'], ['apprise', 'apprise_enable'], ['misc', 'email_full']]) {
     assert.equal(field('notifications', s, k)?.kind, 'switch', `${s}.${k}`);
   }
 });
@@ -185,4 +185,47 @@ test('config call and unwrap', () => {
   assert.deepEqual(configCall('sab'), { method: 'GET', path: `${base}mode=get_config` });
   assert.deepEqual(unwrapConfig({ config: { misc: { a: 1 } } }), { misc: { a: 1 } });
   for (const a of [null, undefined, 'x', 5, {}, { config: null }, { config: 'x' }]) assert.deepEqual(unwrapConfig(a), {});
+});
+
+const group = (a: string, label: string) => area(a).groups.find((g) => g.label === label)!;
+
+test('every notification service of the original has categories, its events and a test', () => {
+  for (const [label, s, mode] of [['Apprise', 'apprise', 'test_apprise'], ['Notification script', 'nscript', 'test_nscript'], ['Prowl', 'prowl', 'test_prowl'], ['Pushover', 'pushover', 'test_pushover'], ['Pushbullet', 'pushbullet', 'test_pushbullet']]) {
+    const g = group('notifications', label);
+    assert.equal(g.test, mode);
+    assert.equal(g.fields.find((x) => x.key === `${s}_cats`)?.kind, 'cats', label);
+    const events = g.fields.filter((x) => x.key.startsWith(s === 'apprise' ? 'apprise_target_' : `${s}_prio_`) && !x.key.endsWith('_enable'));
+    assert.equal(events.length, 13, label);
+  }
+  assert.equal(field('notifications', 'misc', 'email_endjob')?.kind, 'select');
+  assert.equal(field('notifications', 'misc', 'email_cats')?.kind, 'cats');
+  assert.equal(field('notifications', 'pushover', 'pushover_emergency_retry')?.kind, 'number');
+  assert.equal(field('notifications', 'ntfosd', 'ntfosd_enable'), undefined);
+});
+
+test('general offers the theme and language as choices and a backup group, the locked list covers every locked key shown there', () => {
+  assert.equal(field('general', 'misc', 'language')?.kind, 'select');
+  assert.equal(field('general', 'misc', 'web_dir')?.kind, 'select');
+  assert.ok(area('general').groups.some((g) => g.backup));
+  for (const k of area('general').locked!) assert.ok(isLocked('misc', k), k);
+});
+
+test('switches has the five groups of the original, each with restore defaults, and scripts as choices', () => {
+  assert.deepEqual(area('switches').groups.map((g) => [g.label, g.defaults]), [['Server', true], ['Queue', true], ['Post processing', true], ['Naming', true], ['Quota', true]]);
+  assert.equal(field('switches', 'misc', 'pre_script')?.kind, 'script');
+  assert.equal(field('switches', 'misc', 'end_queue_script')?.kind, 'script');
+});
+
+test('a notification test sends the form, saved secrets as placeholders and the mail password as the mask SABnzbd knows', () => {
+  const g = { label: 'X', test: 'test_prowl', fields: [sw, sec, { section: 'misc', key: 'email_pwd', label: 'E', kind: 'secret' as const }, txt] };
+  const config = { misc: { a: 0, email_pwd: '**********', t: 'x' }, prowl: { prowl_apikey: '(hidden)' } };
+  const draft = { 'misc.a': true, 'prowl.prowl_apikey': '', 'misc.email_pwd': '', 'misc.t': ' y ' };
+  assert.equal(notifyTestCall('sab', g, config, draft).path, `${base}mode=test_prowl&a=1&prowl_apikey=(hidden)&email_pwd=**********&t=y`);
+  assert.ok(notifyTestCall('sab', g, config, { ...draft, 'prowl.prowl_apikey': 'typed' }).path.includes('prowl_apikey=typed'));
+  assert.ok(notifyTestCall('sab', g, { misc: {}, prowl: { prowl_apikey: '' } }, draft).path.includes('prowl_apikey=&'));
+});
+
+test('restore defaults resets every key of the group at once, the backup is created on the server', () => {
+  assert.equal(defaultsCall('sab', { label: 'X', fields: [sw, num] }).path, `${base}mode=set_config_default&keyword=a&keyword=n`);
+  assert.equal(backupCall('sab').path, `${base}mode=config&name=create_backup`);
 });

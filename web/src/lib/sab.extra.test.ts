@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sabRun, restartCall, clearWarningsCall, listOf, serverDraftOf, serverCall, sorterDraftOf, sorterCall, scheduleOf, scheduleLine, scheduleProblem, newSchedule, daysText, schedulesCall } from './sab.ts';
+import { sabRun, restartCall, clearWarningsCall, listOf, serverDraftOf, serverCall, sorterDraftOf, sorterCall, scheduleOf, scheduleLine, scheduleProblem, newSchedule, daysText, schedulesCall, scheduleActions, previewCall } from './sab.ts';
 
 const base = '/api/i/sab/api?output=json&';
 
@@ -80,4 +80,16 @@ test('sabRun throws the message of SABnzbd when it refuses', async () => {
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test('scheduling offers every action of the original', () => {
+  assert.deepEqual(scheduleActions.map((a) => a.value), [
+    'resume', 'pause', 'pause_all', 'shutdown', 'restart', 'speedlimit', 'pause_post', 'resume_post', 'scan_folder', 'rss_scan', 'create_backup', 'remove_failed', 'remove_completed',
+    'pause_all_low', 'pause_all_normal', 'pause_all_high', 'resume_all_low', 'resume_all_normal', 'resume_all_high', 'enable_quota', 'disable_quota', 'pause_cat', 'resume_cat', 'enable_server', 'disable_server',
+  ]);
+});
+
+test('the sorter preview asks SABnzbd to evaluate the pattern for a sample name', () => {
+  const d = { ...sorterDraftOf(), sort_string: '%sn/%fn', multipart_label: 'CD%1' };
+  assert.equal(previewCall('sab', d, 'Show.S01E02').path, '/api/i/sab/api?output=json&mode=eval_sort&sort_string=%25sn%2F%25fn&job_name=Show.S01E02&multipart_label=CD%251');
 });

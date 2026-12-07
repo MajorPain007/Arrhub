@@ -35,9 +35,9 @@ export const sectionsFor = (type: string): SettingsSection[] => sections.filter(
 export const sabSections: SettingsSection[] = [
   { key: 'general', label: 'General', kind: 'sab' },
   { key: 'folders', label: 'Folders', kind: 'sab' },
-  { key: 'switches', label: 'Switches', kind: 'sab' },
   { key: 'servers', label: 'Servers', kind: 'sab' },
   { key: 'categories', label: 'Categories', kind: 'sab' },
+  { key: 'switches', label: 'Switches', kind: 'sab' },
   { key: 'sorting', label: 'Sorting', kind: 'sab' },
   { key: 'notifications', label: 'Notifications', kind: 'sab' },
   { key: 'scheduling', label: 'Scheduling', kind: 'sab' },

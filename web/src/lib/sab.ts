@@ -1,5 +1,5 @@
 import { sabCall, type Call } from './activity.ts';
-import { request } from './api.ts';
+import { ApiError, errorMessage, request } from './api.ts';
 
 export const nzbMaxBytes = 10 * 1024 * 1024;
 
@@ -33,11 +33,13 @@ export function addedProblem(answer: unknown): string {
   return a && typeof a === 'object' && typeof a.error === 'string' && a.error ? a.error : 'SABnzbd did not accept the NZB';
 }
 
-type SabKind = 'switch' | 'number' | 'text' | 'secret' | 'select' | 'list';
+type SabKind = 'switch' | 'number' | 'text' | 'secret' | 'select' | 'list' | 'script' | 'cats';
 
 export type SabField = { section: string; key: string; label: string; kind: SabKind; options?: { value: string; name: string }[]; restart?: boolean; help?: string };
 
-type SabArea = { key: string; label: string; fields: SabField[] };
+export type SabGroup = { label: string; fields: SabField[]; test?: string; defaults?: boolean; backup?: boolean };
+
+type SabArea = { key: string; label: string; groups: SabGroup[]; locked?: string[] };
 
 export type SabConfig = Record<string, Record<string, unknown> | undefined>;
 
@@ -52,121 +54,187 @@ export const isLocked = (section: string, key: string): boolean => section.toLow
 
 const f = (section: string, key: string, label: string, kind: SabKind, extra: Partial<SabField> = {}): SabField => ({ section, key, label, kind, ...extra });
 const opts = (...pairs: [string, string][]) => pairs.map(([value, name]) => ({ value, name }));
-const offOn = opts(['0', 'Off'], ['1', 'On']);
 const dupes = opts(['0', 'Off'], ['4', 'Tag job'], ['2', 'Pause'], ['3', 'Fail job (move to History)'], ['1', 'Discard']);
 const pauseFail = opts(['0', 'Off'], ['1', 'Pause'], ['2', 'Fail job (move to History)']);
+const noScript = opts(['None', 'None']);
 
-const general: SabField[] = [
-  f('misc', 'language', 'Language', 'text', { help: 'Language code, for example en or de.' }),
-  f('misc', 'web_dir', 'Web interface', 'text'),
-  f('misc', 'check_new_rel', 'Check for updates', 'select', { options: opts(['0', 'Off'], ['1', 'On'], ['2', 'Also test releases']) }),
-  f('misc', 'auto_browser', 'Launch browser on start', 'switch'),
-  f('misc', 'enable_https_verification', 'Verify certificates', 'switch'),
-  f('misc', 'socks5_proxy_url', 'SOCKS5 proxy URL', 'secret', { restart: true }),
-  f('misc', 'bandwidth_max', 'Maximum line speed', 'text', { help: 'For example 100M. Empty means no limit set.' }),
-  f('misc', 'bandwidth_perc', 'Speed limit in percent of the line speed', 'number'),
-  f('misc', 'cache_limit', 'Article cache limit', 'text', { help: 'For example 500M.' }),
+const languages = opts(
+  ['cs', 'Čeština'], ['da', 'Dansk'], ['de', 'Deutsch'], ['en', 'English'], ['es', 'Español'], ['fi', 'Suomi'], ['fr', 'Français'], ['he', 'עברית'], ['it', 'Italiano'],
+  ['nb', 'Norsk bokmål'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['pt_BR', 'Português Brasileiro'], ['ro', 'Română'], ['ru', 'Русский'], ['sr', 'Српски'], ['sv', 'Svenska'], ['tr', 'Türkçe'], ['zh_CN', '简体中文'],
+);
+
+const general: SabGroup[] = [
+  { label: 'Web server', fields: [
+    f('misc', 'web_dir', 'Web interface theme', 'select', { options: opts(['Glitter - Light', 'Glitter - Light'], ['Glitter - Night', 'Glitter - Night'], ['Glitter - Auto', 'Glitter - Auto']) }),
+    f('misc', 'language', 'Language', 'select', { options: languages }),
+  ] },
+  { label: 'Switches', fields: [
+    f('misc', 'auto_browser', 'Launch browser on start', 'switch'),
+    f('misc', 'check_new_rel', 'Check for new release', 'select', { options: opts(['0', 'Off'], ['1', 'On'], ['2', 'Also test releases']) }),
+    f('misc', 'enable_https_verification', 'HTTPS certificate verification', 'switch'),
+    f('misc', 'socks5_proxy_url', 'SOCKS5 proxy', 'secret', { restart: true }),
+  ] },
+  { label: 'Tuning', fields: [
+    f('misc', 'bandwidth_max', 'Maximum line speed', 'text', { help: 'For example 100M. Empty means no limit set.' }),
+    f('misc', 'bandwidth_perc', 'Percentage of line speed', 'number'),
+    f('misc', 'cache_limit', 'Article cache limit', 'text', { help: 'For example 500M.' }),
+  ] },
+  { label: 'Backup', fields: [], backup: true },
 ];
 
-const folders: SabField[] = [
-  f('misc', 'download_dir', 'Temporary download folder', 'text'),
-  f('misc', 'download_free', 'Pause when free space is below', 'text'),
-  f('misc', 'complete_dir', 'Completed download folder', 'text'),
-  f('misc', 'complete_free', 'Pause when free space is below', 'text'),
-  f('misc', 'fulldisk_autoresume', 'Resume when space is free again', 'switch'),
-  f('misc', 'permissions', 'Permissions for completed downloads', 'text'),
-  f('misc', 'dirscan_dir', 'Watched folder', 'text'),
-  f('misc', 'dirscan_speed', 'Watched folder scan interval in seconds', 'number'),
-  f('misc', 'script_dir', 'Scripts folder', 'text'),
-  f('misc', 'email_dir', 'Email templates folder', 'text'),
-  f('misc', 'password_file', 'Password file', 'text'),
-  f('misc', 'admin_dir', 'Administrative folder', 'text'),
-  f('misc', 'backup_dir', 'Automatic backup folder', 'text'),
-  f('misc', 'log_dir', 'Log folder', 'text'),
-  f('misc', 'nzb_backup_dir', 'NZB backup folder', 'text'),
+const folders: SabGroup[] = [
+  { label: 'User folders', fields: [
+    f('misc', 'download_dir', 'Temporary download folder', 'text'),
+    f('misc', 'download_free', 'Minimum free space for the temporary download folder', 'text'),
+    f('misc', 'complete_dir', 'Completed download folder', 'text'),
+    f('misc', 'complete_free', 'Minimum free space for the completed download folder', 'text'),
+    f('misc', 'fulldisk_autoresume', 'Auto resume', 'switch'),
+    f('misc', 'permissions', 'Permissions for completed downloads', 'text'),
+    f('misc', 'dirscan_dir', 'Watched folder', 'text'),
+    f('misc', 'dirscan_speed', 'Watched folder scan speed in seconds', 'number'),
+    f('misc', 'script_dir', 'Scripts folder', 'text'),
+    f('misc', 'email_dir', 'Email templates folder', 'text'),
+    f('misc', 'password_file', 'Password file', 'text'),
+  ] },
+  { label: 'System folders', fields: [
+    f('misc', 'admin_dir', 'Administrative folder', 'text'),
+    f('misc', 'backup_dir', 'Backup folder', 'text'),
+    f('misc', 'log_dir', 'Log folder', 'text'),
+    f('misc', 'nzb_backup_dir', '.nzb backup folder', 'text'),
+  ] },
 ];
 
-const switches: SabField[] = [
-  f('misc', 'max_art_tries', 'Maximum retries', 'number'),
-  f('misc', 'auto_disconnect', 'Disconnect when queue is empty', 'switch'),
-  f('misc', 'pre_script', 'Pre-queue script', 'text', { help: 'Name of a script in the scripts folder, or None.' }),
-  f('misc', 'end_queue_script', 'Queue-complete script', 'text', { help: 'Name of a script in the scripts folder, or None.' }),
-  f('misc', 'propagation_delay', 'Post-queue delay in minutes', 'number'),
-  f('misc', 'top_only', 'Only get articles for top of queue', 'switch'),
-  f('misc', 'pre_check', 'Check before download', 'switch'),
-  f('misc', 'fail_hopeless_jobs', 'Abort jobs that cannot be completed', 'switch'),
-  f('misc', 'no_dupes', 'Detect duplicate downloads', 'select', { options: dupes }),
-  f('misc', 'no_smart_dupes', 'Detect duplicate episodes', 'select', { options: dupes }),
-  f('misc', 'dupes_propercheck', 'Allow proper releases', 'switch'),
-  f('misc', 'pause_on_pwrar', 'Action when encrypted RAR is downloaded', 'select', { options: pauseFail }),
-  f('misc', 'unwanted_extensions', 'Unwanted extensions', 'list'),
-  f('misc', 'unwanted_extensions_mode', 'Unwanted extensions mode', 'select', { options: opts(['0', 'Blacklist'], ['1', 'Whitelist']) }),
-  f('misc', 'action_on_unwanted_extensions', 'Action when unwanted extension detected', 'select', { options: pauseFail }),
-  f('misc', 'auto_sort', 'Sort by', 'select', {
-    options: opts(['', 'Default'], ['remaining asc', 'Age'], ['remaining_bytes asc', 'Remaining size'], ['avg_age desc', 'Age (oldest first)'], ['avg_age asc', 'Age (newest first)'], ['name asc', 'Name A-Z'], ['name desc', 'Name Z-A'], ['size asc', 'Size smallest first'], ['size desc', 'Size largest first']),
-  }),
-  f('misc', 'direct_unpack', 'Enable direct unpack', 'switch'),
-  f('misc', 'pause_on_post_processing', 'Pause downloading during post-processing', 'switch'),
-  f('misc', 'enable_all_par', 'Download all par2 files', 'switch'),
-  f('misc', 'nice', 'Extra par2 parameters (nice)', 'text', { restart: true }),
-  f('misc', 'ionice', 'IO priority (ionice)', 'text', { restart: true }),
-  f('misc', 'win_process_prio', 'Process priority (Windows)', 'select', { options: opts(['4', 'High'], ['3', 'Normal'], ['2', 'Low'], ['1', 'Idle']) }),
-  f('misc', 'par_option', 'Extra par2 parameters', 'text'),
-  f('misc', 'sfv_check', 'Enable SFV-based checks', 'switch'),
-  f('misc', 'safe_postproc', 'Post-process only verified jobs', 'switch'),
-  f('misc', 'enable_recursive', 'Enable recursive unpacking', 'switch'),
-  f('misc', 'flat_unpack', 'Ignore folders inside archives', 'switch'),
-  f('misc', 'script_can_fail', 'Script can flag job as failed', 'switch'),
-  f('misc', 'ignore_samples', 'Ignore sample files', 'switch'),
-  f('misc', 'deobfuscate_final_filenames', 'Deobfuscate final filenames', 'switch'),
-  f('misc', 'cleanup_list', 'Cleanup list', 'list'),
-  f('misc', 'history_retention_option', 'History retention', 'select', {
-    options: opts(['all', 'Keep all jobs'], ['number-archive', 'Keep last N jobs, archive the rest'], ['number-delete', 'Keep last N jobs, delete the rest'], ['days-archive', 'Keep jobs of N days, archive the rest'], ['days-delete', 'Keep jobs of N days, delete the rest'], ['all-archive', 'Archive all completed jobs'], ['all-delete', 'Delete all completed jobs']),
-  }),
-  f('misc', 'history_retention_number', 'History retention number (N)', 'number'),
-  f('misc', 'folder_rename', 'Enable folder rename', 'switch'),
-  f('misc', 'replace_spaces', 'Replace spaces in folder names', 'switch'),
-  f('misc', 'replace_underscores', 'Replace underscores in folder names', 'switch'),
-  f('misc', 'replace_dots', 'Replace dots in folder names', 'switch'),
-  f('misc', 'sanitize_safe', 'Make Windows compatible', 'switch'),
-  f('misc', 'quota_size', 'Size of the quota', 'text', { help: 'For example 500G. Empty means no quota.' }),
-  f('misc', 'quota_period', 'Quota period', 'select', { options: opts(['d', 'Day'], ['w', 'Week'], ['m', 'Month'], ['x', 'Manual']) }),
-  f('misc', 'quota_day', 'Reset day and time', 'text'),
-  f('misc', 'quota_resume', 'Resume at quota reset', 'switch'),
+const switches: SabGroup[] = [
+  { label: 'Server', defaults: true, fields: [
+    f('misc', 'max_art_tries', 'Maximum retries', 'number'),
+    f('misc', 'auto_disconnect', 'Disconnect on empty queue', 'switch'),
+  ] },
+  { label: 'Queue', defaults: true, fields: [
+    f('misc', 'pre_script', 'Pre-queue script', 'script', { options: noScript }),
+    f('misc', 'end_queue_script', 'On queue finish script', 'script', { options: noScript }),
+    f('misc', 'propagation_delay', 'Propagation delay in minutes', 'number'),
+    f('misc', 'top_only', 'Only get articles for top of queue', 'switch'),
+    f('misc', 'pre_check', 'Check before download', 'switch'),
+    f('misc', 'fail_hopeless_jobs', 'Abort jobs that cannot be completed', 'switch'),
+    f('misc', 'no_dupes', 'Identical download detection', 'select', { options: dupes }),
+    f('misc', 'no_smart_dupes', 'Smart duplicate detection', 'select', { options: dupes }),
+    f('misc', 'dupes_propercheck', 'Allow proper releases', 'switch'),
+    f('misc', 'pause_on_pwrar', 'Action when encrypted RAR is downloaded', 'select', { options: pauseFail }),
+    f('misc', 'unwanted_extensions_mode', 'Unwanted extensions mode', 'select', { options: opts(['0', 'Blacklist'], ['1', 'Whitelist']) }),
+    f('misc', 'unwanted_extensions', 'Unwanted extensions', 'list'),
+    f('misc', 'action_on_unwanted_extensions', 'Action when unwanted extension detected', 'select', { options: pauseFail }),
+    f('misc', 'auto_sort', 'Automatically sort queue', 'select', {
+      options: opts(['', 'None'], ['remaining asc', 'Age'], ['remaining_bytes asc', 'Remaining size'], ['avg_age desc', 'Age (oldest first)'], ['avg_age asc', 'Age (newest first)'], ['name asc', 'Name A-Z'], ['name desc', 'Name Z-A'], ['size asc', 'Size smallest first'], ['size desc', 'Size largest first']),
+    }),
+    f('misc', 'direct_unpack', 'Direct unpack', 'switch'),
+  ] },
+  { label: 'Post processing', defaults: true, fields: [
+    f('misc', 'pause_on_post_processing', 'Pause downloading during post-processing', 'switch'),
+    f('misc', 'enable_all_par', 'Download all par2 files', 'switch'),
+    f('misc', 'nice', 'Nice parameters', 'text', { restart: true }),
+    f('misc', 'ionice', 'IONice parameters', 'text', { restart: true }),
+    f('misc', 'win_process_prio', 'Process priority (Windows)', 'select', { options: opts(['4', 'High'], ['3', 'Normal'], ['2', 'Low'], ['1', 'Idle']) }),
+    f('misc', 'par_option', 'Extra PAR2 parameters', 'text'),
+    f('misc', 'sfv_check', 'Enable SFV-based checks', 'switch'),
+    f('misc', 'safe_postproc', 'Post-process only verified jobs', 'switch'),
+    f('misc', 'enable_recursive', 'Enable recursive unpacking', 'switch'),
+    f('misc', 'flat_unpack', 'Ignore any folders inside archives', 'switch'),
+    f('misc', 'script_can_fail', 'Post-processing script can flag job as failed', 'switch'),
+    f('misc', 'ignore_samples', 'Ignore samples', 'switch'),
+    f('misc', 'deobfuscate_final_filenames', 'Deobfuscate final filenames', 'switch'),
+    f('misc', 'cleanup_list', 'Cleanup list', 'list'),
+    f('misc', 'history_retention_option', 'History retention', 'select', {
+      options: opts(['all', 'Keep all jobs'], ['number-archive', 'Keep last N jobs, archive the rest'], ['number-delete', 'Keep last N jobs, delete the rest'], ['days-archive', 'Keep jobs of N days, archive the rest'], ['days-delete', 'Keep jobs of N days, delete the rest'], ['all-archive', 'Archive all completed jobs'], ['all-delete', 'Delete all completed jobs']),
+    }),
+    f('misc', 'history_retention_number', 'History retention number (N)', 'number'),
+  ] },
+  { label: 'Naming', defaults: true, fields: [
+    f('misc', 'folder_rename', 'Enable folder rename', 'switch'),
+    f('misc', 'replace_spaces', 'Replace spaces in folder name', 'switch'),
+    f('misc', 'replace_underscores', 'Replace underscores in folder name', 'switch'),
+    f('misc', 'replace_dots', 'Replace dots in folder name', 'switch'),
+    f('misc', 'sanitize_safe', 'Make Windows compatible', 'switch'),
+  ] },
+  { label: 'Quota', defaults: true, fields: [
+    f('misc', 'quota_size', 'Size', 'text', { help: 'For example 500G. Empty means no quota.' }),
+    f('misc', 'quota_period', 'Quota period', 'select', { options: opts(['d', 'Day'], ['w', 'Week'], ['m', 'Month'], ['x', 'Manual']) }),
+    f('misc', 'quota_day', 'Reset day', 'text'),
+    f('misc', 'quota_resume', 'Auto resume', 'switch'),
+  ] },
 ];
 
-const notifications: SabField[] = [
-  f('ntfosd', 'ntfosd_enable', 'Desktop notifications', 'switch'),
-  f('prowl', 'prowl_enable', 'Prowl', 'switch'),
-  f('prowl', 'prowl_apikey', 'Prowl API key', 'secret'),
-  f('pushover', 'pushover_enable', 'Pushover', 'switch'),
-  f('pushover', 'pushover_token', 'Pushover application token', 'secret'),
-  f('pushover', 'pushover_userkey', 'Pushover user key', 'secret'),
-  f('pushover', 'pushover_device', 'Pushover device', 'text'),
-  f('pushbullet', 'pushbullet_enable', 'Pushbullet', 'switch'),
-  f('pushbullet', 'pushbullet_apikey', 'Pushbullet API key', 'secret'),
-  f('pushbullet', 'pushbullet_device', 'Pushbullet device', 'text'),
-  f('apprise', 'apprise_enable', 'Apprise', 'switch'),
-  f('apprise', 'apprise_urls', 'Apprise URLs', 'secret'),
-  f('nscript', 'nscript_enable', 'Notification script', 'switch'),
-  f('nscript', 'nscript_script', 'Script', 'text'),
-  f('nscript', 'nscript_parameters', 'Script parameters', 'text'),
-  f('misc', 'email_endjob', 'Email when a job ends', 'switch'),
-  f('misc', 'email_full', 'Email when the disk is full', 'switch'),
-  f('misc', 'email_rss', 'Email RSS results', 'switch'),
-  f('misc', 'email_server', 'Email server', 'text'),
-  f('misc', 'email_to', 'Email to', 'list'),
-  f('misc', 'email_from', 'Email from', 'text'),
-  f('misc', 'email_account', 'Email account', 'text'),
-  f('misc', 'email_pwd', 'Email password', 'secret'),
+export const notifyEvents: [string, string][] = [
+  ['startup', 'Startup / Shutdown'], ['pause_resume', 'Pause / Resume'], ['download', 'Added NZB'], ['pp', 'Post-processing started'], ['complete', 'Job finished'],
+  ['failed', 'Job failed'], ['warning', 'Warning'], ['error', 'Error'], ['disk_full', 'Disk full'], ['queue_done', 'Queue finished'], ['new_login', 'User logged in'],
+  ['quota', 'Quota'], ['other', 'Other messages'],
+];
+
+const levels = opts(['-3', 'Off'], ['-2', 'Very low'], ['-1', 'Moderate'], ['0', 'Normal'], ['1', 'High'], ['2', 'Emergency']);
+const eventSwitches = (s: string) => notifyEvents.map(([e, label]) => f(s, `${s}_prio_${e}`, label, 'switch'));
+const eventLevels = (s: string) => notifyEvents.map(([e, label]) => f(s, `${s}_prio_${e}`, label, 'select', { options: levels }));
+const cats = (s: string, key = `${s}_cats`) => f(s, key, 'Categories', 'cats');
+
+const notifications: SabGroup[] = [
+  { label: 'Email', test: 'test_email', fields: [
+    f('misc', 'email_endjob', 'Email notification on job completion', 'select', { options: opts(['0', 'Never'], ['1', 'Always'], ['2', 'Error-only']) }),
+    f('misc', 'email_full', 'Disk full notifications', 'switch'),
+    f('misc', 'email_rss', 'Send RSS notifications', 'switch'),
+    cats('misc', 'email_cats'),
+    f('misc', 'email_server', 'SMTP server', 'text'),
+    f('misc', 'email_to', 'Email recipient', 'list'),
+    f('misc', 'email_from', 'Email sender', 'text'),
+    f('misc', 'email_account', 'Account username (optional)', 'text'),
+    f('misc', 'email_pwd', 'Account password (optional)', 'secret'),
+  ] },
+  { label: 'Apprise', test: 'test_apprise', fields: [
+    f('apprise', 'apprise_enable', 'Enable Apprise notifications', 'switch'),
+    cats('apprise'),
+    f('apprise', 'apprise_urls', 'Default Apprise URLs', 'secret'),
+    ...notifyEvents.flatMap(([e, label]) => [
+      f('apprise', `apprise_target_${e}_enable`, label, 'switch'),
+      f('apprise', `apprise_target_${e}`, `${label}: own URLs`, 'secret', { help: 'Empty uses the default URLs.' }),
+    ]),
+  ] },
+  { label: 'Notification script', test: 'test_nscript', fields: [
+    f('nscript', 'nscript_enable', 'Enable notification script', 'switch'),
+    cats('nscript'),
+    f('nscript', 'nscript_script', 'Script', 'script', { options: opts(['', 'None']) }),
+    f('nscript', 'nscript_parameters', 'Parameters', 'text'),
+    ...eventSwitches('nscript'),
+  ] },
+  { label: 'Prowl', test: 'test_prowl', fields: [
+    f('prowl', 'prowl_enable', 'Enable Prowl notifications', 'switch'),
+    cats('prowl'),
+    f('prowl', 'prowl_apikey', 'API key for Prowl', 'secret'),
+    ...eventLevels('prowl'),
+  ] },
+  { label: 'Pushover', test: 'test_pushover', fields: [
+    f('pushover', 'pushover_enable', 'Enable Pushover notifications', 'switch'),
+    cats('pushover'),
+    f('pushover', 'pushover_token', 'Application token', 'secret'),
+    f('pushover', 'pushover_userkey', 'User key', 'secret'),
+    f('pushover', 'pushover_device', 'Devices', 'text'),
+    f('pushover', 'pushover_emergency_retry', 'Emergency retry in seconds', 'number'),
+    f('pushover', 'pushover_emergency_expire', 'Emergency expire in seconds', 'number'),
+    ...eventLevels('pushover'),
+  ] },
+  { label: 'Pushbullet', test: 'test_pushbullet', fields: [
+    f('pushbullet', 'pushbullet_enable', 'Enable Pushbullet notifications', 'switch'),
+    cats('pushbullet'),
+    f('pushbullet', 'pushbullet_apikey', 'Personal API key', 'secret'),
+    f('pushbullet', 'pushbullet_device', 'Device', 'text'),
+    ...eventSwitches('pushbullet'),
+  ] },
 ];
 
 export const sabAreas: SabArea[] = [
-  { key: 'general', label: 'General', fields: general },
-  { key: 'folders', label: 'Folders', fields: folders },
-  { key: 'switches', label: 'Switches', fields: switches },
-  { key: 'notifications', label: 'Notifications', fields: notifications },
+  { key: 'general', label: 'General', groups: general, locked: ['host', 'port', 'enable_https', 'https_port', 'https_cert', 'https_key', 'https_chain', 'username', 'password', 'inet_exposure', 'api_key', 'nzb_key'] },
+  { key: 'folders', label: 'Folders', groups: folders },
+  { key: 'switches', label: 'Switches', groups: switches },
+  { key: 'notifications', label: 'Notifications', groups: notifications },
 ];
+
+export const fieldsOf = (groups: SabGroup[]): SabField[] => groups.flatMap((g) => g.fields);
 
 const id = (x: { section: string; key: string }) => `${x.section}.${x.key}`;
 
@@ -177,7 +245,7 @@ export type Draft = Record<string, string | boolean>;
 function shown(field: SabField, value: unknown): string | boolean {
   if (field.kind === 'switch') return value === 1 || value === '1' || value === true;
   if (field.kind === 'secret') return '';
-  if (Array.isArray(value)) return value.join(', ');
+  if (Array.isArray(value)) return value.join(field.kind === 'cats' ? ',' : ', ');
   return value === undefined || value === null ? '' : String(value);
 }
 
@@ -207,6 +275,20 @@ export function changesOf(fields: SabField[], config: SabConfig, draft: Draft): 
   return out;
 }
 
+const testValue = (config: SabConfig, x: SabField, v: string | boolean): string => {
+  if (x.kind === 'switch') return v ? '1' : '0';
+  const text = String(v ?? '').trim();
+  if (x.kind !== 'secret' || text || !savedSecret(config, x)) return text;
+  return x.key === 'email_pwd' ? '**********' : '(hidden)';
+};
+
+export const notifyTestCall = (instance: string, group: SabGroup, config: SabConfig, draft: Draft): Call =>
+  sabCall(instance, [['mode', group.test!], ...group.fields.map((x): [string, string] => [x.key, testValue(config, x, draft[id(x)])])]);
+
+export const defaultsCall = (instance: string, group: SabGroup): Call => sabCall(instance, [['mode', 'set_config_default'], ...group.fields.map((x): [string, string] => ['keyword', x.key])]);
+
+export const backupCall = (instance: string): Call => sabCall(instance, [['mode', 'config'], ['name', 'create_backup']]);
+
 export const setConfigCall = (instance: string, c: Change): Call => sabCall(instance, [['mode', 'set_config'], ['section', c.section], ['keyword', c.key], ['value', c.value]]);
 
 export const restartNeeded = (fields: SabField[], changes: Change[]): boolean => changes.some((c) => fields.some((x) => x.restart && x.section === c.section && x.key === c.key));
@@ -220,7 +302,7 @@ export function unwrapConfig(answer: unknown): SabConfig {
 
 export type ServerDraft = Record<string, string | boolean>;
 
-const serverKeys = ['displayname', 'host', 'port', 'username', 'password', 'connections', 'ssl', 'ssl_verify', 'timeout', 'retention', 'priority', 'enable', 'required', 'optional', 'pipelining_requests', 'quota', 'ssl_ciphers', 'notes'];
+const serverKeys = ['displayname', 'host', 'port', 'username', 'password', 'connections', 'ssl', 'ssl_verify', 'timeout', 'retention', 'priority', 'enable', 'required', 'optional', 'pipelining_requests', 'quota', 'ssl_ciphers', 'notes', 'expire_date'];
 const serverSwitches = ['ssl', 'enable', 'required', 'optional'];
 const serverNew: ServerDraft = { port: '563', connections: '8', ssl: true, ssl_verify: '3', timeout: '60', retention: '0', priority: '0', enable: true, pipelining_requests: '1' };
 
@@ -308,8 +390,15 @@ export const scheduleActions: ScheduleAction[] = [
   { value: 'resume_post', label: 'Resume post-processing', argument: 'none' },
   { value: 'scan_folder', label: 'Scan watched folder', argument: 'none' },
   { value: 'rss_scan', label: 'Read RSS feeds', argument: 'none' },
+  { value: 'create_backup', label: 'Create backup', argument: 'none' },
   { value: 'remove_failed', label: 'Remove failed jobs', argument: 'none' },
   { value: 'remove_completed', label: 'Remove completed jobs', argument: 'none' },
+  { value: 'pause_all_low', label: 'Pause low priority jobs', argument: 'none' },
+  { value: 'pause_all_normal', label: 'Pause normal priority jobs', argument: 'none' },
+  { value: 'pause_all_high', label: 'Pause high priority jobs', argument: 'none' },
+  { value: 'resume_all_low', label: 'Resume low priority jobs', argument: 'none' },
+  { value: 'resume_all_normal', label: 'Resume normal priority jobs', argument: 'none' },
+  { value: 'resume_all_high', label: 'Resume high priority jobs', argument: 'none' },
   { value: 'enable_quota', label: 'Enable quota', argument: 'none' },
   { value: 'disable_quota', label: 'Disable quota', argument: 'none' },
   { value: 'pause_cat', label: 'Pause category', argument: 'category' },
@@ -365,6 +454,9 @@ export const sectionCall = (instance: string, section: string): Call => sabCall(
 
 export const scriptsCall = (instance: string): Call => sabCall(instance, [['mode', 'get_scripts']]);
 
+export const previewCall = (instance: string, d: SorterDraft, jobName: string): Call =>
+  sabCall(instance, [['mode', 'eval_sort'], ['sort_string', d.sort_string], ['job_name', jobName], ['multipart_label', d.multipart_label]]);
+
 export const statsCall = (instance: string): Call => sabCall(instance, [['mode', 'server_stats']]);
 
 export const queueCall = (instance: string): Call => sabCall(instance, [['mode', 'queue'], ['limit', '1']]);
@@ -373,5 +465,17 @@ export function listOf(answer: unknown, section: string): Record<string, unknown
   const list = unwrapConfig(answer)[section] as unknown;
   return Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
 }
+
+export const sabLoginNeeded = 'SABnzbd asks for its own login on this page. arrhub reaches SABnzbd only through its API key, so use SABnzbd itself for this or remove the login of SABnzbd.';
+
+export async function sabWeb(instance: string, path: string, params: [string, string][]): Promise<string> {
+  const res = await fetch(`/api/i/${encodeURIComponent(instance)}/${path}?${new URLSearchParams(params)}`, { headers: { 'X-Arrhub': '1' }, credentials: 'same-origin', redirect: 'manual' });
+  if (res.type === 'opaqueredirect') return '';
+  const body = await res.text();
+  if (!res.ok) throw new ApiError(res.status, errorMessage(res.status, res.statusText, res.headers.get('Content-Type'), body));
+  return body;
+}
+
+export const clearServerCounters = (instance: string, server: string): Promise<string> => sabWeb(instance, 'config/server/clrServer', [['server', server]]);
 
 export const serverVerify = opts(['0', 'Disabled'], ['1', 'Minimal'], ['2', 'Medium'], ['3', 'Strict']);
