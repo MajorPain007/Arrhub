@@ -8,14 +8,16 @@
   import Login from './pages/Login.svelte';
   import Setup from './pages/Setup.svelte';
   import { messageOf, onUnauthorized, request } from './lib/api.ts';
-  import { screenFor, type AuthStatus } from './lib/auth.ts';
+  import { afterLogin, screenFor, type AuthStatus } from './lib/auth.ts';
 
   let status = $state<AuthStatus | null>(null);
   let error = $state('');
 
   async function refresh() {
     try {
-      status = await request<AuthStatus>('GET', '/api/auth/status');
+      const next = await request<AuthStatus>('GET', '/api/auth/status');
+      if (next.authenticated) history.replaceState(history.state, '', afterLogin(location.hash) || '#/');
+      status = next;
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -25,6 +27,7 @@
   async function logout() {
     try {
       await request('POST', '/api/auth/logout');
+      if (status?.mode === 'oidc') location.hash = '#/login/signedout';
     } catch (e) {
       error = messageOf(e);
     }
@@ -45,7 +48,7 @@
 {:else if screenFor(status) === 'setup'}
   <Setup {status} ondone={refresh} />
 {:else if screenFor(status) === 'login'}
-  <Login ondone={refresh} />
+  <Login {status} ondone={refresh} />
 {:else}
   <Shell {status} onlogout={logout} onstatus={refresh} />
 {/if}

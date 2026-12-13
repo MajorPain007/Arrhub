@@ -64,7 +64,7 @@
   <div class="slot" style:min-width="{slotMin}px" bind:this={dock.slot}></div>
   <SearchBox {instances} {current} {compact} {mid} />
   <ActivityBadge tight={mid} {tiny} />
-  {#if status.mode === 'local' && status.username}
+  {#if status.mode !== 'none' && status.username}
     <div class="user">
       <button class="btn ghost" aria-label={status.username} aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}><span class="name">{status.username}</span><Icon name="chevron" size={16} /></button>
       {#if userOpen}

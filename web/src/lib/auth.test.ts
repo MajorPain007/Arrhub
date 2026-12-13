@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampRunes, firstStep, newPasswordProblem, screenFor, type AuthStatus } from './auth.ts';
+import { afterLogin, clampRunes, firstStep, loginView, newPasswordProblem, screenFor, type AuthStatus } from './auth.ts';
 
 const base: AuthStatus = { mode: 'local', modeLocked: false, setupRequired: false, setupOpen: false, authenticated: false };
 
@@ -39,4 +39,32 @@ test('the setup asks for a mode only when there is a choice', () => {
   assert.equal(firstStep(['local', 'none']), 'choose');
   assert.equal(firstStep(['local']), 'local');
   assert.equal(firstStep(['none']), 'none');
+});
+
+test('oidc mode without password shows the setup, with password the login', () => {
+  assert.equal(screenFor({ ...base, mode: 'oidc', setupRequired: true }), 'setup');
+  assert.equal(screenFor({ ...base, mode: 'oidc' }), 'login');
+  assert.equal(screenFor({ ...base, mode: 'oidc', authenticated: true, username: 'alice' }), 'app');
+});
+
+test('oidc mode redirects unless the emergency, error or signed-out page is open', () => {
+  assert.deepEqual(loginView('oidc', ''), { view: 'redirect' });
+  assert.deepEqual(loginView('oidc', '#/app/sonarr/library'), { view: 'redirect' });
+  assert.deepEqual(loginView('oidc', '#/login/local'), { view: 'local' });
+  assert.deepEqual(loginView('oidc', '#/login/signedout'), { view: 'signedout' });
+  assert.equal(loginView('oidc', '#/login/failed/unreachable').view, 'failed');
+  assert.match((loginView('oidc', '#/login/failed/unreachable') as { reason: string }).reason, /cannot be reached/);
+  assert.match((loginView('oidc', '#/login/failed/<b>x</b>') as { reason?: string }).reason ?? 'redirect', /redirect/);
+  assert.match((loginView('oidc', '#/login/failed/whatever') as { reason: string }).reason, /failed/);
+  assert.match((loginView('oidc', '#/login/failed/constructor') as { reason: string }).reason, /failed/);
+});
+
+test('local mode always shows the local login', () => {
+  for (const h of ['', '#/login/signedout', '#/login/failed/denied']) assert.deepEqual(loginView('local', h), { view: 'local' });
+});
+
+test('after the login the login pages lead to the overview', () => {
+  assert.equal(afterLogin('#/login/local'), '#/');
+  assert.equal(afterLogin('#/login/signedout'), '#/');
+  assert.equal(afterLogin('#/calendar'), '#/calendar');
 });

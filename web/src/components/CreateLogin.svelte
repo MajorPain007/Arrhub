@@ -1,9 +1,16 @@
 <script lang="ts">
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { clampRunes, maxUsername, minPassword, newPasswordProblem } from '../lib/auth.ts';
+  import { clampRunes, maxUsername, minPassword, newPasswordProblem, type OidcInput } from '../lib/auth.ts';
 
-  let { ondone, onerror, oncancel, cancelLabel = 'Cancel' }: { ondone: () => void; onerror?: (e: unknown) => void; oncancel?: () => void; cancelLabel?: string } = $props();
+  let {
+    ondone,
+    onerror,
+    oncancel,
+    cancelLabel = 'Cancel',
+    oidc,
+    ready = true,
+  }: { ondone: () => void; onerror?: (e: unknown) => void; oncancel?: () => void; cancelLabel?: string; oidc?: OidcInput; ready?: boolean } = $props();
   let username = $state('admin');
   let password = $state('');
   let repeat = $state('');
@@ -16,7 +23,7 @@
     if (error) return;
     busy = true;
     try {
-      await request('POST', '/api/auth/setup', { mode: 'local', username, password });
+      await request('POST', '/api/auth/setup', oidc ? { mode: 'oidc', username, password, ...oidc } : { mode: 'local', username, password });
       ondone();
     } catch (err) {
       error = messageOf(err);
@@ -34,6 +41,6 @@
   {#if error}<Notice>{error}</Notice>{/if}
   <div class="actions">
     {#if oncancel}<button type="button" class="btn" disabled={busy} onclick={oncancel}>{cancelLabel}</button>{/if}
-    <button class="btn primary" disabled={busy || !username}>Create login</button>
+    <button class="btn primary" disabled={busy || !username || !ready}>{oidc ? 'Finish setup' : 'Create login'}</button>
   </div>
 </form>

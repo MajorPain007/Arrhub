@@ -3,6 +3,7 @@
   import CreateLogin from '../components/CreateLogin.svelte';
   import Dialog from '../components/Dialog.svelte';
   import InstanceDialog from '../components/InstanceDialog.svelte';
+  import OidcForm from '../components/OidcForm.svelte';
   import Icon from '../components/Icon.svelte';
   import ThemePicker from '../components/ThemePicker.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -11,7 +12,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import { applyGlass, GLASS_LEVELS, glassOf, saveGlass, supportsRefraction, type Glass } from '../lib/glass.ts';
   import { hrefFor } from '../lib/router.ts';
-  import type { AuthStatus } from '../lib/auth.ts';
+  import type { AuthStatus, Mode, OidcInput, OidcSettings } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when, type ApiToken } from '../lib/tokens.ts';
@@ -31,7 +32,12 @@
   let deleteOpen = $state(false);
   let modeOpen = $state(false);
   let createOpen = $state(false);
-  let local = $derived(status.mode === 'local');
+  let target = $state<Mode>('local');
+  let oidc = $state<OidcSettings | null>(null);
+  let oidcValues = $state<OidcInput>({ issuer: '', clientId: '', clientSecret: '' });
+  let oidcError = $state('');
+  let oidcBusy = $state(false);
+  const modeLabels: Record<Mode, string> = { local: 'Username and password', oidc: 'OIDC', none: 'No login' };
   let tokens = $state<ApiToken[] | null>(null);
   let tokensError = $state('');
   let tokenOpen = $state(false);
@@ -91,11 +97,44 @@
     toast(`Token ${revoking?.name} revoked`);
   }
 
+  function askMode(m: Mode) {
+    if (m === 'local' && status.setupRequired) {
+      createOpen = true;
+      return;
+    }
+    target = m;
+    modeOpen = true;
+  }
+
   async function switchMode() {
-    const enable = !local;
-    await request('PUT', '/api/auth/mode', { mode: enable ? 'local' : 'none' });
+    await request('PUT', '/api/auth/mode', { mode: target });
     await onstatus();
-    toast(enable ? 'Login enabled' : 'Login disabled');
+    toast({ none: 'Login disabled', oidc: 'Sign-in with OIDC enabled', local: 'Login with username and password enabled' }[target]);
+  }
+
+  async function loadOidc() {
+    try {
+      oidc = await request<OidcSettings>('GET', '/api/auth/oidc');
+      oidcValues = { issuer: oidc.issuer, clientId: oidc.clientId, clientSecret: '' };
+      oidcError = '';
+    } catch (e) {
+      oidcError = messageOf(e);
+    }
+  }
+
+  loadOidc();
+
+  async function saveOidc() {
+    oidcBusy = true;
+    try {
+      await request('PUT', '/api/auth/oidc', oidcValues);
+      await loadOidc();
+      toast('OIDC settings saved');
+    } catch (e) {
+      toast(messageOf(e));
+    } finally {
+      oidcBusy = false;
+    }
   }
 
   async function created() {
@@ -168,22 +207,36 @@
 </section>
 
 <section>
-  <div class="bar">
-    <h2>Login</h2>
-    {#if status.modeLocked}
-      <span class="dim">Set by ARRHUB_AUTH_MODE</span>
-    {:else if local}
-      <button class="btn danger" onclick={() => (modeOpen = true)}>Disable login</button>
-    {:else if status.setupRequired}
-      <button class="btn primary" onclick={() => (createOpen = true)}>Enable login</button>
-    {:else}
-      <button class="btn primary" onclick={() => (modeOpen = true)}>Enable login</button>
-    {/if}
-  </div>
-  {#if local}
+  <h2>Login</h2>
+  {#if status.modeLocked}
+    <p class="dim">{modeLabels[status.mode]}, set by ARRHUB_AUTH_MODE.</p>
+  {:else}
+    <fieldset class="optionrow">
+      <legend class="dim">Sign in with</legend>
+      {#each ['local', 'oidc', 'none'] as const as m (m)}
+        <button class="btn" class:primary={status.mode === m} aria-pressed={status.mode === m} onclick={() => status.mode !== m && askMode(m)}>{modeLabels[m]}</button>
+      {/each}
+    </fieldset>
+  {/if}
+  {#if status.mode === 'local'}
     <p class="dim">Username and password are required{status.username ? ` (user ${status.username})` : ''}.</p>
+  {:else if status.mode === 'oidc'}
+    <p class="dim">arrhub sends you to your OIDC provider to sign in{status.username ? ` (signed in as ${status.username})` : ''}. Emergency access with username and password: <code>/#/login/local</code>.</p>
   {:else}
     <p class="warn">Login is disabled. Everyone who can reach arrhub has full access.</p>
+  {/if}
+  <h3>OIDC</h3>
+  <Notice kind="info">Everyone your provider lets through for this client gets full access to arrhub. Limit access at the provider. In Pocket ID open the OIDC client and set “Allowed user groups” to a group with only the people who should use arrhub.</Notice>
+  {#if oidcError}
+    <Notice>OIDC settings could not be loaded: {oidcError}</Notice>
+  {:else if !oidc}
+    <Skeleton rows={3} />
+  {:else}
+    <form class="oidc" onsubmit={(e) => { e.preventDefault(); saveOidc(); }} novalidate>
+      <OidcForm bind:values={oidcValues} secretSet={oidc.secretSet} locked={oidc.locked} redirectUrl={oidc.redirectUrl} />
+      {#if !oidc.locked}<div class="actions"><button class="btn primary" disabled={oidcBusy}>Save OIDC settings</button></div>{/if}
+    </form>
+    {#if status.mode !== 'oidc'}<p class="dim">To sign in with OIDC, save the settings, then choose OIDC above. arrhub tests the provider first and keeps username and password as emergency access.</p>{/if}
   {/if}
 </section>
 
@@ -229,11 +282,13 @@
   <p>Requests with this token are rejected from now on. This cannot be undone; scripts need a new token.</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={modeOpen} title={local ? 'Disable login?' : 'Enable login?'} label={local ? 'Disable login' : 'Enable login'} danger={local} onconfirm={switchMode}>
-  {#if local}
+<ConfirmDialog bind:open={modeOpen} title={{ none: 'Disable login?', oidc: 'Sign in with OIDC?', local: 'Require username and password?' }[target]} label={target === 'none' ? 'Disable login' : 'Switch'} danger={target === 'none'} onconfirm={switchMode}>
+  {#if target === 'none'}
     <Notice>Without login everyone who can reach arrhub controls all instances, their downloads and settings. Only do this if arrhub is protected otherwise, for example by a reverse proxy with its own login.</Notice>
+  {:else if target === 'oidc'}
+    <p>arrhub tests the provider first. Afterwards opening arrhub leads to the provider. Username and password stay as emergency access under <code>/#/login/local</code>.</p>
   {:else}
-    <p>Username and password will be required again. Forgot the password? Set <code>ARRHUB_RESET_PASSWORD</code> to a new random value and restart arrhub.</p>
+    <p>Username and password will be required. OIDC sessions end. Forgot the password? Set <code>ARRHUB_RESET_PASSWORD</code> to a new random value and restart arrhub.</p>
   {/if}
 </ConfirmDialog>
 
@@ -254,6 +309,15 @@
 
   .warn {
     color: var(--warn);
+  }
+
+  h3 {
+    margin: var(--s4) 0 var(--s2);
+  }
+
+  .oidc {
+    max-width: 560px;
+    margin: var(--s3) 0;
   }
 
   .gap {
