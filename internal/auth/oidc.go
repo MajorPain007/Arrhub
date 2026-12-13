@@ -50,7 +50,8 @@ func (a *Auth) getOIDC(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) putOIDC(w http.ResponseWriter, r *http.Request) {
-	if !a.authorized(w, r) {
+	user, ok := a.user(w, r)
+	if !ok {
 		respond.Error(w, http.StatusUnauthorized, "login required")
 		return
 	}
@@ -76,7 +77,7 @@ func (a *Auth) putOIDC(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.fail(w, err)
 	default:
-		a.log.Info("OIDC settings saved", "issuer", a.cfg.OIDC().Issuer)
+		a.log.Info("OIDC settings saved", "issuer", a.cfg.OIDC().Issuer, "user", user)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

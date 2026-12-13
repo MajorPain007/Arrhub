@@ -446,3 +446,28 @@ func TestLeavingModeOIDCEndsOIDCSessions(t *testing.T) {
 		t.Error("local session ended by the mode switch")
 	}
 }
+
+func TestChangesNameTheOIDCUserOrLocal(t *testing.T) {
+	idp := newIDP(t)
+	e := newEnv(t)
+	e.remember(clientSecret)
+	c := e.loggedIn()
+	e.want(e.saveOIDC(c, idp.srv.URL, clientSecret), http.StatusNoContent)
+	e.want(e.setMode(c, "oidc"), http.StatusNoContent)
+	f := e.newFlow(idp)
+	o := sessionCookie(f.finish(idp.sign("RS256", "rsa1", idp.claims(f.q("nonce")))))
+	e.want(e.setMode(o, "oidc"), http.StatusNoContent)
+	e.want(e.login("admin", password), http.StatusNoContent)
+	e.want(e.do(http.MethodPost, "/api/auth/password", fields{"current": password, "new": "another passphrase"}, withCookie(o)), http.StatusNoContent)
+	for _, want := range []string{
+		`msg="login successful" method=local user=local`,
+		`msg="password changed, other sessions ended" user=alice`,
+		`msg="OIDC settings saved" issuer=` + idp.srv.URL + ` user=local`,
+		`msg="login enabled" mode=oidc user=local`,
+		`msg="login enabled" mode=oidc user=alice`,
+	} {
+		if !strings.Contains(e.logs.String(), want) {
+			t.Errorf("log does not contain %q", want)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MajorPain007/arrhub/internal/auth"
 	"github.com/MajorPain007/arrhub/internal/config"
 	"github.com/MajorPain007/arrhub/internal/respond"
 )
@@ -349,7 +350,7 @@ func (a *api) setLayout(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		respond.Error(w, http.StatusInternalServerError, err.Error())
 	default:
-		a.log.Info("overview layout saved", "order", l.Order, "hidden", l.Hidden)
+		a.log.Info("overview layout saved", "order", l.Order, "hidden", l.Hidden, "user", auth.User(r))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

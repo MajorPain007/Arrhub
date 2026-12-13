@@ -47,6 +47,8 @@ var (
 
 type readKey struct{}
 
+type userKey struct{}
+
 type tokenView struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name"`
@@ -92,7 +94,7 @@ func (a *Auth) createToken(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	a.log.Info("API token created", "id", t.ID, "name", t.Name, "scope", t.Scope)
+	a.log.Info("API token created", "id", t.ID, "name", t.Name, "scope", t.Scope, "user", User(r))
 	v := view(t)
 	v.Token = secret
 	respond.JSON(w, http.StatusCreated, v)
@@ -106,7 +108,7 @@ func (a *Auth) deleteToken(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.fail(w, err)
 	default:
-		a.log.Info("API token revoked", "id", t.ID, "name", t.Name)
+		a.log.Info("API token revoked", "id", t.ID, "name", t.Name, "user", User(r))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -140,7 +142,7 @@ func (a *Auth) bearer(w http.ResponseWriter, r *http.Request, secret string, nex
 	if t.Scope == config.ScopeRead {
 		r = r.WithContext(context.WithValue(r.Context(), readKey{}, true))
 	}
-	next.ServeHTTP(w, r)
+	next.ServeHTTP(w, withUser(r, "token:"+t.Name))
 }
 
 func ReadOnly(r *http.Request) bool {

@@ -48,6 +48,7 @@ Notes:
 - The first-run setup offers "Sign in with OIDC" too. It shows the redirect URL of the address you opened arrhub with. Open arrhub under its public address for the setup.
 - "Log out" ends the session in arrhub only. The session at the provider stays open.
 - Switching away from OIDC ends all OIDC sessions.
+- Changes through arrhub are logged with `user`: the OIDC user name, `local` for the local login, `token:<name>` for API tokens and `anonymous` without login.
 - If the sign-in fails, arrhub shows why and offers "Try again" and the emergency login. The log line `OIDC login failed` names the reason.
 - `ARRHUB_PUBLIC_URL` is not an instance variable, so the instance ID `public` cannot be set by environment variables.
 

@@ -122,7 +122,7 @@ func (a *api) list(w http.ResponseWriter, _ *http.Request) {
 func (a *api) create(w http.ResponseWriter, r *http.Request) {
 	var in config.Instance
 	if respond.Decode(w, r, &in) {
-		a.done(w, "instance added", in.ID, a.cfg.Add(in))
+		a.done(w, r, "instance added", in.ID, a.cfg.Add(in))
 	}
 }
 
@@ -130,18 +130,18 @@ func (a *api) update(w http.ResponseWriter, r *http.Request) {
 	var in config.Instance
 	if respond.Decode(w, r, &in) {
 		in.ID = r.PathValue("id")
-		a.done(w, "instance changed", in.ID, a.cfg.Update(in))
+		a.done(w, r, "instance changed", in.ID, a.cfg.Update(in))
 	}
 }
 
 func (a *api) delete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	a.done(w, "instance deleted", id, a.cfg.Delete(id))
+	a.done(w, r, "instance deleted", id, a.cfg.Delete(id))
 }
 
-func (a *api) done(w http.ResponseWriter, msg, id string, err error) {
+func (a *api) done(w http.ResponseWriter, r *http.Request, msg, id string, err error) {
 	if err == nil {
-		a.log.Info(msg, "instance", id)
+		a.log.Info(msg, "instance", id, "user", auth.User(r))
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

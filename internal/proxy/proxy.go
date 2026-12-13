@@ -87,11 +87,19 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		delete(p.lists, id)
 		p.mu.Unlock()
 	}
+	write := r.Method != http.MethodGet && r.Method != http.MethodHead
 	level := slog.LevelDebug
-	if rec.status >= 400 {
+	switch {
+	case rec.status >= 400:
 		level = slog.LevelWarn
+	case write:
+		level = slog.LevelInfo
 	}
-	p.log.Log(r.Context(), level, "proxy", "method", r.Method, "instance", id, "path", "/"+rest, "status", rec.status, "duration", time.Since(start).Round(time.Millisecond))
+	attrs := []any{"method", r.Method, "instance", id, "path", "/" + rest, "status", rec.status, "duration", time.Since(start).Round(time.Millisecond)}
+	if write {
+		attrs = append(attrs, "user", auth.User(r))
+	}
+	p.log.Log(r.Context(), level, "proxy", attrs...)
 }
 
 func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {

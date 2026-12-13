@@ -2,6 +2,7 @@ package auth
 
 import (
 	"cmp"
+	"context"
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
@@ -28,6 +29,7 @@ import (
 )
 
 const (
+	anonymous   = "anonymous"
 	cookieName  = "arrhub_session"
 	sessionIdle = 30 * 24 * time.Hour
 	minPassword = 10
@@ -121,9 +123,13 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			}
 		}
 		p := path.Clean(r.URL.Path)
-		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") && !a.authorized(w, r) {
-			respond.Error(w, http.StatusUnauthorized, "login required")
-			return
+		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") {
+			user, ok := a.user(w, r)
+			if !ok {
+				respond.Error(w, http.StatusUnauthorized, "login required")
+				return
+			}
+			r = withUser(r, user)
 		}
 		if strings.HasPrefix(p, "/api/i/") && !a.fromInterface(r, p) {
 			a.log.Warn("instance request rejected, not from the web interface", "method", r.Method, "path", p, "fetchSite", r.Header.Get("Sec-Fetch-Site"), "fetchDest", r.Header.Get("Sec-Fetch-Dest"))
@@ -277,7 +283,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	if !a.check(w, r, func() bool { return a.credentialsOK(req.Username, req.Password) }, http.StatusUnauthorized, "wrong username or password") {
 		return
 	}
-	a.log.Info("login successful")
+	a.log.Info("login successful", "method", config.ModeLocal, "user", config.ModeLocal)
 	a.startSession(w, r, "")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -293,8 +299,12 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
-	token, _, ok := a.session(w, r)
-	if !ok && a.cfg.Auth().Mode != config.ModeNone {
+	token, user, ok := a.session(w, r)
+	user = cmp.Or(user, config.ModeLocal)
+	if a.cfg.Auth().Mode == config.ModeNone {
+		user, ok = anonymous, true
+	}
+	if !ok {
 		respond.Error(w, http.StatusUnauthorized, "login required")
 		return
 	}
@@ -325,12 +335,13 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 			delete(a.sessions, t)
 		}
 	}
-	a.log.Info("password changed, other sessions ended")
+	a.log.Info("password changed, other sessions ended", "user", user)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
-	if !a.authorized(w, r) {
+	user, ok := a.user(w, r)
+	if !ok {
 		respond.Error(w, http.StatusUnauthorized, "login required")
 		return
 	}
@@ -374,9 +385,9 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.Mode == config.ModeNone {
-		a.log.Warn("login disabled, everyone who can reach arrhub has full access")
+		a.log.Warn("login disabled, everyone who can reach arrhub has full access", "user", user)
 	} else {
-		a.log.Info("login enabled", "mode", req.Mode)
+		a.log.Info("login enabled", "mode", req.Mode, "user", user)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -438,11 +449,25 @@ func (a *Auth) RejectedHosts() []string {
 }
 
 func (a *Auth) authorized(w http.ResponseWriter, r *http.Request) bool {
-	if a.cfg.Auth().Mode == config.ModeNone {
-		return true
-	}
-	_, _, ok := a.session(w, r)
+	_, ok := a.user(w, r)
 	return ok
+}
+
+func (a *Auth) user(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if a.cfg.Auth().Mode == config.ModeNone {
+		return anonymous, true
+	}
+	_, user, ok := a.session(w, r)
+	return cmp.Or(user, config.ModeLocal), ok
+}
+
+func withUser(r *http.Request, user string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), userKey{}, user))
+}
+
+func User(r *http.Request) string {
+	user, _ := r.Context().Value(userKey{}).(string)
+	return user
 }
 
 func (a *Auth) session(w http.ResponseWriter, r *http.Request) (string, string, bool) {
