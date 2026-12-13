@@ -38,7 +38,7 @@
   import { poll } from './lib/poll.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
   import { keepScroll } from './lib/scroll.ts';
-  import { loadFormats } from './lib/lang.svelte.ts';
+  import { loadFormats } from './lib/locale.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
   let route = $state<Route>({ page: 'overview' });

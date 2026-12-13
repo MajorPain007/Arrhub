@@ -1,14 +1,20 @@
+import { has, t } from './i18n.ts';
+
 const maxMessage = 200;
 
 export class ApiError extends Error {
   status: number;
   failures: unknown[];
+  code?: string;
+  args?: Record<string, string>;
 
-  constructor(status: number, message: string, failures: unknown[] = []) {
+  constructor(status: number, message: string, failures: unknown[] = [], code?: string, args?: Record<string, string>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.failures = failures;
+    this.code = code;
+    this.args = args;
   }
 }
 
@@ -19,6 +25,8 @@ export function onUnauthorized(fn: () => void) {
 }
 
 export function messageOf(e: unknown): string {
+  const key = e instanceof ApiError && `error.${e.code}`;
+  if (key && has(key)) return t(key, e.args);
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -61,6 +69,16 @@ export function failuresOf(contentType: string | null, body: string): unknown[] 
   }
 }
 
+function codeOf(contentType: string | null, body: string): { code?: string; args?: Record<string, string> } {
+  if (!contentType?.includes('json')) return {};
+  try {
+    const { code, args } = JSON.parse(body) ?? {};
+    return typeof code === 'string' ? { code, args } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function request<T = void>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { 'X-Arrhub': '1' };
   const form = body instanceof FormData;
@@ -76,7 +94,8 @@ export async function request<T = void>(method: string, path: string, body?: unk
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/') && !path.startsWith('/api/i/')) unauthorized();
     const body = await res.text();
-    throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, body), failuresOf(type, body));
+    const { code, args } = codeOf(type, body);
+    throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, body), failuresOf(type, body), code, args);
   }
   if (res.status === 204) return undefined as T;
   return (type?.includes('json') ? res.json() : res.text()) as Promise<T>;

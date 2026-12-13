@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { markupOf, read } from './testkit.ts';
 
 const picker = read('components/LangPicker.svelte');
-const state = read('lib/lang.svelte.ts').replace(/\s+/g, ' ');
+const state = read('lib/locale.ts').replace(/\s+/g, ' ');
 
 test('LangPicker offers every language as a pressed-state button in its own spelling', () => {
   const markup = markupOf(picker);
@@ -14,15 +14,16 @@ test('LangPicker offers every language as a pressed-state button in its own spel
 });
 
 test('the language state starts from the stored choice or the browser and saves every change', () => {
-  assert.match(state, /\$state\(\{ lang: langOf\(localStorage, navigator\.languages\) \}\)/);
+  assert.match(state, /show\(langOf\(localStorage, navigator\.languages\)\)/);
   const set = state.slice(state.indexOf('function setLang'));
-  for (const part of ['state.lang = next', 'saveLang(localStorage, next)', 'document.documentElement.lang = next']) assert.ok(set.includes(part), part);
-  assert.match(state, /translate\(state\.lang, key, vars\)/);
+  for (const part of ['saveLang(localStorage, next)', 'show(next)']) assert.ok(set.includes(part), part);
+  const show = state.slice(state.indexOf('function show'));
+  for (const part of ['useLang(next)', 'document.documentElement.lang = next']) assert.ok(show.includes(part), part);
 });
 
 test('the app start sets the page language before the first render', () => {
   const main = read('main.ts').replace(/\s+/g, ' ');
-  const call = main.indexOf('document.documentElement.lang = lang()');
+  const call = main.indexOf('startLang()');
   assert.ok(call >= 0, 'main.ts does not set the page language');
   assert.ok(call < main.indexOf('mount('), 'set after mount');
 });

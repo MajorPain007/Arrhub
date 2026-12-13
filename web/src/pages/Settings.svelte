@@ -15,7 +15,8 @@
   import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus, Mode, OidcInput, OidcSettings } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
-  import { loadFormats, setFormats, t, type FormatsAnswer } from '../lib/lang.svelte.ts';
+  import { t } from '../lib/i18n.ts';
+  import { loadFormats, setFormats, type FormatsAnswer } from '../lib/locale.ts';
   import { DATE_FORMATS, DECIMALS, TIME_FORMATS, WEEK_STARTS, dateText, firstWeekday, locale, sizeText, timeText, type Formats } from '../lib/format.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when, type ApiToken } from '../lib/tokens.ts';

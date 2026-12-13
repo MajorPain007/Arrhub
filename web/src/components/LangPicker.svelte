@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { LANGS } from '../lib/i18n.ts';
-  import { lang, setLang, t } from '../lib/lang.svelte.ts';
+  import { LANGS, lang, t } from '../lib/i18n.ts';
+  import { setLang } from '../lib/locale.ts';
 </script>
 
 <fieldset class="optionrow">

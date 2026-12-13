@@ -7,7 +7,7 @@
   import Notice from '../components/Notice.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { callbackPath, setupSteps, type AuthStatus, type Mode, type OidcInput, type SetupStep } from '../lib/auth.ts';
-  import { t } from '../lib/lang.svelte.ts';
+  import { t } from '../lib/i18n.ts';
 
   let { status, ondone }: { status: AuthStatus; ondone: () => void } = $props();
   let oidc = $state<OidcInput>({ issuer: '', clientId: '', clientSecret: '' });

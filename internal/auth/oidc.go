@@ -36,7 +36,7 @@ func (a *Auth) merged(in oidcInput) config.OIDC {
 
 func (a *Auth) getOIDC(w http.ResponseWriter, r *http.Request) {
 	if !a.authorized(w, r) {
-		respond.Error(w, http.StatusUnauthorized, "login required")
+		respond.Coded(w, http.StatusUnauthorized, "login_required", "login required", nil)
 		return
 	}
 	o := a.cfg.OIDC()
@@ -52,7 +52,7 @@ func (a *Auth) getOIDC(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) putOIDC(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.user(w, r)
 	if !ok {
-		respond.Error(w, http.StatusUnauthorized, "login required")
+		respond.Coded(w, http.StatusUnauthorized, "login_required", "login required", nil)
 		return
 	}
 	var req oidcInput
@@ -84,7 +84,7 @@ func (a *Auth) putOIDC(w http.ResponseWriter, r *http.Request) {
 
 func (a *Auth) testOIDC(w http.ResponseWriter, r *http.Request) {
 	if !a.authorized(w, r) && !a.setupPending() {
-		respond.Error(w, http.StatusUnauthorized, "login required")
+		respond.Coded(w, http.StatusUnauthorized, "login_required", "login required", nil)
 		return
 	}
 	var req oidcInput
@@ -113,12 +113,12 @@ func (a *Auth) testOIDC(w http.ResponseWriter, r *http.Request) {
 
 func (a *Auth) oidcReady(w http.ResponseWriter, r *http.Request, o config.OIDC) bool {
 	if m := o.Missing(); m != "" {
-		respond.Error(w, http.StatusConflict, "OIDC is not set up completely, missing: "+m)
+		respond.Coded(w, http.StatusConflict, "oidc_incomplete", "OIDC is not set up completely, missing: "+m, map[string]string{"missing": m})
 		return false
 	}
 	if _, _, err := a.oidc.Check(r.Context(), o.Issuer); err != nil {
 		a.log.Warn("OIDC test failed", "issuer", o.Issuer, "error", err)
-		respond.Error(w, http.StatusBadGateway, fmt.Sprintf("OIDC test failed, fix the settings and try again: %v", err))
+		respond.Coded(w, http.StatusBadGateway, "oidc_test_failed", fmt.Sprintf("OIDC test failed, fix the settings and try again: %v", err), map[string]string{"reason": err.Error()})
 		return false
 	}
 	return true

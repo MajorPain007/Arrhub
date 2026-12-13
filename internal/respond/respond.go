@@ -17,6 +17,16 @@ func Error(w http.ResponseWriter, code int, msg string) {
 	JSON(w, code, map[string]string{"error": msg})
 }
 
+type coded struct {
+	Error string            `json:"error"`
+	Code  string            `json:"code,omitempty"`
+	Args  map[string]string `json:"args,omitempty"`
+}
+
+func Coded(w http.ResponseWriter, status int, code, msg string, args map[string]string) {
+	JSON(w, status, coded{msg, code, args})
+}
+
 func Decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
 		Error(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())

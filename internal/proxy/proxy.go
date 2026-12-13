@@ -116,7 +116,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		return
 	}
 	if r.ContentLength > maxBody {
-		respond.Error(w, http.StatusRequestEntityTooLarge, "request body is larger than 10 MB")
+		respond.Coded(w, http.StatusRequestEntityTooLarge, "body_too_large", bodyTooLarge, nil)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
@@ -150,7 +150,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		status, msg = p.restoreGUID(r, in.ID)
 	}
 	if status != 0 {
-		respond.Error(w, status, msg)
+		respond.Coded(w, status, codes[msg], msg, nil)
 		return
 	}
 	transport := p.transport
@@ -205,7 +205,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-				respond.Error(w, http.StatusRequestEntityTooLarge, "request body is larger than 10 MB")
+				respond.Coded(w, http.StatusRequestEntityTooLarge, "body_too_large", bodyTooLarge, nil)
 				return
 			}
 			if errors.Is(err, errTooLarge) {
@@ -218,7 +218,8 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 				level = slog.LevelDebug
 			}
 			p.log.Log(r.Context(), level, "instance unreachable", "instance", id, "error", err)
-			respond.JSON(w, http.StatusBadGateway, map[string]string{"error": id + " unreachable: " + Explain(err), "detail": err.Error()})
+			reason := Explain(err)
+			respond.JSON(w, http.StatusBadGateway, map[string]any{"error": id + " unreachable: " + reason, "detail": err.Error(), "code": "unreachable", "args": map[string]string{"instance": id, "reason": reason}})
 		},
 	}
 	rp.ServeHTTP(w, r)
@@ -270,6 +271,13 @@ const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 const sabRoute = "arrhub passes on only the SABnzbd API and the few SABnzbd pages it uses itself: open this page in SABnzbd itself"
 
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
+
+const (
+	rssLinkGone  = "arrhub no longer knows the link of this RSS result (it keeps links for 30 minutes): read the feed again"
+	bodyTooLarge = "request body is larger than 10 MB"
+)
+
+var codes = map[string]string{keyChange: "key_change", sabRoute: "sab_route", sabMailRetype: "sab_mail_retype", sabServerRetype: "sab_server_retype", rssLinkGone: "rss_link_gone", bodyTooLarge: "body_too_large"}
 
 func keepCover(r *http.Request, image string, resp *http.Response) {
 	if resp.StatusCode != http.StatusOK {
@@ -334,7 +342,7 @@ func lower(rest string) string {
 func readBody(r *http.Request) ([]byte, int, string) {
 	body, err := io.ReadAll(r.Body)
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-		return nil, http.StatusRequestEntityTooLarge, "request body is larger than 10 MB"
+		return nil, http.StatusRequestEntityTooLarge, bodyTooLarge
 	}
 	if err != nil {
 		return nil, http.StatusBadRequest, "request body cannot be read: " + err.Error()
@@ -449,7 +457,7 @@ func (p *Proxy) restoreLink(r *http.Request, id string, form url.Values) (int, s
 			}
 			original, ok := p.original(id, v)
 			if !ok {
-				return http.StatusBadRequest, "arrhub no longer knows the link of this RSS result (it keeps links for 30 minutes): read the feed again"
+				return http.StatusBadRequest, rssLinkGone
 			}
 			values[i] = original
 			restored = true

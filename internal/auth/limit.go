@@ -158,7 +158,7 @@ func seconds(d time.Duration) int {
 func tooMany(w http.ResponseWriter, wait time.Duration, what string) {
 	secs := strconv.Itoa(seconds(wait))
 	w.Header().Set("Retry-After", secs)
-	respond.Error(w, http.StatusTooManyRequests, "too many "+what+", try again in "+secs+" s")
+	respond.Coded(w, http.StatusTooManyRequests, "too_many", "too many "+what+", try again in "+secs+" s", map[string]string{"seconds": secs})
 }
 
 func (a *Auth) Sender(r *http.Request) string {

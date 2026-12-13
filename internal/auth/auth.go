@@ -126,7 +126,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") {
 			user, ok := a.user(w, r)
 			if !ok {
-				respond.Error(w, http.StatusUnauthorized, "login required")
+				respond.Coded(w, http.StatusUnauthorized, "login_required", "login required", nil)
 				return
 			}
 			r = withUser(r, user)
@@ -183,7 +183,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		alreadySet(w)
 		return
 	}
-	if !a.check(w, r, func() bool { return cur.Mode == config.ModeNone || a.setupOpen() }, http.StatusForbidden, "arrhub can only be set up within 30 minutes after it starts. Restart the container to set up arrhub") {
+	if !a.check(w, r, func() bool { return cur.Mode == config.ModeNone || a.setupOpen() }, http.StatusForbidden, "setup_closed", "arrhub can only be set up within 30 minutes after it starts. Restart the container to set up arrhub") {
 		return
 	}
 	if modes := a.setupModes(); !slices.Contains(modes, req.Mode) {
@@ -195,7 +195,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if n := utf8.RuneCountInString(req.Username); n < 1 || n > maxUsername {
-		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("username must have 1 to %d characters", maxUsername))
+		respond.Coded(w, http.StatusBadRequest, "username_length", fmt.Sprintf("username must have 1 to %d characters", maxUsername), nil)
 		return
 	}
 	if !a.checkNewPassword(w, req.Password) {
@@ -236,7 +236,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 }
 
 func alreadySet(w http.ResponseWriter) {
-	respond.Error(w, http.StatusConflict, "a password is already set; log in, or set ARRHUB_RESET_PASSWORD to a new value and restart arrhub to reset it")
+	respond.Coded(w, http.StatusConflict, "password_exists", "a password is already set; log in, or set ARRHUB_RESET_PASSWORD to a new value and restart arrhub to reset it", nil)
 }
 
 func (a *Auth) setupNone(w http.ResponseWriter) {
@@ -281,7 +281,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	if !respond.Decode(w, r, &req) {
 		return
 	}
-	if !a.check(w, r, func() bool { return a.credentialsOK(req.Username, req.Password) }, http.StatusUnauthorized, "wrong username or password") {
+	if !a.check(w, r, func() bool { return a.credentialsOK(req.Username, req.Password) }, http.StatusUnauthorized, "wrong_login", "wrong username or password") {
 		return
 	}
 	a.log.Info("login successful", "method", config.ModeLocal, "user", config.ModeLocal)
@@ -306,7 +306,7 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 		user, ok = anonymous, true
 	}
 	if !ok {
-		respond.Error(w, http.StatusUnauthorized, "login required")
+		respond.Coded(w, http.StatusUnauthorized, "login_required", "login required", nil)
 		return
 	}
 	var req struct {
@@ -316,7 +316,7 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 	if !respond.Decode(w, r, &req) || !a.checkNewPassword(w, req.New) {
 		return
 	}
-	if !a.check(w, r, func() bool { return a.credentialsOK(a.cfg.Auth().Username, req.Current) }, http.StatusForbidden, "current password is wrong") {
+	if !a.check(w, r, func() bool { return a.credentialsOK(a.cfg.Auth().Username, req.Current) }, http.StatusForbidden, "wrong_password", "current password is wrong") {
 		return
 	}
 	hash, ok := a.hash(w, req.New)
@@ -343,7 +343,7 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 	user, ok := a.user(w, r)
 	if !ok {
-		respond.Error(w, http.StatusUnauthorized, "login required")
+		respond.Coded(w, http.StatusUnauthorized, "login_required", "login required", nil)
 		return
 	}
 	var req struct {
@@ -357,15 +357,15 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.cfg.AuthMode != "" {
-		respond.Error(w, http.StatusConflict, fmt.Sprintf("the login mode is set by ARRHUB_AUTH_MODE=%s; change or remove the variable and restart arrhub", a.cfg.AuthMode))
+		respond.Coded(w, http.StatusConflict, "mode_locked", fmt.Sprintf("the login mode is set by ARRHUB_AUTH_MODE=%s; change or remove the variable and restart arrhub", a.cfg.AuthMode), nil)
 		return
 	}
 	switch {
 	case req.Mode == config.ModeLocal && a.cfg.Auth().PasswordHash == "":
-		respond.Error(w, http.StatusConflict, "no login exists yet; create it with POST /api/auth/setup (mode local, username, password)")
+		respond.Coded(w, http.StatusConflict, "no_login", "no login exists yet; create it with POST /api/auth/setup (mode local, username, password)", nil)
 		return
 	case req.Mode == config.ModeOIDC && a.cfg.Auth().PasswordHash == "":
-		respond.Error(w, http.StatusConflict, "OIDC needs a local password as emergency access; create the login first with POST /api/auth/setup (mode local, username, password)")
+		respond.Coded(w, http.StatusConflict, "oidc_needs_login", "OIDC needs a local password as emergency access; create the login first with POST /api/auth/setup (mode local, username, password)", nil)
 		return
 	case req.Mode == config.ModeOIDC && !a.oidcReady(w, r, a.cfg.OIDC()):
 		return
@@ -503,7 +503,7 @@ func (a *Auth) startSession(w http.ResponseWriter, r *http.Request, user string)
 	setCookie(w, r, token, int(sessionIdle.Seconds()))
 }
 
-func (a *Auth) check(w http.ResponseWriter, r *http.Request, ok func() bool, code int, msg string) bool {
+func (a *Auth) check(w http.ResponseWriter, r *http.Request, ok func() bool, status int, code, msg string) bool {
 	ip := a.Sender(r)
 	a.loginMu.Lock()
 	defer a.loginMu.Unlock()
@@ -515,7 +515,7 @@ func (a *Auth) check(w http.ResponseWriter, r *http.Request, ok func() bool, cod
 		return true
 	}
 	a.logins.fail(ip)
-	respond.Error(w, code, msg)
+	respond.Coded(w, status, code, msg, nil)
 	return false
 }
 
@@ -527,7 +527,7 @@ func (a *Auth) credentialsOK(username, password string) bool {
 
 func (a *Auth) checkNewPassword(w http.ResponseWriter, password string) bool {
 	if utf8.RuneCountInString(password) < minPassword {
-		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("password must have at least %d characters", minPassword))
+		respond.Coded(w, http.StatusBadRequest, "password_short", fmt.Sprintf("password must have at least %d characters", minPassword), nil)
 		return false
 	}
 	return true

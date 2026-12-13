@@ -1582,6 +1582,39 @@
           "error": {
             "type": "string",
             "description": "What went wrong."
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable identifier of frequent errors, for translations in the web interface; the message in error stays English.",
+            "enum": [
+              "login_required",
+              "wrong_login",
+              "wrong_password",
+              "setup_closed",
+              "password_exists",
+              "password_short",
+              "username_length",
+              "mode_locked",
+              "no_login",
+              "oidc_needs_login",
+              "oidc_incomplete",
+              "oidc_test_failed",
+              "too_many",
+              "key_change",
+              "sab_route",
+              "sab_mail_retype",
+              "sab_server_retype",
+              "rss_link_gone",
+              "body_too_large",
+              "unreachable"
+            ]
+          },
+          "args": {
+            "type": "object",
+            "description": "Values of the message for the translation: missing (oidc_incomplete), reason (oidc_test_failed, unreachable), seconds (too_many), instance (unreachable).",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "example": {
@@ -2173,6 +2206,39 @@
           "detail": {
             "type": "string",
             "description": "The raw connection error."
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable identifier of frequent errors, for translations in the web interface; the message in error stays English.",
+            "enum": [
+              "login_required",
+              "wrong_login",
+              "wrong_password",
+              "setup_closed",
+              "password_exists",
+              "password_short",
+              "username_length",
+              "mode_locked",
+              "no_login",
+              "oidc_needs_login",
+              "oidc_incomplete",
+              "oidc_test_failed",
+              "too_many",
+              "key_change",
+              "sab_route",
+              "sab_mail_retype",
+              "sab_server_retype",
+              "rss_link_gone",
+              "body_too_large",
+              "unreachable"
+            ]
+          },
+          "args": {
+            "type": "object",
+            "description": "Values of the message for the translation: missing (oidc_incomplete), reason (oidc_test_failed, unreachable), seconds (too_many), instance (unreachable).",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "example": {

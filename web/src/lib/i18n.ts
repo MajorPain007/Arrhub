@@ -1,3 +1,4 @@
+import { createSubscriber } from 'svelte/reactivity';
 import { en } from '../lang/en.ts';
 import { de } from '../lang/de.ts';
 
@@ -37,4 +38,29 @@ export function translate(lang: Lang, key: Key, vars: Vars = {}): string {
   const text = texts[lang][key] ?? en[key];
   const form = typeof text === 'string' ? text : new Intl.PluralRules(lang).select(Number(vars.count)) === 'one' ? text.one : text.other;
   return form.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all));
+}
+
+let active: Lang = 'en';
+let changed = () => {};
+const track = createSubscriber((update) => {
+  changed = update;
+  return () => (changed = () => {});
+});
+
+export function lang(): Lang {
+  track();
+  return active;
+}
+
+export function useLang(next: Lang): void {
+  active = next;
+  changed();
+}
+
+export function has(key: string): key is Key {
+  return key in en;
+}
+
+export function t(key: Key, vars?: Vars): string {
+  return translate(lang(), key, vars);
 }

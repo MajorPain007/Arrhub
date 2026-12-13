@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../lib/lang.svelte.ts';
+  import { t } from '../lib/i18n.ts';
   import { saveTheme, showTheme, themeOf, THEMES, type Theme } from '../lib/theme.ts';
 
   let theme = $state<Theme>(themeOf(localStorage));
