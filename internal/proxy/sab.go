@@ -98,6 +98,22 @@ func hideSab(b []byte) []byte {
 	})
 }
 
+var sabReadModes = []string{"queue", "history", "get_config", "get_cats", "get_scripts", "get_files", "version", "auth", "warnings", "status", "fullstatus", "server_stats", "showlog", "eval_sort"}
+
+func sabReads(rest, query string) bool {
+	switch lower(rest) {
+	case "/config", "/config/rss":
+		return true
+	case "/api":
+		form, _ := url.ParseQuery(strings.ReplaceAll(query, ";", "&"))
+		modes := formValues(form, "mode")
+		return len(modes) > 0 && len(formValues(form, "name")) == 0 && !slices.ContainsFunc(modes, func(m string) bool {
+			return !slices.Contains(sabReadModes, strings.ToLower(strings.TrimSpace(m)))
+		})
+	}
+	return false
+}
+
 func formValues(form url.Values, name string) []string {
 	var out []string
 	for k, v := range form {

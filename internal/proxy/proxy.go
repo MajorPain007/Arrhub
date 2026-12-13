@@ -88,6 +88,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.mu.Unlock()
 	}
 	write := r.Method != http.MethodGet && r.Method != http.MethodHead
+	if in, ok := p.cfg.Instance(id); ok && in.Type == "sabnzbd" && !write {
+		write = !sabReads(rest, r.URL.RawQuery)
+	}
 	level := slog.LevelDebug
 	switch {
 	case rec.status >= 400:
