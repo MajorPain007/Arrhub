@@ -117,7 +117,7 @@ func pocketSession(t *testing.T, userID string) string {
 	return ""
 }
 
-func oidcAdmin(t *testing.T) *http.Client {
+func oidcAdmin(t *testing.T) (*http.Client, string) {
 	t.Helper()
 	waitFor(t, pocketID+"/.well-known/openid-configuration")
 	waitFor(t, oidcArrhub+"/healthz")
@@ -135,7 +135,7 @@ func oidcAdmin(t *testing.T) *http.Client {
 		if a := fetch(t, c, http.MethodPost, oidcArrhub+"/api/auth/setup", settings, nil); a.status != http.StatusNoContent {
 			t.Fatalf("setup with OIDC answered %d %s", a.status, a.body)
 		}
-		return c
+		return c, clientID
 	}
 	if a := fetch(t, c, http.MethodPost, oidcArrhub+"/api/auth/login", map[string]string{"username": user, "password": password}, nil); a.status != http.StatusNoContent {
 		t.Fatalf("local login answered %d %s; the arrhub-oidc volume holds another login, recreate it as described in testenv/README.md", a.status, a.body)
@@ -146,7 +146,7 @@ func oidcAdmin(t *testing.T) *http.Client {
 	if a := fetch(t, c, http.MethodPut, oidcArrhub+"/api/auth/mode", map[string]string{"mode": "oidc"}, nil); a.status != http.StatusNoContent {
 		t.Fatalf("switching to OIDC answered %d %s", a.status, a.body)
 	}
-	return c
+	return c, clientID
 }
 
 func location(t *testing.T, c *http.Client, url string, header http.Header) string {
@@ -178,6 +178,9 @@ func authorize(t *testing.T, authURL, cookie string) string {
 			next = pocketID + next
 		}
 		u, _ := url.Parse(next)
+		if u.Path == "/interaction/error" {
+			return next
+		}
 		if id := u.Query().Get("interaction"); u.Path == "/interaction" && id != "" {
 			var step struct {
 				CurrentStep string
@@ -283,5 +286,44 @@ func TestOIDCProviderDownShowsAnErrorAndKeepsTheEmergencyLogin(t *testing.T) {
 	}
 	if s := statusOf(t, browser); !s.Authenticated || s.Mode != "oidc" {
 		t.Errorf("status after the emergency login: %+v", s)
+	}
+}
+
+func pocketGroup(t *testing.T) string {
+	t.Helper()
+	var groups list
+	pocketJSON(t, pocket(t, http.MethodGet, "/api/admin/user-groups?search="+oidcName, nil, ""), http.StatusOK, &groups)
+	for _, g := range groups.Data {
+		if g.Name == oidcName {
+			pocketJSON(t, pocket(t, http.MethodDelete, "/api/admin/user-groups/"+g.ID, nil, ""), http.StatusNoContent, nil)
+		}
+	}
+	var g struct{ ID string }
+	pocketJSON(t, pocket(t, http.MethodPost, "/api/admin/user-groups", map[string]string{"name": oidcName, "friendlyName": oidcName}, ""), http.StatusCreated, &g)
+	return g.ID
+}
+
+func TestOIDCUserOutsideTheAllowedGroupIsRejected(t *testing.T) {
+	_, clientID := oidcAdmin(t)
+	cookie := pocketSession(t, pocketUser(t))
+	group := pocketGroup(t)
+	restrict := func(on bool, groups ...string) {
+		t.Helper()
+		pocketJSON(t, pocket(t, http.MethodPut, "/api/admin/clients/"+clientID, map[string]any{"name": oidcName, "callbackURLs": []string{oidcArrhub + "/api/auth/oidc/callback"}, "isGroupRestricted": on}, ""), http.StatusOK, nil)
+		pocketJSON(t, pocket(t, http.MethodPut, "/api/admin/clients/"+clientID+"/allowed-user-groups", map[string][]string{"userGroupIds": append([]string{}, groups...)}, ""), http.StatusOK, nil)
+	}
+	t.Cleanup(func() {
+		restrict(false)
+		pocketJSON(t, pocket(t, http.MethodDelete, "/api/admin/user-groups/"+group, nil, ""), http.StatusNoContent, nil)
+	})
+	restrict(true, group)
+	jar, _ := cookiejar.New(nil)
+	browser := noRedirect(jar)
+	stop := authorize(t, location(t, browser, oidcArrhub+"/api/auth/oidc/start", nil), cookie)
+	if q := mustQuery(t, stop); !strings.HasPrefix(stop, pocketID+"/interaction/error?") || q.Get("code") != "oidc_access_denied" {
+		t.Fatalf("Pocket ID sends a user outside the allowed group to %s, want its error page with oidc_access_denied", stop)
+	}
+	if s := statusOf(t, browser); s.Authenticated {
+		t.Errorf("status after the rejected sign-in: %+v", s)
 	}
 }
