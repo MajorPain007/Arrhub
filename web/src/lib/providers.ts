@@ -3,13 +3,7 @@ import type { Field } from './schema.ts';
 
 export type Area = 'indexer' | 'downloadclient' | 'notification' | 'importlist' | 'metadata';
 
-export const areas: { key: Area; label: string }[] = [
-  { key: 'indexer', label: 'Indexers' },
-  { key: 'downloadclient', label: 'Download Clients' },
-  { key: 'notification', label: 'Connect' },
-  { key: 'importlist', label: 'Import Lists' },
-  { key: 'metadata', label: 'Metadata' },
-];
+export const areas: Area[] = ['indexer', 'downloadclient', 'notification', 'importlist', 'metadata'];
 
 export type Provider = { id?: number; name: string; implementation: string; implementationName: string; infoLink?: string; fields: Field[]; [key: string]: unknown };
 

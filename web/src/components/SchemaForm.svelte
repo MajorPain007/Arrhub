@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import AdvancedToggle from './AdvancedToggle.svelte';
+  import { messageOf } from '../lib/api.ts';
   import { safeLink } from '../lib/url.ts';
   import { advanced } from '../lib/advanced.svelte.ts';
   import { failuresFor, isShown, isVisible, kindOf, type Draft, type Failure, type Field, type SelectOption } from '../lib/schema.ts';
@@ -22,7 +24,7 @@
       loaded[action] = [];
       loadOptions(action).then(
         (o) => (loaded[action] = o),
-        (e) => (loadErrors[action] = e instanceof Error ? e.message : String(e)),
+        (e) => (loadErrors[action] = messageOf(e)),
       );
     }
   });

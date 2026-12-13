@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
@@ -35,19 +36,19 @@
   }
 </script>
 
-<Dialog bind:open {busy} title="Change password">
+<Dialog bind:open {busy} title={t('header.changePassword')}>
   {#if done}
-    <Notice kind="info">Password changed. All other sessions are logged out.</Notice>
-    <div class="actions"><button class="btn primary" onclick={() => (open = false)}>Close</button></div>
+    <Notice kind="info">{t('password.changed')}</Notice>
+    <div class="actions"><button class="btn primary" onclick={() => (open = false)}>{t('common.close')}</button></div>
   {:else}
     <form onsubmit={submit} novalidate>
-      <label class="field"><span>Current password</span><input class="input" type="password" bind:value={current} autocomplete="current-password" /></label>
-      <label class="field"><span>New password (at least {minPassword} characters)</span><input class="input" type="password" bind:value={password} autocomplete="new-password" /></label>
-      <label class="field"><span>Repeat new password</span><input class="input" type="password" bind:value={repeat} autocomplete="new-password" /></label>
+      <label class="field"><span>{t('password.current')}</span><input class="input" type="password" bind:value={current} autocomplete="current-password" /></label>
+      <label class="field"><span>{t('password.new', { count: minPassword })}</span><input class="input" type="password" bind:value={password} autocomplete="new-password" /></label>
+      <label class="field"><span>{t('password.repeatNew')}</span><input class="input" type="password" bind:value={repeat} autocomplete="new-password" /></label>
       {#if error}<Notice>{error}</Notice>{/if}
       <div class="actions">
-        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
-        <button class="btn primary" disabled={busy || !current}>Change password</button>
+        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
+        <button class="btn primary" disabled={busy || !current}>{t('header.changePassword')}</button>
       </div>
     </form>
   {/if}

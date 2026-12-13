@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import type { Snippet } from 'svelte';
   import Guard from './Guard.svelte';
   import Icon from './Icon.svelte';
@@ -57,7 +58,7 @@
   {#if open}
     <header>
       <h2 id="dialog-title">{title}</h2>
-      <button class="btn ghost close" aria-label="Close" disabled={busy} onclick={onclosebutton ?? request}><Icon name="close" size={20} /></button>
+      <button class="btn ghost close" aria-label={t('common.close')} disabled={busy} onclick={onclosebutton ?? request}><Icon name="close" size={20} /></button>
     </header>
     <div class="body"><Guard>{@render children()}</Guard></div>
   {/if}

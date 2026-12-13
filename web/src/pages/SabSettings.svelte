@@ -11,7 +11,7 @@
   import SabStatus from '../components/SabStatus.svelte';
   import type { Instance } from '../lib/instances.ts';
   import { hrefFor } from '../lib/router.ts';
-  import { sabSections, sabSystem } from '../lib/settings.ts';
+  import { sabSections, sabSystem, sectionLabel } from '../lib/settings.ts';
 
   let { instance, group, area }: { instance: Instance; group: 'settings' | 'system'; area?: string } = $props();
   let list = $derived(group === 'system' ? sabSystem : sabSections);
@@ -31,7 +31,7 @@
 <nav class="sections" aria-label="{group === 'system' ? 'System' : 'Settings'} sections">
   {#each list as a (a.key)}
     {@const href = hrefFor({ page: 'app', id: instance.id, area: group, sub: a.key })}
-    <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined} onclick={(e) => leave(e, href)}>{a.label}</a>
+    <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined} onclick={(e) => leave(e, href)}>{sectionLabel(a)}</a>
   {/each}
 </nav>
 

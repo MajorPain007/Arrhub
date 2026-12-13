@@ -11,7 +11,7 @@ const toolbar = read('components/Toolbar.svelte');
 test('the toolbar is one line: no wrapping, overflow goes through fitCount into a menu', () => {
   assert.match(styleOf(toolbar), /\.toolbar\s*\{[^}]*flex-wrap\s*:\s*nowrap/);
   assert.match(toolbar, /fitCount\(/);
-  assert.match(markupOf(toolbar), /<Menu label="More" icon="more"/);
+  assert.match(markupOf(toolbar), /<Menu label=\{t\('common\.more'\)\} icon="more"/);
   assert.match(toolbar, /new ResizeObserver\(/);
 });
 

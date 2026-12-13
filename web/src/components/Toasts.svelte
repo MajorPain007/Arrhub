@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Icon from './Icon.svelte';
   import { dismiss, toasts } from '../lib/toast.svelte.ts';
 
@@ -13,12 +14,12 @@
 </script>
 
 <div class="toasts" popover="manual" bind:this={box} role="status" aria-live="polite">
-  {#each toasts as t (t.id)}
+  {#each toasts as item (item.id)}
     <div class="toast">
-      <span class="tick"><Icon name="check" />{#if t.burst}<span class="burst" aria-hidden="true">{#each pieces as n (n)}<i style:--n={n}></i>{/each}</span>{/if}</span>
-      <span>{t.text}</span>
-      {#if t.action}<button class="btn small" onclick={() => (t.action?.run(), dismiss(t.id))}>{t.action.label}</button>{/if}
-      <button class="btn ghost small dismiss" aria-label="Dismiss" onclick={() => dismiss(t.id)}><Icon name="close" size={16} /></button>
+      <span class="tick"><Icon name="check" />{#if item.burst}<span class="burst" aria-hidden="true">{#each pieces as n (n)}<i style:--n={n}></i>{/each}</span>{/if}</span>
+      <span>{item.text}</span>
+      {#if item.action}<button class="btn small" onclick={() => (item.action?.run(), dismiss(item.id))}>{item.action.label}</button>{/if}
+      <button class="btn ghost small dismiss" aria-label={t('common.dismiss')} onclick={() => dismiss(item.id)}><Icon name="close" size={16} /></button>
     </div>
   {/each}
 </div>

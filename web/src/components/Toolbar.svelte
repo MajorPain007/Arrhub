@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import type { ComponentProps, Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
@@ -76,12 +77,12 @@
 {#key narrow.on}
 <div class="toolbar {narrow.on ? 'float' : ''}" class:docked={!narrow.on} class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={narrow.on ? null : dock.slot}>
   <div class="lead">
-    <span class="segments" class:phone bind:this={seg}><Segment {segments} {collapsed} label="{label} sections" /></span>
+    <span class="segments" class:phone bind:this={seg}><Segment {segments} {collapsed} label={t('nav.sections', { name: label })} /></span>
     {#each shown as a, i (a.label)}
       <button class="btn tool ghost" class:on={a.pressed} class:sep={i > 0 && a.group !== shown[i - 1].group} class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /></button>
     {/each}
     {#if rest.length}
-      <Menu label="More" icon="more" align="left" iconly>
+      <Menu label={t('common.more')} icon="more" align="left" iconly>
         {#each rest as a (a.label)}
           <button class="btn" class:primary={a.pressed} class:danger={a.danger} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} />{a.label}</button>
         {/each}

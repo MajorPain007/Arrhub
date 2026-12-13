@@ -6,7 +6,7 @@ import { compile } from 'svelte/compiler';
 import { read } from './testkit.ts';
 
 async function render(dir: string, name: string, host: string, parts: Record<string, string>): Promise<string> {
-  const files: Record<string, string> = { ...parts, 'Guard.svelte': read('components/Guard.svelte').replace(/import Icon[^\n]*\n/, '').replace(/<Icon[^>]*\/>/, ''), [`${name}.svelte`]: host };
+  const files: Record<string, string> = { ...parts, 'Guard.svelte': read('components/Guard.svelte').replace(/import Icon[^\n]*\n/, '').replace(/<Icon[^>]*\/>/, '').replaceAll("'../lib/", `'${new URL('lib/', import.meta.url).pathname}`), [`${name}.svelte`]: host };
   for (const [name, source] of Object.entries(files)) {
     const code = compile(source, { filename: name, generate: 'server' }).js.code;
     writeFileSync(join(dir, `${name}.js`), code);

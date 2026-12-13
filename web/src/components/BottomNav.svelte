@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Icon from './Icon.svelte';
   import QueueCount from './QueueCount.svelte';
   import type { Instance } from '../lib/instances.ts';
@@ -17,7 +18,7 @@
 
 <svelte:window onclick={(e) => !root?.contains(e.target as Node) && (open = false)} onkeydown={(e) => e.key === 'Escape' && (open = false)} onhashchange={() => (open = false)} />
 
-<nav bind:this={root} aria-label="Main" style="--app: var(--app-{app?.type ?? 'none'}, var(--acc))">
+<nav bind:this={root} aria-label={t('nav.main')} style="--app: var(--app-{app?.type ?? 'none'}, var(--acc))">
   {#if open}
     <div class="sheet">
       {#each bar.more as e (e.label)}
@@ -30,7 +31,7 @@
       <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span>{#if e.queue !== undefined}<QueueCount id={e.queue} />{/if}</a>
     {/each}
     {#if bar.more.length}
-      <button class:active={bar.moreActive} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}><Icon name="view" /><span>More</span></button>
+      <button class:active={bar.moreActive} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}><Icon name="view" /><span>{t('common.more')}</span></button>
     {/if}
   </div>
 </nav>

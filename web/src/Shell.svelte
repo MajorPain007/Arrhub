@@ -39,6 +39,7 @@
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
   import { keepScroll } from './lib/scroll.ts';
   import { loadFormats } from './lib/locale.ts';
+  import { t } from './lib/i18n.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
   let route = $state<Route>({ page: 'overview' });
@@ -48,13 +49,12 @@
 
   $effect(() => document.documentElement.style.setProperty('--top', `${top}px`));
 
-  const titles = { overview: 'Overview', activity: 'Activity', calendar: 'Calendar', instances: 'Instances', logs: 'Logs', settings: 'Settings', diagnostics: 'Diagnostics', api: 'API', notfound: 'Page not found' };
   let instance = $derived.by(() => {
     const r = route;
     return r.page === 'app' ? instances?.find((i) => i.id === r.id) : undefined;
   });
   let page = $derived(route.page === 'app' && instance ? pageOf(instance.type, route) : null);
-  let title = $derived(route.page === 'app' ? (instance ? instance.name : instances ? titles.overview : route.id) : titles[route.page]);
+  let title = $derived(route.page === 'app' ? (instance ? instance.name : instances ? t('title.overview') : route.id) : t(`title.${route.page}`));
 
   async function loadInstances() {
     try {
@@ -124,7 +124,7 @@
     </div>
     <main class="content">
       {#if error && route.page === 'overview'}
-        <Notice>Instances could not be loaded: {error}</Notice>
+        <Notice>{t('settings.instancesFailed', { error })}</Notice>
       {/if}
       {#key hrefFor(route)}
       <div class="enter" class:sheet class:scrim={sheet}>
@@ -156,16 +156,16 @@
           {:else if page === 'calendar'}
             <Calendar {instances} only={instance.id} />
           {:else if page === 'queue' || page === 'history'}
-            <Activity {instances} only={instance.id} tab={page} tabHref={(t) => hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: t === 'history' ? t : undefined })} />
+            <Activity {instances} only={instance.id} tab={page} tabHref={(tab) => hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: tab === 'history' ? tab : undefined })} />
           {:else}
             <LogView {instance} />
           {/if}
         {:else if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
         {:else if instances}
-          <Dashboard {instances} notice="There is no instance with the ID {route.id}." />
+          <Dashboard {instances} notice={t('shell.noInstance', { id: route.id })} />
         {:else if error}
-          <Notice>Instances could not be loaded: {error}</Notice>
+          <Notice>{t('settings.instancesFailed', { error })}</Notice>
         {/if}
       {:else if route.page === 'instances'}
         <Instances {instances} {error} />
@@ -178,15 +178,15 @@
       {:else if route.page === 'api'}
         <Api />
       {:else if route.page === 'notfound'}
-        <Placeholder text="This page does not exist." />
+        <Placeholder text={t('shell.notFound')} />
       {:else if route.page === 'overview'}
         <Dashboard {instances} />
       {:else if route.page === 'activity'}
-        <Activity {instances} tab={route.sub ? 'history' : 'queue'} tabHref={(t) => hrefFor(t === 'history' ? { page: 'activity', sub: t } : { page: 'activity' })} />
+        <Activity {instances} tab={route.sub ? 'history' : 'queue'} tabHref={(tab) => hrefFor(tab === 'history' ? { page: 'activity', sub: tab } : { page: 'activity' })} />
       {:else if route.page === 'calendar'}
         <Calendar {instances} />
       {:else}
-        <Placeholder text="This section is not built yet." />
+        <Placeholder text={t('shell.notBuilt')} />
       {/if}
       </Guard>
       </div>

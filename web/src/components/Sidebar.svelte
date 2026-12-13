@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
   import QueueCount from './QueueCount.svelte';
@@ -45,11 +46,11 @@
   </a>
 {/snippet}
 
-<nav class="side float" class:shut aria-label="Main">
+<nav class="side float" class:shut aria-label={t('nav.main')}>
   <div class="scroll">
     <p class="head">arrhub</p>
     {#each side.arrhub as e (e.href)}{@render entry(e)}{/each}
-    <p class="head">Apps</p>
+    <p class="head">{t('nav.apps')}</p>
     {#each side.apps as a (a.id)}
       <div class="app" style="--app: var(--app-{a.type})">
         <a class="row" href={a.href} title={tipOf(a.name, health[a.id])} aria-current={a.active && !a.items.some((i) => i.active) ? 'page' : undefined} class:open={a.open}>
@@ -58,14 +59,14 @@
           <b class="dot {stateOf(health[a.id])}" class:breathe={breathes(stateOf(health[a.id]))}></b>
         </a>
         {#if a.open && !shut}
-          <div class="outline" aria-label="{a.name} menu">
+          <div class="outline" aria-label={t('nav.appMenu', { name: a.name })}>
             {#each a.items as m (m.label)}
               <a class="sub" href={m.href} aria-current={m.active && !m.children.length ? 'page' : undefined} class:on={m.active}>{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}</a>
               {#each m.children as c (c.label)}
                 <a class="sub deep" href={c.href} aria-current={c.active ? 'page' : undefined}>{c.label}{#if c.queue !== undefined}<QueueCount id={c.queue} />{/if}</a>
               {/each}
             {/each}
-            {#if a.items.length === 0}<p class="hint">{types.get(a.id)} has no pages yet.</p>{/if}
+            {#if a.items.length === 0}<p class="hint">{t('nav.noPages', { name: types.get(a.id) ?? '' })}</p>{/if}
           </div>
         {/if}
       </div>
@@ -73,9 +74,9 @@
   </div>
   <div class="foot">
     {#each side.bottom as e (e.href)}{@render entry(e)}{/each}
-    <button class="row toggle" aria-expanded={!shut} aria-label={shut ? 'Expand sidebar' : 'Collapse sidebar'} title={shut ? 'Expand' : 'Collapse'} onclick={toggle}>
+    <button class="row toggle" aria-expanded={!shut} aria-label={shut ? t('nav.expandSidebar') : t('nav.collapseSidebar')} title={shut ? t('nav.expand') : t('nav.collapse')} onclick={toggle}>
       <span class="icon"><Icon name="panel" size={18} /></span>
-      <span class="label">{shut ? 'Expand' : 'Collapse'}</span>
+      <span class="label">{shut ? t('nav.expand') : t('nav.collapse')}</span>
     </button>
   </div>
 </nav>

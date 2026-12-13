@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import type { Snippet } from 'svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
@@ -36,7 +37,7 @@
   {@render children()}
   {#if error}<Notice>{error}</Notice>{/if}
   <div class="actions">
-    <button class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
+    <button class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
     <button class="btn {danger ? 'danger' : 'primary'}" disabled={busy} onclick={confirm}>{label}</button>
   </div>
 </Dialog>

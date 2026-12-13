@@ -1,3 +1,5 @@
+import { t, type Key } from './i18n.ts';
+
 export type Mode = 'local' | 'none' | 'oidc';
 
 export type AuthStatus = {
@@ -40,20 +42,13 @@ export function screenFor(s: AuthStatus): 'setup' | 'login' | 'app' {
 
 export type LoginView = { view: 'local' } | { view: 'redirect' } | { view: 'signedout' } | { view: 'failed'; reason: string };
 
-const failures: Record<string, string> = {
-  expired: 'The sign-in took too long or was started in another browser.',
-  denied: 'The provider did not let you in. Check at the provider that your account may use arrhub.',
-  rejected: 'arrhub could not verify the answer of the provider. The log of arrhub says why.',
-  unreachable: 'The provider cannot be reached right now.',
-  config: 'Sign-in with OIDC is not set up completely.',
-  loop: 'The provider let you in, but this browser did not keep the session of arrhub. Allow cookies for arrhub. Behind a reverse proxy with HTTPS, the proxy must send X-Forwarded-Proto.',
-};
+const failures = new Set(['expired', 'denied', 'rejected', 'unreachable', 'config', 'loop']);
 
 export function loginView(mode: Mode, hash: string): LoginView {
   if (mode !== 'oidc' || hash === '#/login/local') return { view: 'local' };
   if (hash === '#/login/signedout') return { view: 'signedout' };
   const failed = /^#\/login\/failed\/([a-z]+)$/.exec(hash);
-  if (failed) return { view: 'failed', reason: Object.hasOwn(failures, failed[1]) ? failures[failed[1]] : 'The sign-in failed.' };
+  if (failed) return { view: 'failed', reason: t(`login.fail.${failures.has(failed[1]) ? failed[1] : 'other'}` as Key) };
   return { view: 'redirect' };
 }
 
@@ -79,7 +74,7 @@ export function afterLogin(hash: string): string {
 }
 
 export function newPasswordProblem(password: string, repeat: string): string {
-  if ([...password].length < minPassword) return `The password needs at least ${minPassword} characters.`;
-  if (password !== repeat) return 'The passwords do not match.';
+  if ([...password].length < minPassword) return t('password.short', { count: minPassword });
+  if (password !== repeat) return t('password.mismatch');
   return '';
 }

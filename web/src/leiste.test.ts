@@ -28,8 +28,8 @@ test('sidebar toggle looks like the other entries', () => {
   const el = m.slice(at, m.indexOf('</button>', at));
   assert.match(el, /<span class="icon"[^>]*>\s*<Icon name="panel"/);
   assert.match(el, /<span class="label"/);
-  assert.match(el, /shut \? 'Expand' : 'Collapse'/);
-  assert.match(el, /title=\{shut \? 'Expand' : 'Collapse'\}/);
+  assert.match(el, /shut \? t\('nav\.expand'\) : t\('nav\.collapse'\)/);
+  assert.match(el, /title=\{shut \? t\('nav\.expand'\) : t\('nav\.collapse'\)\}/);
   assert.equal(find(rules(styleOf(rail)), (s) => s === '.toggle'), '');
 });
 

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
+  import { messageOf } from '../lib/api.ts';
 
   let { children }: { children: Snippet } = $props();
 
   const report = (e: unknown) => console.error('arrhub: this page failed to render', e);
-  const textOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 </script>
 
 <svelte:boundary onerror={report}>
@@ -14,11 +15,11 @@
     <div class="crash float" role="alert">
       <span class="art"><Icon name="alert" size={28} /></span>
       <div class="text">
-        <h2>Something went wrong on this page</h2>
-        <p class="dim">{textOf(error)}</p>
-        <p class="dim">The rest of arrhub still works. Reload the page, or open another one.</p>
+        <h2>{t('guard.title')}</h2>
+        <p class="dim">{messageOf(error)}</p>
+        <p class="dim">{t('guard.text')}</p>
       </div>
-      <button class="btn primary" onclick={() => location.reload()}>Reload</button>
+      <button class="btn primary" onclick={() => location.reload()}>{t('guard.reload')}</button>
     </div>
   {/snippet}
 </svelte:boundary>

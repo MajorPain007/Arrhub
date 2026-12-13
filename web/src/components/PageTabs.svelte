@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Segment from './Segment.svelte';
   import type { Instance } from '../lib/instances.ts';
   import { segmentsOf } from '../lib/menu.ts';
@@ -8,7 +9,7 @@
   let segments = $derived(segmentsOf(instance.type, route, instance.id));
 </script>
 
-<div class="phone"><Segment {segments} label="Sections" /></div>
+<div class="phone"><Segment {segments} label={t('nav.sectionsPlain')} /></div>
 
 <style>
   .phone {

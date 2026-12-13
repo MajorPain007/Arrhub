@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -39,7 +40,7 @@
     try {
       await navigator.clipboard.writeText(redirectUrl);
       copied = true;
-      toast('Redirect URL copied');
+      toast(t('oidc.redirectCopied'));
     } catch {
       copied = false;
     }
@@ -47,22 +48,22 @@
 </script>
 
 <div class="field">
-  <span>Redirect URL (enter it at the provider)</span>
+  <span>{t('oidc.redirect')}</span>
   <div class="copy">
-    <input class="input" readonly value={redirectUrl} aria-label="Redirect URL" onfocus={(e) => e.currentTarget.select()} />
-    <button type="button" class="btn" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+    <input class="input" readonly value={redirectUrl} aria-label={t('oidc.redirectLabel')} onfocus={(e) => e.currentTarget.select()} />
+    <button type="button" class="btn" onclick={copy}>{copied ? t('common.copied') : t('common.copy')}</button>
   </div>
-  {#if copied === false}<Notice>The browser did not allow copying, for example because arrhub runs without HTTPS. Select the URL and copy it with Ctrl+C or Cmd+C.</Notice>{/if}
+  {#if copied === false}<Notice>{t('oidc.copyBlocked')}</Notice>{/if}
 </div>
-{#if locked}<p class="dim">Set by ARRHUB_OIDC_ISSUER, ARRHUB_OIDC_CLIENT_ID and ARRHUB_OIDC_CLIENT_SECRET.</p>{/if}
-<label class="field"><span>Issuer URL</span><input class="input" bind:value={values.issuer} oninput={changed} placeholder="https://id.example.com" disabled={locked} autocomplete="off" /></label>
-<label class="field"><span>Client ID</span><input class="input" bind:value={values.clientId} oninput={changed} disabled={locked} autocomplete="off" /></label>
-<label class="field"><span>Client secret</span><input class="input" type="password" bind:value={values.clientSecret} oninput={changed} placeholder={secretSet ? 'Set, leave empty to keep it' : ''} disabled={locked} autocomplete="new-password" /></label>
+{#if locked}<p class="dim">{t('oidc.locked')}</p>{/if}
+<label class="field"><span>{t('oidc.issuer')}</span><input class="input" bind:value={values.issuer} oninput={changed} placeholder="https://id.example.com" disabled={locked} autocomplete="off" /></label>
+<label class="field"><span>{t('oidc.clientId')}</span><input class="input" bind:value={values.clientId} oninput={changed} disabled={locked} autocomplete="off" /></label>
+<label class="field"><span>{t('oidc.clientSecret')}</span><input class="input" type="password" bind:value={values.clientSecret} oninput={changed} placeholder={secretSet ? t('oidc.secretSet') : ''} disabled={locked} autocomplete="new-password" /></label>
 {#if error}<Notice>{error}</Notice>{/if}
 {#if result}
-  <Notice kind="ok">The provider answers. Issuer {result.issuer}, {result.keys} signing {result.keys === 1 ? 'key' : 'keys'}.</Notice>
+  <Notice kind="ok">{t('oidc.answers', { issuer: result.issuer, count: result.keys })}</Notice>
 {/if}
-<div class="actions"><button type="button" class="btn" disabled={busy} onclick={test}>{busy ? 'Testing…' : 'Test configuration'}</button></div>
+<div class="actions"><button type="button" class="btn" disabled={busy} onclick={test}>{busy ? t('oidc.testing') : t('oidc.test')}</button></div>
 
 <style>
   .copy {

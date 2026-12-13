@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Icon from './Icon.svelte';
   import { appIcons, shortLabels } from '../lib/apps.ts';
   import { health } from '../lib/health.svelte.ts';
@@ -15,10 +16,10 @@
   let current = $derived(route.page === 'app' ? route.id : '');
 </script>
 
-<nav aria-label="Apps">
+<nav aria-label={t('nav.apps')}>
   <a href={hrefFor({ page: 'overview' })} aria-current={current ? undefined : 'page'}>
     <span class="icon"><Icon name="home" size={20} /></span>
-    <span class="label">Overview</span>
+    <span class="label">{t('title.overview')}</span>
   </a>
   {#each list as i (i.id)}
     <a href={hrefFor({ page: 'app', id: i.id })} aria-current={i.id === current ? 'page' : undefined} aria-label={tipOf(i.name || i.id, health[i.id])} style="--app: var(--app-{i.type})">

@@ -1,6 +1,7 @@
 import { homeArea } from './apps.ts';
 import { hrefFor, type AppRoute, type Area, type Route } from './router.ts';
-import { sabSections, sabSystem, sectionsFor, systemSections } from './settings.ts';
+import { t } from './i18n.ts';
+import { sabSections, sabSystem, sectionLabel, sectionsFor, systemSections } from './settings.ts';
 
 export type MenuItem = { label: string; area: Area; sub?: string; children?: MenuItem[] };
 
@@ -11,22 +12,22 @@ const group = (label: string, area: Area, children: MenuItem[]): MenuItem => ({ 
 export function appMenu(type: string): MenuItem[] {
   if (type === 'sonarr' || type === 'radarr') {
     return [
-      group(type === 'sonarr' ? 'Series' : 'Movies', 'library', [item('Library', 'library'), item('Add New', 'library', 'add'), item('Library Import', 'library', 'import'), ...(type === 'radarr' ? [item('Collections', 'library', 'collections'), item('Discover', 'library', 'discover')] : [])]),
-      item('Calendar', 'calendar'),
-      group('Activity', 'activity', [item('Queue', 'activity'), item('History', 'activity', 'history'), item('Blocklist', 'activity', 'blocklist'), item('Manual Import', 'activity', 'import')]),
-      group('Wanted', 'wanted', [item('Missing', 'wanted'), item('Cutoff Unmet', 'wanted', 'cutoff')]),
-      group('Settings', 'settings', sectionsFor(type).map((s) => item(s.label, 'settings', s.key))),
-      group('System', 'system', systemSections.map((s) => item(s.label, 'system', s.key))),
+      group(type === 'sonarr' ? t('menu.series') : t('menu.movies'), 'library', [item(t('menu.library'), 'library'), item(t('menu.addNew'), 'library', 'add'), item(t('menu.libraryImport'), 'library', 'import'), ...(type === 'radarr' ? [item(t('menu.collections'), 'library', 'collections'), item(t('menu.discover'), 'library', 'discover')] : [])]),
+      item(t('menu.calendar'), 'calendar'),
+      group(t('menu.activity'), 'activity', [item(t('menu.queue'), 'activity'), item(t('menu.history'), 'activity', 'history'), item(t('menu.blocklist'), 'activity', 'blocklist'), item(t('menu.manualImport'), 'activity', 'import')]),
+      group(t('menu.wanted'), 'wanted', [item(t('menu.missing'), 'wanted'), item(t('menu.cutoff'), 'wanted', 'cutoff')]),
+      group(t('menu.settings'), 'settings', sectionsFor(type).map((s) => item(sectionLabel(s), 'settings', s.key))),
+      group(t('menu.system'), 'system', systemSections.map((s) => item(sectionLabel(s), 'system', s.key))),
     ];
   }
   if (type === 'sabnzbd') {
     return [
-      group('Activity', 'activity', [item('Queue', 'activity'), item('History', 'activity', 'history')]),
-      group('Settings', 'settings', sabSections.map((s) => item(s.label, 'settings', s.key))),
-      group('System', 'system', sabSystem.map((s) => item(s.label, 'system', s.key))),
+      group(t('menu.activity'), 'activity', [item(t('menu.queue'), 'activity'), item(t('menu.history'), 'activity', 'history')]),
+      group(t('menu.settings'), 'settings', sabSections.map((s) => item(sectionLabel(s), 'settings', s.key))),
+      group(t('menu.system'), 'system', sabSystem.map((s) => item(sectionLabel(s), 'system', s.key))),
     ];
   }
-  if (type === 'prowlarr') return [group('System', 'system', [item('Logs', 'system', 'logs')])];
+  if (type === 'prowlarr') return [group(t('menu.system'), 'system', [item(t('menu.logs'), 'system', 'logs')])];
   return [];
 }
 
@@ -74,8 +75,8 @@ export function overviewSidebar(route: Route): { top: BarEntry[]; bottom: BarEnt
   const page = route.page;
   const entry = (label: string, icon: BarIcon, to: Route, queue?: string): BarEntry => ({ label, icon, href: hrefFor(to), active: to.page === page, ...(queue === undefined ? {} : { queue }) });
   return {
-    top: [entry('Dashboard', 'home', { page: 'overview' }), entry('Activity', 'activity', { page: 'activity' }, ''), entry('Calendar', 'calendar', { page: 'calendar' }), entry('Logs', 'logs', { page: 'logs' })],
-    bottom: [entry('Settings', 'settings', { page: 'settings' }), entry('Diagnostics', 'diagnostics', { page: 'diagnostics' }), entry('API', 'api', { page: 'api' })],
+    top: [entry(t('menu.dashboard'), 'home', { page: 'overview' }), entry(t('menu.activity'), 'activity', { page: 'activity' }, ''), entry(t('menu.calendar'), 'calendar', { page: 'calendar' }), entry(t('menu.logs'), 'logs', { page: 'logs' })],
+    bottom: [entry(t('menu.settings'), 'settings', { page: 'settings' }), entry(t('menu.diagnostics'), 'diagnostics', { page: 'diagnostics' }), entry(t('menu.api'), 'api', { page: 'api' })],
   };
 }
 

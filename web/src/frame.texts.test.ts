@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const files = [
+  'Shell.svelte',
+  'components/Header.svelte',
+  'components/Sidebar.svelte',
+  'components/BottomNav.svelte',
+  'components/AppStrip.svelte',
+  'components/Toolbar.svelte',
+  'components/PageTabs.svelte',
+  'components/Dialog.svelte',
+  'components/ConfirmDialog.svelte',
+  'components/Toasts.svelte',
+  'components/Empty.svelte',
+  'components/Notice.svelte',
+  'components/Loading.svelte',
+  'components/TokenDialog.svelte',
+  'components/PasswordDialog.svelte',
+  'components/CreateLogin.svelte',
+  'components/OidcForm.svelte',
+  'components/Guard.svelte',
+  'pages/Login.svelte',
+  'lib/menu.ts',
+  'lib/settings.ts',
+  'lib/auth.ts',
+];
+
+const names = /\b(?:arrhub|OIDC|API|URL|HTTPS|ID|Escape|Enter|GET|POST|PUT|DELETE)\b/g;
+
+const technical = new Set(['class', 'style', 'href', 'src', 'type', 'id', 'name', 'for', 'role', 'rel', 'target', 'autocomplete', 'autocapitalize', 'inputmode', 'enterkeyhint', 'lang', 'method', 'popover']);
+
+const letters = (v: string) => /[A-Za-z]{2}/.test(v.replace(names, '')) && !v.includes('://');
+
+const wording = (v: string) => letters(v) && !v.startsWith('(') && (/[A-Za-z]\s+[A-Za-z0-9]|[A-Za-z0-9]\s+[A-Za-z]|^\s|\s$/.test(v) || /^[A-Z][a-z]+[.…!?:]?$/.test(v.trim()) || /^[A-Z]{2,}$/.test(v.trim()));
+
+function bare(text: string, inner: string[] = []): string {
+  let out = text;
+  while (/\{[^{}]*\}/.test(out)) out = out.replace(/\{([^{}]*)\}/g, (_, e: string) => (inner.push(e), ' '));
+  return out;
+}
+
+export function hardTexts(source: string, ts: boolean): string[] {
+  const found: string[] = [];
+  const inner: string[] = [];
+  const markup = source.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/`[^`]*`/g, (q) => (inner.push(q), "''"));
+  const plain = bare(markup, inner);
+  const scripts = ts ? source : [...[...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]), ...inner].join('\n');
+  const code = scripts
+    .replace(/^\s*import\b[^\n]*$/gm, '')
+    .replace(/console\.\w+\([^)]*\)/g, '')
+    .replace(/\bt\(\s*'[^'\n]*'/g, 't(')
+    .replace(/\bt\(\s*`(?:[^`$]|\$\{[^}]*\})*`/g, 't(');
+  for (const m of code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`((?:[^`$]|\$\{[^}]*\})*)`/g)) {
+    const v = (m[1] ?? m[2] ?? m[3]).replace(/\$\{[^}]*\}/g, '');
+    if (wording(v)) found.push(v);
+  }
+  if (ts) return found;
+  for (const m of plain.matchAll(/>([^<>]+)</g)) if (letters(m[1])) found.push(m[1].trim());
+  for (const m of markup.matchAll(/\s([\w:-]+)=(["'])(.*?)\2/g)) {
+    const [, attr, , value] = m;
+    if (!technical.has(attr) && !/^(?:on|bind:|class:|style:|use:|data-)/.test(attr) && (letters(bare(value)) && (wording(bare(value)) || /^(?:title|aria-label|placeholder|label|alt|text)$/.test(attr)))) found.push(value);
+  }
+  return found;
+}
+
+for (const f of files) {
+  test(`${f} has no fixed English texts`, () => {
+    assert.deepEqual(hardTexts(readFileSync(new URL(f, import.meta.url), 'utf8'), f.endsWith('.ts')), []);
+  });
+}
+
+test('the check finds fixed texts in markup, attributes and code', () => {
+  const svelte = (src: string) => hardTexts(src, false);
+  const lib = (src: string) => hardTexts(src, true);
+  assert.deepEqual(svelte("<script>toast('Token copied'); x = t('a.b');</script><p>Log out</p><b>{t('x')}</b><i title=\"Close\">arrhub</i><u>{ok ? 'Copied' : t('a')}</u>"), ['Token copied', 'Copied', 'Log out', 'Close']);
+  assert.deepEqual(lib("const a = item('Add New', 'library', 'add'); const b = { label: 'Queue' };"), ['Add New', 'Queue']);
+  assert.deepEqual(lib("const a = { sub: 'import', label: 'Manual Import' }; const b = 'Save changes';"), ['Manual Import', 'Save changes']);
+  assert.deepEqual(lib("const a = `Saved ${n} items`; const b = 'Delete 3 files?'; const c = 'Episode 1'; const d = n + ' items'; const e = 'Log out: ' + n;"), ['Saved  items', 'Delete 3 files?', 'Episode 1', ' items', 'Log out: ']);
+  assert.deepEqual(svelte(`<Card heading="Old stuff" hint='Read me' kind="info" /><p>save</p><p>{n} items</p><p>OK</p><a aria-label="{n} items" class="btn primary" href="#/x">{t('k')}</a>`), ['save', 'items', 'OK', 'Old stuff', 'Read me', '{n} items']);
+  assert.deepEqual(svelte('<p>{`Saved ${n} items`}</p><i title={`Hello ${name}`}></i><b>{ok ? `${n} done` : t(`k.${x}`)}</b>'), ['Saved  items', 'Hello ', ' done']);
+  assert.deepEqual(lib("import { t } from './i18n.ts';\nconst k = t(`login.fail.${ok ? x : 'other'}` as Key); console.error('arrhub: failed', e); const m = '(prefers-reduced-motion: reduce)'; request('POST', '/api/x'); el.style.width = `${w}px`;"), []);
+});

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ActivityBadge from './ActivityBadge.svelte';
   import Icon from './Icon.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
@@ -69,8 +70,8 @@
       <button class="btn ghost" aria-label={status.username} aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}><span class="name">{status.username}</span><Icon name="chevron" size={16} /></button>
       {#if userOpen}
         <div class="dropdown" role="menu">
-          <button role="menuitem" onclick={() => (passwordOpen = true)}>Change password</button>
-          <button role="menuitem" onclick={onlogout}>Log out</button>
+          <button role="menuitem" onclick={() => (passwordOpen = true)}>{t('header.changePassword')}</button>
+          <button role="menuitem" onclick={onlogout}>{t('header.logout')}</button>
         </div>
       {/if}
     </div>
@@ -78,8 +79,8 @@
 </header>
 {#if status.mode === 'none' && banner}
   <div class="nologin" role="alert">
-    <span>Login is disabled. Everyone who can reach arrhub has full access to all instances. <a href={hrefFor({ page: 'settings' })}>Settings</a></span>
-    <button class="btn ghost" aria-label="Dismiss" onclick={dismiss}><Icon name="close" size={20} /></button>
+    <span>{t('header.loginOff')} <a href={hrefFor({ page: 'settings' })}>{t('menu.settings')}</a></span>
+    <button class="btn ghost" aria-label={t('common.dismiss')} onclick={dismiss}><Icon name="close" size={20} /></button>
   </div>
 {/if}
 

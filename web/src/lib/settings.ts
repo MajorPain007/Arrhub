@@ -1,51 +1,54 @@
+import { t, type Key } from './i18n.ts';
 import { areas } from './providers.ts';
 
 export type Kind = 'sab' | 'provider' | 'qualityprofile' | 'qualitydefinition' | 'customformat' | 'config' | 'records' | 'system' | 'tasks' | 'logs' | 'backups' | 'updates' | 'info';
 
-export type SettingsSection = { key: string; label: string; kind: Kind; only?: string };
+export type SettingsSection = { key: string; kind: Kind; only?: string };
 
 export const sections: SettingsSection[] = [
-  { key: 'mediamanagement', label: 'Media Management', kind: 'config' },
-  { key: 'naming', label: 'Naming', kind: 'config' },
-  { key: 'rootfolder', label: 'Root Folders', kind: 'records' },
-  { key: 'qualityprofile', label: 'Profiles', kind: 'qualityprofile' },
-  { key: 'qualitydefinition', label: 'Quality', kind: 'qualitydefinition' },
-  { key: 'customformat', label: 'Custom Formats', kind: 'customformat' },
-  { key: 'delayprofile', label: 'Delay Profiles', kind: 'records' },
-  { key: 'releaseprofile', label: 'Release Profiles', kind: 'records' },
-  ...areas.map((a) => ({ key: a.key, label: a.label, kind: 'provider' as const })),
-  { key: 'remotepathmapping', label: 'Remote Paths', kind: 'records' },
-  { key: 'exclusions', label: 'Exclusions', kind: 'records' },
-  { key: 'metadatasource', label: 'Metadata Source', kind: 'info', only: 'sonarr' },
-  { key: 'tag', label: 'Tags', kind: 'records' },
-  { key: 'host', label: 'General', kind: 'config' },
-  { key: 'ui', label: 'UI', kind: 'config' },
+  { key: 'mediamanagement', kind: 'config' },
+  { key: 'naming', kind: 'config' },
+  { key: 'rootfolder', kind: 'records' },
+  { key: 'qualityprofile', kind: 'qualityprofile' },
+  { key: 'qualitydefinition', kind: 'qualitydefinition' },
+  { key: 'customformat', kind: 'customformat' },
+  { key: 'delayprofile', kind: 'records' },
+  { key: 'releaseprofile', kind: 'records' },
+  ...areas.map((key) => ({ key, kind: 'provider' as const })),
+  { key: 'remotepathmapping', kind: 'records' },
+  { key: 'exclusions', kind: 'records' },
+  { key: 'metadatasource', kind: 'info', only: 'sonarr' },
+  { key: 'tag', kind: 'records' },
+  { key: 'host', kind: 'config' },
+  { key: 'ui', kind: 'config' },
 ];
 
 export const systemSections: SettingsSection[] = [
-  { key: 'status', label: 'Status', kind: 'system' },
-  { key: 'tasks', label: 'Tasks', kind: 'tasks' },
-  { key: 'backup', label: 'Backup', kind: 'backups' },
-  { key: 'updates', label: 'Updates', kind: 'updates' },
-  { key: 'logs', label: 'Logs', kind: 'logs' },
+  { key: 'status', kind: 'system' },
+  { key: 'tasks', kind: 'tasks' },
+  { key: 'backup', kind: 'backups' },
+  { key: 'updates', kind: 'updates' },
+  { key: 'logs', kind: 'logs' },
 ];
+
+export const sectionLabel = (s: SettingsSection): string => t(`section.${s.key}` as Key);
 
 export const sectionsFor = (type: string): SettingsSection[] => sections.filter((s) => !s.only || s.only === type);
 
 export const sabSections: SettingsSection[] = [
-  { key: 'general', label: 'General', kind: 'sab' },
-  { key: 'folders', label: 'Folders', kind: 'sab' },
-  { key: 'servers', label: 'Servers', kind: 'sab' },
-  { key: 'categories', label: 'Categories', kind: 'sab' },
-  { key: 'switches', label: 'Switches', kind: 'sab' },
-  { key: 'sorting', label: 'Sorting', kind: 'sab' },
-  { key: 'notifications', label: 'Notifications', kind: 'sab' },
-  { key: 'scheduling', label: 'Scheduling', kind: 'sab' },
-  { key: 'rss', label: 'RSS', kind: 'sab' },
-  { key: 'special', label: 'Special', kind: 'sab' },
+  { key: 'general', kind: 'sab' },
+  { key: 'folders', kind: 'sab' },
+  { key: 'servers', kind: 'sab' },
+  { key: 'categories', kind: 'sab' },
+  { key: 'switches', kind: 'sab' },
+  { key: 'sorting', kind: 'sab' },
+  { key: 'notifications', kind: 'sab' },
+  { key: 'scheduling', kind: 'sab' },
+  { key: 'rss', kind: 'sab' },
+  { key: 'special', kind: 'sab' },
 ];
 
 export const sabSystem: SettingsSection[] = [
-  { key: 'status', label: 'Status', kind: 'sab' },
-  { key: 'logs', label: 'Logs', kind: 'sab' },
+  { key: 'status', kind: 'sab' },
+  { key: 'logs', kind: 'sab' },
 ];

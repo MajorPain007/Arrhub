@@ -1,8 +1,9 @@
 <script lang="ts">
-  let { label = 'Loading…' }: { label?: string } = $props();
+  import { t } from '../lib/i18n.ts';
+  let { label }: { label?: string } = $props();
 </script>
 
-<div class="loading" role="status"><span class="spinner"></span>{label}</div>
+<div class="loading" role="status"><span class="spinner"></span>{label ?? t('common.loading')}</div>
 
 <style>
   .loading {

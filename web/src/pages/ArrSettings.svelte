@@ -16,7 +16,7 @@
   import type { Area } from '../lib/providers.ts';
   import { leaveTarget } from '../lib/leave.ts';
   import { hrefFor } from '../lib/router.ts';
-  import { sectionsFor, systemSections } from '../lib/settings.ts';
+  import { sectionLabel, sectionsFor, systemSections } from '../lib/settings.ts';
 
   let { instance, group, area }: { instance: Instance; group: 'settings' | 'system'; area?: string } = $props();
   let list = $derived(group === 'system' ? systemSections : sectionsFor(instance.type));
@@ -39,17 +39,17 @@
 <nav class="sections" aria-label="{group === 'system' ? 'System' : 'Settings'} sections">
   {#each list as a (a.key)}
     {@const href = hrefFor({ page: 'app', id: instance.id, area: group, sub: a.key })}
-    <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined}>{a.label}</a>
+    <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined}>{sectionLabel(a)}</a>
   {/each}
 </nav>
 
 {#key section.key}
   {#if section.kind === 'provider'}
-    <ProviderArea {instance} area={section.key as Area} label={section.label} bind:dirty />
+    <ProviderArea {instance} area={section.key as Area} label={sectionLabel(section)} bind:dirty />
   {:else if section.kind === 'config'}
-    <ConfigArea {instance} path={section.key} label={section.label} bind:dirty />
+    <ConfigArea {instance} path={section.key} label={sectionLabel(section)} bind:dirty />
   {:else if section.kind === 'records'}
-    <RecordArea {instance} section={section.key} label={section.label} />
+    <RecordArea {instance} section={section.key} label={sectionLabel(section)} />
     {#if section.key === 'tag'}<AutoTagging {instance} />{/if}
   {:else if section.kind === 'qualityprofile'}
     <QualityProfiles {instance} />

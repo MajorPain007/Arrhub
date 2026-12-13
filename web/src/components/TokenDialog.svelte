@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { clampRunes } from '../lib/auth.ts';
-  import { maxTokenName, scopeHints, type ApiToken, type Scope } from '../lib/tokens.ts';
+  import { maxTokenName, type ApiToken, type Scope } from '../lib/tokens.ts';
 
   let { open = $bindable(false), oncreated }: { open?: boolean; oncreated: () => Promise<void> } = $props();
   let name = $state('');
@@ -42,7 +43,7 @@
     try {
       await navigator.clipboard.writeText(token);
       copied = true;
-      toast('Token copied');
+      toast(t('token.copied'));
     } catch {
       copied = false;
       field?.select();
@@ -50,30 +51,30 @@
   }
 </script>
 
-<Dialog bind:open {busy} title={token ? 'Token created' : 'Create API token'}>
+<Dialog bind:open {busy} title={token ? t('token.created') : t('token.create')}>
   {#if token}
-    <Notice kind="info">Copy the token now. arrhub shows it only this once and stores only its hash.</Notice>
+    <Notice kind="info">{t('token.copyNow')}</Notice>
     <div class="copy">
-      <input class="input" bind:this={field} readonly value={token} aria-label="API token" onfocus={(e) => e.currentTarget.select()} />
-      <button class="btn primary" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+      <input class="input" bind:this={field} readonly value={token} aria-label={t('token.label')} onfocus={(e) => e.currentTarget.select()} />
+      <button class="btn primary" onclick={copy}>{copied ? t('common.copied') : t('common.copy')}</button>
     </div>
-    {#if copied === false}<Notice>The browser did not allow copying, for example because arrhub runs without HTTPS. The token is selected: copy it with Ctrl+C or Cmd+C.</Notice>{/if}
-    <div class="actions"><button class="btn" onclick={() => (open = false)}>Done</button></div>
+    {#if copied === false}<Notice>{t('token.copyBlocked')}</Notice>{/if}
+    <div class="actions"><button class="btn" onclick={() => (open = false)}>{t('common.done')}</button></div>
   {:else}
     <form onsubmit={submit} novalidate>
-      <label class="field"><span>Name</span><input class="input" bind:value={name} oninput={() => (name = clampRunes(name, maxTokenName))} placeholder="e.g. home-assistant" autocapitalize="none" spellcheck="false" /></label>
+      <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={name} oninput={() => (name = clampRunes(name, maxTokenName))} placeholder={t('token.namePlaceholder')} autocapitalize="none" spellcheck="false" /></label>
       <label class="field">
-        <span>Access</span>
+        <span>{t('settings.col.access')}</span>
         <select class="input" bind:value={scope}>
-          <option value="read">read</option>
-          <option value="full">full</option>
+          <option value="read">{t('token.read')}</option>
+          <option value="full">{t('token.full')}</option>
         </select>
-        <small class="dim">{scopeHints[scope]}</small>
+        <small class="dim">{t(`token.scope.${scope}`)}</small>
       </label>
       {#if error}<Notice>{error}</Notice>{/if}
       <div class="actions">
-        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
-        <button class="btn primary" disabled={busy || !name}>{busy ? 'Working…' : 'Create token'}</button>
+        <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
+        <button class="btn primary" disabled={busy || !name}>{busy ? t('common.working') : t('settings.createToken')}</button>
       </div>
     </form>
   {/if}
