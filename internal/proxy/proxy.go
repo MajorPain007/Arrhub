@@ -141,7 +141,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 			status, msg = p.sabCheck(r, in, form)
 		}
 		if status == 0 && rss && path.Base(lower(rest)) == "download" {
-			status, msg = p.restoreLink(r, in.ID)
+			status, msg = p.restoreLink(r, in.ID, form)
 		}
 	case writes && host:
 		status, msg = p.guardHost(r, in, rest)
@@ -435,9 +435,9 @@ func (p *Proxy) restoreGUID(r *http.Request, id string) (int, string) {
 	return 0, ""
 }
 
-func (p *Proxy) restoreLink(r *http.Request, id string) (int, string) {
-	q := r.URL.Query()
-	for k, values := range q {
+func (p *Proxy) restoreLink(r *http.Request, id string, form url.Values) (int, string) {
+	restored := false
+	for k, values := range form {
 		if !strings.EqualFold(k, "url") {
 			continue
 		}
@@ -450,9 +450,12 @@ func (p *Proxy) restoreLink(r *http.Request, id string) (int, string) {
 				return http.StatusBadRequest, "arrhub no longer knows the link of this RSS result (it keeps links for 30 minutes): read the feed again"
 			}
 			values[i] = original
+			restored = true
 		}
 	}
-	r.URL.RawQuery = q.Encode()
+	if restored {
+		sendForm(r, form)
+	}
 	return 0, ""
 }
 
