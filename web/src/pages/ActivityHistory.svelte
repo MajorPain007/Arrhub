@@ -14,7 +14,7 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
+  import { archiveShown, hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
@@ -39,7 +39,7 @@
   let optioning = $state(false);
   let info = $state<HistoryItem | null>(null);
   let infoOpen = $state(false);
-  let archive = $state(false);
+  let archivedFor = $state('');
   let selected = $state<Record<string, boolean>>({});
   let deleting = $state<HistoryItem[]>([]);
   let deleteOpen = $state(false);
@@ -50,6 +50,7 @@
   let retryAllOpen = $state(false);
 
   let inSab = $derived(!!only && instances?.some((i) => i.id === only && i.type === 'sabnzbd'));
+  let archive = $derived(inSab && archiveShown(archivedFor, only));
   let chosen = $derived((history?.items ?? []).filter((i) => selected[i.key] && i.nzoId));
 
   let sources = $derived((instances ?? []).filter((i) => ['sonarr', 'radarr', 'sabnzbd'].includes(i.type)));
@@ -60,10 +61,9 @@
 
   async function load(fresh = false) {
     const mine = ++latest;
-    const shownArchive = inSab && archive;
-    const url = historyUrl(page, instance, event, false, shownArchive);
+    const url = historyUrl(page, instance, event, false, archive);
     try {
-      await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh && !shownArchive, shownArchive)), (h) => {
+      await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh && !archive, archive)), (h) => {
         if (mine === latest) history = h;
       });
       if (mine === latest) error = '';
@@ -155,7 +155,7 @@
     </label>
     {#if inSab}
       <label class="field"><span>Show</span>
-        <select class="input" value={archive ? 'archive' : 'history'} onchange={(e) => filter(() => (archive = e.currentTarget.value === 'archive'))}>
+        <select class="input" value={archive ? 'archive' : 'history'} onchange={(e) => filter(() => (archivedFor = e.currentTarget.value === 'archive' ? only! : ''))}>
           <option value="history">History</option>
           <option value="archive">Archive</option>
         </select>

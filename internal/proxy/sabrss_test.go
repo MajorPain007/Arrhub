@@ -1,6 +1,8 @@
 package proxy_test
 
 import (
+	"bytes"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strings"
@@ -95,6 +97,67 @@ func TestSabnzbdRSSDownloadWithAPlainLinkPassesUnchanged(t *testing.T) {
 	q, _ := url.ParseQuery(u.reqs[len(u.reqs)-1].rawQuery)
 	if q.Get("url") != plain {
 		t.Errorf("url = %q, want %q", q.Get("url"), plain)
+	}
+}
+
+func sentForm(t *testing.T, s seen) url.Values {
+	t.Helper()
+	form, err := url.ParseQuery(string(s.body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, _ := url.ParseQuery(s.rawQuery)
+	for k, v := range q {
+		form[k] = append(form[k], v...)
+	}
+	return form
+}
+
+func TestSabnzbdRSSDownloadGetsTheRememberedLinkFromAFormBody(t *testing.T) {
+	e, u := sabRSSServe(t)
+	e.do(http.MethodGet, "/api/i/sab/config/rss/?feed=Feed", nil)
+	body := url.Values{"feed": {"Feed"}, "URL": {sabItemShown}, "nzbname": {"Show.S01E01"}}.Encode()
+	rec := e.do(http.MethodPost, "/api/i/sab/config/rss/download", strings.NewReader(body), withHeader("Content-Type", "application/x-www-form-urlencoded"))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	last := u.reqs[len(u.reqs)-1]
+	form := sentForm(t, last)
+	if !strings.HasSuffix(last.path, "/config/rss/download") || form.Get("URL") != sabItemURL || form.Get("nzbname") != "Show.S01E01" || form.Get("feed") != "Feed" {
+		t.Errorf("forwarded %s ?%s body %s", last.path, last.rawQuery, last.body)
+	}
+	if strings.Contains(string(last.body)+last.rawQuery, url.QueryEscape("(hidden)")) {
+		t.Errorf("placeholder still forwarded: ?%s body %s", last.rawQuery, last.body)
+	}
+}
+
+func TestSabnzbdRSSDownloadGetsTheRememberedLinkFromAMultipartBody(t *testing.T) {
+	e, u := sabRSSServe(t)
+	e.do(http.MethodGet, "/api/i/sab/config/rss/?feed=Feed", nil)
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	_ = mw.WriteField("feed", "Feed")
+	_ = mw.WriteField("url", sabItemShown)
+	_ = mw.Close()
+	rec := e.do(http.MethodPost, "/api/i/sab/config/rss/download", &buf, withHeader("Content-Type", mw.FormDataContentType()))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	last := u.reqs[len(u.reqs)-1]
+	if strings.Contains(string(last.body), "(hidden)") || !strings.Contains(string(last.body)+last.rawQuery, url.QueryEscape(sabItemURL)) {
+		t.Errorf("forwarded ?%s body %s", last.rawQuery, last.body)
+	}
+}
+
+func TestSabnzbdRSSDownloadOfAnUnknownHiddenLinkInTheBodyIsRejected(t *testing.T) {
+	e, u := sabRSSServe(t)
+	body := url.Values{"feed": {"Feed"}, "url": {sabItemShown}}.Encode()
+	rec := e.do(http.MethodPost, "/api/i/sab/config/rss/download", strings.NewReader(body), withHeader("Content-Type", "application/x-www-form-urlencoded"))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "read the feed again") {
+		t.Errorf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if len(u.reqs) != 0 {
+		t.Errorf("SABnzbd was asked %d times, want 0", len(u.reqs))
 	}
 }
 

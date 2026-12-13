@@ -370,7 +370,7 @@ func TestBrowserCredentialsAreStripped(t *testing.T) {
 		t.Run(c.typ, func(t *testing.T) {
 			u := newUpstream(t, nil)
 			e := newEnv(t, instance(c.id, c.typ, u.URL, c.key))
-			e.do(http.MethodGet, "/api/i/"+c.id+"/api/x?keep=1&apikey="+browserQuery, nil,
+			e.do(http.MethodGet, "/api/i/"+c.id+"/api?keep=1&apikey="+browserQuery, nil,
 				withHeader("Cookie", browserCookie),
 				withHeader("Authorization", browserAuth),
 				withHeader("X-Api-Key", browserKey),

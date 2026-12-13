@@ -70,7 +70,7 @@ func TestOwnKeyIsHiddenInEveryProwlarrAndSabnzbdAnswer(t *testing.T) {
 		{"sabnzbd", sabKey, "api?mode=get_config&output=json", `{"config":{"misc":{"api_key": "` + sabKey + `", "nzb_key": "` + otherKey + `","port":"8080"}}}`},
 		{"sabnzbd", sabKey, "api?mode=get_config&output=xml", `<config><misc><api_key>` + sabKey + `</api_key><nzb_key>` + otherKey + `</nzb_key></misc></config>`},
 		{"sabnzbd", sabKey, "api?mode=get_config&output=xml", `<NZB_KEY>` + strings.ToUpper(otherKey) + `</NZB_KEY>`},
-		{"sabnzbd", sabKey, "config/general/", `<input name="apikey" value="` + sabKey + `">`},
+		{"sabnzbd", sabKey, "config/", `<input name="apikey" value="` + sabKey + `">`},
 	}
 	for _, c := range cases {
 		t.Run(c.typ+" "+c.path, func(t *testing.T) {

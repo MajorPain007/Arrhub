@@ -35,7 +35,7 @@ func TestUpstreamGetsHostOfInstanceURL(t *testing.T) {
 		t.Run(typ, func(t *testing.T) {
 			u := newUpstream(t, nil)
 			e := newEnv(t, instance("x", typ, u.URL, sabKey))
-			e.do(http.MethodGet, "http://arrhub.example:9797/api/i/x/api/v3/series", nil)
+			e.do(http.MethodGet, "http://arrhub.example:9797/api/i/x/api", nil)
 			want := strings.TrimPrefix(u.URL, "http://")
 			if got := u.last(t).host; got != want {
 				t.Errorf("upstream Host = %q, want %q", got, want)

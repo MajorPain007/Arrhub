@@ -81,7 +81,7 @@ func TestSabnzbdConfigAnswerHidesNotificationSecrets(t *testing.T) {
 }
 
 func TestSabnzbdAnswerHidesSecretsOnAnyPath(t *testing.T) {
-	for _, p := range []string{"api?mode=get_config&output=json", "api?mode=queue&output=json", "config/anything"} {
+	for _, p := range []string{"api?mode=get_config&output=json", "api?mode=queue&output=json", "config/rss/"} {
 		t.Run(p, func(t *testing.T) {
 			e, _ := sabServe(t, "application/json", `{"config":{"prowl":{"prowl_apikey":"`+sabSecret+`"}}}`)
 			e.secrets = append(e.secrets, sabSecret)
@@ -154,7 +154,7 @@ func TestSabnzbdPageHidesSecretFieldValues(t *testing.T) {
 `
 	e, _ := sabServe(t, "text/html; charset=utf-8", page)
 	e.secrets = append(e.secrets, sabSecret, "mein-pw")
-	rec := e.do(http.MethodGet, "/api/i/sab/config/notify/", nil)
+	rec := e.do(http.MethodGet, "/api/i/sab/config/", nil)
 	got := rec.Body.String()
 	if strings.Contains(got, sabSecret) || strings.Contains(got, "mein-pw") {
 		t.Fatalf("page still contains a secret: %s", got)

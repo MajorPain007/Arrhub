@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { size } from '../lib/activity.ts';
-  import { clearServerCounters, deleteCall, listOf, retypeHint, statsCall, sabRun, sectionCall, serverCall, serverDraftOf, serverTestCall, serverVerify, testResult, type ServerDraft } from '../lib/sab.ts';
+  import { clearServerCounters, dailySeries, deleteCall, lastDays, listOf, retypeHint, statsCall, sabRun, sectionCall, serverCall, serverDraftOf, serverTestCall, serverVerify, testResult, type ServerDraft } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   type Server = Record<string, unknown>;
@@ -23,7 +23,10 @@
   let busy = $state(false);
   let removing = $state<Server | null>(null);
   let removeOpen = $state(false);
-  let stats = $state<Record<string, { day: number; total: number }>>({});
+  let stats = $state<Record<string, { day: number; total: number; daily?: Record<string, number> }>>({});
+  let range = $state(lastDays(new Date()));
+  let charts = $derived((servers ?? []).map((s) => ({ name: String(s.displayname || s.name), days: dailySeries(stats[String(s.name)]?.daily, range.start, range.end) })));
+  let peak = $derived(Math.max(1, ...charts.flatMap((c) => c.days.map((d) => d.bytes))));
   let clearing = $state<Server | null>(null);
   let clearOpen = $state(false);
 
@@ -31,7 +34,7 @@
     try {
       servers = listOf(await sabRun(sectionCall(instance, 'servers')), 'servers');
       error = '';
-      stats = (await request<{ servers?: Record<string, { day: number; total: number }> }>('GET', statsCall(instance).path)).servers ?? {};
+      stats = (await request<{ servers?: typeof stats }>('GET', statsCall(instance).path)).servers ?? {};
     } catch (e) {
       error = messageOf(e);
     }
@@ -125,6 +128,27 @@
       {/each}
     </tbody>
   </table>
+
+  <div class="bar">
+    <h3>Daily downloads</h3>
+    <label class="field"><span>From</span><input class="input" type="date" bind:value={range.start} /></label>
+    <label class="field"><span>To</span><input class="input" type="date" bind:value={range.end} /></label>
+  </div>
+  {#each charts as c (c.name)}
+    <figure class="chart">
+      <figcaption>{c.name} <span class="dim">· {size(c.days.reduce((n, d) => n + d.bytes, 0))}, most on one day {size(Math.max(0, ...c.days.map((d) => d.bytes)))}</span></figcaption>
+      <svg viewBox="0 0 {Math.max(1, c.days.length) * 10} 60" preserveAspectRatio="none" role="img" aria-label="{c.name}: downloaded per day from {range.start} to {range.end}">
+        <line class="base" x1="0" y1="60" x2={c.days.length * 10} y2="60" />
+        {#each c.days as d, i (d.date)}
+          <g>
+            <title>{d.date}: {size(d.bytes)}</title>
+            <rect class="hit" x={i * 10} y="0" width="10" height="60" />
+            {#if d.bytes > 0}<rect class="day" x={i * 10 + 1} y={60 - Math.max(1, (d.bytes / peak) * 60)} width="8" height={Math.max(1, (d.bytes / peak) * 60)} rx="1" />{/if}
+          </g>
+        {/each}
+      </svg>
+    </figure>
+  {/each}
 {/if}
 
 <Dialog bind:open title={name ? `Edit ${draft.displayname || name}` : 'Add Server'} {busy}>
@@ -178,5 +202,32 @@
 <style>
   .error {
     color: var(--err);
+  }
+
+  .chart {
+    margin: 0 0 var(--s4);
+  }
+
+  .chart svg {
+    display: block;
+    width: 100%;
+    height: 80px;
+  }
+
+  .chart .base {
+    stroke: var(--line3);
+    vector-effect: non-scaling-stroke;
+  }
+
+  .chart .hit {
+    fill: transparent;
+  }
+
+  .chart .day {
+    fill: var(--acc);
+  }
+
+  .chart g:hover .hit {
+    fill: var(--hover);
   }
 </style>

@@ -204,9 +204,11 @@ test('every notification service of the original has categories, its events and 
   assert.equal(field('notifications', 'ntfosd', 'ntfosd_enable'), undefined);
 });
 
-test('general offers the theme and language as choices and a backup group, the locked list covers every locked key shown there', () => {
+test('general offers the interface, its color scheme and the language as choices like SABnzbd stores them and a backup group, the locked list covers every locked key shown there', () => {
   assert.equal(field('general', 'misc', 'language')?.kind, 'select');
-  assert.equal(field('general', 'misc', 'web_dir')?.kind, 'select');
+  const values = (key: string) => field('general', 'misc', key)?.options?.map((o) => o.value);
+  assert.deepEqual(values('web_dir'), ['Glitter']);
+  assert.deepEqual(values('web_color'), ['Auto', 'Light', 'Night']);
   assert.ok(area('general').groups.some((g) => g.backup));
   for (const k of area('general').locked!) assert.ok(isLocked('misc', k), k);
 });

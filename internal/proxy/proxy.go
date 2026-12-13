@@ -132,19 +132,15 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	var form url.Values
 	status, msg := 0, ""
 	switch {
-	case in.Type == "sabnzbd" && slices.ContainsFunc(strings.Split(lower(rest), "/"), func(s string) bool { return s == "uploadconfig" || s == "savegeneral" || s == "savespecial" }):
-		status, msg = http.StatusForbidden, sabRestore
-	case in.Type == "sabnzbd" && slices.ContainsFunc(strings.Split(lower(rest), "/"), func(s string) bool {
-		return s == "saveserver" || s == "addserver" || s == "savenotify" || s == "wizard"
-	}):
-		status, msg = http.StatusForbidden, sabForms
+	case in.Type == "sabnzbd" && !sabRoutes[lower(rest)]:
+		status, msg = http.StatusForbidden, sabRoute
 	case in.Type == "sabnzbd":
 		form, status, msg = sabForm(r)
 		if status == 0 {
 			status, msg = p.sabCheck(r, in, form)
 		}
 		if status == 0 && rss && path.Base(lower(rest)) == "download" {
-			status, msg = p.restoreLink(r, in.ID)
+			status, msg = p.restoreLink(r, in.ID, form)
 		}
 	case writes && host:
 		status, msg = p.guardHost(r, in, rest)
@@ -260,15 +256,18 @@ var (
 		"allowedhosts": true, "updatescriptpath": true, "trustcgnatipaddresses": true,
 	}
 	secretHost = map[string]bool{"apikey": true, "password": true, "sslcertpassword": true, "oidcclientsecret": true}
+	sabRoutes  = map[string]bool{
+		"/api": true, "/config": true, "/config/server/clrserver": true, "/config/rss": true, "/config/rss/test_rss_feed": true,
+		"/config/rss/download_rss_feed": true, "/config/rss/clean_rss_jobs": true, "/config/rss/download": true,
+		"/config/rss/add_rss_feed": true, "/config/rss/del_rss_feed": true,
+	}
 )
 
 var errTooLarge = errors.New("the answer of the app is larger than 10 MB and cannot be checked for secrets, ask for less (paging, filters)")
 
 const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_"
 
-const sabForms = "this SABnzbd form keeps a saved password when the server changes: use the SABnzbd settings in arrhub or SABnzbd itself"
-
-const sabRestore = "a SABnzbd config backup or the general settings form of SABnzbd can replace the API key, port or login and lock arrhub out: use SABnzbd itself, then enter the new values in the arrhub settings"
+const sabRoute = "arrhub passes on only the SABnzbd API and the few SABnzbd pages it uses itself: open this page in SABnzbd itself"
 
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
 
@@ -438,9 +437,9 @@ func (p *Proxy) restoreGUID(r *http.Request, id string) (int, string) {
 	return 0, ""
 }
 
-func (p *Proxy) restoreLink(r *http.Request, id string) (int, string) {
-	q := r.URL.Query()
-	for k, values := range q {
+func (p *Proxy) restoreLink(r *http.Request, id string, form url.Values) (int, string) {
+	restored := false
+	for k, values := range form {
 		if !strings.EqualFold(k, "url") {
 			continue
 		}
@@ -453,9 +452,12 @@ func (p *Proxy) restoreLink(r *http.Request, id string) (int, string) {
 				return http.StatusBadRequest, "arrhub no longer knows the link of this RSS result (it keeps links for 30 minutes): read the feed again"
 			}
 			values[i] = original
+			restored = true
 		}
 	}
-	r.URL.RawQuery = q.Encode()
+	if restored {
+		sendForm(r, form)
+	}
 	return 0, ""
 }
 

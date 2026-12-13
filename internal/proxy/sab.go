@@ -196,6 +196,11 @@ func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Value
 		}
 		form[k] = []string{value}
 	}
+	sendForm(r, form)
+	return 0, ""
+}
+
+func sendForm(r *http.Request, form url.Values) {
 	for k := range form {
 		if strings.EqualFold(k, "apikey") {
 			delete(form, k)
@@ -204,13 +209,12 @@ func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Value
 	encoded := form.Encode()
 	if r.Method == http.MethodGet || r.Method == http.MethodHead {
 		r.URL.RawQuery = encoded
-		return 0, ""
+		return
 	}
 	r.URL.RawQuery = ""
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Body = io.NopCloser(strings.NewReader(encoded))
 	r.ContentLength = int64(len(encoded))
-	return 0, ""
 }
 
 func (p *Proxy) savedConfig(r *http.Request, in config.Instance, section string) (map[string]json.RawMessage, int, string) {

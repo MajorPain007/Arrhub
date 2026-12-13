@@ -117,4 +117,9 @@ export function resultsOf(html: string): { error: string; matched: RssItem[]; un
   return { error: text(error), matched: itemsOf(html, 'rss-tab-matched', false), unmatched: itemsOf(html, 'rss-tab-not-matched', false), downloaded: itemsOf(html, 'rss-tab-done', true) };
 }
 
+export const nextScanOf = (html: string): string => {
+  const label = /id="rss_rate"[\s\S]*?<span class="config narrow">([^<]*)<\/span>/.exec(html)?.[1] ?? '';
+  return /^[^:]*:\s*(.+)$/.exec(text(label))?.[1] ?? '';
+};
+
 export const resultsPage = async (instance: string, feed: string) => resultsOf(await sabWeb(instance, 'config/rss/', [['feed', feed]]));

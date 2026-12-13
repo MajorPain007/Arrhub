@@ -80,7 +80,7 @@ func TestSabnzbdAnswersAreNotChanged(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"token=abc"}`))
 	})
 	e := newEnv(t, instance("s", "sabnzbd", u.URL, sabKey))
-	rec := e.do(http.MethodPost, "/api/i/s/api/v3/downloadclient/test", nil)
+	rec := e.do(http.MethodPost, "/api/i/s/api", nil)
 	if got := rec.Body.String(); got != `{"error":"token=abc"}` {
 		t.Errorf("body = %q, want it unchanged", got)
 	}

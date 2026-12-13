@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addFeed, deleteFeed, downloadItem, feedsOf, moveOf, filterCall, deleteFilterCall, feedCall, feedDefaults, newFilter, resultsOf } from './sabrss.ts';
+import { addFeed, deleteFeed, downloadItem, feedsOf, moveOf, filterCall, deleteFilterCall, feedCall, feedDefaults, newFilter, nextScanOf, resultsOf } from './sabrss.ts';
 import { sabLoginNeeded } from './sab.ts';
 
 const params = (path: string) => [...new URLSearchParams(path.split('?')[1])];
@@ -120,4 +120,14 @@ test('a result is downloaded with its feed, link and name', async () => {
 test('a download with a login of SABnzbd is reported', async () => {
   fake({ 'config/?': { type: 'opaqueredirect', status: 0 } });
   await assert.rejects(downloadItem('sab', 'F', { url: 'u', nzbname: 'n' }), { message: sabLoginNeeded });
+});
+
+test('the next scan is read from the interval form of the RSS page in any language and clock format, without it there is none', () => {
+  const page = (label: string) => `<label class="config narrow" for="rss_rate">RSS Checking Interval</label>
+<input type="number" name="rss_rate" id="rss_rate" value="60" min="15" max="1440" />
+<button type="submit" class="btn btn-default"><span class="glyphicon glyphicon-ok"></span> Save</button>
+<span class="config narrow">&nbsp;&nbsp;${label}</span>`;
+  assert.equal(nextScanOf(page('Next scan at: 15:16')), '15:16');
+  assert.equal(nextScanOf(page('Nächster Suchlauf um: 03:16 PM')), '03:16 PM');
+  assert.equal(nextScanOf('<html><body>Login</body></html>'), '');
 });
