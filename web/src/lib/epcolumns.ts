@@ -2,6 +2,7 @@ import { size } from './activity.ts';
 import type { Episode } from './detail.ts';
 import { runtimeText } from './facts.ts';
 import { known } from './pick.ts';
+import { signedScore } from './releases.ts';
 
 export const episodeColumnsKey = 'arrhub.episode.columns';
 
@@ -80,7 +81,7 @@ export function episodeCell(key: string, e: Episode): string {
     case 'formats':
       return names(f?.customFormats);
     case 'score':
-      return f?.customFormats?.length ? `${(f.customFormatScore ?? 0) < 0 ? '' : '+'}${f.customFormatScore ?? 0}` : '';
+      return f?.customFormats?.length ? signedScore(f.customFormatScore ?? 0, f.customFormats.length) : '';
     default:
       return '';
   }

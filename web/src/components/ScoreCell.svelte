@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatsTip, type ReleaseRow } from '../lib/releases.ts';
+  import { formatsTip, signedScore, type ReleaseRow } from '../lib/releases.ts';
 
   let { score, formats }: { score: number; formats: ReleaseRow['formats'] } = $props();
   let tip = $state<{ text: string; x: number; y: number } | null>(null);
@@ -25,7 +25,7 @@
     tip = null;
   }}
   onblur={() => (tip = null)}
->{score}</button>
+>{signedScore(score, formats.length) || '0'}</button>
 {#if tip}
   <div class="tip" role="tooltip" popover="manual" use:top style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}</div>
 {/if}

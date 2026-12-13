@@ -75,6 +75,8 @@ export async function profileScores(get: (url: string) => Promise<unknown>, inst
   return scoresOf((await get(`${api}/qualityprofile/${qualityProfileId}`)) as Parameters<typeof scoresOf>[0]);
 }
 
+export const signedScore = (score: number, formats: number): string => (score > 0 ? `+${score}` : score < 0 ? String(score) : formats ? '+0' : '');
+
 export function formatsTip(row: Pick<ReleaseRow, 'formats'>): string {
   if (!row.formats.length) return 'No custom formats';
   return row.formats.map((f) => (f.score === null ? f.name : `${f.name}: ${f.score > 0 ? '+' : ''}${f.score}`)).join('\n');

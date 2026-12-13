@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageLabel, grabCall, releaseRows, releasesUrl, sortReleases, type ReleaseRecord, type ReleaseRow, type ReleaseSort } from './releases.ts';
+import { ageLabel, grabCall, releaseRows, releasesUrl, signedScore, sortReleases, type ReleaseRecord, type ReleaseRow, type ReleaseSort } from './releases.ts';
 
 function rec(over: Partial<ReleaseRecord> = {}): ReleaseRecord {
   return { guid: 'g', indexerId: 1, title: 'T', size: 1, ageMinutes: 1, ...over };
@@ -180,4 +180,11 @@ test('grabCall sends the same body for rejected releases and never an override',
 test('ageLabel rounds fractional minutes down', () => {
   assert.equal(ageLabel(37.4833333), '37 min');
   assert.equal(ageLabel(59.6), '59 min');
+});
+
+test('scores carry a sign like Sonarr, zero only with custom formats', () => {
+  assert.equal(signedScore(40, 2), '+40');
+  assert.equal(signedScore(-10, 1), '-10');
+  assert.equal(signedScore(0, 1), '+0');
+  assert.equal(signedScore(0, 0), '');
 });
