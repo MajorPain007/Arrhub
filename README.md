@@ -35,7 +35,7 @@ The folder must belong to the user in `PUID` and `PGID`. On Unraid that is `99:1
 
 Open `http://<server>:9797`. The example expects the instances in an external Docker network `proxy`. Adjust it to yours. Behind Traefik, Caddy or Nginx Proxy Manager see [Reverse proxy](docs/advanced.md#reverse-proxy).
 
-Open arrhub within 30 minutes after the start. The first visit asks whether arrhub uses a login (user name and password) or none. After 30 minutes the setup closes until the next restart, so nobody else on your network can take over a forgotten instance.
+Open arrhub within 30 minutes after the start. The first visit asks whether arrhub uses a login (user name and password), sign-in with an OIDC provider or none. After 30 minutes the setup closes until the next restart, so nobody else on your network can take over a forgotten instance.
 
 ## Configuration
 
@@ -44,7 +44,7 @@ All settings are environment variables. The most important ones:
 | Variable | Meaning |
 |---|---|
 | `ARRHUB_<ID>_TYPE`, `_URL`, `_APIKEY` | One instance: type (`sonarr`, `radarr`, `sabnzbd`, `prowlarr`), base URL and API key, e.g. `ARRHUB_SONARR_TYPE=sonarr`. Instances can also be added in the web interface |
-| `ARRHUB_AUTH_MODE` | `local` (login) or `none`. Without it, the first-run setup asks |
+| `ARRHUB_AUTH_MODE` | `local` (login), `oidc` or `none`. Without it, the first-run setup asks |
 | `ARRHUB_HOSTS` | Host names under which arrhub is opened, e.g. `arrhub.example.com`. IP addresses and `localhost` always work |
 | `ARRHUB_TRUSTED_PROXIES` | Address or network of your reverse proxy, e.g. `172.18.0.0/16` |
 | `PUID`, `PGID` | User and group that run the container, `1000` by default, `99`/`100` on Unraid |
@@ -55,6 +55,7 @@ The full list, including the variables of the example compose file: [docs/config
 
 - The browser talks only to arrhub. API keys and other secrets in the answers of the instances are replaced by `(hidden)`. The remaining gaps are listed in [docs/advanced.md](docs/advanced.md#security-details).
 - Use the login, or `none` only behind another authentication layer: with `none`, everyone who can reach arrhub controls all instances.
+- Sign-in with an OIDC provider such as Pocket ID is possible, with the local login as emergency access. See [OIDC](docs/configuration.md#oidc).
 - Put arrhub behind a reverse proxy with TLS, set `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES`, and do not expose it to the internet without login.
 - API tokens are shown once and stored as hashes. Give scripts a `read` token where possible.
 - `/config/arrhub.json` holds the API keys of instances added in the web interface and the password hash. Protect the folder and its backups.
