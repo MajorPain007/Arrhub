@@ -486,7 +486,7 @@ func (c *Config) SetAuth(a Auth) error {
 	defer c.mu.Unlock()
 	f := c.file
 	f.Auth = a
-	if c.AuthMode != "" {
+	if c.AuthMode != "" && c.file.Auth.Mode != ModeNone {
 		f.Auth.Mode = c.file.Auth.Mode
 	}
 	return c.save(f)

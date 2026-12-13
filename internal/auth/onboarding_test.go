@@ -461,3 +461,27 @@ func TestStartLogNamesTheSetupOnlyWhileItIsNeeded(t *testing.T) {
 		t.Errorf("start in mode none points to the setup: %s", none.logs.String())
 	}
 }
+
+func TestSetupUnderEnvModeReplacesStoredNone(t *testing.T) {
+	idp := newIDP(t)
+	for _, mode := range []string{"local", "oidc"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			writeAuthFile(t, dir, `{"mode":"none"}`)
+			e := newEnvIn(t, dir, "ARRHUB_AUTH_MODE="+mode, "ARRHUB_OIDC_ISSUER="+idp.srv.URL, "ARRHUB_OIDC_CLIENT_ID="+clientID, "ARRHUB_OIDC_CLIENT_SECRET="+clientSecret)
+			e.remember(clientSecret)
+			setup := map[string]func() *httptest.ResponseRecorder{
+				"local": func() *httptest.ResponseRecorder { return e.setup("admin", password) },
+				"oidc":  func() *httptest.ResponseRecorder { return e.setupOIDC("") },
+			}
+			e.mustSession(setup[mode](), http.StatusNoContent)
+			cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a := cfg.Auth(); a.Mode != mode || a.PasswordHash == "" {
+				t.Errorf("auth after restart without ARRHUB_AUTH_MODE = mode %q, password set %v; want mode %q with password", a.Mode, a.PasswordHash != "", mode)
+			}
+		})
+	}
+}
