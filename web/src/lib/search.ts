@@ -1,4 +1,5 @@
 import type { LibItem, SearchList } from './library.ts';
+import { t } from './i18n.ts';
 import { hrefFor } from './router.ts';
 
 export type SearchHit = { instance: string; name: string; type: 'sonarr' | 'radarr'; id: number; title: string; year: number };
@@ -24,7 +25,7 @@ export function moveActive(active: number, key: 'ArrowDown' | 'ArrowUp', count: 
 
 export function slashFocuses(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; target: { tagName?: string; isContentEditable?: boolean } | null }): boolean {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return false;
-  return !(e.target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName ?? '') || e.target.isContentEditable));
+  return !(e.target && (/^(?:INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName ?? '') || e.target.isContentEditable));
 }
 
 export function addTargets(instances: { id: string; type: string; name: string }[], term: string): { instance: string; name: string; href: string }[] {
@@ -51,5 +52,5 @@ export function libraryCache<T>(load: () => Promise<T>, ttlMs: number, now: () =
 
 export function partialNote(failed: number, total: number): string {
   if (failed === 0) return '';
-  return `${failed} of ${total} ${total === 1 ? 'library' : 'libraries'} did not answer, results may be incomplete`;
+  return t('search.partial', { failed, count: total });
 }

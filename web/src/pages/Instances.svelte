@@ -3,6 +3,7 @@
   import Notice from '../components/Notice.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { groupByType, type Instance } from '../lib/instances.ts';
+  import { t } from '../lib/i18n.ts';
   import { hrefFor } from '../lib/router.ts';
 
   let { instances, error }: { instances: Instance[] | null; error: string } = $props();
@@ -10,13 +11,13 @@
 </script>
 
 {#if error}
-  <Notice>Instances could not be loaded: {error}</Notice>
+  <Notice>{t('settings.instancesFailed', { error })}</Notice>
 {:else if !instances}
   <Skeleton rows={4} />
 {:else if instances.length === 0}
-  <p class="dim">No instances yet. Add them under <a href={hrefFor({ page: 'settings' })}>Settings</a>.</p>
+  <p class="dim">{t('overview.noInstances')} <a href={hrefFor({ page: 'settings' })}>{t('title.settings')}</a>.</p>
 {:else}
-  <p><a class="logs" href={hrefFor({ page: 'logs' })}><Icon name="logs" /><span>Logs of an instance</span></a></p>
+  <p><a class="logs" href={hrefFor({ page: 'logs' })}><Icon name="logs" /><span>{t('instances.logs')}</span></a></p>
   {#each groups as g (g.type)}
     <section>
       <h2>{g.label}</h2>

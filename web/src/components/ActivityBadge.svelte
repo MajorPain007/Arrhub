@@ -2,6 +2,7 @@
   import { badgeCount, badgeText } from '../lib/activity.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
+  import { t } from '../lib/i18n.ts';
 
   let { tight = false, tiny = false }: { tight?: boolean; tiny?: boolean } = $props();
   let text = $derived(live.queue && !live.error ? badgeText(live.queue) : '');
@@ -10,7 +11,7 @@
 </script>
 
 {#if text}
-  <a class="activity" class:tight class:tiny href={hrefFor({ page: 'activity' })} title={tiny ? text : 'Downloads running now'} aria-label={text}><i class="pulse"></i><span>{tiny && live.queue ? badgeCount(live.queue) : text}</span></a>
+  <a class="activity" class:tight class:tiny href={hrefFor({ page: 'activity' })} title={tiny ? text : t('activity.badgeTitle')} aria-label={text}><i class="pulse"></i><span>{tiny && live.queue ? badgeCount(live.queue) : text}</span></a>
 {/if}
 
 <style>

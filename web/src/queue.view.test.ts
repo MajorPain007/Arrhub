@@ -9,10 +9,10 @@ test('the queue page links titles, keeps priority and category to SABnzbd rows a
   assert.match(src, /itemRoute\(item\)/);
   assert.match(src, /\{#if library && tab === 'history'\}/);
   assert.match(src, /if \(library && tab === 'history'\) loadAdded\(\)/);
-  const priority = src.indexOf('aria-label="Priority of');
+  const priority = src.indexOf("aria-label={t('act.priorityOf'");
   const before = src.lastIndexOf('{#if', priority);
   assert.match(src.slice(before, priority), /sabControls\(item, inSab\)/);
-  const move = src.indexOf('to another category');
+  const move = src.indexOf("t('act.moveItem'");
   assert.match(src.slice(src.lastIndexOf('{#if', move), move), /sabControls\(item, inSab\)/);
   assert.match(src, /<label class="pick">/);
   const pick = src.indexOf('<label class="pick">');
@@ -33,6 +33,6 @@ test('the navigation shows the queue count where the menu data asks for it', () 
 test('Move to category of a downloader gets the picked downloads and the import button opens the dialog for its row', () => {
   const src = read('pages/Activity.svelte');
   assert.match(src, /onclick=\{\(\) => askMove\(picked\)\}><Icon name="folder"/);
-  assert.match(src, /aria-label="Import \{item\.title\}" onclick=\{\(\) => \(\(importing = item\), \(importOpen = true\)\)\}/);
+  assert.match(src, /aria-label=\{t\('act\.importItem', \{ name: item\.title \}\)\} onclick=\{\(\) => \(\(importing = item\), \(importOpen = true\)\)\}/);
   assert.match(src, /\{#if importing && importInstance\}\s*<ImportDialog bind:open=\{importOpen\} instance=\{importInstance\} downloadId=\{importing\.downloadId!\}/);
 });

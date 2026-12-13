@@ -1,6 +1,7 @@
 import { messageOf, request } from './api.ts';
 import { coverUrl } from './detail.ts';
 import { sizeText } from './format.ts';
+import { t, type Key } from './i18n.ts';
 import { known } from './pick.ts';
 import type { AppRoute } from './router.ts';
 
@@ -86,17 +87,24 @@ export type History = {
 
 export const historyEvents = ['grabbed', 'imported', 'failed', 'deleted', 'renamed', 'ignored', 'completed', 'other'];
 
+const field = (key: string, text: Key) => ({
+  key,
+  get label() {
+    return t(text);
+  },
+});
+
 export const historyFields = [
-  { key: 'episodeTitle', label: 'Episode Title' },
-  { key: 'languages', label: 'Languages' },
-  { key: 'quality', label: 'Quality' },
-  { key: 'formats', label: 'Custom Formats' },
-  { key: 'score', label: 'Score' },
-  { key: 'client', label: 'Download Client' },
-  { key: 'indexer', label: 'Indexer' },
-  { key: 'group', label: 'Release Group' },
-  { key: 'release', label: 'Source Title' },
-  { key: 'category', label: 'Category' },
+  field('episodeTitle', 'act.col.episodeTitle'),
+  field('languages', 'act.col.languages'),
+  field('quality', 'act.col.quality'),
+  field('formats', 'act.col.customFormats'),
+  field('score', 'act.col.score'),
+  field('client', 'act.col.client'),
+  field('indexer', 'act.col.indexer'),
+  field('group', 'act.col.group'),
+  field('release', 'act.col.sourceTitle'),
+  field('category', 'act.col.category'),
 ];
 
 export const defaultHistoryFields = (): string[] => ['episodeTitle', 'languages', 'quality', 'release', 'category'];
@@ -132,29 +140,25 @@ export function historyFieldText(item: HistoryItem, key: string): string {
   }
 }
 
-function unit(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
-}
-
 export function ageText(minutes: number): string {
-  if (minutes < 60) return unit(minutes, 'minute');
-  if (minutes < 1440) return unit(Math.floor(minutes / 60), 'hour');
-  return unit(Math.floor(minutes / 1440), 'day');
+  if (minutes < 60) return t('act.age.minutes', { count: minutes });
+  if (minutes < 1440) return t('act.age.hours', { count: Math.floor(minutes / 60) });
+  return t('act.age.days', { count: Math.floor(minutes / 1440) });
 }
 
 export function historyDetails(item: HistoryItem): { label: string; value: string }[] {
   const rows: [string, string | undefined][] = [
-    ['Indexer', item.indexer],
-    ['Release Group', item.group],
-    ['Age', item.ageMinutes && item.ageMinutes > 0 ? ageText(item.ageMinutes) : ''],
-    ['Published Date', item.published],
-    ['Download Client', item.client],
-    ['Download URL', item.downloadUrl],
-    ['Info URL', item.infoUrl],
-    ['Source', item.source],
-    ['Destination', item.destination],
-    ['Reason', item.reason],
-    ['Message', item.message],
+    [t('act.col.indexer'), item.indexer],
+    [t('act.col.group'), item.group],
+    [t('act.col.age'), item.ageMinutes && item.ageMinutes > 0 ? ageText(item.ageMinutes) : ''],
+    [t('act.col.published'), item.published],
+    [t('act.col.client'), item.client],
+    [t('act.col.downloadUrl'), item.downloadUrl],
+    [t('act.col.infoUrl'), item.infoUrl],
+    [t('act.col.source'), item.source],
+    [t('act.col.destination'), item.destination],
+    [t('act.col.reason'), item.reason],
+    [t('act.col.message'), item.message],
   ];
   return rows.filter((r): r is [string, string] => !!r[1]).map(([label, value]) => ({ label, value }));
 }
@@ -192,12 +196,15 @@ export function shelfPosterUrl(item: Covered): string {
 
 export type Call = { method: string; path: string; body?: unknown };
 
-export const priorities = [
-  { value: 2, label: 'Force' },
-  { value: 1, label: 'High' },
-  { value: 0, label: 'Normal' },
-  { value: -1, label: 'Low' },
-];
+const priority = (value: number, key: 'force' | 'high' | 'normal' | 'low') => ({
+  value,
+  key,
+  get label() {
+    return t(`act.priority.${key}`);
+  },
+});
+
+export const priorities = [priority(2, 'force'), priority(1, 'high'), priority(0, 'normal'), priority(-1, 'low')];
 
 const pair = (k: string, v: string) => `${k}=${encodeURIComponent(v)}`;
 
@@ -239,21 +246,21 @@ export const isUnknown = (item: QueueItem): boolean => !!item.queueIds?.length &
 export const visibleItems = (items: QueueItem[], showUnknown: boolean): QueueItem[] => (showUnknown ? items : items.filter((i) => !isUnknown(i)));
 
 export const queueFields = [
-  { key: 'episodeTitle', label: 'Episode Title' },
-  { key: 'languages', label: 'Languages' },
-  { key: 'quality', label: 'Quality' },
-  { key: 'formats', label: 'Custom Formats' },
-  { key: 'score', label: 'Score' },
-  { key: 'protocol', label: 'Protocol' },
-  { key: 'indexer', label: 'Indexer' },
-  { key: 'client', label: 'Download Client' },
-  { key: 'release', label: 'Release Title' },
-  { key: 'size', label: 'Size' },
-  { key: 'status', label: 'Status' },
-  { key: 'timeLeft', label: 'Time Left' },
-  { key: 'category', label: 'Category' },
-  { key: 'outputPath', label: 'Output Path' },
-  { key: 'added', label: 'Added' },
+  field('episodeTitle', 'act.col.episodeTitle'),
+  field('languages', 'act.col.languages'),
+  field('quality', 'act.col.quality'),
+  field('formats', 'act.col.customFormats'),
+  field('score', 'act.col.score'),
+  field('protocol', 'act.col.protocol'),
+  field('indexer', 'act.col.indexer'),
+  field('client', 'act.col.client'),
+  field('release', 'act.col.releaseTitle'),
+  field('size', 'act.col.size'),
+  field('status', 'act.col.status'),
+  field('timeLeft', 'act.col.timeLeft'),
+  field('category', 'act.col.category'),
+  field('outputPath', 'act.col.outputPath'),
+  field('added', 'act.col.added'),
 ];
 
 export const defaultQueueFields = (): string[] => ['episodeTitle', 'languages', 'quality', 'size', 'status', 'timeLeft', 'category'];
@@ -291,7 +298,7 @@ export function fieldText(item: QueueItem, key: string): string {
     case 'release':
       return item.release ?? '';
     case 'size':
-      return `${sizeText(item.size - item.left)} of ${sizeText(item.size)}`;
+      return t('act.sizeOf', { done: sizeText(item.size - item.left), size: sizeText(item.size) });
     case 'status':
       return item.sab?.status ?? item.status;
     case 'timeLeft':
@@ -387,9 +394,9 @@ export function toggleAll(selected: Record<string, boolean>, items: QueueItem[],
 type MoveFailure = { item: QueueItem; error: string };
 
 export function moveProblem(loading: boolean, loadError: string, category: string): string {
-  if (loading) return 'The categories are still loading';
+  if (loading) return t('act.move.loading');
   if (category) return '';
-  return loadError ? 'Close this dialog and try again' : 'SABnzbd has no category to move to';
+  return loadError ? t('act.move.retry') : t('act.move.none');
 }
 
 export async function moveAll(items: QueueItem[], category: string, run: (call: Call) => Promise<void> = send): Promise<MoveFailure[]> {
@@ -407,8 +414,8 @@ export async function moveAll(items: QueueItem[], category: string, run: (call: 
 export async function send(call: Call): Promise<void> {
   const answer = await request<{ status?: boolean; error?: string; position?: number } | string>(call.method, call.path, call.body);
   if (typeof answer !== 'object' || !answer) return;
-  if (answer.status === false) throw new Error(answer.error || 'SABnzbd refused the action');
-  if (answer.position === -1) throw new Error('SABnzbd does not know this download any more');
+  if (answer.status === false) throw new Error(answer.error || t('act.sab.refused'));
+  if (answer.position === -1) throw new Error(t('act.sab.gone'));
 }
 
 export function rate(bytesPerSecond: number): string {
@@ -424,7 +431,7 @@ export function duration(seconds: number): string {
 }
 
 export function limitText(d: Downloader): string {
-  if (!d.speedLimit) return 'No limit';
+  if (!d.speedLimit) return t('act.noLimit');
   return d.speedLimitPercent > 0 && d.speedLimitPercent < 100 ? `${d.speedLimitPercent} % (${rate(d.speedLimit)})` : rate(d.speedLimit);
 }
 
@@ -461,7 +468,7 @@ export function badgeText(q: Queue): string {
   const n = badgeCount(q);
   if (n === 0) return '';
   const speed = q.downloaders.reduce((sum, d) => sum + d.speed, 0);
-  return `${n} ${n === 1 ? 'download' : 'downloads'} · ${rate(speed)}`;
+  return `${t('act.downloads', { count: n })} · ${rate(speed)}`;
 }
 
 export const purgeDefaults = () => ({ what: 'failed' as 'failed' | 'completed', deleteFiles: false, permanent: false });

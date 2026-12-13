@@ -1,4 +1,5 @@
 import { dateText, dateTimeText } from './format.ts';
+import { t } from './i18n.ts';
 
 export type Scope = 'read' | 'full';
 
@@ -13,7 +14,7 @@ export type ApiToken = {
 export const maxTokenName = 64;
 
 export function when(iso: string | undefined): string {
-  if (!iso) return 'never';
+  if (!iso) return t('token.never');
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? dateText(`${iso}T00:00:00`) : dateTimeText(iso);
 }
 

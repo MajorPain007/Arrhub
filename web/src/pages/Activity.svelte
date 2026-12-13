@@ -62,6 +62,7 @@
     type QueueItem,
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
+  import { t } from '../lib/i18n.ts';
   import { coverSet, heroUrl } from '../lib/detail.ts';
   import { fanartUrl } from '../lib/library.ts';
   import { latestHead } from '../lib/library.ts';
@@ -77,7 +78,7 @@
   let segments = $derived.by(() => {
     const app = instances?.find((i) => i.id === only);
     if (app) return segmentsOf(app.type, parseHash(location.hash), app.id);
-    return [{ label: 'Queue', href: tabHref('queue'), active: tab === 'queue', queue: '' }, { label: 'History', href: tabHref('history'), active: tab === 'history' }];
+    return [{ label: t('menu.queue'), href: tabHref('queue'), active: tab === 'queue', queue: '' }, { label: t('menu.history'), href: tabHref('history'), active: tab === 'history' }];
   });
   let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
   let inSab = $derived(instances?.some((i) => i.id === only && i.type === 'sabnzbd') ?? false);
@@ -106,16 +107,7 @@
   let removeSabItems = $derived(removing.filter((i) => !i.queueIds?.length && i.sab));
   let chosen = $derived(shown.filter((i) => selected[i.key]));
   let grabbable = $derived(chosen.filter(isPending));
-  const methodLabels: Record<RemovalMethod, [string, string]> = {
-    removeFromClient: ['Remove from download client', 'The download is removed from the download client.'],
-    changeCategory: ['Change category', 'The download stays in the client and gets the post-import category of the app.'],
-    ignore: ['Ignore download', 'The entry leaves the queue of the app, the download stays untouched in the client.'],
-  };
-  const blocklistLabels: [BlocklistMode, string, string][] = [
-    ['none', 'Do not blocklist', 'The release can be grabbed again.'],
-    ['search', 'Blocklist and search', 'The release is blocklisted and the app searches for another one at once.'],
-    ['only', 'Blocklist only', 'The release is blocklisted, no new search starts.'],
-  ];
+  const blocklistModes: BlocklistMode[] = ['none', 'search', 'only'];
   let adding = $state(false);
   let limiting = $state<Downloader | null>(null);
   let limitOpen = $state(false);
@@ -182,11 +174,11 @@
   }
 
   function paused(item: QueueItem) {
-    return item.sab?.status === 'Paused';
+    return item.sab?.status.toLowerCase() === 'paused';
   }
 
   function priorityValue(item: QueueItem) {
-    return priorities.find((p) => p.label === item.sab?.priority)?.value ?? 0;
+    return priorities.find((p) => p.key === item.sab?.priority.toLowerCase())?.value ?? 0;
   }
 
   function askRemove(items: QueueItem[]) {
@@ -207,7 +199,7 @@
       throw e;
     }
     await reloadQueue();
-    toast(items.length === 1 ? `${items[0].title} removed` : `${items.length} downloads removed`);
+    toast(items.length === 1 ? t('act.removedOne', { title: items[0].title }) : t('act.removed', { count: items.length }));
     for (const i of items) {
       markRemoved(i.key);
       delete selected[i.key];
@@ -219,7 +211,7 @@
     busy.grab = true;
     try {
       for (const call of grabCalls(grabbable)) await send(call);
-      toast(`${grabbable.length} ${grabbable.length === 1 ? 'download' : 'downloads'} grabbed`);
+      toast(t('act.grabbed', { count: grabbable.length }));
       for (const i of grabbable) delete selected[i.key];
     } catch (e) {
       actionError = messageOf(e);
@@ -236,7 +228,7 @@
     else selected[i.key] = true;
   }
 
-  const statusTip = (item: QueueItem, problem: boolean) => [problem ? 'Needs attention' : item.sab?.status ?? item.status, ...item.warnings].join('\n');
+  const statusTip = (item: QueueItem, problem: boolean) => [problem ? t('overview.section.needs') : item.sab?.status ?? item.status, ...item.warnings].join('\n');
 
   function setFields(next: string[]) {
     fields = storedQueueFields(JSON.stringify(next));
@@ -286,7 +278,7 @@
       errorKey = '';
     } else {
       actionError = '';
-      toast(`${items.length === 1 ? items[0].title : `${items.length} downloads`} moved to ${category}`);
+      toast(items.length === 1 ? t('act.movedOne', { title: items[0].title, category }) : t('act.moved', { count: items.length, category }));
     }
     await reloadQueue();
   }
@@ -302,23 +294,23 @@
     const d = limiting!;
     actionError = '';
     await send(sabSpeedLimit(d.instance, Math.max(0, Math.round(limitValue || 0)), limitUnit));
-    toast(`Speed limit of ${name(d.instance)} set`);
+    toast(t('act.limitSet', { name: name(d.instance) }));
     await reloadQueue();
   }
 </script>
 
 <div class="page">
   <Toolbar
-    label="Activity"
+    label={t('menu.activity')}
     phone={!only}
     {segments}
     actions={tab === 'queue'
       ? [
-          ...(inSab ? [{ label: 'Add NZB', icon: 'plus' as const, onclick: () => (adding = true) }] : []),
-          { label: 'Refresh', icon: 'refresh', onclick: () => void reloadQueue() },
-          { label: 'Grab Selected', icon: 'download', disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
-          { label: 'Remove Selected', icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
-          { label: 'Options', icon: 'settings', onclick: () => (optioning = true) },
+          ...(inSab ? [{ label: t('act.addNzb'), icon: 'plus' as const, onclick: () => (adding = true) }] : []),
+          { label: t('act.refresh'), icon: 'refresh', onclick: () => void reloadQueue() },
+          { label: t('act.grabSelected'), icon: 'download', disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
+          { label: t('act.removeSelected'), icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
+          { label: t('calendar.options'), icon: 'settings', onclick: () => (optioning = true) },
         ]
       : []}
   />
@@ -330,7 +322,7 @@
   </Backdrop>
 
   <section>
-    <h2 class="title">New in the library</h2>
+    <h2 class="title">{t('act.newInLibrary')}</h2>
     <div class="posters">
       {#each slots as i (i)}
         {@const a = added[i]}
@@ -354,7 +346,7 @@
   {:else}
   <section>
     {#if error}
-      <Notice>The queue could not be loaded: {error}</Notice>
+      <Notice>{t('act.queueFailed', { error })}</Notice>
     {/if}
     {#each queue?.errors ?? [] as e (e.instance)}
       <Notice>{e.error}</Notice>
@@ -371,17 +363,17 @@
           {@const picked = selectedOf(own, selected, d.instance)}
           <div class="downloader">
             <span class="badge">{name(d.instance)}</span>
-            {#if d.paused}<span class="badge err">Paused</span>{:else}<Count value={d.speed} format={rate} />{/if}
-            <span class="dim">Limit: {limitText(d)}</span>
+            {#if d.paused}<span class="badge err">{t('overview.paused')}</span>{:else}<Count value={d.speed} format={rate} />{/if}
+            <span class="dim">{t('act.limit', { limit: limitText(d) })}</span>
             <span class="buttons">
               {#if own.length}
-                <label class="check"><input type="checkbox" aria-label="Select all in {name(d.instance)}" checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, own, d.instance))} />Select all</label>
-                <button class="btn small" disabled={!picked.length} aria-label="Move selected downloads of {name(d.instance)} to category" onclick={() => askMove(picked)}><Icon name="folder" size={16} />Move to category</button>
+                <label class="check"><input type="checkbox" aria-label={t('act.selectAllIn', { name: name(d.instance) })} checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, own, d.instance))} />{t('act.selectAll')}</label>
+                <button class="btn small" disabled={!picked.length} aria-label={t('act.moveSelectedOf', { name: name(d.instance) })} onclick={() => askMove(picked)}><Icon name="folder" size={16} />{t('act.moveTo')}</button>
               {/if}
-              <button class="btn small" disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), `${name(d.instance)} ${d.paused ? 'resumed' : 'paused'}`)}>
-                <Icon name={d.paused ? 'play' : 'pause'} size={16} />{d.paused ? 'Resume all' : 'Pause all'}
+              <button class="btn small" disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), d.paused ? t('act.resumed', { name: name(d.instance) }) : t('act.pausedOne', { name: name(d.instance) }))}>
+                <Icon name={d.paused ? 'play' : 'pause'} size={16} />{d.paused ? t('act.resumeAll') : t('act.pauseAll')}
               </button>
-              <button class="btn small" onclick={() => askLimit(d)}><Icon name="gauge" size={16} />Speed limit</button>
+              <button class="btn small" onclick={() => askLimit(d)}><Icon name="gauge" size={16} />{t('act.speedLimit')}</button>
             </span>
           </div>
         {/each}
@@ -391,22 +383,22 @@
     {#if needs > 0}
       <div class="filter">
         <button class="btn small" class:active={onlyAttention} aria-pressed={onlyAttention} onclick={() => (onlyAttention = !onlyAttention)}>
-          <Icon name="alert" size={16} />Needs attention ({needs})
+          <Icon name="alert" size={16} />{t('act.needsCount', { count: needs })}
         </button>
       </div>
     {/if}
 
     {#if shown.length > 0}
       <div class="selectbar">
-        <label class="check"><input type="checkbox" checked={chosen.length === shown.length} onchange={toggleShown} aria-label="Select all shown downloads" />Select all</label>
-        {#if chosen.length}<span class="dim">{chosen.length} selected</span>{/if}
+        <label class="check"><input type="checkbox" checked={chosen.length === shown.length} onchange={toggleShown} aria-label={t('act.selectAllShown')} />{t('act.selectAll')}</label>
+        {#if chosen.length}<span class="dim">{t('act.selected', { count: chosen.length })}</span>{/if}
       </div>
     {/if}
 
     {#if queue === null && !error}
-      <Skeleton rows={2} label="Loading the queue…" />
+      <Skeleton rows={2} label={t('act.queueLoading')} />
     {:else if queue?.items.length === 0}
-      <Empty icon="download" text="Nothing in the queue" />
+      <Empty icon="download" text={t('act.queueEmpty')} />
     {/if}
     <div class="queue">
       {#each shown as item, i (item.key)}
@@ -414,7 +406,7 @@
         {@const problem = needsImport(item)}
         {@const route = itemRoute(item)}
         <div class="row scrim rise" class:problem style:--i={i}>
-          <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label="Select {item.title}" /></label>
+          <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label={t('act.selectItem', { name: item.title })} /></label>
           {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
           <div class="meta">
             <span class="name">
@@ -427,14 +419,14 @@
             <span class="facts dim">
               {#each queueFields.filter((f) => fields.includes(f.key)) as f (f.key)}
                 {@const text = fieldText(item, f.key)}
-                {#if f.key === 'timeLeft' && item.timeLeft > 0}<span title={f.label}><Count value={item.timeLeft} format={duration} /> left</span>
+                {#if f.key === 'timeLeft' && item.timeLeft > 0}<span title={f.label}><Count value={item.timeLeft} format={duration} /> {t('act.left')}</span>
                 {:else if text}<span title={f.label} class:path={f.key === 'outputPath' || f.key === 'release'}>{text}</span>{/if}
               {/each}
             </span>
-            <Progress value={item.progress} shine={shines(item)} label="Download progress of {item.title}" />
+            <Progress value={item.progress} shine={shines(item)} label={t('act.progressOf', { name: item.title })} />
             {#if problem && item.warnings.length}
               <details class="messages">
-                <summary>Import problem ({item.warnings.length} message{item.warnings.length === 1 ? '' : 's'})</summary>
+                <summary>{t('act.importProblem', { count: item.warnings.length })}</summary>
                 {#each item.warnings as w, n (n)}<span class="warning">{w}</span>{/each}
               </details>
             {:else}
@@ -443,43 +435,43 @@
           </div>
           <div class="buttons">
             {#if canImport(item) && !item.downloadId}
-              <span class="dim">Import it from the instance under Activity → Manual Import (folder)</span>
+              <span class="dim">{t('act.importHint')}</span>
             {:else if canImport(item)}
-              <button class="btn small primary" aria-label="Import {item.title}" onclick={() => ((importing = item), (importOpen = true))}>
-                <Icon name="user" size={16} />Import
+              <button class="btn small primary" aria-label={t('act.importItem', { name: item.title })} onclick={() => ((importing = item), (importOpen = true))}>
+                <Icon name="user" size={16} />{t('act.import')}
               </button>
             {/if}
             {#if sab}
               <button
                 class="btn small ghost"
                 disabled={busy[item.key]}
-                aria-label="{paused(item) ? 'Resume' : 'Pause'} {item.title}"
-                title={paused(item) ? 'Resume' : 'Pause'}
-                onclick={() => act(item.key, sabItem(sab.instance, sab.nzoId, paused(item) ? 'resume' : 'pause'), `${item.title} ${paused(item) ? 'resumed' : 'paused'}`)}
+                aria-label={paused(item) ? t('act.resumeItem', { name: item.title }) : t('act.pauseItem', { name: item.title })}
+                title={paused(item) ? t('act.resume') : t('act.pause')}
+                onclick={() => act(item.key, sabItem(sab.instance, sab.nzoId, paused(item) ? 'resume' : 'pause'), paused(item) ? t('act.resumed', { name: item.title }) : t('act.pausedOne', { name: item.title }))}
               >
                 <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
               </button>
               {#if sabControls(item, inSab)}
                 <select
                   class="input priority"
-                  aria-label="Priority of {item.title}"
+                  aria-label={t('act.priorityOf', { name: item.title })}
                   disabled={busy[item.key]}
                   value={priorityValue(item)}
                   onchange={async (e) => {
                     const select = e.currentTarget;
-                    await act(item.key, sabPriority(sab.instance, sab.nzoId, Number(select.value)), `Priority of ${item.title} changed`);
+                    await act(item.key, sabPriority(sab.instance, sab.nzoId, Number(select.value)), t('act.priorityChanged', { name: item.title }));
                     const fresh = queue?.items.find((i) => i.key === item.key);
                     if (fresh) select.value = String(priorityValue(fresh));
                   }}
                 >
                   {#each priorities as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
                 </select>
-                <button class="btn small ghost" disabled={busy[item.key]} aria-label="Move {item.title} to another category" title="Move to category" onclick={() => askMove([item])}>
+                <button class="btn small ghost" disabled={busy[item.key]} aria-label={t('act.moveItem', { name: item.title })} title={t('act.moveTo')} onclick={() => askMove([item])}>
                   <Icon name="folder" size={16} />
                 </button>
               {/if}
             {/if}
-            <button class="btn small ghost" disabled={busy[item.key]} aria-label="Remove {item.title}" title="Remove" onclick={() => askRemove([item])}>
+            <button class="btn small ghost" disabled={busy[item.key]} aria-label={t('act.removeItem', { name: item.title })} title={t('act.remove')} onclick={() => askRemove([item])}>
               <Icon name="trash" size={16} />
             </button>
           </div>
@@ -494,68 +486,68 @@
   <ImportDialog bind:open={importOpen} instance={importInstance} downloadId={importing.downloadId!} title={importing.title} ondone={reloadQueue} />
 {/if}
 
-<ConfirmDialog bind:open={removeOpen} title={removing.length === 1 ? `Remove ${removing[0].title}?` : `Remove ${removing.length} downloads?`} label="Remove" danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={removing.length === 1 ? t('act.removeOneTitle', { name: removing[0].title }) : t('act.removeTitle', { count: removing.length })} label={t('act.remove')} danger onconfirm={remove}>
   {#if removeArrItems.length}
     <fieldset class="group">
-      <legend>Removal method</legend>
+      <legend>{t('act.method')}</legend>
       {#each removeMethods(removeArrItems) as m (m)}
-        <label class="check"><input type="radio" name="removal-method" value={m} bind:group={method} />{methodLabels[m][0]}</label>
-        {#if method === m}<span class="dim">{methodLabels[m][1]}</span>{/if}
+        <label class="check"><input type="radio" name="removal-method" value={m} bind:group={method} />{t(`act.method.${m}`)}</label>
+        {#if method === m}<span class="dim">{t(`act.method.${m}.hint`)}</span>{/if}
       {/each}
     </fieldset>
     <fieldset class="group">
-      <legend>Blocklist</legend>
-      {#each blocklistLabels as [value, text, hint] (value)}
-        <label class="check"><input type="radio" name="blocklist-mode" {value} bind:group={blocklist} />{text}</label>
-        {#if blocklist === value}<span class="dim">{hint}</span>{/if}
+      <legend>{t('menu.blocklist')}</legend>
+      {#each blocklistModes as value (value)}
+        <label class="check"><input type="radio" name="blocklist-mode" {value} bind:group={blocklist} />{t(`act.blocklist.${value}`)}</label>
+        {#if blocklist === value}<span class="dim">{t(`act.blocklist.${value}.hint`)}</span>{/if}
       {/each}
     </fieldset>
   {/if}
   {#if removeSabItems.length}
-    <p>{[...new Set(removeSabItems.map((i) => name(i.sab!.instance)))].join(', ')} deletes {removeSabItems.length === 1 ? 'the download' : `${removeSabItems.length} downloads`} from its queue.</p>
-    <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
+    <p>{t('act.sabDeletes', { name: [...new Set(removeSabItems.map((i) => name(i.sab!.instance)))].join(', '), count: removeSabItems.length })}</p>
+    <label class="check"><input type="checkbox" bind:checked={deleteFiles} />{t('act.deleteFiles')}</label>
   {/if}
 </ConfirmDialog>
 
-<FieldPicker bind:open={optioning} title="Queue options" options={queueFields} value={fields} onchange={setFields}>
-  <label class="check unknown"><input type="checkbox" checked={showUnknown} onchange={(e) => setUnknown(e.currentTarget.checked)} />Show Unknown Items</label>
+<FieldPicker bind:open={optioning} title={t('act.queueOptions')} options={queueFields} value={fields} onchange={setFields}>
+  <label class="check unknown"><input type="checkbox" checked={showUnknown} onchange={(e) => setUnknown(e.currentTarget.checked)} />{t('act.showUnknown')}</label>
 </FieldPicker>
 
 <ConfirmDialog
   bind:open={warnOpen}
-  title="Downloads of Sonarr or Radarr"
-  label="Move"
+  title={t('act.arrDownloads')}
+  label={t('act.move')}
   danger
   onconfirm={async () => {
     void openMove();
   }}
 >
-  <p>{arrOwned(moving).length === 1 ? '1 download came' : `${arrOwned(moving).length} downloads came`} from Sonarr or Radarr and may not be imported there after moving.</p>
+  <p>{t('act.arrWarn', { count: arrOwned(moving).length })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={moveOpen} title="Move to category" label="Move" onconfirm={move}>
+<ConfirmDialog bind:open={moveOpen} title={t('act.moveTo')} label={t('act.move')} onconfirm={move}>
   {#if categoryError}
-    <Notice>The categories could not be loaded: {categoryError}</Notice>
+    <Notice>{t('act.categoriesFailed', { error: categoryError })}</Notice>
   {/if}
   <label class="field">
-    <span>{moving.length === 1 ? moving[0].title : `${moving.length} downloads`} in {name(moving[0]?.sab?.instance ?? '')}</span>
+    <span>{t('act.movingIn', { what: moving.length === 1 ? moving[0].title : t('act.downloads', { count: moving.length }), name: name(moving[0]?.sab?.instance ?? '') })}</span>
     <select class="input" bind:value={category}>
-      {#each categories as c (c)}<option value={c}>{c === '*' ? 'Default (*)' : c}</option>{/each}
+      {#each categories as c (c)}<option value={c}>{c === '*' ? t('act.defaultCategory') : c}</option>{/each}
     </select>
   </label>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={limitOpen} title="Speed limit of {name(limiting?.instance ?? '')}" label="Set limit" onconfirm={setLimit}>
+<ConfirmDialog bind:open={limitOpen} title={t('act.limitOf', { name: name(limiting?.instance ?? '') })} label={t('act.setLimit')} onconfirm={setLimit}>
   <div class="limit">
-    <label class="field"><span>Limit (0 removes it)</span><input class="input" type="number" min="0" bind:value={limitValue} /></label>
-    <label class="field"><span>Unit</span>
+    <label class="field"><span>{t('act.limitValue')}</span><input class="input" type="number" min="0" bind:value={limitValue} /></label>
+    <label class="field"><span>{t('act.unit')}</span>
       <select class="input" bind:value={limitUnit}>
         <option value="KB/s">KB/s</option>
         <option value="%">%</option>
       </select>
     </label>
   </div>
-  <p class="dim">Percent needs a maximum line speed in SABnzbd (Config → General → Downloading).</p>
+  <p class="dim">{t('act.percentHint')}</p>
 </ConfirmDialog>
 
 {#if inSab && only}

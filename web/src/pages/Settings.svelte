@@ -194,7 +194,7 @@
             <td data-label={t('settings.col.id')} class="dim">{i.id}</td>
             <td data-label={t('settings.col.type')}>{typeLabels[i.type]}</td>
             <td data-label={t('settings.col.url')}>{i.url}</td>
-            <td data-label={t('settings.col.source')}>{#if i.locked}<span class="badge" title={t('settings.fromEnv')}>env</span>{:else}<span class="badge">arrhub.json</span>{/if}</td>
+            <td data-label={t('settings.col.source')}>{#if i.locked}<span class="badge" title={t('settings.fromEnv')}>{'env'}</span>{:else}<span class="badge">{'arrhub.json'}</span>{/if}</td>
             <td data-label={t('settings.col.calendar')}>
               {#if i.type === 'sonarr' || i.type === 'radarr'}
                 <label class="check" title={i.locked ? t('settings.calendarEnv', { id: i.id.toUpperCase() }) : ''}><input type="checkbox" checked={!i.hideCalendar} disabled={i.locked || shownBusy} aria-label={t('settings.showInCalendar', { name: i.name })} onchange={(e) => setShown(i, 'hideCalendar', e.currentTarget.checked)} />{t('common.show')}</label>
@@ -320,7 +320,7 @@
         {#each tokens as tk (tk.id)}
           <tr>
             <td data-label={t('common.name')}>{tk.name}</td>
-            <td data-label={t('settings.col.access')}><span class="badge">{tk.scope}</span></td>
+            <td data-label={t('settings.col.access')}><span class="badge">{t(`token.${tk.scope}`)}</span></td>
             <td data-label={t('settings.col.created')}>{when(tk.created)}</td>
             <td data-label={t('settings.col.lastUsed')} class:dim={!tk.lastUsed}>{when(tk.lastUsed)}</td>
             <td class="end"><button class="btn small danger" onclick={() => askRevoke(tk)}><Icon name="trash" size={16} />{t('common.revoke')}</button></td>

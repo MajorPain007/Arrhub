@@ -1,6 +1,7 @@
 <script lang="ts">
   import { queueCount } from '../lib/activity.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
+  import { t } from '../lib/i18n.ts';
 
   let { id }: { id?: string } = $props();
   let n = $derived(queueCount(live.queue, id || undefined));
@@ -8,7 +9,7 @@
   $effect(() => watchQueue());
 </script>
 
-{#if n > 0}<b class="qc" role="img" aria-label="{n} in the queue">{n > 99 ? '99+' : n}</b>{/if}
+{#if n > 0}<b class="qc" role="img" aria-label={t('overview.queued', { count: n })}>{n > 99 ? '99+' : n}</b>{/if}
 
 <style>
   .qc {

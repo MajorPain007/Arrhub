@@ -1,9 +1,10 @@
 <script lang="ts">
-  let { value, label = 'Progress', shine = false }: { value: number; label?: string; shine?: boolean } = $props();
+  import { t } from '../lib/i18n.ts';
+  let { value, label, shine = false }: { value: number; label?: string; shine?: boolean } = $props();
   let percent = $derived(Math.min(100, Math.max(0, value)));
 </script>
 
-<div class="track" role="progressbar" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}>
+<div class="track" role="progressbar" aria-label={label ?? t('common.progress')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}>
   <div class="fill" style:transform="scaleX({percent / 100})">
     {#if shine}<span class="shine"></span>{/if}
   </div>

@@ -3,6 +3,7 @@
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { shortOf } from '../lib/apps.ts';
+  import { t } from '../lib/i18n.ts';
   import { keyKept, typeLabels, urlExample, type Diag, type Instance, type InstanceCheck } from '../lib/instances.ts';
 
   let { open = $bindable(false), editing, onsaved }: { open?: boolean; editing: Instance | null; onsaved: () => Promise<void> } = $props();
@@ -66,40 +67,40 @@
   }
 </script>
 
-<Dialog bind:open {busy} title={stored ? `Edit ${stored.id}` : 'Add instance'}>
+<Dialog bind:open {busy} title={stored ? t('instance.edit', { id: stored.id }) : t('settings.addInstance')}>
   <form onsubmit={submit} novalidate>
     <div class="row">
-      <label class="field"><span>Type</span>
+      <label class="field"><span>{t('settings.col.type')}</span>
         <select class="input" bind:value={type}>
           {#each Object.entries(typeLabels) as [value, label] (value)}<option {value}>{label}</option>{/each}
         </select>
       </label>
-      <label class="field"><span>ID</span><input class="input" bind:value={id} disabled={stored !== null} placeholder="e.g. {type}" autocapitalize="none" spellcheck="false" /></label>
+      <label class="field"><span>ID</span><input class="input" bind:value={id} disabled={stored !== null} placeholder={t('instance.idExample', { type })} autocapitalize="none" spellcheck="false" /></label>
     </div>
     <div class="row">
-      <label class="field"><span>Name</span><input class="input" bind:value={name} placeholder="Same as the ID" /></label>
-      <label class="field"><span>Short label</span><input class="input" bind:value={short} maxlength="3" placeholder={shortOf({ id: id.toLowerCase(), name, short: '' })} /></label>
+      <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={name} placeholder={t('instance.nameHint')} /></label>
+      <label class="field"><span>{t('instance.short')}</span><input class="input" bind:value={short} maxlength="3" placeholder={shortOf({ id: id.toLowerCase(), name, short: '' })} /></label>
     </div>
     <label class="field"><span>URL</span><input class="input" type="url" bind:value={url} placeholder={urlExample(type)} autocapitalize="none" spellcheck="false" /></label>
     <label class="field">
-      <span>API key</span>
-      <input class="input" type="password" bind:value={apiKey} autocomplete="off" placeholder={keepsKey ? 'Stored key is kept' : ''} />
+      <span>{t('instance.apiKey')}</span>
+      <input class="input" type="password" bind:value={apiKey} autocomplete="off" placeholder={keepsKey ? t('instance.keyKept') : ''} />
       {#if stored && apiKey === '' && !keepsKey}
-        <small class="warn">Scheme, host or port changed: enter the API key again.</small>
+        <small class="warn">{t('instance.keyAgain')}</small>
       {:else}
-        <small class="dim">In the app under Settings → General.{stored ? ' Leave empty to keep the stored key.' : ''}</small>
+        <small class="dim">{t('instance.keyWhere')}{stored ? ` ${t('instance.keyLeave')}` : ''}</small>
       {/if}
     </label>
     {#if error}<Notice>{error}</Notice>{/if}
     {#if check?.reachable}
-      <Notice kind="ok">Connected · version {check.version} · {check.responseMs} ms</Notice>
+      <Notice kind="ok">{t('instance.connected', { version: check.version, ms: check.responseMs })}</Notice>
     {:else if check}
-      <Notice>Saved, but not reachable: {check.error}</Notice>
+      <Notice>{t('instance.unreachable', { error: check.error })}</Notice>
     {/if}
     <div class="actions">
-      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{check ? 'Close' : 'Cancel'}</button>
-      <button type="button" class="btn" disabled={busy} onclick={() => save(true)}>{busy ? 'Working…' : 'Save and test'}</button>
-      <button class="btn primary" disabled={busy}>Save</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{check ? t('common.close') : t('common.cancel')}</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => save(true)}>{busy ? t('common.working') : t('instance.saveTest')}</button>
+      <button class="btn primary" disabled={busy}>{t('instance.save')}</button>
     </div>
   </form>
 </Dialog>

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dateText } from './format.ts';
 import { when } from './tokens.ts';
+import { useLang } from './i18n.ts';
 
 test('a token that was never used says never', () => {
   assert.equal(when(undefined), 'never');
@@ -23,4 +24,11 @@ test('a date without time shows no clock time and the same day in every time zon
 
 test('a timestamp at midnight UTC keeps its clock time', () => {
   assert.notEqual(when('2026-12-16T00:00:00Z'), when('2026-12-16'));
+});
+
+test('a token that was never used says so in the chosen language', () => {
+  useLang('de');
+  assert.equal(when(undefined), 'nie');
+  useLang('en');
+  assert.equal(when(undefined), 'never');
 });

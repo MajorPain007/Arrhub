@@ -4,6 +4,7 @@
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { t } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
   import { saveFile } from '../lib/save.ts';
   import { filterRows } from '../lib/logs.ts';
@@ -122,77 +123,77 @@
 </script>
 
 <div class="bar">
-  <h2>Logs</h2>
+  <h2>{t('menu.logs')}</h2>
   <div class="actions">
-    <button class="btn small" aria-pressed={mode === 'table'} onclick={() => show('table')}>Events</button>
-    <button class="btn small" aria-pressed={mode === 'files'} onclick={() => show('files')}>Log Files</button>
+    <button class="btn small" aria-pressed={mode === 'table'} onclick={() => show('table')}>{t('log.events')}</button>
+    <button class="btn small" aria-pressed={mode === 'files'} onclick={() => show('files')}>{t('log.files')}</button>
   </div>
 </div>
 
-{#if error}<Notice>Logs could not be loaded: {error}</Notice>{/if}
+{#if error}<Notice>{t('log.failed', { error })}</Notice>{/if}
 
 {#if mode === 'files'}
   <div class="actions kinds">
-    <button class="btn small" aria-pressed={!updater} onclick={() => pickKind(false)}>Application Logs</button>
-    <button class="btn small" aria-pressed={updater} onclick={() => pickKind(true)}>Updater Log Files</button>
-    <button class="btn small danger" disabled={!files?.length} onclick={() => ask(updater ? 'updater' : 'files')}>Clear Log Files</button>
+    <button class="btn small" aria-pressed={!updater} onclick={() => pickKind(false)}>{t('log.app')}</button>
+    <button class="btn small" aria-pressed={updater} onclick={() => pickKind(true)}>{t('log.updater')}</button>
+    <button class="btn small danger" disabled={!files?.length} onclick={() => ask(updater ? 'updater' : 'files')}>{t('log.clearFiles')}</button>
   </div>
   {#if !files}
-    {#if !error}<Skeleton rows={4} label="Loading the log files…" />{/if}
+    {#if !error}<Skeleton rows={4} label={t('log.loadingFiles')} />{/if}
   {:else if files.length === 0}
-    <p class="dim">No log files.</p>
+    <p class="dim">{t('log.noFiles')}</p>
   {:else}
     <div class="bar">
       <label class="inline">
-        <span class="dim">File</span>
+        <span class="dim">{t('log.file')}</span>
         <select class="input" value={name} onchange={(e) => open(e.currentTarget.value)}>
           {#each files as f (f.id)}<option value={f.filename}>{f.filename} ({whenText(f.lastWriteTime)})</option>{/each}
         </select>
       </label>
       <div class="actions">
-        <button class="btn small" disabled={busy} onclick={() => open(name)}>Reload</button>
-        <button class="btn small" onclick={download}>Download</button>
+        <button class="btn small" disabled={busy} onclick={() => open(name)}>{t('log.reload')}</button>
+        <button class="btn small" onclick={download}>{t('log.download')}</button>
       </div>
     </div>
     {#if !text}
-      {#if busy}<Skeleton rows={4} label="Loading the log…" />{/if}
+      {#if busy}<Skeleton rows={4} label={t('log.loading')} />{/if}
     {:else}
-      {#if text.dropped}<p class="dim">The last {maxLines} lines are shown, {text.dropped} older lines are left out. Download the file to read all of it.</p>{/if}
-      <div class="log" role="textbox" aria-multiline="true" aria-readonly="true" tabindex="0" aria-label="Log file {name}">{text.text}</div>
+      {#if text.dropped}<p class="dim">{t('log.dropped', { lines: maxLines, count: text.dropped })}</p>{/if}
+      <div class="log" role="textbox" aria-multiline="true" aria-readonly="true" tabindex="0" aria-label={t('log.fileLabel', { name })}>{text.text}</div>
     {/if}
   {/if}
 {:else}
   <div class="bar">
     <label class="inline">
-      <span class="dim">Level</span>
+      <span class="dim">{t('log.level')}</span>
       <select class="input" bind:value={level} onchange={() => go(1)}>
-        {#each levels as l (l)}<option value={l}>{l || 'all'}</option>{/each}
+        {#each levels as l (l)}<option value={l}>{l || t('log.all')}</option>{/each}
       </select>
     </label>
     <div class="actions">
-      <input class="input" type="search" placeholder="Search this page" aria-label="Search this page" bind:value={term} />
-      <label class="check"><input type="checkbox" bind:checked={auto} /> Auto reload</label>
-      <button class="btn small" disabled={busy} onclick={loadRows}>Reload</button>
-      <button class="btn small danger" disabled={busy || !total} onclick={() => ask('events')}>Clear Events</button>
-      <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>Newer</button>
-      <span class="dim">Page {page} of {Math.max(1, Math.ceil(total / 50))}</span>
-      <button class="btn small" disabled={busy || page * 50 >= total} onclick={() => go(page + 1)}>Older</button>
+      <input class="input" type="search" placeholder={t('log.search')} aria-label={t('log.search')} bind:value={term} />
+      <label class="check"><input type="checkbox" bind:checked={auto} /> {t('log.auto')}</label>
+      <button class="btn small" disabled={busy} onclick={loadRows}>{t('log.reload')}</button>
+      <button class="btn small danger" disabled={busy || !total} onclick={() => ask('events')}>{t('log.clearEvents')}</button>
+      <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>{t('pager.newer')}</button>
+      <span class="dim">{t('pager.page', { page, pages: Math.max(1, Math.ceil(total / 50)) })}</span>
+      <button class="btn small" disabled={busy || page * 50 >= total} onclick={() => go(page + 1)}>{t('pager.older')}</button>
     </div>
   </div>
   {#if !rows}
-    {#if !error}<Skeleton rows={4} label="Loading the log…" />{/if}
+    {#if !error}<Skeleton rows={4} label={t('log.loading')} />{/if}
   {:else if shown.length === 0}
-    <p class="dim">No entries.</p>
+    <p class="dim">{t('log.noEntries')}</p>
   {:else}
     <table class="list">
-      <thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
+      <thead><tr><th>{t('log.time')}</th><th>{t('log.level')}</th><th>{t('act.col.source')}</th><th>{t('act.col.message')}</th></tr></thead>
       <tbody>
         {#each shown as r (r.id)}
           <tr>
-            <td data-label="Time">{whenText(r.time)}</td>
-            <td data-label="Level"><span class="badge" class:err={r.level === 'error' || r.level === 'fatal'}>{r.level}</span></td>
-            <td data-label="Source" class="msg">{r.logger}</td>
-            <td data-label="Message" class="msg">{r.message}</td>
+            <td data-label={t('log.time')}>{whenText(r.time)}</td>
+            <td data-label={t('log.level')}><span class="badge" class:err={r.level === 'error' || r.level === 'fatal'}>{r.level}</span></td>
+            <td data-label={t('act.col.source')} class="msg">{r.logger}</td>
+            <td data-label={t('act.col.message')} class="msg">{r.message}</td>
           </tr>
         {/each}
       </tbody>
@@ -200,8 +201,8 @@
   {/if}
 {/if}
 
-<ConfirmDialog bind:open={clearOpen} title={clearing === 'events' ? 'Clear the events?' : 'Clear the log files?'} label="Clear" danger onconfirm={clear}>
-  <p>{clearing === 'events' ? 'All events are removed from the log of' : clearing === 'updater' ? 'The updater log files are deleted from' : 'The log files are deleted from'} {instance.name || instance.id}. This cannot be undone.</p>
+<ConfirmDialog bind:open={clearOpen} title={clearing === 'events' ? t('log.clearEventsTitle') : t('log.clearFilesTitle')} label={t('blocklist.clear')} danger onconfirm={clear}>
+  <p>{t(`log.clearText.${clearing ?? 'files'}`, { name: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>

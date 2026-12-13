@@ -23,9 +23,10 @@
     collapseEpisodes,
     colorOf,
     dayKey,
-    displayLabels,
+    displayLabel,
     displayStatus,
-    kindLabels,
+    displayStatuses,
+    kindLabel,
     missingSearchCalls,
     rssSyncCalls,
     shownItems,
@@ -41,7 +42,8 @@
     type DisplayStatus,
   } from '../lib/calendar.ts';
   import { downloadsOf, movieDownload } from '../lib/facts.ts';
-  import { firstWeekday, locale } from '../lib/format.ts';
+  import { dateText, dayText, firstWeekday, locale, weekdayText } from '../lib/format.ts';
+  import { t } from '../lib/i18n.ts';
   import { icsOf } from '../lib/ics.ts';
   import type { Instance } from '../lib/instances.ts';
   import { read, write } from '../lib/pick.ts';
@@ -113,7 +115,7 @@
     };
     if (v === 'month' || v === 'agenda') return new Date(at.getFullYear(), at.getMonth(), 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
     if (v === 'day') return at.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    return `${day(list[0]).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })} — ${day(list[6]).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    return `${dayText(day(list[0]))} – ${dateText(day(list[6]))}`;
   }
 
   const step = (by: number) => (anchor = stepAnchor(view, anchor, by));
@@ -134,7 +136,7 @@
   }
 
   function setOptions(keys: string[]) {
-    options = Object.fromEntries(calendarOptionLabels.map((o) => [o.key, keys.includes(o.key)])) as CalendarOptions;
+    options = Object.fromEntries(calendarOptionLabels().map((o) => [o.key, keys.includes(o.key)])) as CalendarOptions;
     write(calendarOptionsKey, options);
   }
 
@@ -147,12 +149,12 @@
         failed.push(messageOf(e));
       }
     }
-    toast(failed.length ? `RSS sync could not be started everywhere: ${failed.join('; ')}` : 'RSS sync started');
+    toast(failed.length ? t('calendar.rssFailed', { error: failed.join('; ') }) : t('calendar.rssStarted'));
   }
 
   async function searchMissing() {
     for (const call of missing) await send(call);
-    toast(`Search started for ${missingCount} missing ${missingCount === 1 ? 'item' : 'items'}`);
+    toast(t('calendar.searchStarted', { count: missingCount }));
   }
 
   function download() {
@@ -166,7 +168,7 @@
 
   function shortLabel(key: string) {
     const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'numeric' });
+    return weekdayText(new Date(y, m - 1, d));
   }
 
   function statusOf(item: CalendarItem): DisplayStatus {
@@ -175,25 +177,25 @@
     return displayStatus(item, downloading, now);
   }
 
-  const finaleLabels: Record<string, string> = { series: 'Series Finale', season: 'Season Finale', midseason: 'Midseason Finale' };
-  const finaleOf = (item: CalendarItem) => (item.finale ? (finaleLabels[item.finale] ?? 'Finale') : '');
+  const finales = ['series', 'season', 'midseason'];
+  const finaleOf = (item: CalendarItem) => (item.finale ? t(finales.includes(item.finale) ? (`calendar.finale.${item.finale}` as 'calendar.finale.series') : 'calendar.finale') : '');
 </script>
 
 {#snippet marks(item: CalendarItem)}
   {#if options.finale && item.finale}<span class="mark" title={finaleOf(item)}>{finaleOf(item)}</span>{/if}
-  {#if options.special && item.special}<span class="mark" title="Special">Special</span>{/if}
-  {#if options.cutoff && item.cutoffUnmet}<span class="mark" title="Cutoff not met">Cutoff unmet</span>{/if}
+  {#if options.special && item.special}<span class="mark" title={t('calendar.special')}>{t('calendar.special')}</span>{/if}
+  {#if options.cutoff && item.cutoffUnmet}<span class="mark" title={t('calendar.cutoffTitle')}>{t('calendar.cutoff')}</span>{/if}
 {/snippet}
 
 {#snippet chip(item: CalendarItem, link: boolean)}
   {@const status = statusOf(item)}
-  <svelte:element this={link ? 'a' : 'span'} class="chip st-{status}" class:full={options.color} href={link ? hrefFor(calendarRoute(item)) : undefined} title="{item.title} · {displayLabels[status]}">
+  <svelte:element this={link ? 'a' : 'span'} class="chip st-{status}" class:full={options.color} href={link ? hrefFor(calendarRoute(item)) : undefined} title="{item.title} · {displayLabel(status)}">
     <span class="ct">{item.title}</span>
     {#if item.kind === 'episode'}
       {#if options.info && item.episode}<span class="ci">{item.episode}{item.episodeTitle ? ` ${item.episodeTitle}` : ''}</span>{/if}
       {#if columns}<span class="ci">{timeRange(item)}</span>{/if}
     {:else}
-      <span class="ci">{kindLabels[item.kind]}</span>
+      <span class="ci">{kindLabel(item.kind)}</span>
     {/if}
     {@render marks(item)}
   </svelte:element>
@@ -211,58 +213,58 @@
         {#if options.info && item.episode}<span class="dim">{item.episode} {item.episodeTitle ?? ''}</span>{/if}
       </span>
       <span class="facts dim">
-        <span>{kindLabels[item.kind]}</span>
+        <span>{kindLabel(item.kind)}</span>
         {#if item.kind === 'episode'}<span>{timeRange(item)}</span>{/if}
         {@render marks(item)}
       </span>
     </div>
-    <span class="badge" class:ok={status === 'downloaded'} class:err={status === 'missing'}>{displayLabels[status]}</span>
+    <span class="badge" class:ok={status === 'downloaded'} class:err={status === 'missing'}>{displayLabel(status)}</span>
   </a>
 {/snippet}
 
 <Toolbar
-  label="Calendar"
+  label={t('title.calendar')}
   actions={[
-    { label: 'iCal Link', icon: 'calendar', onclick: () => (ical = true) },
-    { label: 'RSS Sync', icon: 'rss', disabled: ids.length === 0, onclick: syncAll },
-    { label: 'Search for Missing', icon: 'search', disabled: missingCount === 0, onclick: () => (searching = true) },
-    { label: 'Options', icon: 'settings', onclick: () => (optioning = true) },
+    { label: t('calendar.ical'), icon: 'calendar', onclick: () => (ical = true) },
+    { label: t('calendar.rssSync'), icon: 'rss', disabled: ids.length === 0, onclick: syncAll },
+    { label: t('calendar.searchMissing'), icon: 'search', disabled: missingCount === 0, onclick: () => (searching = true) },
+    { label: t('calendar.options'), icon: 'settings', onclick: () => (optioning = true) },
   ]}
 >
-  <Menu label="View" icon="view" iconly>
-    {#each calendarViews as v (v.key)}
-      <button class="btn" class:primary={view === v.key} aria-pressed={view === v.key} onclick={() => showView(v.key)}>{v.label}</button>
+  <Menu label={t('calendar.view')} icon="view" iconly>
+    {#each calendarViews as v (v)}
+      <button class="btn" class:primary={view === v} aria-pressed={view === v} onclick={() => showView(v)}>{t(`calendar.view.${v}`)}</button>
     {/each}
   </Menu>
-  <Menu label="Filter" icon="filter" iconly>
-    <button class="btn" class:primary={!monitoredOnly} aria-pressed={!monitoredOnly} onclick={() => showMonitored(false)}>All</button>
-    <button class="btn" class:primary={monitoredOnly} aria-pressed={monitoredOnly} onclick={() => showMonitored(true)}>Monitored Only</button>
+  <Menu label={t('calendar.filter')} icon="filter" iconly>
+    <button class="btn" class:primary={!monitoredOnly} aria-pressed={!monitoredOnly} onclick={() => showMonitored(false)}>{t('calendar.all')}</button>
+    <button class="btn" class:primary={monitoredOnly} aria-pressed={monitoredOnly} onclick={() => showMonitored(true)}>{t('calendar.monitoredOnly')}</button>
   </Menu>
 </Toolbar>
 
 <div class="page">
   <div class="bar">
-    <button class="btn small" aria-label="Previous" onclick={() => step(-1)}><Icon name="chevron" size={16} /></button>
+    <button class="btn small" aria-label={t('calendar.previous')} onclick={() => step(-1)}><Icon name="chevron" size={16} /></button>
     <h2>{title}</h2>
-    <button class="btn small" aria-label="Next" onclick={() => step(1)}><Icon name="chevron" size={16} /></button>
-    <button class="btn small" onclick={goToday}>Today</button>
+    <button class="btn small" aria-label={t('calendar.next')} onclick={() => step(1)}><Icon name="chevron" size={16} /></button>
+    <button class="btn small" onclick={goToday}>{t('calendar.today')}</button>
   </div>
 
   {#if error}
-    <Notice>The calendar could not be loaded: {error}</Notice>
+    <Notice>{t('calendar.failed', { error })}</Notice>
   {/if}
   {#each data?.errors ?? [] as e (e.instance)}
     <Notice>{e.error}</Notice>
   {/each}
 
   {#if data === null && !error}
-    <Skeleton rows={3} label="Loading the calendar…" />
+    <Skeleton rows={3} label={t('calendar.loading')} />
   {:else if view === 'month'}
     <div class="grid" role="grid" aria-label={title}>
       {#each weekdays as w (w)}<div class="weekday" role="columnheader">{w}</div>{/each}
       {#each days as day (day)}
         {@const items = byDays.get(day) ?? []}
-        <button class="cell" class:out={day.slice(0, 7) !== dayKey(anchor).slice(0, 7)} class:today={day === dayKey(today)} class:selected={day === selected} onclick={() => (selected = day)} aria-label="{dayLabel(day)}, {items.length} entries">
+        <button class="cell" class:out={day.slice(0, 7) !== dayKey(anchor).slice(0, 7)} class:today={day === dayKey(today)} class:selected={day === selected} onclick={() => (selected = day)} aria-label={t('calendar.dayEntries', { day: dayLabel(day), count: items.length })}>
           <span class="num">{Number(day.slice(8))}</span>
           <span class="dots">
             {#each items.slice(0, 3) as it (it.key)}{@render chip(it, false)}{/each}
@@ -273,7 +275,7 @@
       {/each}
     </div>
     <h3 class="dayhead">{dayLabel(selected)}</h3>
-    {#each byDays.get(selected) ?? [] as item (item.key)}{@render entry(item)}{:else}<p class="dim">Nothing on this day</p>{/each}
+    {#each byDays.get(selected) ?? [] as item (item.key)}{@render entry(item)}{:else}<p class="dim">{t('calendar.nothingDay')}</p>{/each}
   {:else if columns}
     <div class="grid week" role="grid" aria-label={title}>
       {#each days as day (day)}
@@ -284,19 +286,19 @@
       {/each}
     </div>
   {:else if view === 'day'}
-    {#each byDays.get(days[0]) ?? [] as item (item.key)}{@render entry(item)}{:else}<p class="dim">Nothing on this day</p>{/each}
+    {#each byDays.get(days[0]) ?? [] as item (item.key)}{@render entry(item)}{:else}<p class="dim">{t('calendar.nothingDay')}</p>{/each}
   {:else}
     {#each agenda as [day, items] (day)}
       <h3 class="dayhead">{dayLabel(day)}</h3>
       {#each items as item (item.key)}{@render entry(item)}{/each}
     {:else}
-      <p class="dim">Nothing this month</p>
+      <p class="dim">{t('calendar.nothingMonth')}</p>
     {/each}
   {/if}
 
-  <div class="legend" aria-label="Legend">
-    {#each Object.entries(displayLabels) as [key, label] (key)}
-      <span><span class="swatch st-{key}"></span>{label}</span>
+  <div class="legend" aria-label={t('calendar.legend')}>
+    {#each displayStatuses as key (key)}
+      <span><span class="swatch st-{key}"></span>{displayLabel(key)}</span>
     {/each}
     {#if ids.length > 1}
       {#each ids as id (id)}<span><span class="swatch" style:background={colorOf(id, ids)}></span>{name(id)}</span>{/each}
@@ -304,17 +306,17 @@
   </div>
 </div>
 
-<FieldPicker bind:open={optioning} title="Calendar options" options={calendarOptionLabels} value={calendarOptionLabels.filter((o) => options[o.key]).map((o) => o.key)} onchange={setOptions} />
+<FieldPicker bind:open={optioning} title={t('calendar.optionsTitle')} options={calendarOptionLabels()} value={calendarOptionLabels().filter((o) => options[o.key]).map((o) => o.key)} onchange={setOptions} />
 
-<ConfirmDialog bind:open={searching} title="Search for {missingCount} missing {missingCount === 1 ? 'item' : 'items'}?" label="Search" onconfirm={searchMissing}>
-  <p>Starts an automatic search for the {missingCount} missing {missingCount === 1 ? 'item' : 'items'} shown in this view.</p>
+<ConfirmDialog bind:open={searching} title={t('calendar.searchTitle', { count: missingCount })} label={t('calendar.search')} onconfirm={searchMissing}>
+  <p>{t('calendar.searchText', { count: missingCount })}</p>
 </ConfirmDialog>
 
-<Dialog bind:open={ical} title="iCal">
-  <p>arrhub does not show a subscription link, because the link of the app contains its API key. Download the {listed.length} {listed.length === 1 ? 'entry' : 'entries'} of this view as a file and open it in your calendar app instead.</p>
+<Dialog bind:open={ical} title={t('calendar.icalTitle')}>
+  <p>{t('calendar.icalText', { count: listed.length })}</p>
   <div class="actions">
-    <button class="btn" onclick={() => (ical = false)}>Close</button>
-    <button class="btn primary" disabled={listed.length === 0} onclick={download}><Icon name="download" size={16} />Download .ics</button>
+    <button class="btn" onclick={() => (ical = false)}>{t('common.close')}</button>
+    <button class="btn primary" disabled={listed.length === 0} onclick={download}><Icon name="download" size={16} />{t('calendar.download')}</button>
   </div>
 </Dialog>
 

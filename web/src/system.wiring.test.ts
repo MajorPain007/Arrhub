@@ -14,7 +14,7 @@ test('restoring a backup from the list and from a file asks with a danger confir
 
 test('the log page has Events and Log Files with the clear actions behind a confirmation', () => {
   const src = read('components/LogView.svelte');
-  for (const word of ['Events', 'Log Files', 'Updater Log Files', 'Clear Events', 'Clear Log Files']) assert.match(src, new RegExp(`>${word}<`), word);
+  for (const key of ['log.events', 'log.files', 'log.updater', 'log.clearEvents', 'log.clearFiles']) assert.ok(src.includes(`>{t('${key}')}<`), key);
   assert.match(src, /<ConfirmDialog [^\n]* danger onconfirm=\{clear\}/);
 });
 

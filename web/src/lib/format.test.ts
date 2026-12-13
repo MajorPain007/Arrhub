@@ -2,11 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   dateText,
+  dayText,
   firstWeekday,
   numberText,
   resolveFormats,
   sizeText,
   timeText,
+  weekdayText,
   useFormats,
   type Formats,
 } from './format.ts';
@@ -204,4 +206,32 @@ test('the step from KB to MB is at 1024 KB and KB are rounded', () => {
   assert.equal(sizeText(1024 ** 2 - 1), '1024 KB');
   assert.equal(sizeText(1024 ** 2), '1.0 MB');
   assert.equal(sizeText(1536), '2 KB');
+});
+
+test('short dates without the year follow the chosen date pattern', () => {
+  const cases: [string, string][] = [
+    ['DD.MM.YYYY', '13.12.'],
+    ['YYYY-MM-DD', '12-13'],
+    ['MM/DD/YYYY', '12/13'],
+    ['MM/D/YYYY', '12/13'],
+    ['DD/MM/YYYY', '13/12'],
+    ['DD-MM-YYYY', '13-12'],
+    ['DD MMM YYYY', '13 Dec'],
+    ['MMM D YYYY', 'Dec 13'],
+  ];
+  for (const [date, want] of cases) {
+    use({ date });
+    assert.equal(dayText(dec13), want, date);
+  }
+  use({ date: 'DD.MM.YYYY' }, 'de');
+  assert.equal(dayText(dec13), '13.12.');
+  assert.equal(dayText(''), '');
+});
+
+test('a short date with weekday uses the language for the weekday and the pattern for the day', () => {
+  use({ date: 'DD.MM.YYYY' }, 'de');
+  assert.match(weekdayText(dec13), /^So\.? 13\.12\.$/);
+  use({ date: 'MMM D YYYY' });
+  assert.equal(weekdayText(dec13), 'Sun Dec 13');
+  assert.equal(weekdayText(''), '');
 });

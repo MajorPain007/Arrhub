@@ -2,6 +2,7 @@ import type { Call } from './activity.ts';
 import { coverUrl, coverVersions } from './detail.ts';
 import { dateText, sizeText } from './format.ts';
 import { command, type ArrType } from './wanted.ts';
+import { t } from './i18n.ts';
 
 export type LibItem = {
   id: number;
@@ -432,9 +433,9 @@ export async function loadLists(instances: { id: string; type: string; name: str
 export type AddedStatus = 'loading' | 'ready' | 'unreachable';
 
 export function latestHead(status: AddedStatus, latest?: string): { eyebrow: string; title: string } {
-  if (latest) return { eyebrow: 'Latest addition', title: latest };
-  const title = status === 'loading' ? 'Loading…' : status === 'unreachable' ? 'The libraries could not be loaded' : 'Nothing yet';
-  return { eyebrow: 'Just added', title };
+  if (latest) return { eyebrow: t('overview.latest'), title: latest };
+  const title = status === 'loading' ? t('common.loading') : status === 'unreachable' ? t('overview.librariesFailed') : t('overview.nothingYet');
+  return { eyebrow: t('overview.justAdded'), title };
 }
 
 export type BulkChange = {

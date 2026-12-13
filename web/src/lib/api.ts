@@ -88,7 +88,7 @@ export async function request<T = void>(method: string, path: string, body?: unk
     res = await fetch(path, { method, headers, body: body === undefined || form ? body : JSON.stringify(body), credentials: 'same-origin', signal });
   } catch (e) {
     if (signal?.aborted) throw e;
-    throw new ApiError(0, `arrhub is not reachable: ${messageOf(e)}`);
+    throw new ApiError(0, t('api.offline', { reason: messageOf(e) }));
   }
   const type = res.headers.get('Content-Type');
   if (!res.ok) {

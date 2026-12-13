@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from './search.ts';
+import { useLang } from './i18n.ts';
 import type { LibItem, SearchList } from './library.ts';
 
 const item = (id: number, title: string, year = 2000): LibItem => ({ id, title, year, status: 'ended', monitored: true, added: '', size: 0, profileId: 1, tagIds: [], missing: false, info: '' });
@@ -173,4 +174,10 @@ test('hits of the current app come first, each group still sorted as before', ()
   assert.deepEqual(searchHits(both, 'dune', 8, 'b').map((h) => h.id), [3, 4, 2, 1]);
   assert.deepEqual(searchHits(both, 'dune', 2, 'b').map((h) => h.id), [3, 4]);
   assert.deepEqual(searchHits(both, 'dune', 8, 'nope').map((h) => h.id), [2, 1, 3, 4]);
+});
+
+test('partialNote speaks German with a German interface', () => {
+  useLang('de');
+  assert.equal(partialNote(1, 3), '1 von 3 Bibliotheken ohne Antwort, die Treffer sind vielleicht unvollständig');
+  useLang('en');
 });

@@ -8,6 +8,7 @@
   import Toolbar from './Toolbar.svelte';
   import { send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
+  import { t } from '../lib/i18n.ts';
   import {
     blocklistAllIds,
     blocklistClearCalls,
@@ -82,7 +83,7 @@
   async function remove() {
     const c = blocklistRemove(base, $state.snapshot(removing));
     await request(c.method, c.path, c.body);
-    toast(`${removing.length} removed from the blocklist`);
+    toast(t('blocklist.removed', { count: removing.length }));
     if (items && removing.length === items.length && page > 1) page--;
     await load();
   }
@@ -90,7 +91,7 @@
   async function clearAll() {
     const ids = await blocklistAllIds((url) => request('GET', url), base);
     for (const call of blocklistClearCalls(base, ids)) await send(call);
-    toast(`${ids.length} removed from the blocklist`);
+    toast(t('blocklist.removed', { count: ids.length }));
     page = 1;
     await load();
   }
@@ -111,90 +112,90 @@
 </script>
 
 <Toolbar
-  label="Activity"
+  label={t('menu.activity')}
   {segments}
   actions={[
-    { label: 'Refresh', icon: 'refresh', onclick: () => void load() },
-    { label: 'Remove Selected', icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
-    { label: 'Clear', icon: 'close', danger: true, disabled: total === 0, onclick: () => (clearing = true) },
+    { label: t('act.refresh'), icon: 'refresh', onclick: () => void load() },
+    { label: t('act.removeSelected'), icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
+    { label: t('blocklist.clear'), icon: 'close', danger: true, disabled: total === 0, onclick: () => (clearing = true) },
   ]}
 />
 
 <div class="bar">
-  <h2>Blocklist</h2>
-  <label class="field inline"><span>Sort by</span>
+  <h2>{t('menu.blocklist')}</h2>
+  <label class="field inline"><span>{t('act.sortBy')}</span>
     <select class="input" value={sortKey} onchange={(e) => { sortKey = e.currentTarget.value; page = 1; void load(); }}>
       {#each sorts as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
     </select>
   </label>
-  <button class="btn small" aria-label="Sort {direction === 'ascending' ? 'descending' : 'ascending'}" onclick={() => sortBy(sortKey)}><Icon name="sort" size={16} />{direction === 'ascending' ? 'Ascending' : 'Descending'}</button>
+  <button class="btn small" aria-label={direction === 'ascending' ? t('act.sortDescending') : t('act.sortAscending')} onclick={() => sortBy(sortKey)}><Icon name="sort" size={16} />{direction === 'ascending' ? t('act.ascending') : t('act.descending')}</button>
 </div>
 
 {#if error}
-  <Notice>The blocklist could not be loaded: {error}</Notice>
+  <Notice>{t('blocklist.failed', { error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label="Loading the blocklist…" />
+  <Skeleton rows={3} label={t('blocklist.loading')} />
 {:else if items.length === 0}
-  <p class="dim">The blocklist is empty.</p>
+  <p class="dim">{t('blocklist.empty')}</p>
 {:else}
   <table class="list">
     <thead>
       <tr>
-        <th><span class="sr">Select</span></th>
-        <th>{type === 'sonarr' ? 'Series' : 'Movie'}</th>
-        {#if type === 'sonarr'}<th>Episode</th>{/if}
-        <th>Source Title</th>
-        <th>Languages</th>
-        <th>Quality</th>
-        <th>Custom Formats</th>
-        <th>Indexer</th>
-        <th>Date</th>
-        <th><span class="sr">Actions</span></th>
+        <th><span class="sr">{t('act.select')}</span></th>
+        <th>{type === 'sonarr' ? t('act.col.series') : t('act.col.movie')}</th>
+        {#if type === 'sonarr'}<th>{t('act.col.episode')}</th>{/if}
+        <th>{t('act.col.sourceTitle')}</th>
+        <th>{t('act.col.languages')}</th>
+        <th>{t('act.col.quality')}</th>
+        <th>{t('act.col.customFormats')}</th>
+        <th>{t('act.col.indexer')}</th>
+        <th>{t('act.col.date')}</th>
+        <th><span class="sr">{t('act.actions')}</span></th>
       </tr>
     </thead>
     <tbody>
       {#each items as e (e.id)}
         <tr>
-          <td><input type="checkbox" aria-label="Select {e.sourceTitle}" checked={chosen.includes(e.id)} onchange={(ev) => toggle(e.id, ev.currentTarget.checked)} /></td>
-          <td data-label={type === 'sonarr' ? 'Series' : 'Movie'}>{#if blocklistRoute(type, instance.id, e)}<a class="link" href={hrefFor(blocklistRoute(type, instance.id, e)!)}>{blocklistTitle(e)}</a>{:else}{blocklistTitle(e)}{/if}</td>
-          {#if type === 'sonarr'}<td data-label="Episode">{episodes ? episodeLabel(e.episodeIds, episodes) : '?'}</td>{/if}
-          <td data-label="Source Title" class="msg">{e.sourceTitle}{#if e.message}<br /><small class="dim">{e.message}</small>{/if}</td>
-          <td data-label="Languages">{blocklistLanguages(e)}</td>
-          <td data-label="Quality">{blocklistQuality(e)}</td>
-          <td data-label="Custom Formats">{blocklistFormats(e)}</td>
-          <td data-label="Indexer">{e.indexer ?? ''}</td>
-          <td data-label="Date">{whenText(e.date)}</td>
+          <td><input type="checkbox" aria-label={t('act.selectItem', { name: e.sourceTitle })} checked={chosen.includes(e.id)} onchange={(ev) => toggle(e.id, ev.currentTarget.checked)} /></td>
+          <td data-label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')}>{#if blocklistRoute(type, instance.id, e)}<a class="link" href={hrefFor(blocklistRoute(type, instance.id, e)!)}>{blocklistTitle(e)}</a>{:else}{blocklistTitle(e)}{/if}</td>
+          {#if type === 'sonarr'}<td data-label={t('act.col.episode')}>{episodes ? episodeLabel(e.episodeIds, episodes) : '?'}</td>{/if}
+          <td data-label={t('act.col.sourceTitle')} class="msg">{e.sourceTitle}{#if e.message}<br /><small class="dim">{e.message}</small>{/if}</td>
+          <td data-label={t('act.col.languages')}>{blocklistLanguages(e)}</td>
+          <td data-label={t('act.col.quality')}>{blocklistQuality(e)}</td>
+          <td data-label={t('act.col.customFormats')}>{blocklistFormats(e)}</td>
+          <td data-label={t('act.col.indexer')}>{e.indexer ?? ''}</td>
+          <td data-label={t('act.col.date')}>{whenText(e.date)}</td>
           <td class="acts">
-            <button class="btn tool small ghost" aria-label="Details of {e.sourceTitle}" title="Details" onclick={() => { info = e; infoOpen = true; }}><Icon name="file" size={16} /></button>
-            <button class="btn tool small ghost" aria-label="Remove {e.sourceTitle} from the blocklist" title="Remove" onclick={() => askRemove([e.id])}><Icon name="trash" size={16} /></button>
+            <button class="btn tool small ghost" aria-label={t('act.detailsOf', { name: e.sourceTitle })} title={t('diag.details')} onclick={() => { info = e; infoOpen = true; }}><Icon name="file" size={16} /></button>
+            <button class="btn tool small ghost" aria-label={t('blocklist.removeItem', { name: e.sourceTitle })} title={t('act.remove')} onclick={() => askRemove([e.id])}><Icon name="trash" size={16} /></button>
           </td>
         </tr>
       {/each}
     </tbody>
   </table>
   <div class="bar">
-    <button class="btn small" disabled={page <= 1} onclick={() => ((page -= 1), load())}>Newer</button>
-    <span class="dim">Page {page} of {Math.max(1, Math.ceil(total / 50))}</span>
-    <button class="btn small" disabled={page * 50 >= total} onclick={() => ((page += 1), load())}>Older</button>
+    <button class="btn small" disabled={page <= 1} onclick={() => ((page -= 1), load())}>{t('pager.newer')}</button>
+    <span class="dim">{t('pager.page', { page, pages: Math.max(1, Math.ceil(total / 50)) })}</span>
+    <button class="btn small" disabled={page * 50 >= total} onclick={() => ((page += 1), load())}>{t('pager.older')}</button>
   </div>
 {/if}
 
-<ConfirmDialog bind:open title="Remove from the blocklist?" label="Remove" danger onconfirm={remove}>
-  <p>{removing.length} {removing.length === 1 ? 'release is' : 'releases are'} removed from the blocklist of {instance.name || instance.id} and may be grabbed again.</p>
+<ConfirmDialog bind:open title={t('blocklist.removeTitle')} label={t('act.remove')} danger onconfirm={remove}>
+  <p>{clearText(instance.name || instance.id, removing.length)}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={clearing} title="Clear the blocklist?" label="Clear {total}" danger onconfirm={clearAll}>
+<ConfirmDialog bind:open={clearing} title={t('blocklist.clearTitle')} label={t('blocklist.clearCount', { count: total })} danger onconfirm={clearAll}>
   <p>{clearText(instance.name || instance.id, total)}</p>
 </ConfirmDialog>
 
-<Dialog bind:open={infoOpen} title="Blocklist entry" wide>
+<Dialog bind:open={infoOpen} title={t('blocklist.entry')} wide>
   <dl class="details">
     {#each info ? blocklistDetails(info) : [] as d (d.label)}
       <dt>{d.label}</dt>
       <dd>{d.value}</dd>
     {/each}
   </dl>
-  <div class="actions"><button class="btn primary" onclick={() => (infoOpen = false)}>Close</button></div>
+  <div class="actions"><button class="btn primary" onclick={() => (infoOpen = false)}>{t('common.close')}</button></div>
 </Dialog>
 
 <style>

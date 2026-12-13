@@ -1,5 +1,6 @@
 import { finishedDownloads, queueInterval, type Queue } from './activity.ts';
 import { messageOf, request } from './api.ts';
+import { t } from './i18n.ts';
 import { poll } from './poll.ts';
 import { toast } from './toast.svelte.ts';
 
@@ -20,7 +21,7 @@ export async function reloadQueue() {
     const done = finishedDownloads(live.queue, fresh, removed);
     removed.clear();
     live.queue = fresh;
-    if (done.length) toast(done.length === 1 ? `${done[0].title} finished` : `${done.length} downloads finished`, true);
+    if (done.length) toast(done.length === 1 ? t('queue.finishedOne', { title: done[0].title }) : t('queue.finished', { count: done.length }), true);
     live.error = '';
   } catch (e) {
     if (mine === latest) live.error = messageOf(e);

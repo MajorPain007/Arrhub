@@ -16,6 +16,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { archiveShown, hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
+  import { t } from '../lib/i18n.ts';
   import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
   import { read, write } from '../lib/pick.ts';
@@ -126,13 +127,14 @@
     purgeOpen = true;
   }
 
-  const count = (n: number) => (n === 1 ? '1 job' : `${n} jobs`);
+  const count = (n: number) => t('hist.jobs', { count: n });
+  const eventLabel = (ev: string) => (historyEvents.includes(ev) ? t(`hist.event.${ev}` as 'hist.event.other') : ev);
 
   async function markAsFailed() {
     const item = failing!;
     actionError = '';
     await send(markFailed(item.instance, item.historyId!));
-    toast(`${item.title} marked as failed`);
+    toast(t('hist.markedFailed', { name: item.title }));
     await load(true);
   }
 </script>
@@ -140,48 +142,48 @@
 <section>
   <div class="filters">
     {#if !only}
-      <label class="field"><span>Instance</span>
+      <label class="field"><span>{t('logs.instance')}</span>
         <select class="input" value={instance} onchange={(e) => filter(() => (picked = e.currentTarget.value))}>
-          <option value="">All instances</option>
+          <option value="">{t('hist.allInstances')}</option>
           {#each sources as i (i.id)}<option value={i.id}>{i.name || i.id}</option>{/each}
         </select>
       </label>
     {/if}
-    <label class="field"><span>Event</span>
+    <label class="field"><span>{t('hist.event')}</span>
       <select class="input" value={event} onchange={(e) => filter(() => (event = e.currentTarget.value))}>
-        <option value="">All events</option>
-        {#each historyEvents as ev (ev)}<option value={ev}>{ev}</option>{/each}
+        <option value="">{t('hist.allEvents')}</option>
+        {#each historyEvents as ev (ev)}<option value={ev}>{eventLabel(ev)}</option>{/each}
       </select>
     </label>
     {#if inSab}
-      <label class="field"><span>Show</span>
+      <label class="field"><span>{t('common.show')}</span>
         <select class="input" value={archive ? 'archive' : 'history'} onchange={(e) => filter(() => (archivedFor = e.currentTarget.value === 'archive' ? only! : ''))}>
-          <option value="history">History</option>
-          <option value="archive">Archive</option>
+          <option value="history">{t('menu.history')}</option>
+          <option value="archive">{t('hist.archive')}</option>
         </select>
       </label>
     {/if}
-    <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />Refresh</button>
-    <button class="btn small" onclick={() => (optioning = true)}><Icon name="settings" size={16} />Options</button>
+    <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />{t('act.refresh')}</button>
+    <button class="btn small" onclick={() => (optioning = true)}><Icon name="settings" size={16} />{t('calendar.options')}</button>
     {#if inSab && only}
       {#if !archive}
-        <button class="btn small" onclick={() => (retryAllOpen = true)}><Icon name="refresh" size={16} />Retry all failed</button>
-        <button class="btn small danger" onclick={askPurge}><Icon name="trash" size={16} />Purge…</button>
+        <button class="btn small" onclick={() => (retryAllOpen = true)}><Icon name="refresh" size={16} />{t('hist.retryAllFailed')}</button>
+        <button class="btn small danger" onclick={askPurge}><Icon name="trash" size={16} />{t('hist.purgeMenu')}</button>
       {/if}
     {/if}
   </div>
 
   {#if inSab && only && chosen.length}
     <div class="selection">
-      <span>{chosen.length} selected</span>
-      <button class="btn small" onclick={() => many(sabMarkCompleted(only, chosen.map((i) => i.nzoId!)), `${count(chosen.length)} marked as completed`)}>Mark as completed</button>
-      <button class="btn small danger" onclick={() => askDelete(chosen)}><Icon name="trash" size={16} />Delete…</button>
-      <button class="btn small ghost" onclick={() => (selected = {})}>Clear</button>
+      <span>{t('act.selected', { count: chosen.length })}</span>
+      <button class="btn small" onclick={() => many(sabMarkCompleted(only, chosen.map((i) => i.nzoId!)), t('hist.markedCompleted', { name: count(chosen.length) }))}>{t('hist.markCompleted')}</button>
+      <button class="btn small danger" onclick={() => askDelete(chosen)}><Icon name="trash" size={16} />{t('hist.deleteMenu')}</button>
+      <button class="btn small ghost" onclick={() => (selected = {})}>{t('hist.clearSelection')}</button>
     </div>
   {/if}
 
   {#if error}
-    <Notice>The history could not be loaded: {error}</Notice>
+    <Notice>{t('hist.failed', { error })}</Notice>
   {/if}
   {#each history?.errors ?? [] as e (e.instance)}
     <Notice>{e.error}</Notice>
@@ -190,25 +192,25 @@
     <Notice>{actionError}</Notice>
   {/if}
   {#if history?.truncated}
-    <p class="dim">Only the newest 500 events of each instance are read.</p>
+    <p class="dim">{t('hist.truncated')}</p>
   {/if}
 
   {#if history === null && !error}
-    <Skeleton rows={3} label="Loading the history…" />
+    <Skeleton rows={3} label={t('hist.loading')} />
   {:else if history?.items.length === 0}
-    <Empty icon="inbox" text="Nothing in the history" />
+    <Empty icon="inbox" text={t('hist.empty')} />
   {/if}
 
   <div class="list">
     {#each history?.items ?? [] as item, i (item.key)}
       {@const route = historyRoute(item)}
       <div class="row scrim rise" style:--i={i}>
-        {#if inSab && item.nzoId}<input type="checkbox" aria-label="Select {item.title}" bind:checked={selected[item.key]} />{/if}
+        {#if inSab && item.nzoId}<input type="checkbox" aria-label={t('act.selectItem', { name: item.title })} bind:checked={selected[item.key]} />{/if}
         {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
         <div class="meta">
           <span class="name">
             <span class="badge">{name(item.instance)}</span>
-            <span class="badge" class:err={item.event === 'failed'} class:ok={item.event === 'imported' || item.event === 'completed'}>{item.event}</span>
+            <span class="badge" class:err={item.event === 'failed'} class:ok={item.event === 'imported' || item.event === 'completed'}>{eventLabel(item.event)}</span>
             {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
             {#if item.episode}<span class="dim">{item.episode}</span>{/if}
           </span>
@@ -223,22 +225,22 @@
         </div>
         <div class="buttons">
           {#if hasDetails(item)}
-            <button class="btn small ghost" aria-label="Details of {item.title}" title="Details" onclick={() => { info = item; infoOpen = true; }}>
+            <button class="btn small ghost" aria-label={t('act.detailsOf', { name: item.title })} title={t('diag.details')} onclick={() => { info = item; infoOpen = true; }}>
               <Icon name="file" size={16} />
             </button>
           {/if}
           {#if item.event === 'failed' && item.nzoId}
-            <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabRetry(item.instance, item.nzoId!), `${item.title} retried`)}>
-              <Icon name="refresh" size={16} />Retry
+            <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabRetry(item.instance, item.nzoId!), t('hist.retried', { name: item.title }))}>
+              <Icon name="refresh" size={16} />{t('hist.retry')}
             </button>
             {#if inSab}
-              <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabMarkCompleted(item.instance, [item.nzoId!]), `${item.title} marked as completed`)}>Mark as completed</button>
+              <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabMarkCompleted(item.instance, [item.nzoId!]), t('hist.markedCompleted', { name: item.title }))}>{t('hist.markCompleted')}</button>
             {/if}
           {:else if item.event === 'grabbed' && item.historyId}
-            <button class="btn small" disabled={busy[item.key]} onclick={() => { failing = item; failOpen = true; }}>Mark as failed</button>
+            <button class="btn small" disabled={busy[item.key]} onclick={() => { failing = item; failOpen = true; }}>{t('hist.markFailed')}</button>
           {/if}
           {#if inSab && item.nzoId}
-            <button class="btn small ghost" disabled={busy[item.key]} aria-label="Delete {item.title}" title="Delete" onclick={() => askDelete([item])}><Icon name="trash" size={16} /></button>
+            <button class="btn small ghost" disabled={busy[item.key]} aria-label={t('hist.deleteItem', { name: item.title })} title={t('common.delete')} onclick={() => askDelete([item])}><Icon name="trash" size={16} /></button>
           {/if}
         </div>
       </div>
@@ -247,50 +249,50 @@
 
   {#if history && historyPages(history) > 1}
     <div class="pager">
-      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>Previous</button>
-      <span class="dim">Page {history.page} of {historyPages(history)}</span>
-      <button class="btn small" disabled={page >= historyPages(history)} onclick={() => (page += 1)}>Next</button>
+      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>{t('calendar.previous')}</button>
+      <span class="dim">{t('pager.page', { page: history.page, pages: historyPages(history) })}</span>
+      <button class="btn small" disabled={page >= historyPages(history)} onclick={() => (page += 1)}>{t('calendar.next')}</button>
     </div>
   {/if}
 </section>
 
-<FieldPicker bind:open={optioning} title="History options" options={historyFields} value={fields} onchange={setFields} />
+<FieldPicker bind:open={optioning} title={t('hist.options')} options={historyFields} value={fields} onchange={setFields} />
 
 <Dialog bind:open={infoOpen} title="{info?.title ?? ''} {info?.episode ?? ''}" wide>
   <dl class="details">
     {#each info ? historyDetails(info) : [] as d (d.label)}
       <dt>{d.label}</dt>
-      <dd>{#if d.label === 'Info URL' && safeLink(d.value)}<a href={safeLink(d.value)} target="_blank" rel="noreferrer noopener">{d.value}</a>{:else if d.label === 'Published Date'}{whenText(d.value)}{:else}{d.value}{/if}</dd>
+      <dd>{#if d.label === t('act.col.infoUrl') && safeLink(d.value)}<a href={safeLink(d.value)} target="_blank" rel="noreferrer noopener">{d.value}</a>{:else if d.label === t('act.col.published')}{whenText(d.value)}{:else}{d.value}{/if}</dd>
     {/each}
   </dl>
-  <div class="actions"><button class="btn primary" onclick={() => (infoOpen = false)}>Close</button></div>
+  <div class="actions"><button class="btn primary" onclick={() => (infoOpen = false)}>{t('common.close')}</button></div>
 </Dialog>
 
-<ConfirmDialog bind:open={failOpen} title="Mark {failing?.title} as failed?" label="Mark as failed" danger onconfirm={markAsFailed}>
-  <p>{name(failing?.instance ?? '')} treats the grab as failed, removes it from the download client and searches for another release.</p>
+<ConfirmDialog bind:open={failOpen} title={t('hist.markFailedTitle', { name: failing?.title ?? '' })} label={t('hist.markFailed')} danger onconfirm={markAsFailed}>
+  <p>{t('hist.markFailedText', { name: name(failing?.instance ?? '') })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={deleteOpen} title="Delete {deleting.length === 1 ? deleting[0].title : count(deleting.length)}?" label="Delete" danger onconfirm={() => many(sabHistoryDelete(only!, deleting.map((i) => i.nzoId!), archive || permanent), `${count(deleting.length)} deleted`)}>
+<ConfirmDialog bind:open={deleteOpen} title={t('hist.deleteTitle', { name: deleting.length === 1 ? deleting[0].title : count(deleting.length) })} label={t('common.delete')} danger onconfirm={() => many(sabHistoryDelete(only!, deleting.map((i) => i.nzoId!), archive || permanent), t('hist.deleted', { name: count(deleting.length) }))}>
   {#if archive}
-    <p>{name(only ?? '')} deletes {deleting.length === 1 ? 'the job' : count(deleting.length)} from the archive for good.</p>
+    <p>{t('hist.deleteForGood', { name: name(only ?? ''), count: deleting.length })}</p>
   {:else}
-    <p>{name(only ?? '')} moves {deleting.length === 1 ? 'the job' : count(deleting.length)} to the archive.</p>
-    <label class="check"><input type="checkbox" bind:checked={permanent} />Delete permanently instead</label>
+    <p>{t('hist.moveToArchive', { name: name(only ?? ''), count: deleting.length })}</p>
+    <label class="check"><input type="checkbox" bind:checked={permanent} />{t('hist.permanent')}</label>
   {/if}
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={purgeOpen} title="Purge history?" label="Purge" danger onconfirm={() => many(sabPurge(only!, purgeWhat, purgeFiles, permanent), 'History purged')}>
+<ConfirmDialog bind:open={purgeOpen} title={t('hist.purgeTitle')} label={t('hist.purge')} danger onconfirm={() => many(sabPurge(only!, purgeWhat, purgeFiles, permanent), t('hist.purged'))}>
   <fieldset class="choices">
-    <legend>Remove</legend>
-    <label class="check"><input type="radio" bind:group={purgeWhat} value="failed" />Failed jobs</label>
-    <label class="check"><input type="radio" bind:group={purgeWhat} value="completed" />Completed jobs</label>
+    <legend>{t('act.remove')}</legend>
+    <label class="check"><input type="radio" bind:group={purgeWhat} value="failed" />{t('hist.failedJobs')}</label>
+    <label class="check"><input type="radio" bind:group={purgeWhat} value="completed" />{t('hist.completedJobs')}</label>
   </fieldset>
-  {#if purgeWhat === 'failed'}<label class="check"><input type="checkbox" bind:checked={purgeFiles} />Also delete the files of failed jobs</label>{/if}
-  <label class="check"><input type="checkbox" bind:checked={permanent} />Delete permanently instead of moving to the archive</label>
+  {#if purgeWhat === 'failed'}<label class="check"><input type="checkbox" bind:checked={purgeFiles} />{t('hist.purgeFiles')}</label>{/if}
+  <label class="check"><input type="checkbox" bind:checked={permanent} />{t('hist.permanentPurge')}</label>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={retryAllOpen} title="Retry all failed jobs?" label="Retry all" onconfirm={() => many(sabRetryAll(only!), 'Failed jobs retried')}>
-  <p>{name(only ?? '')} puts every failed job back into the queue.</p>
+<ConfirmDialog bind:open={retryAllOpen} title={t('hist.retryAllTitle')} label={t('hist.retryAll')} onconfirm={() => many(sabRetryAll(only!), t('hist.retriedAll'))}>
+  <p>{t('hist.retryAllText', { name: name(only ?? '') })}</p>
 </ConfirmDialog>
 
 <style>

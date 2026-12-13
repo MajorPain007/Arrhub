@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countHealth, countsOf, healthLabel, healthPath, healthTitle, stateOf } from './health.ts';
+import { countHealth, countsOf, healthLabel, healthPath, healthTitle, stateOf, tipOf } from './health.ts';
+import { useLang } from './i18n.ts';
 
 test('errors and warnings are counted without regard to case, other types are not', () => {
   const items = [
@@ -49,4 +50,13 @@ test('the dot is green without messages, yellow with a warning, red with an erro
   assert.equal(stateOf({ errors: 1, warnings: 3 }), 'err');
   assert.equal(stateOf(null), 'err');
   assert.equal(stateOf(undefined), 'unknown');
+});
+
+test('health titles and state labels follow the language', () => {
+  useLang('de');
+  assert.equal(healthTitle({ errors: 1, warnings: 2 }), '1 Fehler, 2 Warnungen');
+  assert.equal(healthTitle({ errors: 0, warnings: 1 }), '1 Warnung');
+  assert.equal(tipOf('TV', null), 'TV · Nicht erreichbar');
+  useLang('en');
+  assert.equal(tipOf('TV', undefined), 'TV · Checking…');
 });

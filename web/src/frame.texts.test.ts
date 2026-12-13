@@ -25,9 +25,37 @@ const files = [
   'lib/menu.ts',
   'lib/settings.ts',
   'lib/auth.ts',
+  'pages/Dashboard.svelte',
+  'pages/Activity.svelte',
+  'pages/ActivityHistory.svelte',
+  'pages/Calendar.svelte',
+  'pages/Logs.svelte',
+  'pages/Diagnostics.svelte',
+  'pages/Instances.svelte',
+  'pages/Settings.svelte',
+  'pages/Setup.svelte',
+  'components/ActivityBadge.svelte',
+  'components/QueueCount.svelte',
+  'components/Progress.svelte',
+  'components/Skeleton.svelte',
+  'components/Poster.svelte',
+  'components/LogView.svelte',
+  'components/Blocklist.svelte',
+  'components/InstanceDialog.svelte',
+  'components/SearchBox.svelte',
+  'components/FieldPicker.svelte',
+  'lib/activity.ts',
+  'lib/blocklist.ts',
+  'lib/calendar.ts',
+  'lib/ics.ts',
+  'lib/health.ts',
+  'lib/overview.ts',
+  'lib/queue.svelte.ts',
+  'lib/search.ts',
+  'lib/api.ts',
 ];
 
-const names = /\b(?:arrhub|OIDC|API|URL|HTTPS|ID|Escape|Enter|GET|POST|PUT|DELETE)\b/g;
+const names = /\b(?:arrhub|OIDC|API|URL|HTTPS?|ID|Escape|Enter|GET|POST|PUT|DELETE|KB|MB|GB|TB|ms|min)\b/g;
 
 const technical = new Set(['class', 'style', 'href', 'src', 'type', 'id', 'name', 'for', 'role', 'rel', 'target', 'autocomplete', 'autocapitalize', 'inputmode', 'enterkeyhint', 'lang', 'method', 'popover']);
 
@@ -44,7 +72,7 @@ function bare(text: string, inner: string[] = []): string {
 export function hardTexts(source: string, ts: boolean): string[] {
   const found: string[] = [];
   const inner: string[] = [];
-  const markup = source.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/`[^`]*`/g, (q) => (inner.push(q), "''"));
+  const markup = source.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<code>[^<{]*<\/code>/g, '').replace(/`[^`]*`/g, (q) => (inner.push(q), "''"));
   const plain = bare(markup, inner);
   const scripts = ts ? source : [...[...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]), ...inner].join('\n');
   const code = scripts
@@ -74,7 +102,7 @@ for (const f of files) {
 test('the check finds fixed texts in markup, attributes and code', () => {
   const svelte = (src: string) => hardTexts(src, false);
   const lib = (src: string) => hardTexts(src, true);
-  assert.deepEqual(svelte("<script>toast('Token copied'); x = t('a.b');</script><p>Log out</p><b>{t('x')}</b><i title=\"Close\">arrhub</i><u>{ok ? 'Copied' : t('a')}</u>"), ['Token copied', 'Copied', 'Log out', 'Close']);
+  assert.deepEqual(svelte("<script>toast('Token copied'); x = t('a.b');</script><p>Log out</p><b>{t('x')}</b><i title=\"Close\">arrhub</i><u>{ok ? 'Copied' : t('a')}</u><code>docker restart arrhub</code><p>{n} GB, {m} ms</p>"), ['Token copied', 'Copied', 'Log out', 'Close']);
   assert.deepEqual(lib("const a = item('Add New', 'library', 'add'); const b = { label: 'Queue' };"), ['Add New', 'Queue']);
   assert.deepEqual(lib("const a = { sub: 'import', label: 'Manual Import' }; const b = 'Save changes';"), ['Manual Import', 'Save changes']);
   assert.deepEqual(lib("const a = `Saved ${n} items`; const b = 'Delete 3 files?'; const c = 'Episode 1'; const d = n + ' items'; const e = 'Log out: ' + n;"), ['Saved  items', 'Delete 3 files?', 'Episode 1', ' items', 'Log out: ']);

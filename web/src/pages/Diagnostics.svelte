@@ -3,6 +3,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { has, t } from '../lib/i18n.ts';
   import { typeLabels, type Diag } from '../lib/instances.ts';
   import { hrefFor } from '../lib/router.ts';
 
@@ -23,38 +24,43 @@
     }
   }
 
+  function modeText(mode: string) {
+    const key = `settings.mode.${mode}`;
+    return has(key) ? t(key) : mode;
+  }
+
   load();
 </script>
 
 <section>
   <div class="bar">
     <h2>
-      {#if diag}{reachable} of {diag.instances.length} instances reachable{:else}Instances{/if}
+      {#if diag}{t('diag.reachable', { reachable, count: diag.instances.length })}{:else}{t('title.instances')}{/if}
     </h2>
-    <button class="btn" disabled={busy} onclick={load}><Icon name="refresh" size={16} />{busy ? 'Checking…' : 'Check again'}</button>
+    <button class="btn" disabled={busy} onclick={load}><Icon name="refresh" size={16} />{busy ? t('health.unknown') : t('diag.again')}</button>
   </div>
-  {#if error}<Notice>Diagnostics could not be loaded: {error}</Notice>{/if}
+  {#if error}<Notice>{t('diag.failed', { error })}</Notice>{/if}
   {#if !diag}
-    {#if busy}<Skeleton rows={4} label="Checking all instances…" />{/if}
+    {#if busy}<Skeleton rows={4} label={t('diag.checking')} />{/if}
   {:else}
     {#each diag.notices as n (n)}<Notice kind="info">{n}</Notice>{/each}
     {#if diag.instances.length === 0}
-      <p class="dim">No instances configured.</p>
+      <p class="dim">{t('diag.none')}</p>
     {:else}
       <table class="list" class:stale={busy}>
-        <thead><tr><th>Instance</th><th>Type</th><th>Status</th><th>Version</th><th>Response</th><th>Error</th></tr></thead>
+        <thead><tr><th>{t('logs.instance')}</th><th>{t('settings.col.type')}</th><th>{t('diag.status')}</th><th>{t('diag.version')}</th><th>{t('diag.response')}</th><th>{t('diag.error')}</th></tr></thead>
         <tbody>
           {#each diag.instances as i (i.id)}
             <tr>
-              <td data-label="Instance"><a href={hrefFor({ page: 'app', id: i.id })}>{i.name || i.id}</a></td>
-              <td data-label="Type">{typeLabels[i.type]}</td>
-              <td data-label="Status">{#if i.reachable}<span class="badge ok">reachable</span>{:else}<span class="badge err">error</span>{/if}</td>
-              <td data-label="Version">{i.version || '–'}</td>
-              <td data-label="Response">{i.responseMs} ms</td>
-              <td data-label="Error" class:err={i.error}>
+              <td data-label={t('logs.instance')}><a href={hrefFor({ page: 'app', id: i.id })}>{i.name || i.id}</a></td>
+              <td data-label={t('settings.col.type')}>{typeLabels[i.type]}</td>
+              <td data-label={t('diag.status')}>{#if i.reachable}<span class="badge ok">{t('diag.ok')}</span>{:else}<span class="badge err">{t('diag.bad')}</span>{/if}</td>
+              <td data-label={t('diag.version')}>{i.version || '–'}</td>
+              <td data-label={t('diag.response')}>{i.responseMs} ms</td>
+              <td data-label={t('diag.error')} class:err={i.error}>
                 <div>
                   {i.error || '–'}
-                  {#if i.detail}<details><summary>Details</summary><code>{i.detail}</code></details>{/if}
+                  {#if i.detail}<details><summary>{t('diag.details')}</summary><code>{i.detail}</code></details>{/if}
                 </div>
               </td>
             </tr>
@@ -67,18 +73,18 @@
 
 {#if diag}
   <section>
-    <div class="bar"><h2>Blocked addresses</h2></div>
+    <div class="bar"><h2>{t('diag.blocked')}</h2></div>
     {#if diag.locks.length === 0}
-      <p class="dim">No address is blocked after failed logins or wrong API tokens.</p>
+      <p class="dim">{t('diag.noneBlocked')}</p>
     {:else}
       <table class="list">
-        <thead><tr><th>Address</th><th>Blocked for</th><th>Remaining</th></tr></thead>
+        <thead><tr><th>{t('diag.address')}</th><th>{t('diag.blockedFor')}</th><th>{t('diag.remaining')}</th></tr></thead>
         <tbody>
           {#each diag.locks as l (l.kind + l.ip)}
             <tr>
-              <td data-label="Address">{l.ip === 'all' ? 'all addresses' : l.ip}</td>
-              <td data-label="Blocked for">{l.kind === 'login' ? 'Login' : 'API tokens'}</td>
-              <td data-label="Remaining">{l.seconds} s</td>
+              <td data-label={t('diag.address')}>{l.ip === 'all' ? t('diag.all') : l.ip}</td>
+              <td data-label={t('diag.blockedFor')}>{l.kind === 'login' ? t('settings.login') : t('settings.tokens')}</td>
+              <td data-label={t('diag.remaining')}>{l.seconds} s</td>
             </tr>
           {/each}
         </tbody>
@@ -89,12 +95,12 @@
   <section>
     <div class="bar"><h2>arrhub</h2></div>
     <dl>
-      <dt>Version</dt><dd>{diag.version}</dd>
-      <dt>Login mode</dt><dd>{diag.loginMode}</dd>
-      <dt>Config file</dt><dd>{diag.configPath}</dd>
-      <dt>Your address</dt><dd>{diag.client.address}</dd>
-      <dt>Connected from</dt><dd>{diag.client.peer}</dd>
-      <dt>Trusted proxies</dt><dd>{diag.trustedProxies.join(', ') || 'none'}</dd>
+      <dt>{t('diag.version')}</dt><dd>{diag.version}</dd>
+      <dt>{t('diag.loginMode')}</dt><dd>{modeText(diag.loginMode)}</dd>
+      <dt>{t('diag.config')}</dt><dd>{diag.configPath}</dd>
+      <dt>{t('diag.you')}</dt><dd>{diag.client.address}</dd>
+      <dt>{t('diag.peer')}</dt><dd>{diag.client.peer}</dd>
+      <dt>{t('diag.proxies')}</dt><dd>{diag.trustedProxies.join(', ') || t('diag.noProxies')}</dd>
     </dl>
   </section>
 {/if}

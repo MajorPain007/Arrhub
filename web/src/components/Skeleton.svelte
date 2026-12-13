@@ -1,8 +1,9 @@
 <script lang="ts">
-  let { rows = 3, label = 'Loading…' }: { rows?: number; label?: string } = $props();
+  import { t } from '../lib/i18n.ts';
+  let { rows = 3, label }: { rows?: number; label?: string } = $props();
 </script>
 
-<div class="skeleton" role="status" aria-label={label}>
+<div class="skeleton" role="status" aria-label={label ?? t('common.loading')}>
   {#each { length: rows } as _, i (i)}<div class="row"></div>{/each}
 </div>
 

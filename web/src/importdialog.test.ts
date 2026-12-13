@@ -20,7 +20,7 @@ test('Activity opens the import dialog from a button on rows that need an import
   assert.doesNotMatch(src, /<table/);
   assert.match(src, /needsImport\(/);
   assert.match(src, /<ImportDialog/);
-  assert.match(src, /<button[^>]*aria-label="[^"]*Import[^"]*"|<button[^>]*>[^<]*Import[^<]*<\/button>/);
+  assert.match(src, /<button[^>]*aria-label=\{t\('act\.importItem'/);
   assert.match(src, /shownItems\(/);
   assert.match(src, /attentionCount\(/);
 });
@@ -32,7 +32,7 @@ test('ManualImport takes an optional fixed source prop', () => {
 
 test('Activity shows Import only for canImport rows and hints at Manual Import without a download id', () => {
   const src = read('pages/Activity.svelte');
-  assert.match(src, /\{#if canImport\(item\) && !item\.downloadId\}[\s\S]*Manual Import[\s\S]*\{:else if canImport\(item\)\}\s*<button/);
+  assert.match(src, /\{#if canImport\(item\) && !item\.downloadId\}[\s\S]*t\('act\.importHint'\)[\s\S]*\{:else if canImport\(item\)\}\s*<button/);
   assert.doesNotMatch(src, /\{#if problem && item\.downloadId\}/);
 });
 

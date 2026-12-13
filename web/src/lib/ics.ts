@@ -1,8 +1,8 @@
-import { kindLabels, type CalendarItem } from './calendar.ts';
+import { kindLabel, type CalendarItem } from './calendar.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-const stamp = (d: Date) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
 
 const dateOnly = (d: Date) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
 
@@ -25,7 +25,7 @@ function eventOf(item: CalendarItem, now: Date): string[] {
   } else {
     const next = new Date(start.getTime() + 86400000);
     lines.push(`DTSTART;VALUE=DATE:${dateOnly(start)}`, `DTEND;VALUE=DATE:${dateOnly(next)}`);
-    summary = `${escaped(item.title)} (${kindLabels[item.kind]})`;
+    summary = `${escaped(item.title)} (${kindLabel(item.kind)})`;
   }
   lines.push(`SUMMARY:${summary}`, 'END:VEVENT');
   return lines;

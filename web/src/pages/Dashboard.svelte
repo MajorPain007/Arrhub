@@ -8,9 +8,10 @@
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { rate, shelfPosterUrl } from '../lib/activity.ts';
-  import { locale, sizeText } from '../lib/format.ts';
+  import { sizeText, weekdayText } from '../lib/format.ts';
+  import { t } from '../lib/i18n.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { calendarRoute, kindLabels, type Calendar } from '../lib/calendar.ts';
+  import { calendarRoute, kindLabel, type Calendar } from '../lib/calendar.ts';
   import { coverSet, heroUrl } from '../lib/detail.ts';
   import { fanartUrl } from '../lib/library.ts';
   import { health } from '../lib/health.svelte.ts';
@@ -41,12 +42,12 @@
   let stats = $derived<[string, number, (n: number) => string][]>(
     data
       ? [
-          ['Series', data.totals.series, String],
-          ['Episodes', data.totals.episodes, String],
-          ['Movies', data.totals.movies, String],
-          ['Size on disk', data.totals.size, sizeText],
-          ['In queue', data.totals.queue, String],
-          ['Download speed', data.totals.speed, rate],
+          [t('overview.series'), data.totals.series, String],
+          [t('overview.episodes'), data.totals.episodes, String],
+          [t('overview.movies'), data.totals.movies, String],
+          [t('overview.size'), data.totals.size, sizeText],
+          [t('overview.inQueue'), data.totals.queue, String],
+          [t('overview.speed'), data.totals.speed, rate],
         ]
       : [],
   );
@@ -68,7 +69,8 @@
     }
   }
 
-  const titles: Record<string, string> = { recent: 'Recently added', coming: 'Coming up', needs: 'Needs attention', stats: 'Totals', apps: 'Apps' };
+  const sections = ['recent', 'coming', 'needs', 'stats', 'apps'];
+  const titleOf = (id: string) => (sections.includes(id) ? t(`overview.section.${id}` as 'overview.section.recent') : id);
   let hasArr = $derived(!!onBoard?.some((i) => i.type === 'sonarr' || i.type === 'radarr'));
   let layout = $state<Layout | null>(null);
   let draft = $state<Layout | null>(null);
@@ -94,7 +96,7 @@
         await request('PUT', '/api/overview/layout', draft);
         layout = draft;
       } catch (e) {
-        toast(`The arrangement could not be saved: ${messageOf(e)}`);
+        toast(t('overview.layoutFailed', { error: messageOf(e) }));
         saving = false;
         return;
       }
@@ -145,35 +147,35 @@
   </Backdrop>
 
   {#if error}
-    <Notice>The overview could not be loaded: {error}</Notice>
+    <Notice>{t('overview.failed.load', { error })}</Notice>
   {/if}
   {#if instances?.length === 0}
-    <Notice kind="info">No instances yet. Add them under <a href={hrefFor({ page: 'settings' })}>Settings</a>.</Notice>
+    <Notice kind="info">{t('overview.noInstances')} <a href={hrefFor({ page: 'settings' })}>{t('title.settings')}</a>.</Notice>
   {/if}
 
   {#if layout}
     <div class="customize">
       {#if editing}
-        <span class="dim">Drag the sections, use the arrows or switch them off.</span>
-        <button class="btn small ghost" onclick={() => (draft = defaultLayout())}>Reset</button>
-        <button class="btn small primary" disabled={saving} onclick={done}>Done</button>
+        <span class="dim">{t('overview.dragHint')}</span>
+        <button class="btn small ghost" onclick={() => (draft = defaultLayout())}>{t('overview.reset')}</button>
+        <button class="btn small primary" disabled={saving} onclick={done}>{t('common.done')}</button>
       {:else if canCustomize({ failed: layoutFailed })}
-        <button class="btn small ghost" onclick={() => { draft = layout; editing = true; }}><Icon name="settings" size={16} /> Customize</button>
+        <button class="btn small ghost" onclick={() => { draft = layout; editing = true; }}><Icon name="settings" size={16} /> {t('overview.customize')}</button>
       {:else}
-        <span class="dim">The saved arrangement could not be loaded, so it cannot be changed now.</span>
-        <button class="btn small ghost" onclick={loadLayout}>Retry</button>
+        <span class="dim">{t('overview.layoutLocked')}</span>
+        <button class="btn small ghost" onclick={loadLayout}>{t('overview.retry')}</button>
       {/if}
     </div>
 
     {#if editing && draft}
-      <ul class="edit" aria-label="Overview sections">
+      <ul class="edit" aria-label={t('overview.sections')}>
         {#each draft.order as id, n (id)}
           <li class:off={draft.hidden.includes(id)} class:over={overId === id} ondragover={(e) => { e.preventDefault(); overId = id; }} ondrop={() => drop(id)} ondragleave={() => (overId = '')}>
-            <button class="grip" data-id={id} data-act="grip" draggable="true" ondragstart={() => (dragId = id)} ondragend={() => { dragId = ''; overId = ''; }} onkeydown={(e) => key(e, id)} aria-label="Move {titles[id]}, use the arrow keys">⋮⋮</button>
-            <span class="what">{titles[id]}</span>
-            <button class="btn small ghost" data-id={id} data-act="up" aria-label="Move {titles[id]} up" disabled={n === 0} onclick={() => step(id, -1, 'up')}>↑</button>
-            <button class="btn small ghost" data-id={id} data-act="down" aria-label="Move {titles[id]} down" disabled={n === draft.order.length - 1} onclick={() => step(id, 1, 'down')}>↓</button>
-            <label class="show"><input type="checkbox" checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> Show</label>
+            <button class="grip" data-id={id} data-act="grip" draggable="true" ondragstart={() => (dragId = id)} ondragend={() => { dragId = ''; overId = ''; }} onkeydown={(e) => key(e, id)} aria-label={t('overview.move', { name: titleOf(id) })}>⋮⋮</button>
+            <span class="what">{titleOf(id)}</span>
+            <button class="btn small ghost" data-id={id} data-act="up" aria-label={t('overview.moveUp', { name: titleOf(id) })} disabled={n === 0} onclick={() => step(id, -1, 'up')}>↑</button>
+            <button class="btn small ghost" data-id={id} data-act="down" aria-label={t('overview.moveDown', { name: titleOf(id) })} disabled={n === draft.order.length - 1} onclick={() => step(id, 1, 'down')}>↓</button>
+            <label class="show"><input type="checkbox" checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> {t('common.show')}</label>
           </li>
         {/each}
       </ul>
@@ -188,9 +190,9 @@
 {#snippet section(id: string)}
   {#if id === 'stats' && tiles.length}
     <section>
-      <h2 class="title">Totals</h2>
+      <h2 class="title">{t('overview.section.stats')}</h2>
       {#if !data && !error}
-        <Skeleton rows={2} label="Loading the totals…" />
+        <Skeleton rows={2} label={t('overview.loadingTotals')} />
       {/if}
       <div class="stats">
         {#each stats as [label, value, format], n (label)}
@@ -199,30 +201,30 @@
       </div>
       {#if roots.length}
         <ul class="roots">
-          {#each roots as r (r.key)}<li><span class="badge">{r.instance}</span> <span class="path">{r.name}</span> <span class="dim">{sizeText(r.free)} free</span></li>{/each}
+          {#each roots as r (r.key)}<li><span class="badge">{r.instance}</span> <span class="path">{r.name}</span> <span class="dim">{t('overview.free', { size: sizeText(r.free) })}</span></li>{/each}
         </ul>
       {/if}
     </section>
   {:else if id === 'apps' && tiles.length}
     <section>
-      <h2 class="title">Apps</h2>
+      <h2 class="title">{t('overview.section.apps')}</h2>
       <div class="tiles">
         {#each tiles as { i, state, ready }, n (i.id)}
           <a class="tile rise lift" style:--i={n} style="--app: var(--app-{i.type})" href={hrefFor({ page: 'app', id: i.id })}>
             <span class="head"><b class="dot {state}" class:breathe={breathes(state)}></b><span class="name">{i.name || i.id}</span><span class="dim">{typeLabels[i.type] ?? i.type}</span></span>
             {#if !ready}
-              <span class="facts dim">{error ? 'Not loaded' : 'Loading…'}</span>
+              <span class="facts dim">{error ? t('overview.notLoaded') : t('common.loading')}</span>
             {:else if i.reachable}
               <span class="facts dim">
-                <span>Version {i.version}</span>
-                {#if i.type === 'sabnzbd'}<span>{i.paused ? 'Paused' : rate(i.speed)}</span>{/if}
-                {#if i.type !== 'prowlarr'}<span>{i.queue} in queue</span>{/if}
-                {#if freeText(i.disks)}<span>{freeText(i.disks)} free</span>{/if}
+                <span>{t('overview.version', { version: i.version })}</span>
+                {#if i.type === 'sabnzbd'}<span>{i.paused ? t('overview.paused') : rate(i.speed)}</span>{/if}
+                {#if i.type !== 'prowlarr'}<span>{t('overview.queued', { count: i.queue })}</span>{/if}
+                {#if freeText(i.disks)}<span>{t('overview.free', { size: freeText(i.disks) })}</span>{/if}
               </span>
               {#each i.health.slice(0, 2) as h, k (k)}<span class="problem {h.type.toLowerCase() === 'error' ? 'err' : 'warn'}">{h.message}</span>{/each}
-              {#if i.health.length > 2}<span class="dim">and {i.health.length - 2} more</span>{/if}
+              {#if i.health.length > 2}<span class="dim">{t('overview.andMore', { count: i.health.length - 2 })}</span>{/if}
             {:else}
-              <span class="problem err">{i.errors[0] ?? 'Not reachable'}</span>
+              <span class="problem err">{i.errors[0] ?? t('health.err')}</span>
             {/if}
           </a>
         {/each}
@@ -230,11 +232,11 @@
     </section>
   {:else if id === 'needs' && tiles.length}
     <section>
-      <h2 class="title">Needs attention</h2>
+      <h2 class="title">{t('overview.section.needs')}</h2>
       {#if !data}
-        {#if !error}<Skeleton rows={1} label="Checking the apps…" />{/if}
+        {#if !error}<Skeleton rows={1} label={t('overview.checking')} />{/if}
       {:else if needs.length === 0}
-        <Empty icon="check" text="Nothing needs attention." />
+        <Empty icon="check" text={t('overview.noNeeds')} />
       {:else}
         <ul class="needs">
           {#each needs as a, n (a.key)}
@@ -245,7 +247,7 @@
     </section>
   {:else if id === 'recent' && hasArr}
     <section>
-      <h2 class="title">Recently added</h2>
+      <h2 class="title">{t('overview.section.recent')}</h2>
       <div class="posters">
         {#each slots as i (i)}
           {@const a = added[i]}
@@ -264,22 +266,22 @@
     </section>
   {:else if id === 'coming' && hasArr}
     <section>
-      <h2 class="title">Coming up</h2>
+      <h2 class="title">{t('overview.section.coming')}</h2>
       {#if soonError}
-        <Notice>The calendar could not be loaded: {soonError}</Notice>
+        <Notice>{t('calendar.failed', { error: soonError })}</Notice>
       {:else if soon === null}
-        <Skeleton rows={2} label="Loading the calendar…" />
+        <Skeleton rows={2} label={t('calendar.loading')} />
       {:else if coming.length === 0}
-        <Empty icon="calendar" text="Nothing in the next seven days." />
+        <Empty icon="calendar" text={t('overview.noComing')} />
       {:else}
         <ul class="coming">
           {#each coming as c, n (c.key)}
             <li class="rise" style:--i={n}>
               <a href={hrefFor(calendarRoute(c))}>
-                <span class="when dim">{new Date(c.date).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                <span class="when dim">{weekdayText(c.date)}</span>
                 <span class="what">{c.title} {#if c.episode}<span class="dim">{c.episode}</span>{/if}</span>
                 <span class="badge">{name(c.instance)}</span>
-                <span class="dim kind">{kindLabels[c.kind]}</span>
+                <span class="dim kind">{kindLabel(c.kind)}</span>
               </a>
             </li>
           {/each}

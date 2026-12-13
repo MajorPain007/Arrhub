@@ -4,6 +4,7 @@
   import SabLog from '../components/SabLog.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { typeLabels, type Instance } from '../lib/instances.ts';
+  import { t } from '../lib/i18n.ts';
   import { logKind, pickInstance } from '../lib/logs.ts';
 
   let { instances, error }: { instances: Instance[] | null; error: string } = $props();
@@ -32,15 +33,15 @@
 </script>
 
 {#if error}
-  <Notice>Instances could not be loaded: {error}</Notice>
+  <Notice>{t('settings.instancesFailed', { error })}</Notice>
 {:else if !instances}
   <Skeleton rows={4} />
 {:else if !current}
-  <p class="dim">No instances yet. Add them under Settings.</p>
+  <p class="dim">{t('overview.noInstances')} {t('title.settings')}.</p>
 {:else}
   <div class="bar">
     <label class="inline">
-      <span class="dim">Instance</span>
+      <span class="dim">{t('logs.instance')}</span>
       <select class="input" value={current.id} onchange={(e) => choose(e.currentTarget.value)}>
         {#each list as i (i.id)}<option value={i.id}>{i.name || i.id} ({typeLabels[i.type] ?? i.type})</option>{/each}
       </select>
@@ -52,7 +53,7 @@
     {:else if logKind(current.type) === 'sab'}
       <SabLog id={current.id} />
     {:else}
-      <p class="dim">{typeLabels[current.type] ?? current.type} has no log that arrhub can show.</p>
+      <p class="dim">{t('logs.none', { type: typeLabels[current.type] ?? current.type })}</p>
     {/if}
   {/key}
 {/if}

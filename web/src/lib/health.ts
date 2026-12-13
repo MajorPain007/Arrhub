@@ -1,3 +1,5 @@
+import { t } from './i18n.ts';
+
 export type Health = { source?: string; type: string; message: string; wikiUrl?: string };
 
 export type Counts = { errors: number; warnings: number };
@@ -13,8 +15,8 @@ export function healthLabel(c: Counts): string {
 }
 
 export function healthTitle(c: Counts): string {
-  const part = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
-  return [part(c.errors, 'error'), part(c.warnings, 'warning')].filter(Boolean).join(', ');
+  const parts = [c.errors ? t('health.errors', { count: c.errors }) : '', c.warnings ? t('health.warnings', { count: c.warnings }) : ''];
+  return parts.filter(Boolean).join(', ');
 }
 
 export type State = 'ok' | 'warn' | 'err' | 'unknown';
@@ -26,8 +28,6 @@ export function stateOf(c: Counts | null | undefined): State {
 }
 
 export const breathes = (state: State): boolean => state === 'warn' || state === 'err';
-
-export const stateLabels: Record<State, string> = { ok: 'No problems', warn: 'Warnings', err: 'Not reachable', unknown: 'Checking…' };
 
 export function healthPath(type: string, id: string): string | null {
   if (type === 'sonarr' || type === 'radarr') return `/api/i/${id}/api/v3/health`;
@@ -41,5 +41,5 @@ export function countsOf(body: unknown): Counts {
 }
 
 export function tipOf(name: string, c: Counts | null | undefined): string {
-  return `${name} · ${c && (c.errors || c.warnings) ? healthTitle(c) : stateLabels[stateOf(c)]}`;
+  return `${name} · ${c && (c.errors || c.warnings) ? healthTitle(c) : t(`health.${stateOf(c)}`)}`;
 }

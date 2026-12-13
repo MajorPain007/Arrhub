@@ -50,7 +50,7 @@ export const firstWeekday = (): 0 | 1 => (now().weekStart === 'monday' ? 1 : 0);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function dateText(value: Date | string): string {
+function patterned(value: Date | string, withYear: boolean): string {
   const d = value instanceof Date ? value : new Date(value);
   if (!value || Number.isNaN(d.getTime())) return '';
   const f = now();
@@ -61,7 +61,17 @@ export function dateText(value: Date | string): string {
     DD: pad(d.getDate()),
     D: String(d.getDate()),
   };
-  return f.date.replace(/YYYY|MMM|MM|DD|D/g, (token) => parts[token]);
+  const pattern = withYear ? f.date : f.date.replace(/^YYYY[-/. ]|[-/ ]?YYYY$/, '');
+  return pattern.replace(/YYYY|MMM|MM|DD|D/g, (token) => parts[token]);
+}
+
+export const dateText = (value: Date | string): string => patterned(value, true);
+
+export const dayText = (value: Date | string): string => patterned(value, false);
+
+export function weekdayText(value: Date | string): string {
+  const day = dayText(value);
+  return day && `${new Date(value).toLocaleDateString(now().lang, { weekday: 'short' })} ${day}`;
 }
 
 export function timeText(value: Date | string): string {

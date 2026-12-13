@@ -3,6 +3,7 @@
   import Poster from './Poster.svelte';
   import { posterUrl } from '../lib/activity.ts';
   import { request } from '../lib/api.ts';
+  import { t } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
   import { loadLists, type SearchList } from '../lib/library.ts';
   import { detailHref } from '../lib/router.ts';
@@ -20,7 +21,7 @@
 
   const cachedLists = libraryCache(async () => {
     const loadedLists = await loadLists(instances ?? [], (url) => request<never[]>('GET', url));
-    if (loadedLists.failed && loadedLists.failed === loadedLists.lists.length) throw new Error('no instance answered');
+    if (loadedLists.failed && loadedLists.failed === loadedLists.lists.length) throw new Error(t('overview.librariesFailed'));
     return loadedLists;
   }, 60_000);
 
@@ -38,7 +39,7 @@
       loaded = await cachedLists();
       failure = '';
     } catch {
-      failure = 'The libraries could not be loaded';
+      failure = t('overview.librariesFailed');
     }
   }
 
@@ -79,13 +80,13 @@
 <svelte:window onkeydown={window_} onclick={(e) => !root?.contains(e.target as Node) && (open = false)} />
 
 <div class="search" class:open class:compact class:mid bind:this={root}>
-  <button class="btn ghost lupe" aria-label="Search" bind:this={lupe} onclick={() => { open = true; queueMicrotask(() => input?.focus()); }}><Icon name="search" size={20} /></button>
+  <button class="btn ghost lupe" aria-label={t('search.label')} bind:this={lupe} onclick={() => { open = true; queueMicrotask(() => input?.focus()); }}><Icon name="search" size={20} /></button>
   <div class="box" role="search">
     <input
       class="input"
       type="search"
-      placeholder="Search all instances"
-      aria-label="Search all instances"
+      placeholder={t('search.all')}
+      aria-label={t('search.all')}
       autocomplete="off"
       bind:this={input}
       bind:value={term}
@@ -95,13 +96,13 @@
       aria-activedescendant={active >= 0 ? optionId(active) : undefined}
       onkeydown={keydown}
     />
-    <button class="btn ghost close" aria-label="Close the search" onclick={close}>Close</button>
+    <button class="btn ghost close" aria-label={t('search.close')} onclick={close}>{t('common.close')}</button>
     {#if showing}
-      <div class="results" id="search-results" role="listbox" aria-label="Search results">
+      <div class="results" id="search-results" role="listbox" aria-label={t('search.results')}>
         {#if failure}
           <p class="dim note">{failure}</p>
         {:else if lists === null}
-          <p class="dim note">Loading…</p>
+          <p class="dim note">{t('common.loading')}</p>
         {:else if hits.length}
           {#if note}<p class="dim note">{note}</p>{/if}
           {#each hits as h, n (h.instance + '/' + h.id)}
@@ -114,10 +115,10 @@
           {/each}
         {:else}
           {#if note}<p class="dim note">{note}</p>{/if}
-          <p class="dim note">No title matches “{term.trim()}”</p>
-          <p class="note">Add new “{term.trim()}” to</p>
-          {#each targets as t (t.instance)}
-            <a class="hit" href={t.href} onclick={close}><Icon name="plus" size={16} /><span class="name">{t.name}</span></a>
+          <p class="dim note">{t('search.noMatch', { term: term.trim() })}</p>
+          <p class="note">{t('search.addTo', { term: term.trim() })}</p>
+          {#each targets as target (target.instance)}
+            <a class="hit" href={target.href} onclick={close}><Icon name="plus" size={16} /><span class="name">{target.name}</span></a>
           {/each}
         {/if}
       </div>

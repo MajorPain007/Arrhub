@@ -1,5 +1,6 @@
 import type { Call } from './activity.ts';
 import { timeText } from './format.ts';
+import { t } from './i18n.ts';
 import type { AppRoute } from './router.ts';
 import { rssSyncCall } from './library.ts';
 import { command } from './wanted.ts';
@@ -54,13 +55,7 @@ export function monthGrid(year: number, month: number, firstDay = 1): Cell[][] {
 
 export type CalendarView = 'month' | 'week' | 'forecast' | 'day' | 'agenda';
 
-export const calendarViews: { key: CalendarView; label: string }[] = [
-  { key: 'month', label: 'Month' },
-  { key: 'week', label: 'Week' },
-  { key: 'forecast', label: 'Forecast' },
-  { key: 'day', label: 'Day' },
-  { key: 'agenda', label: 'Agenda' },
-];
+export const calendarViews: CalendarView[] = ['month', 'week', 'forecast', 'day', 'agenda'];
 
 function shifted(day: string, by: number): string {
   const [y, m, d] = day.split('-').map(Number);
@@ -82,7 +77,8 @@ export function stepAnchor(view: CalendarView, anchor: Date, by: number): Date {
 }
 
 export function calendarUrl(days: string[], only?: string): string {
-  return `/api/calendar?start=${shifted(days[0], -1)}&end=${shifted(days[days.length - 1], 1)}${only ? `&instance=${encodeURIComponent(only)}` : ''}`;
+  const url = `/api/calendar?start=${shifted(days[0], -1)}&end=${shifted(days[days.length - 1], 1)}`;
+  return only ? `${url}&instance=${encodeURIComponent(only)}` : url;
 }
 
 export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
@@ -101,19 +97,7 @@ export function colorOf(instance: string, ids: string[]): string {
   return `var(--c${(i < 0 ? 0 : i) % instanceColors + 1})`;
 }
 
-export const statusLabels: Record<CalendarItem['status'], string> = {
-  downloaded: 'Downloaded',
-  missing: 'Missing',
-  upcoming: 'Upcoming',
-  unmonitored: 'Unmonitored',
-};
-
-export const kindLabels: Record<CalendarItem['kind'], string> = {
-  episode: 'Episode',
-  cinema: 'In cinemas',
-  digital: 'Digital release',
-  physical: 'Physical release',
-};
+export const kindLabel = (kind: CalendarItem['kind']): string => t(`calendar.kind.${kind}`);
 
 export function timeRange(item: CalendarItem): string {
   const start = new Date(item.date);
@@ -132,29 +116,25 @@ export function displayStatus(item: CalendarItem, downloading: boolean, now: Dat
   return item.status === 'upcoming' ? 'unaired' : item.status;
 }
 
-export const displayLabels: Record<DisplayStatus, string> = {
-  unaired: 'Unaired',
-  onair: 'On Air',
-  downloading: 'Downloading',
-  unmonitored: 'Unmonitored',
-  missing: 'Missing',
-  downloaded: 'Downloaded',
-};
+export const displayStatuses: DisplayStatus[] = ['unaired', 'onair', 'downloading', 'unmonitored', 'missing', 'downloaded'];
+
+export const displayLabel = (status: DisplayStatus): string => t(`calendar.status.${status}`);
 
 export const shownItems = (items: CalendarItem[], monitoredOnly: boolean): CalendarItem[] => (monitoredOnly ? items.filter((i) => i.status !== 'unmonitored') : items);
+
+const groupKey = (it: CalendarItem) => `${it.instance}/${it.seriesId}/${dayKey(new Date(it.date))}`;
 
 export function collapseEpisodes(items: CalendarItem[]): CalendarItem[] {
   const groups = new Map<string, CalendarItem[]>();
   for (const it of items) {
     if (it.kind !== 'episode') continue;
-    const key = `${it.instance}/${it.seriesId}/${dayKey(new Date(it.date))}`;
-    groups.set(key, [...(groups.get(key) ?? []), it]);
+    groups.set(groupKey(it), [...(groups.get(groupKey(it)) ?? []), it]);
   }
   const out: CalendarItem[] = [];
   for (const it of items) {
-    const group = it.kind === 'episode' ? groups.get(`${it.instance}/${it.seriesId}/${dayKey(new Date(it.date))}`)! : [it];
+    const group = it.kind === 'episode' ? groups.get(groupKey(it))! : [it];
     if (group.length < 2) out.push(it);
-    else if (group[0] === it) out.push({ ...it, episode: `${group.length} episodes`, episodeTitle: undefined, status: group.some((g) => g.status === 'missing') ? 'missing' : it.status });
+    else if (group[0] === it) out.push({ ...it, episode: t('calendar.episodes', { count: group.length }), episodeTitle: undefined, status: group.some((g) => g.status === 'missing') ? 'missing' : it.status });
   }
   return out;
 }
@@ -180,14 +160,9 @@ export const calendarFilterKey = 'arrhub.calendar.filter';
 
 export type CalendarOptions = { collapse: boolean; info: boolean; finale: boolean; special: boolean; cutoff: boolean; color: boolean };
 
-export const calendarOptionLabels: { key: keyof CalendarOptions; label: string; help: string }[] = [
-  { key: 'collapse', label: 'Collapse Multiple Episodes', help: 'Collapse multiple episodes airing on the same day' },
-  { key: 'info', label: 'Show Episode Information', help: 'Show episode title and number' },
-  { key: 'finale', label: 'Icon for Finales', help: 'Show a mark for series, season and midseason finales' },
-  { key: 'special', label: 'Icon for Specials', help: 'Show a mark for special episodes (season 0)' },
-  { key: 'cutoff', label: 'Icon for Cutoff Unmet', help: "Show a mark for files when the cutoff hasn't been met" },
-  { key: 'color', label: 'Full Color Events', help: 'Color the entire event with the status color, instead of just the left edge' },
-];
+const optionKeys: (keyof CalendarOptions)[] = ['collapse', 'info', 'finale', 'special', 'cutoff', 'color'];
+
+export const calendarOptionLabels = (): { key: keyof CalendarOptions; label: string }[] => optionKeys.map((key) => ({ key, label: t(`calendar.option.${key}`) }));
 
 const optionDefaults: CalendarOptions = { collapse: false, info: true, finale: true, special: true, cutoff: true, color: false };
 
@@ -209,7 +184,7 @@ export function calendarOptions(raw: string | null): CalendarOptions {
 
 export function storedView(raw: string | null): CalendarView {
   const v = raw?.replaceAll('"', '');
-  return calendarViews.find((c) => c.key === v)?.key ?? 'month';
+  return calendarViews.find((c) => c === v) ?? 'month';
 }
 
 export const storedMonitoredOnly = (raw: string | null): boolean => raw !== 'false';

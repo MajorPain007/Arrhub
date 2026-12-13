@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
+import { t } from './i18n.ts';
 import type { AppRoute } from './router.ts';
-import type { ArrType } from './wanted.ts';
+import { episodeCode, type ArrType } from './wanted.ts';
 
 export type BlocklistEntry = {
   id: number;
@@ -22,12 +23,12 @@ export type BlocklistEntry = {
 export type Direction = 'ascending' | 'descending';
 
 export const blocklistSorts = (type: ArrType): { key: string; label: string }[] => [
-  { key: 'date', label: 'Date' },
-  type === 'sonarr' ? { key: 'series.sortTitle', label: 'Series' } : { key: 'movieMetadata.sortTitle', label: 'Movie' },
-  { key: 'sourceTitle', label: 'Source Title' },
-  { key: 'indexer', label: 'Indexer' },
-  { key: 'quality', label: 'Quality' },
-  { key: 'languages', label: 'Languages' },
+  { key: 'date', label: t('act.col.date') },
+  type === 'sonarr' ? { key: 'series.sortTitle', label: t('act.col.series') } : { key: 'movieMetadata.sortTitle', label: t('act.col.movie') },
+  { key: 'sourceTitle', label: t('act.col.sourceTitle') },
+  { key: 'indexer', label: t('act.col.indexer') },
+  { key: 'quality', label: t('act.col.quality') },
+  { key: 'languages', label: t('act.col.languages') },
 ];
 
 export const defaultBlocklistSort = { key: 'date', direction: 'descending' as Direction };
@@ -39,16 +40,14 @@ export const blocklistAllUrl = (base: string, page: number): string => `${base}/
 
 export function blocklistEpisodesUrl(base: string, entries: BlocklistEntry[]): string {
   const ids = [...new Set(entries.flatMap((e) => e.episodeIds ?? []))];
-  return ids.length ? `${base}/episode?${ids.map((id) => `episodeIds=${id}`).join('&')}` : '';
+  return ids.length ? `${base}/episode?episodeIds=${ids.join('&episodeIds=')}` : '';
 }
-
-const two = (n: number) => String(n).padStart(2, '0');
 
 export function episodeLabel(ids: number[] | undefined, episodes: { id: number; seasonNumber: number; episodeNumber: number }[]): string {
   return episodes
     .filter((e) => ids?.includes(e.id))
     .sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber)
-    .map((e) => `S${two(e.seasonNumber)}E${two(e.episodeNumber)}`)
+    .map((e) => episodeCode(e.seasonNumber, e.episodeNumber))
     .join(', ');
 }
 
@@ -61,16 +60,16 @@ export const blocklistFormats = (e: BlocklistEntry): string => names(e.customFor
 
 export function blocklistDetails(e: BlocklistEntry): { label: string; value: string }[] {
   const rows: [string, string | undefined][] = [
-    ['Source Title', e.sourceTitle],
-    ['Indexer', e.indexer],
-    ['Protocol', e.protocol],
-    ['Date', e.date],
-    ['Message', e.message],
+    [t('act.col.sourceTitle'), e.sourceTitle],
+    [t('act.col.indexer'), e.indexer],
+    [t('act.col.protocol'), e.protocol],
+    [t('act.col.date'), e.date],
+    [t('act.col.message'), e.message],
   ];
   return rows.filter((r): r is [string, string] => !!r[1]).map(([label, value]) => ({ label, value }));
 }
 
-export const clearText = (name: string, total: number): string => `${total} ${total === 1 ? 'release is' : 'releases are'} removed from the blocklist of ${name} and may be grabbed again.`;
+export const clearText = (name: string, total: number): string => t('blocklist.clearText', { count: total, name });
 
 export function blocklistClearCalls(base: string, ids: number[]): Call[] {
   const calls: Call[] = [];
