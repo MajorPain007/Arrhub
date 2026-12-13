@@ -568,3 +568,67 @@ export async function sabWebAction(instance: string, path: string, params: [stri
 export const clearServerCounters = (instance: string, server: string): Promise<void> => sabWebAction(instance, 'config/server/clrServer', [['server', server]]);
 
 export const serverVerify = opts(['0', 'Disabled'], ['1', 'Minimal'], ['2', 'Medium'], ['3', 'Strict']);
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+const utcDay = (s: string): Date | null => {
+  const d = new Date(`${s}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(d.getTime()) && isoDay(d) === s ? d : null;
+};
+
+export function lastDays(now: Date): { start: string; end: string } {
+  const end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  return { start: isoDay(new Date(end.getTime() - 30 * 86400000)), end: isoDay(end) };
+}
+
+export function dailySeries(daily: Record<string, number> | undefined, start: string, end: string): { date: string; bytes: number }[] {
+  const from = utcDay(start);
+  const to = utcDay(end);
+  if (!from || !to || from > to) return [];
+  const first = Math.max(from.getTime(), to.getTime() - 365 * 86400000);
+  const out: { date: string; bytes: number }[] = [];
+  for (let t = first; t <= to.getTime(); t += 86400000) {
+    const date = isoDay(new Date(t));
+    out.push({ date, bytes: Number(daily?.[date] ?? 0) });
+  }
+  return out;
+}
+
+type PatternRow = { meaning: string; patterns: string[]; result: string };
+
+export const sortPatternKey: { label: string; rows: PatternRow[] }[] = [
+  { label: 'Pattern key', rows: [
+    { meaning: 'Title', patterns: ['%sn'], result: 'Movie Name / Show Name (case-adjusted)' },
+    { meaning: '', patterns: ['%s.n'], result: 'Movie.Name / Show.Name (case-adjusted)' },
+    { meaning: '', patterns: ['%s_n'], result: 'Movie_Name / Show_Name (case-adjusted)' },
+    { meaning: 'Title', patterns: ['%title', '%t', '%sN'], result: 'Movie Name / Show Name' },
+    { meaning: '', patterns: ['%.title', '%.t', '%s.N'], result: 'Movie.Name / Show.Name' },
+    { meaning: '', patterns: ['%_title', '%_t', '%s_N'], result: 'Movie_Name / Show_Name' },
+    { meaning: 'Resolution', patterns: ['%r'], result: '1080p' },
+    { meaning: 'Year', patterns: ['%y'], result: '2021' },
+    { meaning: 'Decade', patterns: ['%decade'], result: '20' },
+    { meaning: '', patterns: ['%0decade'], result: '2020' },
+    { meaning: 'Month', patterns: ['%m'], result: '1' },
+    { meaning: '', patterns: ['%0m'], result: '01' },
+    { meaning: 'Day of month', patterns: ['%d'], result: '2' },
+    { meaning: '', patterns: ['%0d'], result: '02' },
+    { meaning: 'Season Number', patterns: ['%s'], result: '1' },
+    { meaning: '', patterns: ['%0s'], result: '01' },
+    { meaning: 'Episode Number', patterns: ['%e'], result: '5' },
+    { meaning: '', patterns: ['%0e'], result: '05' },
+    { meaning: 'Episode Name', patterns: ['%en'], result: 'Episode Name' },
+    { meaning: '', patterns: ['%e.n'], result: 'Episode.Name' },
+    { meaning: '', patterns: ['%e_n'], result: 'Episode_Name' },
+    { meaning: 'Extension', patterns: ['%ext'], result: 'avi' },
+    { meaning: 'Original Filename', patterns: ['%fn'], result: 'file' },
+    { meaning: 'Original Job Name', patterns: ['%dn'], result: 'Original Job Name' },
+    { meaning: 'Lower Case', patterns: ['{TEXT}'], result: 'text' },
+  ] },
+  { label: 'Multi-part Label', rows: [{ meaning: 'Part Number', patterns: ['%1'], result: '1' }] },
+  { label: 'GuessIt', rows: [
+    { meaning: 'Any property', patterns: ['%GI<property>'], result: 'GuessIt Property' },
+    { meaning: '', patterns: ['%G.I<property>'], result: 'GuessIt.Property' },
+    { meaning: '', patterns: ['%G_I<property>'], result: 'GuessIt_Property' },
+    { meaning: 'Example', patterns: ['%GI<audio_codec>'], result: 'DTS' },
+  ] },
+];

@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { sabCategories } from '../lib/activity.ts';
-  import { deleteCall, listOf, previewCall, sabRun, sectionCall, sorterCall, sorterDraftOf, sortTypes, type SorterDraft } from '../lib/sab.ts';
+  import { deleteCall, listOf, previewCall, sabRun, sectionCall, sorterCall, sorterDraftOf, sortPatternKey, sortTypes, type SorterDraft } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   type Sorter = Record<string, unknown>;
@@ -139,8 +139,19 @@
       <input id="sort-sample" class="input" bind:value={sample} autocapitalize="none" spellcheck="false" />
       <button type="button" class="btn small" disabled={!draft.sort_string.trim()} onclick={showPreview}>Preview</button>
       {#if preview}<small class="dim preview">{preview}</small>{/if}
-      <small class="dim"><a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/sorting" target="_blank" rel="noreferrer noopener">Pattern key in the SABnzbd wiki</a></small>
     </div>
+    <details class="key">
+      <summary>Pattern key</summary>
+      {#each sortPatternKey as g (g.label)}
+        <table class="list">
+          <thead><tr><th>{g.label}</th><th>Pattern</th><th>Result</th></tr></thead>
+          <tbody>
+            {#each g.rows as r (r.patterns[0])}<tr><td data-label="Meaning">{r.meaning}</td><td data-label="Pattern"><code>{r.patterns.join('  ')}</code></td><td data-label="Result">{r.result}</td></tr>{/each}
+          </tbody>
+        </table>
+      {/each}
+      <small class="dim">More about sorting and the GuessIt properties in the <a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/sorting" target="_blank" rel="noreferrer noopener">SABnzbd wiki</a>.</small>
+    </details>
     {#if message}<Notice>{message}</Notice>{/if}
     <div class="actions">
       <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
@@ -166,5 +177,13 @@
 
   .wrap {
     overflow-wrap: anywhere;
+  }
+
+  .key {
+    margin-bottom: var(--s3);
+  }
+
+  .key code {
+    white-space: pre-wrap;
   }
 </style>
