@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ambientFor } from './ambient.ts';
+import { ambientFor, backdrops } from './ambient.ts';
 import { coverUrl } from './detail.ts';
 import type { Instance } from './instances.ts';
 import type { Latest } from './overview.ts';
 import type { Route } from './router.ts';
 
-const inst = (id: string, type: string): Instance => ({ id, type, name: id, short: id, url: 'http://x', source: 'file', locked: false });
+const inst = (id: string, type: string): Instance => ({ id, type, name: id, short: id, url: 'http://x', source: 'file', locked: false, hideCalendar: false, hideDashboard: false });
 const instances = [inst('sonarr', 'sonarr'), inst('radarr', 'radarr')];
 const latest: Latest[] = [
   { instance: 'radarr', type: 'radarr', id: 11, title: 'M1', added: '2026-11-05' },
@@ -28,21 +28,22 @@ test('settings sub pages behave the same', () => {
   assert.equal(ambientFor(route, instances, latest, 0).src, fan('sonarr', 21));
 });
 
-test('settings and system without own entries keep the tint and an empty src', () => {
+test('settings and system without own entries keep the tint and show a bundled picture', () => {
   for (const area of ['settings', 'system'] as const) {
-    assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area }, instances, [], 0), { src: '', tint: 'sonarr' }, area);
+    assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area }, instances, [], 0), { src: backdrops[0], tint: 'sonarr' }, area);
   }
 });
 
 test('settings of an app never show another instance', () => {
-  assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area: 'settings' }, instances, latest.filter((l) => l.instance === 'radarr'), 0), { src: '', tint: 'sonarr' });
+  assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area: 'settings' }, instances, latest.filter((l) => l.instance === 'radarr'), 0), { src: backdrops[0], tint: 'sonarr' });
 });
 
-test('own pages show latest[0] with empty tint and ignore rand', () => {
+test('own pages start at a random fanart of any visible instance with empty tint, bundled pictures without any', () => {
   for (const page of ['instances', 'settings', 'diagnostics', 'api'] as const) {
-    for (const r of [0, 0.99]) assert.deepEqual(ambientFor({ page } as Route, instances, latest, r), { src: fan('radarr', 11), tint: '' }, page);
-    assert.deepEqual(ambientFor({ page } as Route, null, latest, 0), { src: fan('radarr', 11), tint: '' }, page);
-    assert.deepEqual(ambientFor({ page } as Route, instances, [], 0), { src: '', tint: '' }, page);
+    assert.deepEqual(ambientFor({ page } as Route, instances, latest, 0), { src: fan('radarr', 11), tint: '' }, page);
+    assert.deepEqual(ambientFor({ page } as Route, instances, latest, 0.99), { src: fan('sonarr', 22), tint: '' }, page);
+    assert.deepEqual(ambientFor({ page } as Route, null, latest, 0), { src: '', tint: '' }, page);
+    assert.deepEqual(ambientFor({ page } as Route, instances, [], 0), { src: backdrops[0], tint: '' }, page);
   }
 });
 

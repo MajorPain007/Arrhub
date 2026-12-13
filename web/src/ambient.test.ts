@@ -109,3 +109,25 @@ test('the bottom bar is a floating glass bar above the safe area', () => {
   assert.match(nav, /class="dock float"/);
   assert.match(nav, /--float-bg:\s*var\(--glass-bar\)/);
 });
+
+const shell = readFileSync(join(srcDir, 'Shell.svelte'), 'utf8');
+
+test('the changing background steps only on its pages, at a calm pace, through the shared poll and never under reduced motion', async () => {
+  const { rotateEvery } = await import('./lib/ambient.ts');
+  assert.ok(rotateEvery >= 30_000 && rotateEvery <= 120_000, `rotateEvery is ${rotateEvery}`);
+  const effect = shell.slice(shell.indexOf('$effect(() => {\n    if (!changing'));
+  const body = effect.slice(0, effect.indexOf('});'));
+  assert.match(body, /if \(!changing \|\| matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\) return;/);
+  assert.match(body, /return poll\(.*rotateEvery\)/);
+  assert.match(shell, /let changing = \$derived\(rotates\(route, instances\)\)/);
+  assert.match(shell, /ambientFor\(route, instances, latest, rand, step\)/);
+});
+
+test('pages with a changing background put their content on a glass sheet with scrim', () => {
+  assert.match(shell, /<div class="enter" class:sheet class:scrim=\{sheet\}>/);
+  assert.match(shell, /let sheet = \$derived\(changing && page !== 'queue' && page !== 'history'\)/);
+  const style = shell.slice(shell.indexOf('<style'));
+  const rule = style.slice(style.indexOf('.sheet {'), style.indexOf('}', style.indexOf('.sheet {')));
+  assert.match(rule, /background:\s*var\(--glass\)/);
+  assert.doesNotMatch(rule, /backdrop-filter|filter:|transition|animation/);
+});

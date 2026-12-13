@@ -8,7 +8,33 @@ export type Backdrop = { src: string; tint: string };
 
 const fanart = (instance: string, id: number, version = '') => coverUrl(instance, id, 'fanart-1280.jpg', version);
 
-export function ambientFor(route: Route, instances: Instance[] | null, latest: Latest[], rand: number): Backdrop {
+export const backdrops = ['mountain-stars', 'winter-tree', 'aurora-lapland', 'aurora-lake', 'fog-woods', 'fog-forest', 'desert-sky', 'star-trails'].map((n) => `/assets/backdrops/${n}.webp`);
+
+export const rotateEvery = 45_000;
+
+const arr = (type: string) => type === 'sonarr' || type === 'radarr';
+
+const changing = ['instances', 'logs', 'settings', 'diagnostics', 'api'];
+
+export function rotates(route: Route, instances: Instance[] | null): boolean {
+  if (route.page !== 'app') return changing.includes(route.page);
+  const instance = instances?.find((i) => i.id === route.id);
+  if (!instance) return false;
+  return !arr(instance.type) || route.area === 'settings' || route.area === 'system';
+}
+
+const pick = <T>(list: T[], rand: number, step = 0): T | undefined => list[(Math.min(Math.floor(rand * list.length), list.length - 1) + step) % list.length];
+
+export function ambientFor(route: Route, instances: Instance[] | null, latest: Latest[] | null, rand: number, step = 0): Backdrop {
+  if (rotates(route, instances)) {
+    const own = route.page === 'app' ? instances?.find((i) => i.id === route.id) : undefined;
+    const tint = own?.type ?? '';
+    if (!instances || !latest) return { src: '', tint };
+    const shown = new Set(instances.filter((i) => arr(i.type) && !i.hideDashboard && (!own || !arr(own.type) || i.id === own.id)).map((i) => i.id));
+    const pics = latest.filter((l) => shown.has(l.instance)).map((l) => fanart(l.instance, l.id, l.fanartVersion));
+    return { src: pick(pics.length ? pics : backdrops, rand, step)!, tint };
+  }
+  latest ??= [];
   if (route.page !== 'app' && route.page !== 'notfound') {
     return { src: latest[0] ? fanart(latest[0].instance, latest[0].id, latest[0].fanartVersion) : '', tint: '' };
   }
@@ -17,9 +43,8 @@ export function ambientFor(route: Route, instances: Instance[] | null, latest: L
   if (!instance) return { src: '', tint: '' };
   const page = pageOf(instance.type, route);
   if (page === 'detail' && route.item) return { src: fanart(instance.id, route.item), tint: instance.type };
-  const own = latest.filter((l) => l.instance === instance.id);
-  const pick = own[Math.min(Math.floor(rand * own.length), own.length - 1)];
-  return { src: pick ? fanart(pick.instance, pick.id, pick.fanartVersion) : '', tint: instance.type };
+  const chosen = pick(latest.filter((l) => l.instance === instance.id), rand);
+  return { src: chosen ? fanart(chosen.instance, chosen.id, chosen.fanartVersion) : '', tint: instance.type };
 }
 
 export function latestOf(o: Overview): Latest[] {

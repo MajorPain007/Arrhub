@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Ambient from './components/Ambient.svelte';
   import AppStrip from './components/AppStrip.svelte';
   import Blocklist from './components/Blocklist.svelte';
@@ -28,12 +29,13 @@
   import SabSettings from './pages/SabSettings.svelte';
   import ManualImport from './pages/ManualImport.svelte';
   import Wanted from './pages/Wanted.svelte';
-  import { ambientFor, latestOf } from './lib/ambient.ts';
+  import { ambientFor, latestOf, rotateEvery, rotates } from './lib/ambient.ts';
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
   import { pageOf } from './lib/apps.ts';
   import type { Latest, Overview } from './lib/overview.ts';
+  import { poll } from './lib/poll.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
@@ -62,8 +64,16 @@
   }
 
   const rand = Math.random();
-  let latest = $state<Latest[]>([]);
-  let backdrop = $derived(ambientFor(route, instances, latest, rand));
+  let latest = $state<Latest[] | null>(null);
+  let step = $state(0);
+  let changing = $derived(rotates(route, instances));
+  let sheet = $derived(changing && page !== 'queue' && page !== 'history');
+  let backdrop = $derived(ambientFor(route, instances, latest, rand, step));
+
+  $effect(() => {
+    if (!changing || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    return poll(async () => untrack(() => void (step += 1)), rotateEvery);
+  });
 
   async function loadLatest() {
     try {
@@ -106,7 +116,7 @@
         <Notice>Instances could not be loaded: {error}</Notice>
       {/if}
       {#key hrefFor(route)}
-      <div class="enter">
+      <div class="enter" class:sheet class:scrim={sheet}>
       <Guard>
       {#if route.page === 'app'}
         {#if instance && page}
@@ -209,7 +219,19 @@
     min-width: 0;
   }
 
+  .sheet {
+    flex: 0 0 auto;
+    padding: var(--s4);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: var(--glass);
+  }
+
   @media (max-width: 768px) {
+    .sheet {
+      padding: var(--s3);
+    }
+
     .content {
       padding-bottom: calc(var(--s4) + var(--bottom-nav) + var(--safe-bottom) + var(--float-gap) * 2);
     }

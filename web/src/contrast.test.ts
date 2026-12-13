@@ -190,3 +190,18 @@ test('the app colours stay readable as text on every glass frame in both modes o
   }
   assert.deepEqual(bad, []);
 });
+
+test('the glass sheet with scrim of the pages with changing backgrounds keeps every colour readable over white and black pictures in light and dark', () => {
+  const shell = readFileSync(join(srcDir, 'Shell.svelte'), 'utf8');
+  assert.match(shell, /\.sheet \{[^}]*background:\s*var\(--glass\)/);
+  assert.match(shell, /class:scrim=\{sheet\}/);
+  const bad: string[] = [];
+  for (const c of cases()) {
+    const surface = composite(c.v['--scrim'], composite(c.v['--glass'], backdrop(c)));
+    for (const name of [...COLOURS, '--app-sonarr', '--app-radarr', '--app-prowlarr', '--app-sabnzbd']) {
+      const r = contrast(c.v[name], surface);
+      if (r < 4.5) bad.push(`${c.label}: ${name} on the sheet ${surface} is ${r.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
