@@ -335,6 +335,17 @@ func TestEnvLocalWithoutPasswordOffersOnlyLocal(t *testing.T) {
 	e.want(e.get("/api/instances", nil), http.StatusUnauthorized)
 }
 
+func TestStatusNamesOIDCFromEnv(t *testing.T) {
+	_, raw := newEnv(t).status(nil)
+	if newEnv(t).flag(raw, "oidcLocked") {
+		t.Error("oidcLocked true without ARRHUB_OIDC_*")
+	}
+	e := newEnv(t, "ARRHUB_OIDC_ISSUER=https://id.example.com", "ARRHUB_OIDC_CLIENT_ID=arrhub", "ARRHUB_OIDC_CLIENT_SECRET=s3cret")
+	if _, raw := e.status(nil); !e.flag(raw, "oidcLocked") {
+		t.Error("oidcLocked false with ARRHUB_OIDC_*")
+	}
+}
+
 func TestEnvLocalRejectsSetupNone(t *testing.T) {
 	e := newEnv(t, "ARRHUB_AUTH_MODE=local")
 	rec := e.setupMode("none")

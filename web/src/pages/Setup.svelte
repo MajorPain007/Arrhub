@@ -64,11 +64,15 @@
   </AuthCard>
 {:else if step === 'oidc'}
   <AuthCard title="Sign in with OIDC">
-    <p class="dim hint">Create an OIDC client at your provider with the redirect URL below, enter its values and test them. If ARRHUB_OIDC_* is set, leave the fields empty.</p>
-    <OidcForm bind:values={oidc} bind:tested secretSet={false} locked={false} redirectUrl={location.origin + callbackPath} />
+    {#if status.oidcLocked}
+      <p class="dim hint">The OIDC provider is set by ARRHUB_OIDC_*. arrhub tests it when you finish.</p>
+    {:else}
+      <p class="dim hint">Create an OIDC client at your provider with the redirect URL below, enter its values and test them.</p>
+      <OidcForm bind:values={oidc} bind:tested secretSet={false} locked={false} redirectUrl={location.origin + callbackPath} />
+    {/if}
     <p class="hint">Emergency access: username and password for <code>/#/login/local</code>, in case the provider is down.</p>
-    <CreateLogin {ondone} onerror={failed} {oidc} ready={tested} oncancel={modes.length > 1 ? () => (chosen = 'choose') : undefined} cancelLabel="Back" />
-    {#if !tested}<p class="dim hint">Test the configuration first.</p>{/if}
+    <CreateLogin {ondone} onerror={failed} {oidc} ready={status.oidcLocked || tested} oncancel={modes.length > 1 ? () => (chosen = 'choose') : undefined} cancelLabel="Back" />
+    {#if !status.oidcLocked && !tested}<p class="dim hint">Test the configuration first.</p>{/if}
   </AuthCard>
 {:else}
   <AuthCard title="Use arrhub without login?">

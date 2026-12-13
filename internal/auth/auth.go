@@ -152,12 +152,13 @@ func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 	s := struct {
 		Mode          string   `json:"mode"`
 		ModeLocked    bool     `json:"modeLocked"`
+		OIDCLocked    bool     `json:"oidcLocked"`
 		SetupRequired bool     `json:"setupRequired"`
 		SetupOpen     bool     `json:"setupOpen"`
 		SetupModes    []string `json:"setupModes,omitempty"`
 		Authenticated bool     `json:"authenticated"`
 		Username      string   `json:"username,omitempty"`
-	}{Mode: cur.Mode, ModeLocked: a.cfg.AuthMode != "", SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
+	}{Mode: cur.Mode, ModeLocked: a.cfg.AuthMode != "", OIDCLocked: a.cfg.OIDCLocked(), SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
 	if s.SetupRequired {
 		s.SetupOpen, s.SetupModes = cur.Mode != config.ModeNone && a.setupOpen(), a.setupModes()
 	}

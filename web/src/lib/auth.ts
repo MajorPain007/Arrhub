@@ -3,6 +3,7 @@ export type Mode = 'local' | 'none' | 'oidc';
 export type AuthStatus = {
   mode: Mode;
   modeLocked: boolean;
+  oidcLocked?: boolean;
   setupRequired: boolean;
   setupOpen: boolean;
   setupModes?: Mode[];

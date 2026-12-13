@@ -1878,6 +1878,10 @@
             "type": "boolean",
             "description": "true when ARRHUB_AUTH_MODE sets the login mode; it cannot be switched then."
           },
+          "oidcLocked": {
+            "type": "boolean",
+            "description": "true when ARRHUB_OIDC_* sets the OIDC provider; the setup then only asks for the emergency login."
+          },
           "setupRequired": {
             "type": "boolean",
             "description": "true while no password is set."
