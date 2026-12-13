@@ -296,3 +296,141 @@ func TestSabSavedPasswordsGoOnlyToTheSavedServer(t *testing.T) {
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "misc", "keyword", "email_server", "value", "smtp.other.invalid"))
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "servers", "name", "arrhubtest-target", "host", "news.other.invalid", "username", "u", "password", "Typed-arrhubtest"))
 }
+
+func sabHistoryIDs(t *testing.T, c *http.Client, archive bool) map[string]bool {
+	t.Helper()
+	target := arrhub + "/api/activity/history?fresh=1&instance=sabnzbd"
+	if archive {
+		target = arrhub + "/api/activity/history?instance=sabnzbd&archive=1"
+	}
+	var page struct {
+		Items []struct {
+			NzoID string `json:"nzoId"`
+		}
+	}
+	if a := fetch(t, c, http.MethodGet, target, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &page) != nil {
+		t.Fatalf("history (archive %v) answered %d %s", archive, a.status, a.body)
+	}
+	ids := map[string]bool{}
+	for _, i := range page.Items {
+		ids[i.NzoID] = true
+	}
+	return ids
+}
+
+func failedJob(t *testing.T, name string) string {
+	t.Helper()
+	added, _ := direct(t, "mode", "addurl", "name", "http://127.0.0.1:8080/"+name+".nzb", "nzbname", name)["nzo_ids"].([]any)
+	if len(added) != 1 {
+		t.Fatalf("addurl for %s added %v", name, added)
+	}
+	id := added[0].(string)
+	t.Cleanup(func() {
+		direct(t, "mode", "queue", "name", "delete", "value", id, "del_files", "1")
+		direct(t, "mode", "history", "name", "delete", "value", id, "archive", "0", "del_files", "1")
+	})
+	for range 40 {
+		h, _ := direct(t, "mode", "history", "search", name)["history"].(map[string]any)
+		if slots, _ := h["slots"].([]any); len(slots) > 0 {
+			return id
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	t.Fatalf("%s did not fail into the history within 20 seconds", name)
+	return ""
+}
+
+func TestSabHistoryDeletesToTheArchiveAndForGoodThroughTheProxy(t *testing.T) {
+	c := session(t)
+	kept := failedJob(t, "arrhubtest-archive")
+	gone := failedJob(t, "arrhubtest-permanent")
+
+	mustOK(t, viaProxy(t, c, "mode", "history", "name", "delete", "value", kept, "archive", "1", "del_files", "0"))
+	if sabHistoryIDs(t, c, false)[kept] || !sabHistoryIDs(t, c, true)[kept] {
+		t.Errorf("a job deleted into the archive must leave the history and show in the archive")
+	}
+	mustOK(t, viaProxy(t, c, "mode", "history", "name", "delete", "value", kept, "archive", "0", "del_files", "0"))
+	if sabHistoryIDs(t, c, true)[kept] {
+		t.Errorf("a job deleted from the archive must be gone for good")
+	}
+
+	mustOK(t, viaProxy(t, c, "mode", "history", "name", "delete", "value", gone, "archive", "0", "del_files", "0"))
+	if sabHistoryIDs(t, c, false)[gone] || sabHistoryIDs(t, c, true)[gone] {
+		t.Errorf("a job deleted permanently must be neither in the history nor in the archive")
+	}
+}
+
+func TestSabNotificationScriptTestPassesAPlaceholderInAPlainField(t *testing.T) {
+	c := session(t)
+	a := viaProxy(t, c, "mode", "test_nscript", "nscript_script", "None", "nscript_parameters", "(hidden)")
+	var m map[string]any
+	if a.status != http.StatusOK || json.Unmarshal(a.body, &m) != nil || m["status"] == nil {
+		t.Errorf("test_nscript answered %d %s, want the answer of SABnzbd", a.status, a.body)
+	}
+}
+
+func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing.T) {
+	c := session(t)
+	web := *c
+	web.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	const (
+		feed    = "arrhubtest-rss"
+		file    = "/tmp/arrhubtest-feed.xml"
+		itemKey = "FEEDITEMKEY0123456789"
+		job     = "Arrhubtest.Rss.S01E01.720p"
+	)
+	link := "http://127.0.0.1:8080/api?mode=version&apikey=" + itemKey
+	route := func(path string, pairs ...string) answer {
+		q := url.Values{}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			q.Add(pairs[i], pairs[i+1])
+		}
+		return fetch(t, &web, http.MethodGet, arrhub+"/api/i/sabnzbd/"+path+"?"+q.Encode(), nil, nil)
+	}
+	sawRedirect := func(what string, a answer) {
+		t.Helper()
+		if a.status != http.StatusSeeOther {
+			t.Fatalf("%s answered %d %s, want the redirect of SABnzbd", what, a.status, a.body)
+		}
+	}
+	inContainer(t, "arrhubtest-sabnzbd-1", "cat > "+file+" <<'EOF'\n"+`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>arrhubtest</title><item><title>`+job+`</title><link>`+strings.ReplaceAll(link, "&", "&amp;")+`</link><pubDate>Sun, 13 Dec 2026 12:00:00 +0000</pubDate></item></channel></rss>`+"\nEOF")
+	t.Cleanup(func() {
+		h, _ := direct(t, "mode", "queue", "search", job)["queue"].(map[string]any)
+		slots, _ := h["slots"].([]any)
+		for _, s := range slots {
+			direct(t, "mode", "queue", "name", "delete", "value", s.(map[string]any)["nzo_id"].(string), "del_files", "1")
+		}
+		direct(t, "mode", "del_config", "section", "rss", "keyword", feed)
+		inContainer(t, "arrhubtest-sabnzbd-1", "rm -f "+file)
+	})
+
+	sawRedirect("add_rss_feed", route("config/rss/add_rss_feed", "feed", feed, "uri", file, "enable", "0"))
+	sawRedirect("test_rss_feed", route("config/rss/test_rss_feed", "feed", feed))
+	page := route("config/rss/", "feed", feed)
+	if page.status != http.StatusOK || bytes.Contains(page.body, []byte(itemKey)) || !bytes.Contains(page.body, []byte(job)) {
+		t.Fatalf("results page: status %d, shows the item %v, shows the key %v", page.status, bytes.Contains(page.body, []byte(job)), bytes.Contains(page.body, []byte(itemKey)))
+	}
+	shown := strings.ReplaceAll(link, itemKey, "(hidden)")
+	if !bytes.Contains(page.body, []byte(strings.ReplaceAll(shown, "&", "&amp;"))) {
+		t.Fatalf("the result link is not shown as %s", shown)
+	}
+
+	sawRedirect("download", route("config/rss/download", "feed", feed, "url", shown, "nzbname", job))
+	if queued := func() bool {
+		for range 20 {
+			h, _ := direct(t, "mode", "queue", "search", job)["queue"].(map[string]any)
+			if slots, _ := h["slots"].([]any); len(slots) > 0 {
+				return true
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		return false
+	}(); !queued {
+		t.Errorf("SABnzbd did not queue %s: it only downloads links of its feed results, so arrhub did not send the real link", job)
+	}
+
+	sawRedirect("del_rss_feed", route("config/rss/del_rss_feed", "feed", feed))
+	if rss, _ := sabSection(t, "rss")["rss"].([]any); strings.Contains(toJSON(rss), feed) {
+		t.Errorf("feeds after deleting: %v", rss)
+	}
+}
