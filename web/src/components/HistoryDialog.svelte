@@ -3,7 +3,8 @@
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { day, historyRows, historyUrl, type Episode, type HistoryRecord } from '../lib/detail.ts';
+  import { dateText } from '../lib/format.ts';
+  import { historyRows, historyUrl, type Episode, type HistoryRecord } from '../lib/detail.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   let { open = $bindable(false), type, instance, id, season, episodes, title }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; episodes: Episode[]; title: string } = $props();
@@ -35,7 +36,7 @@
         <div class="row">
           <span class="badge" class:err={h.event === 'Failed'}>{h.event}</span>
           <span class="name">{h.title}{#if h.detail} <span class="dim">{h.detail}</span>{/if}</span>
-          <span class="dim date">{day(h.date)}</span>
+          <span class="dim date">{dateText(h.date)}</span>
         </div>
       {:else}
         <p class="dim">No history</p>

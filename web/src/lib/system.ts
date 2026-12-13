@@ -1,4 +1,5 @@
 import type { Call } from './activity.ts';
+import { dateTimeText, numberText, sizeText } from './format.ts';
 
 export function apiBase(id: string, type: string): string {
   return `/api/i/${id}/api/${type === 'prowlarr' ? 'v1' : 'v3'}`;
@@ -16,7 +17,7 @@ export function durationText(s: string | undefined): string {
   const days = Number(m[1] ?? 0);
   if (days > 3650) return dash;
   const total = ((days * 24 + Number(m[2])) * 60 + Number(m[3])) * 60 + Number(m[4]);
-  if (total < 60) return `${total.toFixed(1)} s`;
+  if (total < 60) return `${numberText(total)} s`;
   if (total < 3600) return `${Math.floor(total / 60)} min ${Math.floor(total % 60)} s`;
   return `${Math.floor(total / 3600)} h ${Math.floor((total % 3600) / 60)} min`;
 }
@@ -27,17 +28,6 @@ export function intervalText(minutes: number): string {
   if (minutes % 1440 === 0) return unit(minutes / 1440, 'day');
   if (minutes % 60 === 0) return unit(minutes / 60, 'hour');
   return unit(minutes, 'minute');
-}
-
-export function bytesText(n: number): string {
-  if (!Number.isFinite(n)) return '?';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return i === 0 ? `${n} B` : `${n.toFixed(1)} ${units[i]}`;
 }
 
 export type Tone = 'ok' | 'err' | 'busy' | 'dim';
@@ -116,7 +106,7 @@ export function blocklistRemove(base: string, ids: number[]): Call {
 
 export function whenText(iso: string | undefined): string {
   const t = Date.parse(iso ?? '');
-  return Number.isNaN(t) || t < 86400000 ? dash : new Date(t).toLocaleString();
+  return Number.isNaN(t) || t < 86400000 ? dash : dateTimeText(new Date(t));
 }
 
 export const restoreCall = (base: string, id: number): Call => ({ method: 'POST', path: `${base}/system/backup/restore/${id}` });
@@ -131,7 +121,7 @@ export const maxUpload = 10 << 20;
 
 export function uploadProblem(file: { name: string; size: number }): string {
   if (!/\.zip$/i.test(file.name)) return 'Choose the .zip file of a backup.';
-  if (file.size > maxUpload) return `The file is ${bytesText(file.size)}. arrhub passes uploads up to ${bytesText(maxUpload)}; restore larger backups in the app itself.`;
+  if (file.size > maxUpload) return `The file is ${sizeText(file.size)}. arrhub passes uploads up to ${sizeText(maxUpload)}; restore larger backups in the app itself.`;
   return '';
 }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedDate, bannerUrl, blurUrl, logoUrl, libraryItems, nextOf, storedView, views, type LibItem } from './library.ts';
+import { dateText } from './format.ts';
+import { bannerUrl, blurUrl, logoUrl, libraryItems, nextOf, storedView, views, type LibItem } from './library.ts';
 
 const raw = (o: Record<string, unknown> = {}) => ({ id: 1, title: 'X', year: 2000, status: 'ended', monitored: true, added: '', qualityProfileId: 1, tags: [], ...o });
 const one = (type: 'sonarr' | 'radarr', o: Record<string, unknown> = {}) => libraryItems(type, [raw(o)] as never)[0];
@@ -85,7 +86,7 @@ test('the instance id is url encoded in all three urls', () => {
 
 test('nextOf names the next episode with the formatted date', () => {
   const iso = '2026-12-01T20:00:00Z';
-  assert.equal(nextOf(blank({ next: iso })), `Next episode ${addedDate(iso)}`);
+  assert.equal(nextOf(blank({ next: iso })), `Next episode ${dateText(iso)}`);
   assert.match(nextOf(blank({ next: iso })), /^Next episode \S/);
 });
 

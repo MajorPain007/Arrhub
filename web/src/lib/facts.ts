@@ -1,4 +1,5 @@
-import { pendingStates, size, type QueueItem } from './activity.ts';
+import { pendingStates, type QueueItem } from './activity.ts';
+import { numberText } from './format.ts';
 import { safeLink } from './url.ts';
 import type { ArrType } from './wanted.ts';
 
@@ -19,13 +20,11 @@ export function movieRatings(r?: Record<string, { value?: number } | undefined>)
   const rt = r?.rottenTomatoes?.value;
   return [
     { name: 'TMDb', text: percent(r?.tmdb?.value) },
-    { name: 'IMDb', text: r?.imdb?.value ? r.imdb.value.toFixed(1) : '' },
+    { name: 'IMDb', text: r?.imdb?.value ? numberText(r.imdb.value) : '' },
     { name: 'RT', text: rt ? `${Math.round(rt)}%` : '' },
     { name: 'Trakt', text: percent(r?.trakt?.value) },
   ].filter((x) => x.text);
 }
-
-export const sizeText = (bytes?: number): string => (bytes ? size(bytes) : '0 B');
 
 export function yearSpan(item: { year?: number; ended?: boolean; lastAired?: string }): string {
   if (!item.year) return '';

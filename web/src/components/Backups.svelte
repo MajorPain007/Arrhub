@@ -6,7 +6,8 @@
   import type { Instance } from '../lib/instances.ts';
   import { saveFile } from '../lib/save.ts';
   import { toast } from '../lib/toast.svelte.ts';
-  import { apiBase, backupPath, bytesText, commandCall, deleteBackupCall, restartCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
+  import { sizeText } from '../lib/format.ts';
+  import { apiBase, backupPath, commandCall, deleteBackupCall, restartCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
 
   type Backup = { id: number; name: string; type: string; size: number; time: string };
 
@@ -163,7 +164,7 @@
         <tr>
           <td data-label="Name">{b.name}</td>
           <td data-label="Type">{b.type}</td>
-          <td data-label="Size">{bytesText(b.size)}</td>
+          <td data-label="Size">{sizeText(b.size)}</td>
           <td data-label="Created">{whenText(b.time)}</td>
           <td class="end">
             <button class="btn small" onclick={() => download(b)}>Download</button>

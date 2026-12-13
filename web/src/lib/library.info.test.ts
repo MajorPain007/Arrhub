@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultInfo, infoKey, infoLines, infoOptions, storedInfo } from './columns.ts';
-import { addedDate, libraryItems } from './library.ts';
-import { size } from './activity.ts';
+import { libraryItems } from './library.ts';
+import { dateText, sizeText } from './format.ts';
 
 const ctx = { profiles: new Map([[3, 'HD-1080p']]), tags: new Map([[7, 'kids']]) };
 
@@ -54,12 +54,12 @@ test('storedInfo falls back to the default for bad input', () => {
 });
 
 test('infoLines for Sonarr', () => {
-  assert.deepEqual(infoLines('sonarr', ['year', 'network', 'profile', 'seasons', 'size', 'tags', 'path'], show, ctx), ['2010', 'HBO', 'HD-1080p', '3', size(2048), 'kids', '/tv/Show']);
-  assert.deepEqual(infoLines('sonarr', ['next', 'previous', 'added'], show, ctx), [addedDate('2022-03-01T00:00:00Z'), addedDate('2022-01-01T00:00:00Z'), addedDate('2022-02-02T00:00:00Z')]);
+  assert.deepEqual(infoLines('sonarr', ['year', 'network', 'profile', 'seasons', 'size', 'tags', 'path'], show, ctx), ['2010', 'HBO', 'HD-1080p', '3', sizeText(2048), 'kids', '/tv/Show']);
+  assert.deepEqual(infoLines('sonarr', ['next', 'previous', 'added'], show, ctx), [dateText('2022-03-01T00:00:00Z'), dateText('2022-01-01T00:00:00Z'), dateText('2022-02-02T00:00:00Z')]);
 });
 
 test('infoLines for Radarr', () => {
-  assert.deepEqual(infoLines('radarr', ['year', 'studio', 'inCinemas', 'tmdb', 'imdb'], film, ctx), ['2015', 'A24', addedDate('2015-01-01T00:00:00Z'), '74%', '8.3']);
+  assert.deepEqual(infoLines('radarr', ['year', 'studio', 'inCinemas', 'tmdb', 'imdb'], film, ctx), ['2015', 'A24', dateText('2015-01-01T00:00:00Z'), '74%', '8.3']);
 });
 
 test('infoLines skips progress, empty texts and foreign keys', () => {

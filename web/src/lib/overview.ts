@@ -1,5 +1,5 @@
 import type { QueueItem } from './activity.ts';
-import { size } from './activity.ts';
+import { sizeText } from './format.ts';
 import { dayKey, type CalendarItem } from './calendar.ts';
 import { countHealth, stateOf, type Counts, type Health, type State } from './health.ts';
 import type { Instance } from './instances.ts';
@@ -94,5 +94,5 @@ export function upcomingUrl(now: Date): string {
 }
 
 export function freeText(disks: Disk[]): string {
-  return disks.length ? size(Math.min(...disks.map((d) => d.free))) : '';
+  return disks.length ? sizeText(Math.min(...disks.map((d) => d.free))) : '';
 }

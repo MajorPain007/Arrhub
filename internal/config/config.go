@@ -125,6 +125,7 @@ type file struct {
 	Auth      Auth       `json:"auth,omitzero"`
 	Tokens    []Token    `json:"tokens,omitempty"`
 	Layout    Layout     `json:"layout,omitzero"`
+	Formats   Formats    `json:"formats,omitzero"`
 	OIDC      OIDC       `json:"oidc,omitzero"`
 	ResetHash string     `json:"resetHash,omitempty"`
 }

@@ -33,7 +33,6 @@
     storedMonitoredOnly,
     storedView,
     timeRange,
-    uiPrefs,
     visibleDays,
     type Calendar,
     type CalendarItem,
@@ -42,6 +41,7 @@
     type DisplayStatus,
   } from '../lib/calendar.ts';
   import { downloadsOf, movieDownload } from '../lib/facts.ts';
+  import { firstWeekday, locale } from '../lib/format.ts';
   import { icsOf } from '../lib/ics.ts';
   import type { Instance } from '../lib/instances.ts';
   import { read, write } from '../lib/pick.ts';
@@ -56,7 +56,6 @@
   let view = $state<CalendarView>(storedView(read(calendarViewKey)));
   let monitoredOnly = $state(storedMonitoredOnly(read(calendarFilterKey)));
   let options = $state<CalendarOptions>(calendarOptions(read(calendarOptionsKey)));
-  let prefs = $state({ firstDay: 0, hour12: true });
   let selected = $state(dayKey(today));
   let data = $state<Calendar | null>(null);
   let error = $state('');
@@ -67,7 +66,7 @@
 
   let ids = $derived((instances ?? []).filter((i) => (i.type === 'sonarr' || i.type === 'radarr') && (only ? i.id === only : !i.hideCalendar)).map((i) => i.id));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
-  let days = $derived(visibleDays(view, anchor, prefs.firstDay));
+  let days = $derived(visibleDays(view, anchor, firstWeekday()));
   let inRange = $derived(new Set(days));
   let url = $derived(calendarUrl(days, only));
   let listed = $derived(shownItems(data?.items ?? [], monitoredOnly).filter((i) => inRange.has(dayKey(new Date(i.date)))));
@@ -77,7 +76,7 @@
   let agenda = $derived([...byDays].sort(([a], [b]) => a.localeCompare(b)));
   let missing = $derived(missingSearchCalls(listed));
   let missingCount = $derived(listed.filter((i) => i.status === 'missing').length);
-  let weekdays = $derived(Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 7 + ((prefs.firstDay + i) % 7)).toLocaleDateString(undefined, { weekday: 'short' })));
+  let weekdays = $derived(Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 7 + ((firstWeekday() + i) % 7)).toLocaleDateString(locale(), { weekday: 'short' })));
   const name = (id: string) => names.get(id) ?? id;
   const columns = $derived(view === 'week' || view === 'forecast');
 
@@ -90,13 +89,6 @@
     return () => clearInterval(timer);
   });
 
-  $effect(() => {
-    const id = ids[0];
-    if (!id) return;
-    request<{ firstDayOfWeek?: number; timeFormat?: string }>('GET', `/api/i/${encodeURIComponent(id)}/api/v3/config/ui`)
-      .then((c) => (prefs = uiPrefs(c)))
-      .catch(() => (prefs = uiPrefs(null)));
-  });
 
   $effect(() => {
     const target = url;
@@ -119,9 +111,9 @@
       const [y, m, d] = key.split('-').map(Number);
       return new Date(y, m - 1, d);
     };
-    if (v === 'month' || v === 'agenda') return new Date(at.getFullYear(), at.getMonth(), 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-    if (v === 'day') return at.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    return `${day(list[0]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} — ${day(list[6]).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    if (v === 'month' || v === 'agenda') return new Date(at.getFullYear(), at.getMonth(), 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+    if (v === 'day') return at.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    return `${day(list[0]).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })} — ${day(list[6]).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' })}`;
   }
 
   const step = (by: number) => (anchor = stepAnchor(view, anchor, by));
@@ -169,12 +161,12 @@
 
   function dayLabel(key: string) {
     const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    return new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
   function shortLabel(key: string) {
     const [y, m, d] = key.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'numeric' });
+    return new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'numeric' });
   }
 
   function statusOf(item: CalendarItem): DisplayStatus {
@@ -199,7 +191,7 @@
     <span class="ct">{item.title}</span>
     {#if item.kind === 'episode'}
       {#if options.info && item.episode}<span class="ci">{item.episode}{item.episodeTitle ? ` ${item.episodeTitle}` : ''}</span>{/if}
-      {#if columns}<span class="ci">{timeRange(item, prefs.hour12)}</span>{/if}
+      {#if columns}<span class="ci">{timeRange(item)}</span>{/if}
     {:else}
       <span class="ci">{kindLabels[item.kind]}</span>
     {/if}
@@ -220,7 +212,7 @@
       </span>
       <span class="facts dim">
         <span>{kindLabels[item.kind]}</span>
-        {#if item.kind === 'episode'}<span>{timeRange(item, prefs.hour12)}</span>{/if}
+        {#if item.kind === 'episode'}<span>{timeRange(item)}</span>{/if}
         {@render marks(item)}
       </span>
     </div>

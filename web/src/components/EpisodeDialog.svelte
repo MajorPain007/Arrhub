@@ -6,7 +6,7 @@
   import Progress from './Progress.svelte';
   import ScoreCell from './ScoreCell.svelte';
   import Skeleton from './Skeleton.svelte';
-  import { size } from '../lib/activity.ts';
+  import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { episodeHistoryUrl, episodeMarker, historyRows, markFailedCall, mediaSummary, type Episode, type EpisodeState, type HistoryRecord } from '../lib/detail.ts';
   import { formatRows } from '../lib/releases.ts';
@@ -123,7 +123,7 @@
         <dl class="facts">
           <dt>Path</dt><dd>{file.relativePath ?? ''}</dd>
           <dt>Quality</dt><dd>{file.quality?.quality?.name ?? 'Unknown'}</dd>
-          <dt>Size</dt><dd>{size(file.size ?? 0)}</dd>
+          <dt>Size</dt><dd>{sizeText(file.size ?? 0)}</dd>
           <dt>Custom format score</dt><dd><ScoreCell score={file.customFormatScore ?? 0} formats={formatRows(file.customFormats, scores)} /></dd>
           {#if file.languages?.length}<dt>Languages</dt><dd>{file.languages.map((l) => l.name).join(', ')}</dd>{/if}
           {#if file.releaseGroup}<dt>Release group</dt><dd>{file.releaseGroup}</dd>{/if}

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as lib from './library.ts';
 import { statusBar } from './status.ts';
-import { size } from './activity.ts';
+import { sizeText } from './format.ts';
 
 const movies = lib.libraryItems('radarr', [
   { id: 1, title: 'Wanted', year: 2020, status: 'released', monitored: true, added: '', qualityProfileId: 1, tags: [], hasFile: false, isAvailable: true },
@@ -109,14 +109,14 @@ test('libraryStats counts status and monitoring', () => {
 
 test('statsText for Sonarr', () => {
   const s = lib.libraryStats(shows);
-  assert.equal(lib.statsText('sonarr', s), `4 series · 1 ended · 3 continuing · 3 monitored · 1 unmonitored · 35 episodes · 4 files · ${size(1024)}`);
-  assert.equal(lib.statsText('sonarr', lib.libraryStats([])), '0 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 0 episodes · 0 files · 0 KB'.replace('0 KB', size(0)));
+  assert.equal(lib.statsText('sonarr', s), `4 series · 1 ended · 3 continuing · 3 monitored · 1 unmonitored · 35 episodes · 4 files · ${sizeText(1024)}`);
+  assert.equal(lib.statsText('sonarr', lib.libraryStats([])), '0 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 0 episodes · 0 files · 0 KB'.replace('0 KB', sizeText(0)));
 });
 
 test('statsText for Radarr', () => {
   const s = lib.libraryStats(movies);
-  assert.equal(lib.statsText('radarr', s), `5 movies · 2 movie files · 3 monitored · 2 unmonitored · ${size(20)}`);
-  assert.equal(lib.statsText('radarr', lib.libraryStats(movies.slice(0, 1))), '1 movie · 0 movie files · 1 monitored · 0 unmonitored · 0 KB'.replace('0 KB', size(0)));
+  assert.equal(lib.statsText('radarr', s), `5 movies · 2 movie files · 3 monitored · 2 unmonitored · ${sizeText(20)}`);
+  assert.equal(lib.statsText('radarr', lib.libraryStats(movies.slice(0, 1))), '1 movie · 0 movie files · 1 monitored · 0 unmonitored · 0 KB'.replace('0 KB', sizeText(0)));
 });
 
 test('statsText uses the singular', () => {

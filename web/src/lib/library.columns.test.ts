@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { columnsOf, columnsKey, defaultColumns, storedColumns, toggleColumn, moveColumn, cellText } from './columns.ts';
-import { addedDate, libraryItems } from './library.ts';
+import { libraryItems } from './library.ts';
 import { runtimeText } from './facts.ts';
-import { size } from './activity.ts';
+import { dateText, sizeText } from './format.ts';
 
 const sonarrKeys = 'status title type network profile next previous language added seasons folder episodes count latest year path size genres rating certification groups tags scene monitorNew actions'.split(' ');
 const radarrKeys = 'title originalTitle collection studio profile language added year inCinemas digital physical runtime minAvailability path size genres release status tmdb imdb tomato trakt popularity certification groups tags actions'.split(' ');
@@ -210,7 +210,7 @@ test('cellText for Sonarr columns', () => {
   assert.equal(t('certification'), 'TV-MA');
   assert.equal(t('genres'), 'Drama, Crime');
   assert.equal(t('groups'), 'A, B');
-  assert.equal(t('size'), size(2048));
+  assert.equal(t('size'), sizeText(2048));
   assert.equal(t('size', series({ statistics: { episodeCount: 1 } })), '0 B');
   assert.equal(t('actions'), '');
 });
@@ -218,9 +218,9 @@ test('cellText for Sonarr columns', () => {
 test('cellText formats dates, ratings and raw values for Sonarr', () => {
   const s = series();
   const t = (k: string, i = s) => cellText('sonarr', k, i, ctx);
-  assert.equal(t('added'), addedDate('2022-02-02T00:00:00Z'));
-  assert.equal(t('next'), addedDate('2022-03-01T00:00:00Z'));
-  assert.equal(t('previous'), addedDate('2022-01-01T00:00:00Z'));
+  assert.equal(t('added'), dateText('2022-02-02T00:00:00Z'));
+  assert.equal(t('next'), dateText('2022-03-01T00:00:00Z'));
+  assert.equal(t('previous'), dateText('2022-01-01T00:00:00Z'));
   assert.equal(t('next', series({ nextAiring: undefined })), '');
   assert.equal(t('added', series({ added: '' })), '');
   assert.equal(t('rating'), '84%');
@@ -252,11 +252,11 @@ test('cellText for Radarr columns', () => {
   assert.equal(t('minAvailability', movie({ minimumAvailability: 'announced' })), 'Announced');
   assert.equal(t('minAvailability', movie({ minimumAvailability: 'released' })), 'Released');
   assert.equal(t('runtime'), runtimeText(125));
-  assert.equal(t('inCinemas'), addedDate('2015-01-01T00:00:00Z'));
-  assert.equal(t('digital'), addedDate('2015-03-01T00:00:00Z'));
-  assert.equal(t('physical'), addedDate('2015-04-01T00:00:00Z'));
+  assert.equal(t('inCinemas'), dateText('2015-01-01T00:00:00Z'));
+  assert.equal(t('digital'), dateText('2015-03-01T00:00:00Z'));
+  assert.equal(t('physical'), dateText('2015-04-01T00:00:00Z'));
   assert.equal(t('physical', movie({ physicalRelease: undefined })), '');
-  assert.equal(t('size'), size(5 * 2 ** 30));
+  assert.equal(t('size'), sizeText(5 * 2 ** 30));
   assert.equal(t('tmdb'), '74%');
   assert.equal(t('trakt'), '78%');
   assert.equal(t('imdb'), '8.3');

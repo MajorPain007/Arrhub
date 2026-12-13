@@ -214,12 +214,6 @@ export type DetailItem = {
   images?: unknown;
 };
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
-export function day(iso: string | undefined): string {
-  return iso ? dayFormat.format(new Date(iso)) : '';
-}
-
 export type EditForm = { monitored: boolean; profile: number; path: string; tags: number[]; seriesType: string; seasonFolder: boolean; monitorNew: string; availability: string };
 
 export function editForm(type: ArrType, item: DetailItem): EditForm {

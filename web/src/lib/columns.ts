@@ -1,6 +1,6 @@
-import { size } from './activity.ts';
 import { runtimeText } from './facts.ts';
-import { addedDate, type LibDownload, type LibItem } from './library.ts';
+import { dateText, numberText, sizeText } from './format.ts';
+import { type LibDownload, type LibItem } from './library.ts';
 import { known } from './pick.ts';
 import type { ArrType } from './wanted.ts';
 
@@ -104,7 +104,7 @@ export const storedInfo = (type: ArrType, raw: string | null): string[] => known
 const capital = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : '');
 const yesNo = (b: boolean): string => (b ? 'Yes' : 'No');
 const number = (n: number): string => (n ? String(n) : '');
-const oneDecimal = (n: number): string => (n ? n.toFixed(1) : '');
+const oneDecimal = (n: number): string => (n ? numberText(n) : '');
 const percentOfTen = (n: number): string => (n ? `${Math.round(n * 10)}%` : '');
 const availability: Record<string, string> = { announced: 'Announced', inCinemas: 'In Cinemas', released: 'Released' };
 
@@ -138,17 +138,17 @@ export function cellText(type: ArrType, key: string, i: LibItem, ctx: CellContex
     case 'tags':
       return i.tagIds.map((t) => ctx.tags.get(t) ?? t).join(', ');
     case 'next':
-      return addedDate(i.next);
+      return dateText(i.next);
     case 'previous':
-      return addedDate(i.previous);
+      return dateText(i.previous);
     case 'added':
-      return addedDate(i.added);
+      return dateText(i.added);
     case 'inCinemas':
-      return addedDate(i.inCinemas);
+      return dateText(i.inCinemas);
     case 'digital':
-      return addedDate(i.digital);
+      return dateText(i.digital);
     case 'physical':
-      return addedDate(i.physical);
+      return dateText(i.physical);
     case 'language':
       return i.language;
     case 'seasons':
@@ -168,7 +168,7 @@ export function cellText(type: ArrType, key: string, i: LibItem, ctx: CellContex
     case 'path':
       return i.path;
     case 'size':
-      return i.size ? size(i.size) : '0 B';
+      return sizeText(i.size ?? 0);
     case 'genres':
       return i.genres;
     case 'certification':

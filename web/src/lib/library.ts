@@ -1,6 +1,6 @@
-import { size, type Call } from './activity.ts';
-import { addedDate } from './dates.ts';
+import type { Call } from './activity.ts';
 import { coverUrl, coverVersions } from './detail.ts';
+import { dateText, sizeText } from './format.ts';
 import { command, type ArrType } from './wanted.ts';
 
 export type LibItem = {
@@ -169,8 +169,6 @@ export function libraryUrls(type: ArrType, instance: string) {
   const base = `/api/i/${encodeURIComponent(instance)}/api/v3`;
   return { items: `${base}/${type === 'sonarr' ? 'series' : 'movie'}`, profiles: `${base}/qualityprofile`, tags: `${base}/tag` };
 }
-
-export { addedDate };
 
 const overviewLimit = 400;
 
@@ -346,8 +344,8 @@ export const libraryStats = (items: LibItem[]) => ({
 
 export function statsText(type: ArrType, s: ReturnType<typeof libraryStats>): string {
   const tail = [`${s.monitored} monitored`, `${s.unmonitored} unmonitored`];
-  if (type === 'radarr') return [plural(s.titles, 'movie'), plural(s.files, 'movie file'), ...tail, size(s.size)].join(' · ');
-  return [`${s.titles} series`, `${s.ended} ended`, `${s.continuing} continuing`, ...tail, plural(s.episodes, 'episode'), plural(s.files, 'file'), size(s.size)].join(' · ');
+  if (type === 'radarr') return [plural(s.titles, 'movie'), plural(s.files, 'movie file'), ...tail, sizeText(s.size)].join(' · ');
+  return [`${s.titles} series`, `${s.ended} ended`, `${s.continuing} continuing`, ...tail, plural(s.episodes, 'episode'), plural(s.files, 'file'), sizeText(s.size)].join(' · ');
 }
 
 type QueuedRow = { instance: string; seriesId?: number; movieId?: number; episodes?: string[]; status: string };
@@ -561,11 +559,11 @@ export const logoUrl = (instance: string, id: number, version = ''): string => c
 
 export const blurUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'fanart-180.jpg', version);
 
-export const nextOf = (i: LibItem): string => (i.next ? `Next episode ${addedDate(i.next)}` : '');
+export const nextOf = (i: LibItem): string => (i.next ? `Next episode ${dateText(i.next)}` : '');
 
 export function factsOf(type: ArrType, i: LibItem, profile?: string): string[] {
   const seasons = type === 'sonarr' && i.seasons ? plural(i.seasons, 'season') : '';
-  return [i.maker, seasons, i.year ? String(i.year) : '', profile ?? '', i.size ? size(i.size) : ''].filter(Boolean);
+  return [i.maker, seasons, i.year ? String(i.year) : '', profile ?? '', i.size ? sizeText(i.size) : ''].filter(Boolean);
 }
 
 export const progressOf = (type: ArrType, i: LibItem, queued = 0): string => (type === 'sonarr' ? `${queued ? `${i.files} + ${queued}` : i.files} of ${i.episodes} episodes` : i.info);

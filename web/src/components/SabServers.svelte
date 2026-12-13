@@ -4,7 +4,7 @@
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { size } from '../lib/activity.ts';
+  import { sizeText } from '../lib/format.ts';
   import { clearServerCounters, dailySeries, deleteCall, lastDays, listOf, retypeHint, statsCall, sabRun, sectionCall, serverCall, serverDraftOf, serverTestCall, serverVerify, testResult, type ServerDraft } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -117,7 +117,7 @@
           <td data-label="Server">{s.displayname || s.name}</td>
           <td data-label="Address">{s.host}:{s.port}{s.ssl ? ' (SSL)' : ''}</td>
           <td data-label="Connections">{s.connections}</td>
-          <td data-label="Downloaded">{size(stats[String(s.name)]?.day ?? 0)} today, {size(stats[String(s.name)]?.total ?? 0)} total</td>
+          <td data-label="Downloaded">{sizeText(stats[String(s.name)]?.day ?? 0)} today, {sizeText(stats[String(s.name)]?.total ?? 0)} total</td>
           <td data-label="Status"><span class="badge" class:err={!s.enable}>{s.enable ? 'Enabled' : 'Disabled'}</span></td>
           <td class="end">
             <button class="btn small" onclick={() => edit(s)}>Edit</button>
@@ -136,12 +136,12 @@
   </div>
   {#each charts as c (c.name)}
     <figure class="chart">
-      <figcaption>{c.name} <span class="dim">· {size(c.days.reduce((n, d) => n + d.bytes, 0))}, most on one day {size(Math.max(0, ...c.days.map((d) => d.bytes)))}</span></figcaption>
+      <figcaption>{c.name} <span class="dim">· {sizeText(c.days.reduce((n, d) => n + d.bytes, 0))}, most on one day {sizeText(Math.max(0, ...c.days.map((d) => d.bytes)))}</span></figcaption>
       <svg viewBox="0 0 {Math.max(1, c.days.length) * 10} 60" preserveAspectRatio="none" role="img" aria-label="{c.name}: downloaded per day from {range.start} to {range.end}">
         <line class="base" x1="0" y1="60" x2={c.days.length * 10} y2="60" />
         {#each c.days as d, i (d.date)}
           <g>
-            <title>{d.date}: {size(d.bytes)}</title>
+            <title>{d.date}: {sizeText(d.bytes)}</title>
             <rect class="hit" x={i * 10} y="0" width="10" height="60" />
             {#if d.bytes > 0}<rect class="day" x={i * 10 + 1} y={60 - Math.max(1, (d.bytes / peak) * 60)} width="8" height={Math.max(1, (d.bytes / peak) * 60)} rx="1" />{/if}
           </g>

@@ -1,4 +1,5 @@
 import type { Option } from './config.ts';
+import { numberText } from './format.ts';
 
 export type RField = { key: string; label: string; kind: 'text' | 'number' | 'checkbox' | 'select' | 'list' | 'tags'; options?: Option[]; help?: string };
 
@@ -124,7 +125,7 @@ const tag: RecordDef = {
 
 function gigabytes(bytes: unknown): string {
   const n = Number(bytes);
-  return Number.isFinite(n) ? `${(n / 1024 ** 3).toFixed(1)} GB` : '?';
+  return Number.isFinite(n) ? `${numberText(n / 1024 ** 3)} GB` : '?';
 }
 
 export function recordDef(section: string, type: string): RecordDef | undefined {

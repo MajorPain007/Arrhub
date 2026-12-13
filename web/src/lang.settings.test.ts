@@ -41,3 +41,21 @@ test('the onboarding starts with the language choice and continues with the next
   assert.ok(card[1].includes('chosen = steps[1]'));
   assert.ok(!card[1].includes('<ThemePicker'), 'the theme comes after the language');
 });
+
+test('the app loads the formats once at start and the calendar takes the week start and clock from them', () => {
+  assert.match(read('Shell.svelte'), /\n  loadFormats\(\);\n/);
+  const calendar = read('pages/Calendar.svelte');
+  assert.doesNotMatch(calendar, /config\/ui/);
+  assert.match(calendar, /visibleDays\(view, anchor, firstWeekday\(\)\)/);
+  assert.match(calendar, /timeRange\(item\)/);
+});
+
+test('Settings offers the four formats with like Sonarr first and saves them for all devices', () => {
+  const settings = read('pages/Settings.svelte');
+  const sec = markupOf(settings).match(/<h2>\{t\('formats\.title'\)\}<\/h2>[\s\S]*?<\/section>/);
+  assert.ok(sec, 'no formats section');
+  for (const list of ['DATE_FORMATS', 'TIME_FORMATS', 'DECIMALS', 'WEEK_STARTS']) assert.ok(sec[0].includes(`{#each ${list} as f (f)}`), list);
+  assert.equal((sec[0].match(/<option value="">/g) ?? []).length, 4);
+  assert.match(settings, /request\('PUT', '\/api\/settings\/formats'/);
+  assert.match(settings, /setFormats\(next\)/);
+});

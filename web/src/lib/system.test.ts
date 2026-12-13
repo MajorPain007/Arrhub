@@ -5,7 +5,6 @@ import {
   backupPath,
   blocklistPath,
   blocklistRemove,
-  bytesText,
   commandCall,
   commandState,
   downloadName,
@@ -17,6 +16,7 @@ import {
   validFileName,
   whenText,
 } from './system.ts';
+import { dateTimeText } from './format.ts';
 
 test('the base path depends on the app: v3 for Sonarr and Radarr, v1 for Prowlarr', () => {
   assert.equal(apiBase('sonarr', 'sonarr'), '/api/i/sonarr/api/v3');
@@ -51,15 +51,6 @@ test('intervals read as every minute, hour, day or n units, 0 is manual', () => 
   assert.equal(intervalText(1440), 'every day');
   assert.equal(intervalText(10080), 'every 7 days');
   assert.equal(intervalText(0), 'manual');
-});
-
-test('sizes read in the largest fitting unit, a broken number shows a question mark', () => {
-  assert.equal(bytesText(0), '0 B');
-  assert.equal(bytesText(512), '512 B');
-  assert.equal(bytesText(1536), '1.5 KB');
-  assert.equal(bytesText(5242880), '5.0 MB');
-  assert.equal(bytesText(24790319104), '23.1 GB');
-  assert.equal(bytesText(NaN), '?');
 });
 
 test('command states map the status and the result to a label and a tone', () => {
@@ -133,7 +124,7 @@ test('one blocklist entry is deleted by id, several in one bulk call', () => {
 });
 
 test('a time shows in local format, the empty .NET date and broken values show a dash', () => {
-  assert.equal(whenText('2026-11-22T10:27:42Z'), new Date('2026-11-22T10:27:42Z').toLocaleString());
+  assert.equal(whenText('2026-11-22T10:27:42Z'), dateTimeText(new Date('2026-11-22T10:27:42Z')));
   assert.equal(whenText('0001-01-01T00:00:00Z'), '–');
   assert.equal(whenText(undefined), '–');
   assert.equal(whenText('soon'), '–');

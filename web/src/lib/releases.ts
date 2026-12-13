@@ -1,5 +1,6 @@
 import type { Call } from './activity.ts';
 import { base } from './detail.ts';
+import { numberText } from './format.ts';
 
 export type ReleaseTarget = { kind: 'episode'; id: number } | { kind: 'season'; seriesId: number; season: number } | { kind: 'movie'; id: number };
 
@@ -51,7 +52,7 @@ export function ageLabel(minutes: number): string {
   if (minutes < 60) return `${Math.floor(minutes)} min`;
   if (minutes < 1440) return `${Math.floor(minutes / 60)} h`;
   if (minutes < 525600) return `${Math.floor(minutes / 1440)} d`;
-  return `${(minutes / 525600).toFixed(1)} y`;
+  return `${numberText(minutes / 525600)} y`;
 }
 
 export function scoresOf(profile: { formatItems?: { format: number; score: number }[] } | undefined): Map<number, number> {

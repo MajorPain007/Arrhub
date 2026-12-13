@@ -5,7 +5,7 @@
   import Notice from './Notice.svelte';
   import ScoreCell from './ScoreCell.svelte';
   import Skeleton from './Skeleton.svelte';
-  import { size } from '../lib/activity.ts';
+  import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { base } from '../lib/detail.ts';
   import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, qualityChoices, sortByScore, withRevision, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
@@ -159,7 +159,7 @@
               <td data-label="Quality"><span class="badge">{f.quality}</span></td>
               <td data-label="Release group">{f.releaseGroup}</td>
               <td data-label="Score"><ScoreCell score={f.score} formats={f.formats} /></td>
-              <td data-label="Size">{size(f.size)}</td>
+              <td data-label="Size">{sizeText(f.size)}</td>
             </tr>
           {/each}
         </tbody>
@@ -204,7 +204,7 @@
 
 <ConfirmDialog bind:open={deleting} title="Delete {picked.length} file{picked.length === 1 ? '' : 's'}?" label="Delete {picked.length} file{picked.length === 1 ? '' : 's'}" danger onconfirm={remove}>
   <ul class="doomed">
-    {#each picked.slice(0, 5) as f (f.id)}<li>{f.name} <span class="dim">({size(f.size)})</span></li>{/each}
+    {#each picked.slice(0, 5) as f (f.id)}<li>{f.name} <span class="dim">({sizeText(f.size)})</span></li>{/each}
     {#if picked.length > 5}<li class="dim">and {picked.length - 5} more</li>{/if}
   </ul>
   <p>The files will be deleted from the disk and cannot be restored. {title} stays in {instance}.</p>

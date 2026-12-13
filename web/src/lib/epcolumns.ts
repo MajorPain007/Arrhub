@@ -1,4 +1,4 @@
-import { size } from './activity.ts';
+import { sizeText } from './format.ts';
 import type { Episode } from './detail.ts';
 import { runtimeText } from './facts.ts';
 import { known } from './pick.ts';
@@ -57,7 +57,7 @@ export function episodeCell(key: string, e: Episode): string {
     case 'runtime':
       return runtimeText(e.runtime);
     case 'size':
-      return f ? size(f.size ?? 0) : '';
+      return f ? sizeText(f.size ?? 0) : '';
     case 'languages':
       return names(f?.languages);
     case 'audio':

@@ -127,6 +127,8 @@ func requestBody(t *testing.T, e *tokenEnv, op opDoc, upURL string) string {
 		return `{"current":"` + tokenPassword + `","new":"another long pass phrase 987"}`
 	case "PUT /api/overview/layout":
 		return `{"order":["recent","apps"],"hidden":["stats"]}`
+	case "PUT /api/settings/formats":
+		return `{"date":"DD.MM.YYYY","time":"24h","decimal":"comma","weekStart":"monday"}`
 	case "PUT /api/auth/oidc":
 		return `{"issuer":"https://id.example.com","clientId":"arrhub","clientSecret":"oidc-secret-123"}`
 	case "POST /api/auth/oidc/test":

@@ -1,5 +1,6 @@
 import { messageOf, request } from './api.ts';
 import { coverUrl } from './detail.ts';
+import { sizeText } from './format.ts';
 import { known } from './pick.ts';
 import type { AppRoute } from './router.ts';
 
@@ -290,7 +291,7 @@ export function fieldText(item: QueueItem, key: string): string {
     case 'release':
       return item.release ?? '';
     case 'size':
-      return `${size(item.size - item.left)} of ${size(item.size)}`;
+      return `${sizeText(item.size - item.left)} of ${sizeText(item.size)}`;
     case 'status':
       return item.sab?.status ?? item.status;
     case 'timeLeft':
@@ -410,15 +411,8 @@ export async function send(call: Call): Promise<void> {
   if (answer.position === -1) throw new Error('SABnzbd does not know this download any more');
 }
 
-export function size(bytes: number): string {
-  if (bytes >= 2 ** 40) return `${(bytes / 2 ** 40).toFixed(1)} TB`;
-  if (bytes >= 1 << 30) return `${(bytes / (1 << 30)).toFixed(1)} GB`;
-  if (bytes >= 1 << 20) return `${(bytes / (1 << 20)).toFixed(1)} MB`;
-  return `${Math.round(bytes / 1024)} KB`;
-}
-
 export function rate(bytesPerSecond: number): string {
-  return `${size(bytesPerSecond)}/s`;
+  return `${sizeText(bytesPerSecond)}/s`;
 }
 
 export function duration(seconds: number): string {

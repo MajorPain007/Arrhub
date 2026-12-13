@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  byDay, calendarOptionsKey, calendarFilterKey, calendarOptions, calendarUrl, calendarViewKey, clockOf, collapseEpisodes, colorOf, dayKey,
-  displayStatus, missingSearchCalls, monthGrid, rssSyncCalls, shownItems, stepAnchor, storedMonitoredOnly, storedView, timeRange, uiPrefs, visibleDays,
+  byDay, calendarOptionsKey, calendarFilterKey, calendarOptions, calendarUrl, calendarViewKey, collapseEpisodes, colorOf, dayKey,
+  displayStatus, missingSearchCalls, monthGrid, rssSyncCalls, shownItems, stepAnchor, storedMonitoredOnly, storedView, timeRange, visibleDays,
   type CalendarItem,
 } from './calendar.ts';
+import { noFormats, resolveFormats, useFormats } from './format.ts';
 import { command } from './wanted.ts';
 
 test('a month grid starts on Monday and fills whole weeks', () => {
@@ -147,36 +148,17 @@ test('stepping does not change the given date', () => {
   assert.equal(dayKey(a), '2026-11-20');
 });
 
-test('the clock in twelve hour format drops zero minutes', () => {
-  const at = (h: number, m = 0) => new Date(2026, 10, 20, h, m);
-  assert.equal(clockOf(at(2), true), '2am');
-  assert.equal(clockOf(at(17, 30), true), '5:30pm');
-  assert.equal(clockOf(at(12), true), '12pm');
-  assert.equal(clockOf(at(0), true), '12am');
-  assert.equal(clockOf(at(0, 5), true), '12:05am');
-  assert.equal(clockOf(at(12, 15), true), '12:15pm');
-  assert.equal(clockOf(at(11, 59), true), '11:59am');
-  assert.equal(clockOf(at(13), true), '1pm');
-  assert.equal(clockOf(at(23, 59), true), '11:59pm');
-});
-
-test('the clock in twenty-four hour format has two digits and always minutes', () => {
-  const at = (h: number, m = 0) => new Date(2026, 10, 20, h, m);
-  assert.equal(clockOf(at(2), false), '02:00');
-  assert.equal(clockOf(at(17, 30), false), '17:30');
-  assert.equal(clockOf(at(0), false), '00:00');
-  assert.equal(clockOf(at(12), false), '12:00');
-  assert.equal(clockOf(at(23, 59), false), '23:59');
-});
-
 test('the time range adds the runtime to the local start time', () => {
   const item = (h: number, m: number, runtime?: number) => mk({ date: new Date(2026, 10, 20, h, m).toISOString(), runtime });
-  assert.equal(timeRange(item(2, 0, 24), true), '2am - 2:24am');
-  assert.equal(timeRange(item(2, 0, 24), false), '02:00 - 02:24');
-  assert.equal(timeRange(item(23, 30, 60), true), '11:30pm - 12:30am');
-  assert.equal(timeRange(item(11, 50, 20), true), '11:50am - 12:10pm');
-  assert.equal(timeRange(item(2, 0), true), '2am');
-  assert.equal(timeRange(item(17, 30), false), '17:30');
+  const clock = (time: '12h' | '24h') => useFormats({ ...resolveFormats(noFormats, null, 'en'), time });
+  clock('12h');
+  assert.equal(timeRange(item(2, 0, 24)), '2:00 AM - 2:24 AM');
+  assert.equal(timeRange(item(23, 30, 60)), '11:30 PM - 12:30 AM');
+  assert.equal(timeRange(item(11, 50, 20)), '11:50 AM - 12:10 PM');
+  assert.equal(timeRange(item(2, 0)), '2:00 AM');
+  clock('24h');
+  assert.equal(timeRange(item(2, 0, 24)), '02:00 - 02:24');
+  assert.equal(timeRange(item(17, 30)), '17:30');
 });
 
 test('a downloaded item stays downloaded', () => {
@@ -331,15 +313,6 @@ test('no missing items give no calls', () => {
 test('an RSS sync is sent to every instance', () => {
   assert.deepEqual(rssSyncCalls(['tv', 'movies']), [command('tv', { name: 'RssSync' }), command('movies', { name: 'RssSync' })]);
   assert.deepEqual(rssSyncCalls([]), []);
-});
-
-test('the interface settings come from the app config', () => {
-  assert.deepEqual(uiPrefs({ firstDayOfWeek: 1, timeFormat: 'HH:mm' }), { firstDay: 1, hour12: false });
-  assert.deepEqual(uiPrefs({ firstDayOfWeek: 6, timeFormat: 'h(:mm)a' }), { firstDay: 6, hour12: true });
-  assert.deepEqual(uiPrefs({ firstDayOfWeek: 0, timeFormat: 'hh:mm' }), { firstDay: 0, hour12: true });
-  assert.deepEqual(uiPrefs({}), { firstDay: 0, hour12: true });
-  assert.deepEqual(uiPrefs(null), { firstDay: 0, hour12: true });
-  assert.deepEqual(uiPrefs({ timeFormat: 'HH:mm' }), { firstDay: 0, hour12: false });
 });
 
 test('the storage keys are fixed', () => {

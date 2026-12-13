@@ -4,7 +4,7 @@
   import Notice from '../components/Notice.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
-  import { size } from '../lib/activity.ts';
+  import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, base, commandStatusUrl, newestFirst, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
@@ -157,7 +157,7 @@
           {#each rows as r, i (r.path)}
             <tr>
               <td class="end"><input type="checkbox" aria-label="Import {r.name}" disabled={!canImport(type, r)} bind:checked={r.selected} /></td>
-              <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({size(r.size)})</span>{#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}</div></td>
+              <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({sizeText(r.size)})</span>{#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}</div></td>
               <td data-label={noun === 'series' ? 'Series' : 'Movie'}>
                 <select class="input" aria-label="{noun === 'series' ? 'Series' : 'Movie'} for {r.name}" value={r.itemId} onfocus={() => (using = r.path)} onpointerdown={() => (using = r.path)} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
                   <option value={0}>Choose…</option>

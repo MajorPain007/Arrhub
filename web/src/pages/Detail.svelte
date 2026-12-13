@@ -14,8 +14,8 @@
   import RenameDialog from '../components/RenameDialog.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
-  import { size } from '../lib/activity.ts';
-  import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, sizeText, yearSpan } from '../lib/facts.ts';
+  import { dateText, sizeText } from '../lib/format.ts';
+  import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, yearSpan } from '../lib/facts.ts';
   import { episodeCell, episodeColumns, episodeColumnsKey, storedEpisodeColumns, toggleEpisodeColumn } from '../lib/epcolumns.ts';
   import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
@@ -32,7 +32,6 @@
     movieFileRow,
     type MovieFileRecord,
     heroUrl,
-    day,
     deleteCall,
     deleteDefaults,
     detailActions,
@@ -400,7 +399,7 @@
                   <td data-label="Quality"><span class="badge">{f.quality}</span></td>
                   <td data-label="Formats">{f.formats}</td>
                   <td data-label="Score"><ScoreCell score={f.score} formats={f.formatList} /></td>
-                  <td data-label="Size">{size(f.size)}</td>
+                  <td data-label="Size">{sizeText(f.size)}</td>
                   <td class="row-actions">
                     <button class="btn small ghost" disabled={busy} title="Edit file" aria-label="Edit file {f.path}" onclick={() => editFile(f.id)}><Icon name="edit" size={16} /></button>
                     <button class="btn small ghost danger" disabled={busy} title="Delete file" aria-label="Delete file {f.path}" onclick={() => askDeleteFile(f.id)}><Icon name="trash" size={16} /></button>
@@ -469,7 +468,7 @@
                 <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label="{e.monitored ? 'Unmonitor' : 'Monitor'} episode {e.episodeNumber}" onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button>
                 <span class="num dim">{e.episodeNumber}</span>
                 <span class="etitle"><button class="link" onclick={() => ((shown = e.id), (showEpisode = true))}>{e.title}</button>{#if episodeMarker(e)} <span class="badge marker">{episodeMarker(e)}</span>{/if}</span>
-                <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{day(e.airDateUtc)}</span>
+                <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{dateText(e.airDateUtc ?? '')}</span>
                 {#each columns as k (k)}
                   {@const text = episodeCell(k, e)}
                   {#if text}
@@ -566,7 +565,7 @@
   <p>
     {item?.title ?? ''} will be removed from {instance.name || instance.id}.
     {#if deleteFiles}
-      <strong>Its files in {item?.path ?? ''}{total ? ` (${size(total)})` : ''} will be deleted from the disk and cannot be restored.</strong>
+      <strong>Its files in {item?.path ?? ''}{total ? ` (${sizeText(total)})` : ''} will be deleted from the disk and cannot be restored.</strong>
     {:else}
       Its files stay on the disk.
     {/if}

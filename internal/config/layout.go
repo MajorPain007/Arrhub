@@ -13,11 +13,11 @@ type Layout struct {
 	Hidden []string `json:"hidden"`
 }
 
-type layoutError string
+type invalidError string
 
-func (e layoutError) Error() string { return string(e) }
+func (e invalidError) Error() string { return string(e) }
 
-func (layoutError) Is(target error) bool { return target == ErrInvalid }
+func (invalidError) Is(target error) bool { return target == ErrInvalid }
 
 func (l Layout) validate() error {
 	for name, list := range map[string][]string{"order": l.Order, "hidden": l.Hidden} {
@@ -25,9 +25,9 @@ func (l Layout) validate() error {
 		for _, s := range list {
 			switch {
 			case !slices.Contains(LayoutSections, s):
-				return layoutError(fmt.Sprintf("layout %s: unknown section %q, allowed: %s", name, s, strings.Join(LayoutSections, ", ")))
+				return invalidError(fmt.Sprintf("layout %s: unknown section %q, allowed: %s", name, s, strings.Join(LayoutSections, ", ")))
 			case seen[s]:
-				return layoutError(fmt.Sprintf("layout %s: section %q is listed twice", name, s))
+				return invalidError(fmt.Sprintf("layout %s: section %q is listed twice", name, s))
 			}
 			seen[s] = true
 		}

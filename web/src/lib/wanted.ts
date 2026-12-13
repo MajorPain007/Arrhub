@@ -1,5 +1,5 @@
 import type { Call, QueueItem } from './activity.ts';
-import { addedDate } from './dates.ts';
+import { dateText } from './format.ts';
 import { downloadLabel, downloadsOf, movieDownload, runtimeText } from './facts.ts';
 import type { ReleaseTarget } from './releases.ts';
 import type { AppRoute } from './router.ts';
@@ -108,11 +108,11 @@ function statusText(type: ArrType, kind: Kind, r: WantedRecord, ctx: { instance:
 export function wantedCells(type: ArrType, kind: Kind, r: WantedRecord, ctx: { instance: string; queue: QueueItem[] }): Record<string, string> {
   const file = type === 'sonarr' ? r.episodeFile : r.movieFile;
   return {
-    airDate: addedDate(r.airDateUtc ?? ''),
-    lastSearched: addedDate(r.lastSearchTime ?? ''),
-    inCinemas: addedDate(r.inCinemas ?? ''),
-    digital: addedDate(r.digitalRelease ?? ''),
-    physical: addedDate(r.physicalRelease ?? ''),
+    airDate: dateText(r.airDateUtc ?? ''),
+    lastSearched: dateText(r.lastSearchTime ?? ''),
+    inCinemas: dateText(r.inCinemas ?? ''),
+    digital: dateText(r.digitalRelease ?? ''),
+    physical: dateText(r.physicalRelease ?? ''),
     runtime: runtimeText(r.runtime),
     quality: file?.quality?.quality?.name ?? '',
     languages: (file?.languages ?? []).map((l) => l.name).join(', '),

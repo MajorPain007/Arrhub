@@ -7,7 +7,8 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { rate, shelfPosterUrl, size } from '../lib/activity.ts';
+  import { rate, shelfPosterUrl } from '../lib/activity.ts';
+  import { locale, sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { calendarRoute, kindLabels, type Calendar } from '../lib/calendar.ts';
   import { coverSet, heroUrl } from '../lib/detail.ts';
@@ -43,7 +44,7 @@
           ['Series', data.totals.series, String],
           ['Episodes', data.totals.episodes, String],
           ['Movies', data.totals.movies, String],
-          ['Size on disk', data.totals.size, size],
+          ['Size on disk', data.totals.size, sizeText],
           ['In queue', data.totals.queue, String],
           ['Download speed', data.totals.speed, rate],
         ]
@@ -198,7 +199,7 @@
       </div>
       {#if roots.length}
         <ul class="roots">
-          {#each roots as r (r.key)}<li><span class="badge">{r.instance}</span> <span class="path">{r.name}</span> <span class="dim">{size(r.free)} free</span></li>{/each}
+          {#each roots as r (r.key)}<li><span class="badge">{r.instance}</span> <span class="path">{r.name}</span> <span class="dim">{sizeText(r.free)} free</span></li>{/each}
         </ul>
       {/if}
     </section>
@@ -275,7 +276,7 @@
           {#each coming as c, n (c.key)}
             <li class="rise" style:--i={n}>
               <a href={hrefFor(calendarRoute(c))}>
-                <span class="when dim">{new Date(c.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                <span class="when dim">{new Date(c.date).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                 <span class="what">{c.title} {#if c.episode}<span class="dim">{c.episode}</span>{/if}</span>
                 <span class="badge">{name(c.instance)}</span>
                 <span class="dim kind">{kindLabels[c.kind]}</span>

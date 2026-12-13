@@ -5,7 +5,7 @@ import {
   wantedFields, wantedFieldsKey, storedWantedFields, wantedCells,
   type WantedRecord, type WantedView,
 } from './wanted.ts';
-import { addedDate } from './library.ts';
+import { dateText } from './format.ts';
 import { runtimeText } from './facts.ts';
 import type { QueueItem } from './activity.ts';
 
@@ -160,11 +160,11 @@ test('date and runtime cells', () => {
     inCinemas: '2026-01-05T00:00:00Z', digitalRelease: '2026-03-10T00:00:00Z', physicalRelease: '2026-04-15T00:00:00Z', runtime: 125,
   };
   const c = wantedCells('radarr', 'missing', r, ctx());
-  assert.equal(c.airDate, addedDate('2026-11-20T01:00:00Z'));
-  assert.equal(c.lastSearched, addedDate('2026-12-01T10:00:00Z'));
-  assert.equal(c.inCinemas, addedDate('2026-01-05T00:00:00Z'));
-  assert.equal(c.digital, addedDate('2026-03-10T00:00:00Z'));
-  assert.equal(c.physical, addedDate('2026-04-15T00:00:00Z'));
+  assert.equal(c.airDate, dateText('2026-11-20T01:00:00Z'));
+  assert.equal(c.lastSearched, dateText('2026-12-01T10:00:00Z'));
+  assert.equal(c.inCinemas, dateText('2026-01-05T00:00:00Z'));
+  assert.equal(c.digital, dateText('2026-03-10T00:00:00Z'));
+  assert.equal(c.physical, dateText('2026-04-15T00:00:00Z'));
   assert.equal(c.runtime, runtimeText(125));
   assert.notEqual(c.runtime, '');
   assert.equal(wantedCells('radarr', 'missing', { ...r, runtime: 0 }, ctx()).runtime, '');

@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
 import type { ArrType } from './wanted.ts';
 import { coverUrl } from './detail.ts';
+import { numberText } from './format.ts';
 
 export type Result = { key: string; title: string; year: number; overview: string; id: number; network: string; seasons: number; rating: number; poster: string; raw: Record<string, unknown> };
 
@@ -83,7 +84,7 @@ export function lookupResults(type: ArrType, raw: Record<string, unknown>[], ins
 export function resultFacts(type: ArrType, r: Result): string[] {
   const facts = r.network ? [r.network] : [];
   if (type === 'sonarr' && r.seasons > 0) facts.push(`${r.seasons} season${r.seasons === 1 ? '' : 's'}`);
-  if (r.rating > 0) facts.push(`Rating ${r.rating.toFixed(1)}`);
+  if (r.rating > 0) facts.push(`Rating ${numberText(r.rating)}`);
   return facts;
 }
 

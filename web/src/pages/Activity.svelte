@@ -57,7 +57,6 @@
     sabPriority,
     sabSpeedLimit,
     send,
-    size,
     type Call,
     type Downloader,
     type QueueItem,

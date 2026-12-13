@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, sizeText, yearSpan } from './facts.ts';
+import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, yearSpan } from './facts.ts';
 
 test('runtime shows minutes below an hour and hours with minutes above', () => {
   assert.equal(runtimeText(undefined), '');
@@ -18,13 +18,6 @@ test('the series rating is a rounded percentage and empty without a value', () =
   assert.equal(seriesRating(undefined), '');
   assert.equal(seriesRating({ value: 0 }), '');
   assert.equal(seriesRating({}), '');
-});
-
-test('size text shows zero for nothing and otherwise the usual size', () => {
-  assert.equal(sizeText(0), '0 B');
-  assert.equal(sizeText(undefined), '0 B');
-  assert.equal(sizeText(3 * 2 ** 30), '3.0 GB');
-  assert.equal(sizeText(5 * 2 ** 20), '5.0 MB');
 });
 
 test('the year span is open for running shows and closed for ended ones', () => {

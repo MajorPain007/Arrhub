@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { sizeText } from './format.ts';
 import {
   removeDefaults, removeCalls, removeMethods, isPending, grabCalls, isUnknown, visibleItems,
   queueFields, defaultQueueFields, storedQueueFields, queueFieldsKey, queueUnknownKey, storedShowUnknown,
-  fieldText, size, duration, type QueueItem,
+  fieldText, duration, type QueueItem,
 } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
@@ -136,7 +137,7 @@ test('field texts', () => {
   assert.equal(fieldText(it, 'client'), 'SAB');
   assert.equal(fieldText(it, 'outputPath'), '/dl/x');
   assert.equal(fieldText(it, 'release'), 'Rel');
-  assert.equal(fieldText(it, 'size'), `${size(2 << 20)} of ${size(3 << 20)}`);
+  assert.equal(fieldText(it, 'size'), `${sizeText(2 << 20)} of ${sizeText(3 << 20)}`);
   assert.equal(fieldText(it, 'status'), 'Paused');
   assert.equal(fieldText({ ...it, sab: undefined }, 'status'), 'downloading');
   assert.equal(fieldText(it, 'timeLeft'), duration(90));

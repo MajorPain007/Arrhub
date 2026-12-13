@@ -5,7 +5,8 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Health } from '../lib/health.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { apiBase, bytesText, whenText } from '../lib/system.ts';
+  import { sizeText } from '../lib/format.ts';
+  import { apiBase, whenText } from '../lib/system.ts';
 
   type Disk = { path: string; label: string; freeSpace: number; totalSpace: number };
 
@@ -85,8 +86,8 @@
         {#each disks as d, n (n)}
           <tr>
             <td data-label="Path">{d.path}{d.label ? ` (${d.label})` : ''}</td>
-            <td data-label="Free">{bytesText(d.freeSpace)}</td>
-            <td data-label="Total">{bytesText(d.totalSpace)}</td>
+            <td data-label="Free">{sizeText(d.freeSpace)}</td>
+            <td data-label="Total">{sizeText(d.totalSpace)}</td>
           </tr>
         {/each}
       </tbody>

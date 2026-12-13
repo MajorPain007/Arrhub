@@ -3,7 +3,7 @@
   import SabRestart from './SabRestart.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { size } from '../lib/activity.ts';
+  import { sizeText } from '../lib/format.ts';
   import { hrefFor } from '../lib/router.ts';
   import { queueCall, statsCall } from '../lib/sab.ts';
 
@@ -57,18 +57,18 @@
       {#each Object.entries(stats.servers) as [name, s] (name)}
         <tr>
           <td data-label="Server">{name}</td>
-          <td data-label="Today">{size(s.day)}</td>
-          <td data-label="Week">{size(s.week)}</td>
-          <td data-label="Month">{size(s.month)}</td>
-          <td data-label="Total">{size(s.total)}</td>
+          <td data-label="Today">{sizeText(s.day)}</td>
+          <td data-label="Week">{sizeText(s.week)}</td>
+          <td data-label="Month">{sizeText(s.month)}</td>
+          <td data-label="Total">{sizeText(s.total)}</td>
         </tr>
       {/each}
       <tr>
         <td data-label="Server"><strong>All servers</strong></td>
-        <td data-label="Today">{size(stats.day)}</td>
-        <td data-label="Week">{size(stats.week)}</td>
-        <td data-label="Month">{size(stats.month)}</td>
-        <td data-label="Total">{size(stats.total)}</td>
+        <td data-label="Today">{sizeText(stats.day)}</td>
+        <td data-label="Week">{sizeText(stats.week)}</td>
+        <td data-label="Month">{sizeText(stats.month)}</td>
+        <td data-label="Total">{sizeText(stats.total)}</td>
       </tr>
     </tbody>
   </table>

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dateText } from './format.ts';
 import { when } from './tokens.ts';
 
 test('a token that was never used says never', () => {
@@ -16,8 +17,7 @@ test('a timestamp is shown as local date and time', () => {
 });
 
 test('a date without time shows no clock time and the same day in every time zone', () => {
-  const expected = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-12-01T00:00:00Z'));
-  assert.equal(when('2026-12-01'), expected);
+  assert.equal(when('2026-12-01'), dateText(new Date(2026, 11, 1)));
   assert.notEqual(when('2026-12-01'), when('2026-12-01T10:30:00Z'));
 });
 

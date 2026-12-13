@@ -5,7 +5,7 @@
   import Notice from './Notice.svelte';
   import ScoreCell from './ScoreCell.svelte';
   import Skeleton from './Skeleton.svelte';
-  import { size } from '../lib/activity.ts';
+  import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { filterReleases, grabCall, sortReleases, type ReleaseRow, type ReleaseSort } from '../lib/releases.ts';
   import { closeSearch, minimizeSearch, searches } from '../lib/searches.svelte.ts';
@@ -120,7 +120,7 @@
               <td data-label="Indexer">{r.indexer}</td>
               <td data-label="Quality"><span class="badge">{r.quality}</span></td>
               <td data-label="Language">{r.language}</td>
-              <td data-label="Size">{size(r.size)}</td>
+              <td data-label="Size">{sizeText(r.size)}</td>
               <td data-label="Age">{r.age}</td>
               <td data-label="Peers">{r.seeders === null ? '–' : `${r.seeders} / ${r.leechers ?? 0}`}</td>
               <td data-label="Score">

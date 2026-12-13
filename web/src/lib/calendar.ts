@@ -1,4 +1,5 @@
 import type { Call } from './activity.ts';
+import { timeText } from './format.ts';
 import type { AppRoute } from './router.ts';
 import { rssSyncCall } from './library.ts';
 import { command } from './wanted.ts';
@@ -114,17 +115,10 @@ export const kindLabels: Record<CalendarItem['kind'], string> = {
   physical: 'Physical release',
 };
 
-export function clockOf(date: Date, hour12: boolean): string {
-  const h = date.getHours();
-  const m = date.getMinutes();
-  if (!hour12) return `${pad(h)}:${pad(m)}`;
-  return `${h % 12 || 12}${m ? `:${pad(m)}` : ''}${h < 12 ? 'am' : 'pm'}`;
-}
-
-export function timeRange(item: CalendarItem, hour12: boolean): string {
+export function timeRange(item: CalendarItem): string {
   const start = new Date(item.date);
-  const from = clockOf(start, hour12);
-  return item.runtime ? `${from} - ${clockOf(new Date(start.getTime() + item.runtime * 60000), hour12)}` : from;
+  const from = timeText(start);
+  return item.runtime ? `${from} - ${timeText(new Date(start.getTime() + item.runtime * 60000))}` : from;
 }
 
 export type DisplayStatus = 'downloaded' | 'downloading' | 'onair' | 'unaired' | 'unmonitored' | 'missing';
@@ -179,10 +173,6 @@ export function missingSearchCalls(items: CalendarItem[]): Call[] {
 }
 
 export const rssSyncCalls = (instanceIds: string[]): Call[] => instanceIds.map(rssSyncCall);
-
-export function uiPrefs(config: { firstDayOfWeek?: number; timeFormat?: string } | null): { firstDay: number; hour12: boolean } {
-  return { firstDay: config?.firstDayOfWeek ?? 0, hour12: !config?.timeFormat?.includes('HH') };
-}
 
 export const calendarOptionsKey = 'arrhub.calendar.options';
 export const calendarViewKey = 'arrhub.calendar.view';

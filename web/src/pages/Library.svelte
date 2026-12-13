@@ -17,7 +17,7 @@
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import StatusBar from '../components/StatusBar.svelte';
-  import { posterUrl, size, type Call } from '../lib/activity.ts';
+  import { posterUrl, type Call } from '../lib/activity.ts';
   import { addUrls, type Folder } from '../lib/add.ts';
   import { paint, pixels } from '../lib/lowres.ts';
   import { averageRgb, spineOf } from '../lib/spine.ts';

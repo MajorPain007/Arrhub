@@ -15,7 +15,8 @@
   import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus, Mode, OidcInput, OidcSettings } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
-  import { t } from '../lib/lang.svelte.ts';
+  import { loadFormats, setFormats, t, type FormatsAnswer } from '../lib/lang.svelte.ts';
+  import { DATE_FORMATS, DECIMALS, TIME_FORMATS, WEEK_STARTS, dateText, firstWeekday, locale, sizeText, timeText, type Formats } from '../lib/format.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when, type ApiToken } from '../lib/tokens.ts';
 
@@ -144,6 +145,27 @@
     toast(t('settings.loginEnabled'));
   }
 
+  let formats = $state<FormatsAnswer | null>(null);
+  const sample = new Date(2026, 11, 13, 17, 30);
+
+  loadFormats().then((f) => (formats = f));
+
+  let saving = Promise.resolve();
+  const appName = (id = '') => instances?.find((i) => i.id === id)?.name ?? id;
+
+  function pickFormat(field: keyof Formats, value: string) {
+    if (!formats) return;
+    const next = { ...formats, [field]: value };
+    formats = next;
+    setFormats(next);
+    saving = saving
+      .then(() => request('PUT', '/api/settings/formats', { date: next.date, time: next.time, decimal: next.decimal, weekStart: next.weekStart }))
+      .catch(async (e) => {
+        toast(messageOf(e));
+        formats = (await loadFormats()) ?? formats;
+      });
+  }
+
   async function saved() {
     await onchange();
     toast(t('settings.instanceSaved'));
@@ -206,6 +228,42 @@
     {/each}
   </fieldset>
   <p class="dim">{t('settings.browserOnly')}</p>
+</section>
+
+<section>
+  <h2>{t('formats.title')}</h2>
+  {#if formats}
+    <div class="formats">
+      <label class="field"><span>{t('formats.date')}</span>
+        <select class="input" value={formats.date} onchange={(e) => pickFormat('date', e.currentTarget.value)}>
+          <option value="">{t('formats.likeApp')}</option>
+          {#each DATE_FORMATS as f (f)}<option value={f}>{f}</option>{/each}
+        </select>
+      </label>
+      <label class="field"><span>{t('formats.time')}</span>
+        <select class="input" value={formats.time} onchange={(e) => pickFormat('time', e.currentTarget.value)}>
+          <option value="">{t('formats.likeApp')}</option>
+          {#each TIME_FORMATS as f (f)}<option value={f}>{t(`formats.time.${f}`)}</option>{/each}
+        </select>
+      </label>
+      <label class="field"><span>{t('formats.decimal')}</span>
+        <select class="input" value={formats.decimal} onchange={(e) => pickFormat('decimal', e.currentTarget.value)}>
+          <option value="">{t('formats.byLang')}</option>
+          {#each DECIMALS as f (f)}<option value={f}>{t(`formats.decimal.${f}`)}</option>{/each}
+        </select>
+      </label>
+      <label class="field"><span>{t('formats.weekStart')}</span>
+        <select class="input" value={formats.weekStart} onchange={(e) => pickFormat('weekStart', e.currentTarget.value)}>
+          <option value="">{t('formats.likeApp')}</option>
+          {#each WEEK_STARTS as f (f)}<option value={f}>{t(`formats.weekStart.${f}`)}</option>{/each}
+        </select>
+      </label>
+    </div>
+    <p class="dim">{t('formats.preview')} {dateText(sample)} · {timeText(sample)} · {sizeText(1.5 * 1024 ** 3)} · {t('formats.weekBegins', { day: new Date(2026, 11, firstWeekday() ? 14 : 13).toLocaleDateString(locale(), { weekday: 'long' }) })}</p>
+    <p class="dim">{formats.app ? t('formats.fromApp', { name: appName(formats.app.instance) }) : t('formats.noApp')}</p>
+  {:else}
+    <Skeleton rows={2} />
+  {/if}
 </section>
 
 <section>
@@ -324,6 +382,14 @@
 
   .gap {
     margin-bottom: var(--s3);
+  }
+
+  .formats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--s3);
+    max-width: 800px;
+    margin-bottom: var(--s2);
   }
 
   .intro {

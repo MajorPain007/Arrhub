@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedDate, bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, libraryOrder, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, libraryOrder, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, overview: '', maker: '', seasons: 0, banner: false, logo: false, next: '', ...o,
@@ -348,13 +348,13 @@ test('library stats add up titles, episodes, files and size', () => {
 test('stats text for series lists series, episodes, files and size', () => {
   assert.equal(statsText('sonarr', { titles: 12, episodes: 340, files: 300, size: 21 * (1 << 30), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '12 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 340 episodes · 300 files · 21.0 GB');
   assert.equal(statsText('sonarr', { titles: 1, episodes: 1, files: 1, size: 5 * (1 << 20), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '1 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 1 episode · 1 file · 5.0 MB');
-  assert.equal(statsText('sonarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 0 episodes · 0 files · 0 KB');
+  assert.equal(statsText('sonarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 0 episodes · 0 files · 0 B');
 });
 
 test('stats text for movies lists movies, files and size', () => {
   assert.equal(statsText('radarr', { titles: 5, episodes: 0, files: 4, size: 3 * (1 << 30), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '5 movies · 4 movie files · 0 monitored · 0 unmonitored · 3.0 GB');
   assert.equal(statsText('radarr', { titles: 1, episodes: 0, files: 1, size: 1 << 30, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '1 movie · 1 movie file · 0 monitored · 0 unmonitored · 1.0 GB');
-  assert.equal(statsText('radarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 movies · 0 movie files · 0 monitored · 0 unmonitored · 0 KB');
+  assert.equal(statsText('radarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 movies · 0 movie files · 0 monitored · 0 unmonitored · 0 B');
 });
 
 test('letterOf takes the first letter in capitals without accents', () => {
@@ -419,22 +419,6 @@ test('the compact series info has no words', () => {
   const [a] = libraryItems('sonarr', [{ id: 1, title: 'X', year: 0, status: 'ended', monitored: true, added: '', qualityProfileId: 1, tags: [], statistics: { episodeCount: 12, episodeFileCount: 3, seasonCount: 3 } }]);
   assert.match(a.info, /^\d+\/\d+$/);
   assert.equal(a.info, '3/12');
-});
-
-test('addedDate shows the date without a time', () => {
-  const d = addedDate('2026-11-05T13:45:00Z');
-  assert.match(d, /2026/);
-  assert.doesNotMatch(d, /:/);
-  assert.doesNotMatch(d, /\n/);
-});
-
-test('addedDate of an empty string is empty', () => {
-  assert.equal(addedDate(''), '');
-});
-
-test('addedDate matches the medium date format of Intl', () => {
-  const iso = '2026-11-05T13:45:00Z';
-  assert.equal(addedDate(iso), new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso)));
 });
 
 test('the tile size is clamped to a range and a bad stored value gives the default', () => {
