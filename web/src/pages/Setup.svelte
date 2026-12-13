@@ -3,23 +3,25 @@
   import CreateLogin from '../components/CreateLogin.svelte';
   import OidcForm from '../components/OidcForm.svelte';
   import ThemePicker from '../components/ThemePicker.svelte';
+  import LangPicker from '../components/LangPicker.svelte';
   import Notice from '../components/Notice.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
-  import { callbackPath, firstStep, type AuthStatus, type Mode, type OidcInput, type SetupStep } from '../lib/auth.ts';
+  import { callbackPath, setupSteps, type AuthStatus, type Mode, type OidcInput, type SetupStep } from '../lib/auth.ts';
+  import { t } from '../lib/lang.svelte.ts';
 
   let { status, ondone }: { status: AuthStatus; ondone: () => void } = $props();
-  const choices: Record<Mode, { title: string; text: string }> = {
-    local: { title: 'With login', text: 'Username and password protect arrhub. Recommended.' },
-    oidc: { title: 'Sign in with OIDC', text: 'Pocket ID, Authentik or another OIDC provider. Username and password stay as emergency access.' },
-    none: { title: 'Without login', text: 'Everyone who can reach arrhub on your network can use it.' },
-  };
   let oidc = $state<OidcInput>({ issuer: '', clientId: '', clientSecret: '' });
   let tested = $state(false);
   let modes = $derived<Mode[]>(status.setupModes ?? ['local']);
   let chosen = $state<SetupStep | null>(null);
-  let step = $derived(chosen ?? firstStep(modes));
+  let steps = $derived(setupSteps(modes));
+  let step = $derived(chosen ?? steps[0]);
   let error = $state('');
   let busy = $state(false);
+
+  function back() {
+    chosen = modes.length > 1 ? 'choose' : 'lang';
+  }
 
   function failed(e: unknown) {
     if (e instanceof ApiError && (e.status === 403 || e.status === 409)) ondone();
@@ -41,47 +43,55 @@
 </script>
 
 {#if !status.setupOpen}
-  <AuthCard title="Setup time is over">
-    <Notice kind="info">For safety, arrhub can only be set up within 30 minutes after it starts. Restart the container to set up arrhub.</Notice>
-    <p class="dim hint">On Unraid: Docker → arrhub → Restart. Otherwise <code>docker restart arrhub</code>. Then open this page again within 30 minutes.</p>
+  <AuthCard title={t('setup.over.title')}>
+    <Notice kind="info">{t('setup.over.text')}</Notice>
+    <p class="dim hint">{t('setup.over.unraid')} <code>docker restart arrhub</code>. {t('setup.over.again')}</p>
+  </AuthCard>
+{:else if step === 'lang'}
+  <AuthCard title={t('lang.title')}>
+    <LangPicker />
+    <div class="actions">
+      <button class="btn primary" onclick={() => (chosen = steps[1])}>{t('common.continue')}</button>
+    </div>
   </AuthCard>
 {:else if step === 'choose'}
-  <AuthCard title="Welcome to arrhub">
+  <AuthCard title={t('setup.welcome')}>
     <ThemePicker />
-    <p class="hint">How should arrhub be protected?</p>
+    <p class="hint">{t('setup.protect')}</p>
     <div class="choices">
       {#each modes as m (m)}
-        <button class="choice" onclick={() => (chosen = m)}><b>{choices[m].title}</b><span class="dim">{choices[m].text}</span></button>
+        <button class="choice" onclick={() => (chosen = m)}><b>{t(`setup.${m}.choice`)}</b><span class="dim">{t(`setup.${m}.choiceText`)}</span></button>
       {/each}
     </div>
-    <p class="dim hint">This setup is open for 30 minutes after the container starts.</p>
+    <p class="dim hint">{t('setup.open')}</p>
+    <div class="actions"><button class="btn" onclick={() => (chosen = 'lang')}>{t('common.back')}</button></div>
   </AuthCard>
 {:else if step === 'local'}
-  <AuthCard title="Create the login for arrhub">
+  <AuthCard title={t('setup.local.title')}>
     <ThemePicker />
-    {#if status.modeLocked}<p class="dim hint">ARRHUB_AUTH_MODE=local requires a login.</p>{/if}
-    <CreateLogin {ondone} onerror={failed} oncancel={modes.length > 1 ? () => (chosen = 'choose') : undefined} cancelLabel="Back" />
+    {#if status.modeLocked}<p class="dim hint">{t('setup.local.locked')}</p>{/if}
+    <CreateLogin {ondone} onerror={failed} oncancel={back} cancelLabel={t('common.back')} />
   </AuthCard>
 {:else if step === 'oidc'}
-  <AuthCard title="Sign in with OIDC">
+  <AuthCard title={t('setup.oidc.title')}>
     {#if status.oidcLocked}
-      <p class="dim hint">The OIDC provider is set by ARRHUB_OIDC_*. arrhub tests it when you finish.</p>
+      <p class="dim hint">{t('setup.oidc.locked')}</p>
     {:else}
-      <p class="dim hint">Create an OIDC client at your provider with the redirect URL below, enter its values and test them.</p>
+      <p class="dim hint">{t('setup.oidc.howto')}</p>
       <OidcForm bind:values={oidc} bind:tested secretSet={false} locked={false} redirectUrl={location.origin + callbackPath} />
     {/if}
-    <p class="hint">Emergency access: username and password for <code>/#/login/local</code>, in case the provider is down.</p>
-    <CreateLogin {ondone} onerror={failed} {oidc} ready={status.oidcLocked || tested} oncancel={modes.length > 1 ? () => (chosen = 'choose') : undefined} cancelLabel="Back" />
-    {#if !status.oidcLocked && !tested}<p class="dim hint">Test the configuration first.</p>{/if}
+    <p class="hint">{t('setup.oidc.emergency')} <code>/#/login/local</code>{t('setup.oidc.emergencyEnd')}</p>
+    <CreateLogin {ondone} onerror={failed} {oidc} ready={status.oidcLocked || tested} oncancel={back} cancelLabel={t('common.back')} />
+    {#if !status.oidcLocked && !tested}<p class="dim hint">{t('setup.oidc.testFirst')}</p>{/if}
   </AuthCard>
 {:else}
-  <AuthCard title="Use arrhub without login?">
-    <Notice>Without login everyone who can reach arrhub on your network controls all instances, their downloads and settings. Only choose this if arrhub is protected otherwise, for example by a reverse proxy with its own login.</Notice>
-    <p class="dim hint">You can turn the login on later in Settings.</p>
+  <AuthCard title={t('setup.none.title')}>
+    <Notice>{t('setup.none.warn')}</Notice>
+    <p class="dim hint">{t('setup.none.later')}</p>
     {#if error}<Notice>{error}</Notice>{/if}
     <div class="actions">
-      <button class="btn" disabled={busy} onclick={() => (chosen = 'choose')}>Back</button>
-      <button class="btn danger" disabled={busy} onclick={withoutLogin}>Use without login</button>
+      <button class="btn" disabled={busy} onclick={back}>{t('common.back')}</button>
+      <button class="btn danger" disabled={busy} onclick={withoutLogin}>{t('setup.none.confirm')}</button>
     </div>
   </AuthCard>
 {/if}

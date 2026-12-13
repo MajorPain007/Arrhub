@@ -144,6 +144,7 @@ function guarded(page: string, name: string, opener: RegExp, danger = /\sdanger(
   let rest = src;
   for (const t of mine) rest = rest.replace(t, '');
   rest = rest.replace(new RegExp(`function ${name}\\(`), '');
+  rest = rest.replace(/\bt\(['`][\w.${}]*['`]/g, 't(');
   assert.doesNotMatch(rest, new RegExp(`\\b${name}\\b`), `${page}: ${name} is only reachable through its ConfirmDialog`);
 }
 

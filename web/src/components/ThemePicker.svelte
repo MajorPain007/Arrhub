@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { t } from '../lib/lang.svelte.ts';
   import { saveTheme, showTheme, themeOf, THEMES, type Theme } from '../lib/theme.ts';
 
   let theme = $state<Theme>(themeOf(localStorage));
-  const names: Record<Theme, string> = { dark: 'Dark', light: 'Light', system: 'System' };
 
   function pick(next: Theme) {
     theme = next;
@@ -12,8 +12,8 @@
 </script>
 
 <fieldset class="optionrow">
-  <legend class="dim">Theme</legend>
-  {#each THEMES as t (t)}
-    <button class="btn" class:primary={theme === t} aria-pressed={theme === t} onclick={() => pick(t)}>{names[t]}</button>
+  <legend class="dim">{t('theme.legend')}</legend>
+  {#each THEMES as th (th)}
+    <button class="btn" class:primary={theme === th} aria-pressed={theme === th} onclick={() => pick(th)}>{t(`theme.${th}`)}</button>
   {/each}
 </fieldset>

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import { bodyAfter, markupOf, read, rules } from './testkit.ts';
+import { en } from './lang/en.ts';
 
 const css = read('app.css');
 const all = rules(css);
@@ -51,10 +52,11 @@ const pickerParts = () => {
 
 test('ThemePicker is a fieldset with a Theme legend and three pressed-state buttons from THEMES', () => {
   const { pickerMarkup } = pickerParts();
-  assert.match(pickerMarkup, /<fieldset[\s\S]*<legend[^>]*>\s*Theme\s*<\/legend>/);
+  assert.match(pickerMarkup, /<fieldset[\s\S]*<legend[^>]*>\s*\{t\('theme\.legend'\)\}\s*<\/legend>/);
   assert.match(pickerMarkup, /\{#each THEMES\b/);
   assert.match(pickerMarkup, /<button[^>]*aria-pressed=/);
-  for (const name of ['Dark', 'Light', 'System']) assert.ok(pickerMarkup.includes(name), name);
+  assert.ok(pickerMarkup.includes('{t(`theme.${'), 'theme names are not translated');
+  for (const th of ['dark', 'light', 'system']) assert.ok(`theme.${th}` in en, th);
 });
 
 test('ThemePicker uses the theme helpers from lib/theme.ts and starts from the stored theme', () => {
@@ -79,12 +81,12 @@ test('choosing a theme saves and applies it in one handler, without a reload', (
 test('Settings shows the ThemePicker in the Appearance section next to the glass effect', () => {
   const settings = read('pages/Settings.svelte');
   const markup = markupOf(settings);
-  const sec = markup.match(/<section[^>]*>(?:(?!<\/section>)[\s\S])*<h2>Appearance<\/h2>[\s\S]*?<\/section>/);
-  assert.ok(sec, 'no <section> with <h2>Appearance</h2>');
+  const sec = markup.match(/<section[^>]*>(?:(?!<\/section>)[\s\S])*<h2>\{t\('settings\.appearance'\)\}<\/h2>[\s\S]*?<\/section>/);
+  assert.ok(sec, 'no <section> with the Appearance heading');
   assert.equal((sec[0].match(/<section/g) ?? []).length, 1);
   assert.ok(sec[0].includes('<ThemePicker'), 'no <ThemePicker in Appearance');
-  assert.ok(sec[0].includes('Glass effect'));
-  assert.ok(sec[0].includes('Saved in this browser only'));
+  assert.ok(sec[0].includes("t('settings.glass')"));
+  assert.ok(sec[0].includes("t('settings.browserOnly')"));
   assert.match(settings, /import\s+ThemePicker\s+from\s+'\.\.\/components\/ThemePicker\.svelte'/);
 });
 

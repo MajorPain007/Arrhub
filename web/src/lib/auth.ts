@@ -11,10 +11,10 @@ export type AuthStatus = {
   username?: string;
 };
 
-export type SetupStep = 'choose' | Mode;
+export type SetupStep = 'lang' | 'choose' | Mode;
 
-export function firstStep(modes: Mode[]): SetupStep {
-  return modes.length === 1 ? modes[0] : 'choose';
+export function setupSteps(modes: Mode[]): SetupStep[] {
+  return ['lang', modes.length === 1 ? modes[0] : 'choose'];
 }
 
 export type OidcInput = { issuer: string; clientId: string; clientSecret: string };

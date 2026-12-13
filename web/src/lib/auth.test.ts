@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterLogin, clampRunes, firstStep, loginView, mayStartOIDC, newPasswordProblem, screenFor, type AuthStatus } from './auth.ts';
+import { afterLogin, clampRunes, loginView, mayStartOIDC, newPasswordProblem, screenFor, setupSteps, type AuthStatus } from './auth.ts';
 
 const base: AuthStatus = { mode: 'local', modeLocked: false, setupRequired: false, setupOpen: false, authenticated: false };
 
@@ -35,10 +35,10 @@ test('clampRunes counts characters, not UTF-16 units', () => {
   assert.equal(clampRunes('abc', 3), 'abc');
 });
 
-test('the setup asks for a mode only when there is a choice', () => {
-  assert.equal(firstStep(['local', 'none']), 'choose');
-  assert.equal(firstStep(['local']), 'local');
-  assert.equal(firstStep(['none']), 'none');
+test('the setup starts with the language and asks for a mode only when there is a choice', () => {
+  assert.deepEqual(setupSteps(['local', 'none']), ['lang', 'choose']);
+  assert.deepEqual(setupSteps(['local']), ['lang', 'local']);
+  assert.deepEqual(setupSteps(['none']), ['lang', 'none']);
 });
 
 test('oidc mode without password shows the setup, with password the login', () => {

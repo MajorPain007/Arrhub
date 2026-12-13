@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { bodyAfter, markupOf, read } from './testkit.ts';
+import { en } from './lang/en.ts';
+import { GLASS_LEVELS } from './lib/glass.ts';
 
 const settings = read('pages/Settings.svelte');
 const markup = markupOf(settings);
@@ -12,15 +14,15 @@ const dirFiles = (dir: string) => readdirSync(new URL(dir, import.meta.url)).fil
 const uiFiles = [...dirFiles('components/'), ...dirFiles('pages/'), 'App.svelte', 'Shell.svelte'];
 
 test('Settings has an Appearance section with a glass effect group', () => {
-  const sec = markup.match(/<section[^>]*>(?:(?!<\/section>)[\s\S])*<h2>Appearance<\/h2>[\s\S]*?<\/section>/);
-  assert.ok(sec, 'no <section> with <h2>Appearance</h2>');
+  const sec = markup.match(/<section[^>]*>(?:(?!<\/section>)[\s\S])*<h2>\{t\('settings\.appearance'\)\}<\/h2>[\s\S]*?<\/section>/);
+  assert.ok(sec, 'no <section> with the Appearance heading');
   assert.equal((sec[0].match(/<section/g) ?? []).length, 1, 'Appearance shares a section with something else');
-  assert.match(sec[0], /role="radiogroup"|<fieldset[\s\S]*<legend[^>]*>\s*Glass effect/);
-  assert.match(sec[0], /Glass effect/);
+  assert.match(sec[0], /role="radiogroup"|<fieldset[\s\S]*<legend[^>]*>\s*\{t\('settings\.glass'\)\}/);
 });
 
-test('the five level names are visible in the markup', () => {
-  for (const name of ['Off', 'Subtle', 'Medium', 'Strong', 'Liquid glass']) assert.ok(markup.includes(name), name);
+test('the five level names are translated texts', () => {
+  assert.ok(markup.includes('{t(`settings.glass.${g}`)}'), 'level names are not translated');
+  for (const g of GLASS_LEVELS) assert.ok(`settings.glass.${g}` in en, g);
 });
 
 test('Settings uses the glass helpers from lib/glass.ts', () => {
