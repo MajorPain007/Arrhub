@@ -26,8 +26,8 @@ The local login stays as emergency access. Open `/#/login/local` and sign in wit
 Setup with Pocket ID:
 
 1. Open Settings → Login in arrhub and copy the redirect URL. It looks like `https://arrhub.example.com/api/auth/oidc/callback`. Set `ARRHUB_PUBLIC_URL` if arrhub runs behind a reverse proxy, so the URL uses the public address.
-2. In Pocket ID open Administration → OIDC Clients → Add OIDC Client. Enter a name like `arrhub` and the redirect URL as callback URL. Save the client and note its client ID and client secret.
-3. Under "Allowed user groups" of the client, choose a group with only the people who should use arrhub. Without a group every Pocket ID user can sign in.
+2. In Pocket ID open the clients in the administration and add a client. Enter a name like `arrhub` and the redirect URL as callback URL. Save the client and note its client ID and client secret.
+3. Under "Allowed groups" of the client (older versions: "Allowed user groups"), choose a group with only the people who should use arrhub. Without a group every Pocket ID user can sign in.
 4. In arrhub enter the issuer (the address of Pocket ID, e.g. `https://id.example.com`), the client ID and the client secret. Click "Test configuration", then "Save OIDC settings".
 5. Choose OIDC under "Sign in with". arrhub tests the provider again before it switches.
 

@@ -226,7 +226,7 @@
     <p class="warn">Login is disabled. Everyone who can reach arrhub has full access.</p>
   {/if}
   <h3>OIDC</h3>
-  <Notice kind="info">Everyone your provider lets through for this client gets full access to arrhub. Limit access at the provider. In Pocket ID open the OIDC client and set “Allowed user groups” to a group with only the people who should use arrhub.</Notice>
+  <Notice kind="info">Everyone your provider lets through for this client gets full access to arrhub. Limit access at the provider. In Pocket ID open the client and set “Allowed groups” to a group with only the people who should use arrhub.</Notice>
   {#if oidcError}
     <Notice>OIDC settings could not be loaded: {oidcError}</Notice>
   {:else if !oidc}
