@@ -65,7 +65,8 @@ const languages = opts(
 
 const general: SabGroup[] = [
   { label: 'Web server', fields: [
-    f('misc', 'web_dir', 'Web interface theme', 'select', { options: opts(['Glitter - Light', 'Glitter - Light'], ['Glitter - Night', 'Glitter - Night'], ['Glitter - Auto', 'Glitter - Auto']) }),
+    f('misc', 'web_dir', 'Web interface', 'select', { options: opts(['Glitter', 'Glitter']) }),
+    f('misc', 'web_color', 'Color scheme', 'select', { options: opts(['Auto', 'Auto'], ['Light', 'Light'], ['Night', 'Night']) }),
     f('misc', 'language', 'Language', 'select', { options: languages }),
   ] },
   { label: 'Switches', fields: [
