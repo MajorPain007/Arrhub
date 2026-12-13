@@ -37,6 +37,7 @@
   import type { Latest, Overview } from './lib/overview.ts';
   import { poll } from './lib/poll.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
+  import { keepScroll } from './lib/scroll.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
   let route = $state<Route>({ page: 'overview' });
@@ -86,10 +87,18 @@
   loadInstances();
   loadLatest();
 
+  let shell = $state<HTMLElement>();
+  const arrive = keepScroll(window, (fn) => {
+    const watch = new ResizeObserver(fn);
+    watch.observe(shell!);
+    return () => watch.disconnect();
+  });
+
   function navigated() {
     const moved = legacyTarget(location.hash);
     if (moved) history.replaceState(history.state, '', moved);
     route = parseHash(location.hash);
+    arrive();
   }
 
   navigated();
@@ -99,7 +108,7 @@
 
 <svelte:window onhashchange={navigated} />
 
-<div class="shell">
+<div class="shell" bind:this={shell}>
   <Ambient src={backdrop.src} tint={backdrop.tint} />
   <Sidebar {route} {instances} />
   <BottomNav {route} {instances} />
