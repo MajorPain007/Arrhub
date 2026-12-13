@@ -169,6 +169,8 @@ export function historyUrl(page: number, instance: string, event: string, fresh 
   return `/api/activity/history?${q}`;
 }
 
+export const archiveShown = (archivedFor: string, only: string | undefined): boolean => !!only && archivedFor === only;
+
 export function historyPages(h: History): number {
   return Math.max(1, Math.ceil(h.total / h.pageSize));
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historyUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetryAll } from './activity.ts';
+import { archiveShown, historyUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetryAll } from './activity.ts';
 
 const sab = '/api/i/sab/api?output=json&mode=';
 
@@ -26,4 +26,12 @@ test('retry all and mark as completed use the SABnzbd modes of the original', ()
 
 test('purging starts with failed jobs, keeps files and moves to the archive', () => {
   assert.deepEqual(purgeDefaults(), { what: 'failed', deleteFiles: false, permanent: false });
+});
+
+test('the archive view belongs to the SABnzbd instance it was chosen on, another instance or all instances show the history again', () => {
+  assert.equal(archiveShown('sab', 'sab'), true);
+  assert.equal(archiveShown('sab', 'sab2'), false);
+  assert.equal(archiveShown('sab', undefined), false);
+  assert.equal(archiveShown('', 'sab'), false);
+  assert.equal(archiveShown('', undefined), false);
 });
