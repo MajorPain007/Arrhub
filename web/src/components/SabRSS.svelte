@@ -4,8 +4,8 @@
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { configCall, listOf, nzbPriorities, processing, sabRun, scriptsCall, setConfigCall, unwrapConfig } from '../lib/sab.ts';
-  import { addFeed, clearDownloaded, deleteFeed, deleteFilterCall, downloadItem, feedCall, feedDefaults, feedsOf, filterCall, filterTypes, forceDownload, moveOf, newFilter, readFeed, resultsPage, rssNowCall, type RssFeed, type RssFilter, type RssItem } from '../lib/sabrss.ts';
+  import { configCall, listOf, nzbPriorities, processing, sabRun, sabWeb, scriptsCall, setConfigCall, unwrapConfig } from '../lib/sab.ts';
+  import { addFeed, clearDownloaded, deleteFeed, deleteFilterCall, downloadItem, feedCall, feedDefaults, feedsOf, filterCall, filterTypes, forceDownload, moveOf, newFilter, nextScanOf, readFeed, resultsPage, rssNowCall, type RssFeed, type RssFilter, type RssItem } from '../lib/sabrss.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance }: { instance: string } = $props();
@@ -13,6 +13,7 @@
   let categories = $state<string[]>([]);
   let scripts = $state<string[]>([]);
   let rate = $state<number | null>(null);
+  let next = $state('');
   let error = $state('');
   let message = $state('');
   let busy = $state(false);
@@ -47,6 +48,7 @@
     } catch (e) {
       error = messageOf(e);
     }
+    sabWeb(instance, 'config/rss/').then((html) => (next = nextScanOf(html)), () => (next = ''));
   }
 
   load();
@@ -306,6 +308,7 @@
     <form class="row" onsubmit={(e) => (e.preventDefault(), saveRate())} novalidate>
       <label class="field"><span>RSS checking interval</span><input class="input" type="number" min="15" max="1440" bind:value={rate} /></label>
       <button class="btn" disabled={busy || rate == null}>Save</button>
+      {#if next}<span class="dim">Next scan at {next}</span>{/if}
     </form>
     <small class="dim">In minutes, at least 15. Not active when you use the Scheduler.</small>
   {/if}
