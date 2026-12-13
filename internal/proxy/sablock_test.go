@@ -142,7 +142,7 @@ func TestSabnzbdGeneralPageStaysReadable(t *testing.T) {
 		_, _ = w.Write([]byte(`<input id="port" value="8080" />`))
 	})
 	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
-	rec := e.do(http.MethodGet, "/api/i/sab/config/general/", nil)
+	rec := e.do(http.MethodGet, "/api/i/sab/config/", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `value="8080"`) {
 		t.Errorf("status = %d, body %q", rec.Code, rec.Body.String())
 	}

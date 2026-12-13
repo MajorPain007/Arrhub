@@ -3248,7 +3248,7 @@ func TestCommandWithBodyFieldIsStoppedBeforeTheApp(t *testing.T) {
 
 func TestSabConfigRestoreIsStoppedBeforeTheApp(t *testing.T) {
 	c := session(t)
-	if a := fetch(t, c, http.MethodPost, arrhub+"/api/i/sabnzbd/config/general/uploadConfig", nil, nil); a.status != http.StatusForbidden || !bytes.Contains(a.body, []byte("config backup")) {
+	if a := fetch(t, c, http.MethodPost, arrhub+"/api/i/sabnzbd/config/general/uploadConfig", nil, nil); a.status != http.StatusForbidden || !bytes.Contains(a.body, []byte("SABnzbd itself")) {
 		t.Errorf("uploadConfig answered %d %s, want 403 from the proxy", a.status, a.body)
 	}
 	if a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?mode=version&output=json", nil, nil); a.status != http.StatusOK {

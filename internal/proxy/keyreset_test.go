@@ -97,7 +97,7 @@ func TestSABnzbdKeyChangeIsRejected(t *testing.T) {
 		{http.MethodGet, "api?mode=config&name=set%5Fapikey", "", ""},
 		{http.MethodGet, "api?mode=config&name=x&name=set_apikey", "", ""},
 		{http.MethodGet, "api?mode=config&Name=set_nzbkey", "", ""},
-		{http.MethodGet, "sabnzbd/api?mode=config&name=+set_apikey+", "", ""},
+		{http.MethodGet, "api/?mode=config&name=+set_apikey+", "", ""},
 		{http.MethodPost, "api", "mode=config&name=set_apikey", form},
 		{"post", "api?mode=config", "name=set_nzbkey", form},
 		{http.MethodPost, "api", multi, multiType},
@@ -222,8 +222,8 @@ func TestSABnzbdConfigRestoreIsRejected(t *testing.T) {
 	}
 }
 
-func TestSABnzbdOtherConfigPagesAndArrUploadConfigPathsPass(t *testing.T) {
-	for _, c := range []struct{ typ, target string }{{"sabnzbd", "config/general/"}, {"sonarr", "api/v3/uploadconfig"}} {
+func TestSABnzbdConfigPageAndArrUploadConfigPathPass(t *testing.T) {
+	for _, c := range []struct{ typ, target string }{{"sabnzbd", "config/"}, {"sonarr", "api/v3/uploadconfig"}} {
 		t.Run(c.typ, func(t *testing.T) {
 			u := newUpstream(t, nil)
 			e := newEnv(t, instance("x", c.typ, u.URL, sabKey))

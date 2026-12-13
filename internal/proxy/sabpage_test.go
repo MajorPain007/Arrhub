@@ -37,7 +37,7 @@ func sabPage(t *testing.T, page string, secrets ...string) string {
 	})
 	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
 	e.secrets = append(e.secrets, secrets...)
-	rec := e.do(http.MethodGet, "/api/i/sab/config/general/", nil)
+	rec := e.do(http.MethodGet, "/api/i/sab/config/", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}

@@ -364,7 +364,7 @@ func TestHostConfigWriteWithoutJSONObjectStaysBadRequest(t *testing.T) {
 func TestHostConfigRulesDoNotApplyToSabnzbd(t *testing.T) {
 	u := hostApp(t, `{"port":1}`, 200, `{"port":2}`)
 	e := newEnv(t, instance("x", "sabnzbd", u.URL, sabKey))
-	rec := e.do(http.MethodPut, "/api/i/x/config/host", strings.NewReader(`{"port":9000}`))
+	rec := e.do(http.MethodPut, "/api/i/x/api", strings.NewReader(`{"port":9000}`))
 	if rec.Code != 200 || len(u.reads()) != 0 || len(u.writes()) != 1 {
 		t.Errorf("status = %d with %d reads and %d writes, want a plain pass-through", rec.Code, len(u.reads()), len(u.writes()))
 	}

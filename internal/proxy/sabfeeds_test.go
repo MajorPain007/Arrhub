@@ -86,7 +86,7 @@ func TestSabnzbdNotifyPageKeepsEnableCheckboxesAndUnquotedValues(t *testing.T) {
 		`<input type=password name=email_pwd value=` + sabSecret + ` />`
 	e, _ := sabServe(t, "text/html", page)
 	e.secrets = append(e.secrets, sabSecret)
-	rec := e.do(http.MethodGet, "/api/i/sab/config/notify/", nil)
+	rec := e.do(http.MethodGet, "/api/i/sab/config/", nil)
 	got := rec.Body.String()
 	if strings.Contains(got, sabSecret) {
 		t.Errorf("secret still in the page: %s", got)

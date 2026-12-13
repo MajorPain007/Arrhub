@@ -89,8 +89,8 @@ func TestSabSecretsAreHiddenAndKeptWhenSavedWithThePlaceholder(t *testing.T) {
 
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "misc", "keyword", "email_pwd", "value", "Mailpw-arrhubtest"))
 	page := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config/notify/", nil, nil)
-	if page.status != http.StatusOK || strings.Contains(string(page.body), "Mailpw-arrhubtest") {
-		t.Errorf("notification page: status %d, mail password visible = %v", page.status, strings.Contains(string(page.body), "Mailpw-arrhubtest"))
+	if page.status != http.StatusForbidden || strings.Contains(string(page.body), "Mailpw-arrhubtest") {
+		t.Errorf("notification page: status %d (want 403, arrhub does not pass it on), mail password visible = %v", page.status, strings.Contains(string(page.body), "Mailpw-arrhubtest"))
 	}
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "misc", "keyword", "email_pwd", "value", "(hidden)"))
 
