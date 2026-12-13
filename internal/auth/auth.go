@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MajorPain007/arrhub/internal/config"
+	"github.com/MajorPain007/arrhub/internal/oidc"
 	"github.com/MajorPain007/arrhub/internal/respond"
 )
 
@@ -44,6 +45,7 @@ type Auth struct {
 	cfg     *config.Config
 	log     *slog.Logger
 	csrf    *http.CrossOriginProtection
+	oidc    *oidc.Client
 	started time.Time
 
 	mu       sync.Mutex
@@ -57,7 +59,7 @@ type Auth struct {
 
 func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{
-		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), started: time.Now(), sessions: map[string]time.Time{}, rejected: map[string]bool{},
+		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), oidc: oidc.New(), started: time.Now(), sessions: map[string]time.Time{}, rejected: map[string]bool{},
 		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
 	}
 	if cur := cfg.Auth(); cur.PasswordHash == "" && cur.Mode != config.ModeNone {
@@ -77,6 +79,9 @@ func (a *Auth) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", a.logout)
 	mux.HandleFunc("POST /api/auth/password", a.password)
 	mux.HandleFunc("PUT /api/auth/mode", a.mode)
+	mux.HandleFunc("GET /api/auth/oidc", a.getOIDC)
+	mux.HandleFunc("PUT /api/auth/oidc", a.putOIDC)
+	mux.HandleFunc("POST /api/auth/oidc/test", a.testOIDC)
 	mux.HandleFunc("GET /api/tokens", a.listTokens)
 	mux.HandleFunc("POST /api/tokens", a.createToken)
 	mux.HandleFunc("DELETE /api/tokens/{id}", a.deleteToken)
@@ -152,6 +157,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		Mode     string `json:"mode"`
 		Username string `json:"username"`
 		Password string `json:"password"`
+		oidcInput
 	}
 	if !respond.Decode(w, r, &req) {
 		return
@@ -179,11 +185,27 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 	if !a.checkNewPassword(w, req.Password) {
 		return
 	}
+	o := a.merged(req.oidcInput)
+	if req.Mode == config.ModeOIDC {
+		if err := config.CheckIssuer(o.Issuer); o.Issuer != "" && err != nil {
+			respond.Error(w, http.StatusBadRequest, "issuer "+err.Error())
+			return
+		}
+		if !a.oidcReady(w, r, o) {
+			return
+		}
+	}
 	hash, ok := a.hash(w, req.Password)
 	if !ok {
 		return
 	}
-	set, err := a.setInitial(config.Auth{Mode: config.ModeLocal, Username: req.Username, PasswordHash: hash})
+	if req.Mode == config.ModeOIDC && !a.cfg.OIDCLocked() {
+		if err := a.cfg.SetOIDC(o); err != nil {
+			a.fail(w, err)
+			return
+		}
+	}
+	set, err := a.setInitial(config.Auth{Mode: req.Mode, Username: req.Username, PasswordHash: hash})
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -192,7 +214,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		alreadySet(w)
 		return
 	}
-	a.log.Info("login set up")
+	a.log.Info("login set up", "mode", req.Mode)
 	a.startSession(w, r)
 }
 
@@ -222,7 +244,7 @@ func (a *Auth) setupModes() []string {
 	if a.cfg.AuthMode != "" {
 		return []string{a.cfg.AuthMode}
 	}
-	return []string{config.ModeLocal, config.ModeNone}
+	return []string{config.ModeLocal, config.ModeNone, config.ModeOIDC}
 }
 
 func (a *Auth) setInitial(next config.Auth) (bool, error) {
@@ -307,21 +329,27 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 	if !respond.Decode(w, r, &req) {
 		return
 	}
-	if req.Mode != config.ModeLocal && req.Mode != config.ModeNone {
-		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("mode %q is unknown, allowed: %s, %s", req.Mode, config.ModeLocal, config.ModeNone))
+	if req.Mode != config.ModeLocal && req.Mode != config.ModeNone && req.Mode != config.ModeOIDC {
+		respond.Error(w, http.StatusBadRequest, fmt.Sprintf("mode %q is unknown, allowed: %s, %s, %s", req.Mode, config.ModeLocal, config.ModeNone, config.ModeOIDC))
 		return
 	}
 	if a.cfg.AuthMode != "" {
 		respond.Error(w, http.StatusConflict, fmt.Sprintf("the login mode is set by ARRHUB_AUTH_MODE=%s; change or remove the variable and restart arrhub", a.cfg.AuthMode))
 		return
 	}
+	switch {
+	case req.Mode == config.ModeLocal && a.cfg.Auth().PasswordHash == "":
+		respond.Error(w, http.StatusConflict, "no login exists yet; create it with POST /api/auth/setup (mode local, username, password)")
+		return
+	case req.Mode == config.ModeOIDC && a.cfg.Auth().PasswordHash == "":
+		respond.Error(w, http.StatusConflict, "OIDC needs a local password as emergency access; create the login first with POST /api/auth/setup (mode local, username, password)")
+		return
+	case req.Mode == config.ModeOIDC && !a.oidcReady(w, r, a.cfg.OIDC()):
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	cur := a.cfg.Auth()
-	if req.Mode == config.ModeLocal && cur.PasswordHash == "" {
-		respond.Error(w, http.StatusConflict, "no login exists yet; create it with POST /api/auth/setup (mode local, username, password)")
-		return
-	}
 	cur.Mode = req.Mode
 	if err := a.cfg.SetAuth(cur); err != nil {
 		a.fail(w, err)
@@ -330,7 +358,7 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 	if req.Mode == config.ModeNone {
 		a.log.Warn("login disabled, everyone who can reach arrhub has full access")
 	} else {
-		a.log.Info("login enabled")
+		a.log.Info("login enabled", "mode", req.Mode)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -497,7 +525,11 @@ func setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int)
 		Path:     "/",
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+		Secure:   secure(r),
 		SameSite: http.SameSiteStrictMode,
 	})
+}
+
+func secure(r *http.Request) bool {
+	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }

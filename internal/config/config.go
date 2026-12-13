@@ -32,12 +32,15 @@ const (
 const (
 	ModeLocal = "local"
 	ModeNone  = "none"
+	ModeOIDC  = "oidc"
 )
 
 const (
 	ScopeRead = "read"
 	ScopeFull = "full"
 )
+
+var modes = []string{ModeLocal, ModeNone, ModeOIDC}
 
 var Types = []string{"sonarr", "radarr", "sabnzbd", "prowlarr", "seerr"}
 
@@ -48,6 +51,8 @@ var (
 	ErrInvalid  = errors.New("invalid instance")
 
 	ErrTokenNotFound = errors.New("API token not found")
+	ErrInvalidOIDC   = errors.New("invalid OIDC settings")
+	ErrOIDCLocked    = errors.New("OIDC is set by ARRHUB_OIDC_ISSUER, ARRHUB_OIDC_CLIENT_ID and ARRHUB_OIDC_CLIENT_SECRET; change the variables and restart arrhub")
 )
 
 var (
@@ -75,6 +80,37 @@ type Auth struct {
 	PasswordHash string `json:"passwordHash"`
 }
 
+type OIDC struct {
+	Issuer       string `json:"issuer"`
+	ClientID     string `json:"clientId"`
+	ClientSecret string `json:"clientSecret"`
+}
+
+func (o OIDC) Missing() string {
+	var out []string
+	for _, f := range []struct{ name, v string }{{"issuer", o.Issuer}, {"client ID", o.ClientID}, {"client secret", o.ClientSecret}} {
+		if f.v == "" {
+			out = append(out, f.name)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+func CheckIssuer(s string) error {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+		return fmt.Errorf("%q must be a URL like https://id.example.com without user, query or fragment", s)
+	}
+	if u.Scheme == "https" {
+		return nil
+	}
+	_, ipErr := netip.ParseAddr(u.Hostname())
+	if u.Scheme == "http" && (ipErr == nil || u.Hostname() == "localhost") {
+		return nil
+	}
+	return fmt.Errorf("%q must use https, http is only allowed for localhost and IP addresses", s)
+}
+
 type Token struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name"`
@@ -89,6 +125,7 @@ type file struct {
 	Auth      Auth       `json:"auth,omitzero"`
 	Tokens    []Token    `json:"tokens,omitempty"`
 	Layout    Layout     `json:"layout,omitzero"`
+	OIDC      OIDC       `json:"oidc,omitzero"`
 	ResetHash string     `json:"resetHash,omitempty"`
 }
 
@@ -100,11 +137,13 @@ type Config struct {
 	AuthMode       string
 	TrustedProxies []netip.Prefix
 	Hosts          []string
+	PublicURL      string
 	Notices        []string
 
-	mu   sync.Mutex
-	env  []Instance
-	file file
+	mu      sync.Mutex
+	env     []Instance
+	envOIDC *OIDC
+	file    file
 }
 
 func Load(environ []string) (*Config, error) {
@@ -137,6 +176,9 @@ func Load(environ []string) (*Config, error) {
 			return nil, err
 		}
 	}
+	if m := c.OIDC().Missing(); c.Auth().Mode == ModeOIDC && m != "" {
+		c.Notices = append(c.Notices, "the login mode is oidc, but OIDC is not set up completely (missing: "+m+"); sign in at /#/login/local and complete Settings > Login, or set ARRHUB_OIDC_ISSUER, ARRHUB_OIDC_CLIENT_ID and ARRHUB_OIDC_CLIENT_SECRET")
+	}
 	return c, nil
 }
 
@@ -164,8 +206,8 @@ func (c *Config) loadSettings(env map[string]string) error {
 		}
 	}
 	if v := env["ARRHUB_AUTH_MODE"]; v != "" {
-		if v != ModeLocal && v != ModeNone {
-			return fmt.Errorf("ARRHUB_AUTH_MODE=%q is not valid, allowed: %s, %s; remove it to choose the mode in the web interface", v, ModeLocal, ModeNone)
+		if !slices.Contains(modes, v) {
+			return fmt.Errorf("ARRHUB_AUTH_MODE=%q is not valid, allowed: %s; remove it to choose the mode in the web interface", v, strings.Join(modes, ", "))
 		}
 		c.AuthMode = v
 	}
@@ -178,6 +220,17 @@ func (c *Config) loadSettings(env map[string]string) error {
 			c.Hosts = append(c.Hosts, h)
 		}
 	}
+	if v := env["ARRHUB_PUBLIC_URL"]; v != "" {
+		u, err := url.Parse(v)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+			return fmt.Errorf("ARRHUB_PUBLIC_URL=%q is not valid, use the address you open arrhub with, like https://arrhub.example.com, without path", v)
+		}
+		c.PublicURL = u.Scheme + "://" + strings.ToLower(u.Host)
+		c.Hosts = append(c.Hosts, strings.ToLower(u.Hostname()))
+	}
+	if err := c.loadOIDC(env); err != nil {
+		return err
+	}
 	if v := strings.TrimSpace(env["ARRHUB_TRUSTED_PROXIES"]); v != "" {
 		for _, s := range strings.Split(v, ",") {
 			s = strings.TrimSpace(s)
@@ -188,6 +241,23 @@ func (c *Config) loadSettings(env map[string]string) error {
 			c.TrustedProxies = append(c.TrustedProxies, p)
 		}
 	}
+	return nil
+}
+
+func (c *Config) loadOIDC(env map[string]string) error {
+	o := OIDC{Issuer: strings.TrimSuffix(env["ARRHUB_OIDC_ISSUER"], "/"), ClientID: env["ARRHUB_OIDC_CLIENT_ID"], ClientSecret: env["ARRHUB_OIDC_CLIENT_SECRET"]}
+	if o == (OIDC{}) {
+		return nil
+	}
+	for _, f := range []struct{ name, v string }{{"ARRHUB_OIDC_ISSUER", o.Issuer}, {"ARRHUB_OIDC_CLIENT_ID", o.ClientID}, {"ARRHUB_OIDC_CLIENT_SECRET", o.ClientSecret}} {
+		if f.v == "" {
+			return fmt.Errorf("%s is missing; set ARRHUB_OIDC_ISSUER, ARRHUB_OIDC_CLIENT_ID and ARRHUB_OIDC_CLIENT_SECRET together, or none of them to set OIDC in the web interface", f.name)
+		}
+	}
+	if err := CheckIssuer(o.Issuer); err != nil {
+		return fmt.Errorf("ARRHUB_OIDC_ISSUER %w", err)
+	}
+	c.envOIDC = &o
 	return nil
 }
 
@@ -266,7 +336,7 @@ func envShown(env map[string]string, key string) (hidden bool, err error) {
 
 func envID(key string) (string, bool) {
 	rest, ok := strings.CutPrefix(key, "ARRHUB_")
-	if !ok {
+	if !ok || key == "ARRHUB_PUBLIC_URL" {
 		return "", false
 	}
 	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME", "_SHORT", "_CALENDAR", "_DASHBOARD"} {
@@ -361,8 +431,8 @@ func readFile(dir string) (file, error) {
 	if err := json.Unmarshal(b, &f); err != nil {
 		return f, fmt.Errorf("%s is not valid JSON (%v); repair or delete the file", path, err)
 	}
-	if f.Auth.Mode != "" && f.Auth.Mode != ModeLocal && f.Auth.Mode != ModeNone {
-		return f, fmt.Errorf("%s: login mode %q is unknown, allowed: %s, %s; repair or delete the file", path, f.Auth.Mode, ModeLocal, ModeNone)
+	if f.Auth.Mode != "" && !slices.Contains(modes, f.Auth.Mode) {
+		return f, fmt.Errorf("%s: login mode %q is unknown, allowed: %s; repair or delete the file", path, f.Auth.Mode, strings.Join(modes, ", "))
 	}
 	for _, t := range f.Tokens {
 		if t.Scope != ScopeRead && t.Scope != ScopeFull {
@@ -419,6 +489,43 @@ func (c *Config) SetAuth(a Auth) error {
 	if c.AuthMode != "" {
 		f.Auth.Mode = c.file.Auth.Mode
 	}
+	return c.save(f)
+}
+
+func (c *Config) OIDC() OIDC {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.envOIDC != nil {
+		return *c.envOIDC
+	}
+	return c.file.OIDC
+}
+
+func (c *Config) OIDCLocked() bool {
+	return c.envOIDC != nil
+}
+
+func (c *Config) SetOIDC(o OIDC) error {
+	if c.envOIDC != nil {
+		return ErrOIDCLocked
+	}
+	o.Issuer = strings.TrimSuffix(o.Issuer, "/")
+	if err := CheckIssuer(o.Issuer); err != nil {
+		return fmt.Errorf("%w: issuer %w", ErrInvalidOIDC, err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if o.ClientSecret == "" {
+		if c.file.OIDC.ClientSecret != "" && o.Issuer != c.file.OIDC.Issuer {
+			return fmt.Errorf("%w: enter the client secret again, it is only kept while the issuer stays the same", ErrInvalidOIDC)
+		}
+		o.ClientSecret = c.file.OIDC.ClientSecret
+	}
+	if o == c.file.OIDC {
+		return nil
+	}
+	f := c.file
+	f.OIDC = o
 	return c.save(f)
 }
 

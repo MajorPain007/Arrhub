@@ -575,7 +575,7 @@
           "Login"
         ],
         "summary": "Set up the login",
-        "description": "Only possible while no password is set, and only within 30 minutes after arrhub starts (restart the container to open the setup again). In mode none it stays possible later, to create a login. Requests after the 30 minutes count as failed logins. With mode local it creates the login and sets the session cookie; with mode none everyone who can reach arrhub has full access.",
+        "description": "Only possible while no password is set, and only within 30 minutes after arrhub starts (restart the container to open the setup again). In mode none it stays possible later, to create a login. Requests after the 30 minutes count as failed logins. With mode local it creates the login and sets the session cookie. Mode oidc also creates this login as emergency access, tests the provider and stores the OIDC settings; with mode none everyone who can reach arrhub has full access.",
         "x-arrhub-access": "public",
         "security": [],
         "requestBody": {
@@ -590,7 +590,7 @@
         },
         "responses": {
           "204": {
-            "description": "Login created and logged in (local), or login turned off (none)."
+            "description": "Login created and logged in (local, oidc), or login turned off (none)."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -606,7 +606,7 @@
             }
           },
           "409": {
-            "description": "A password is already set.",
+            "description": "A password is already set, or oidc with incomplete settings.",
             "content": {
               "application/json": {
                 "schema": {
@@ -617,6 +617,16 @@
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
+          },
+          "502": {
+            "description": "oidc: the test of the provider failed. The message says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -739,7 +749,7 @@
           "Login"
         ],
         "summary": "Switch the login mode",
-        "description": "With none, everyone who can reach arrhub has full access. Switching to local needs an existing login (create it with /api/auth/setup).",
+        "description": "With none, everyone who can reach arrhub has full access. Switching to local needs an existing login (create it with /api/auth/setup). Switching to oidc needs a local password as emergency access and complete OIDC settings, and tests the provider first.",
         "x-arrhub-access": "session",
         "security": [
           {
@@ -770,7 +780,153 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "ARRHUB_AUTH_MODE sets the mode, or local without an existing login.",
+            "description": "ARRHUB_AUTH_MODE sets the mode, local or oidc without an existing login, or oidc with incomplete settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "oidc: the test of the provider failed. The message says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc": {
+      "get": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "OIDC settings",
+        "description": "The client secret is never returned, secretSet says whether one is stored. redirectUrl is the callback to enter at the provider, built from ARRHUB_PUBLIC_URL or from this request.",
+        "x-arrhub-access": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current OIDC settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Save the OIDC settings",
+        "description": "An empty clientSecret keeps the stored one. The issuer must use https, http is only allowed for localhost and IP addresses. Saving does not switch the login mode.",
+        "x-arrhub-access": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "The settings are set by ARRHUB_OIDC_ISSUER, ARRHUB_OIDC_CLIENT_ID and ARRHUB_OIDC_CLIENT_SECRET.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/test": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Test the OIDC configuration",
+        "description": "Reads the discovery document and the signing keys of the issuer. Empty fields use the stored settings. Without a session only possible during the setup (setupOpen).",
+        "x-arrhub-access": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Issuer, endpoints and number of usable signing keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "description": "The provider is not reachable or its answer is not usable. The message says why.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1639,7 +1795,8 @@
             "type": "string",
             "enum": [
               "local",
-              "none"
+              "none",
+              "oidc"
             ]
           },
           "modeLocked": {
@@ -1660,7 +1817,8 @@
               "type": "string",
               "enum": [
                 "local",
-                "none"
+                "none",
+                "oidc"
               ]
             },
             "description": "Modes the setup offers, only while setupRequired is true. Only the mode of ARRHUB_AUTH_MODE when it is set."
@@ -1705,17 +1863,30 @@
             "type": "string",
             "enum": [
               "local",
-              "none"
+              "none",
+              "oidc"
             ],
-            "description": "local creates the login, none turns the login off. Must be one of setupModes from the status."
+            "description": "local creates the login, none turns the login off, oidc creates the login as emergency access and signs in with the OIDC provider. Must be one of setupModes from the status."
           },
           "username": {
             "type": "string",
-            "description": "With mode local: 1 to 64 characters."
+            "description": "With mode local or oidc: 1 to 64 characters."
           },
           "password": {
             "type": "string",
-            "description": "With mode local: at least 10 characters."
+            "description": "With mode local or oidc: at least 10 characters."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "With mode oidc: issuer URL of the provider."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "With mode oidc: client ID from the provider."
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "With mode oidc: client secret from the provider."
           }
         },
         "example": {
@@ -1754,12 +1925,85 @@
             "type": "string",
             "enum": [
               "local",
-              "none"
+              "none",
+              "oidc"
             ]
           }
         },
         "example": {
           "mode": "local"
+        }
+      },
+      "OIDCSettings": {
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "secretSet": {
+            "type": "boolean",
+            "description": "true when a client secret is stored. The secret itself is never returned."
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "true when ARRHUB_OIDC_* set the values, they cannot be changed here then."
+          },
+          "redirectUrl": {
+            "type": "string",
+            "description": "Callback URL to enter at the provider."
+          }
+        },
+        "example": {
+          "issuer": "https://id.example.com",
+          "clientId": "<client id>",
+          "secretSet": true,
+          "locked": false,
+          "redirectUrl": "https://arrhub.example.com/api/auth/oidc/callback"
+        }
+      },
+      "OIDCInput": {
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "description": "Issuer URL, like https://id.example.com."
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Empty keeps the stored secret."
+          }
+        },
+        "example": {
+          "issuer": "https://id.example.com",
+          "clientId": "<client id>",
+          "clientSecret": ""
+        }
+      },
+      "OIDCTest": {
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "authorizationEndpoint": {
+            "type": "string"
+          },
+          "tokenEndpoint": {
+            "type": "string"
+          },
+          "jwksUri": {
+            "type": "string"
+          },
+          "keys": {
+            "type": "integer",
+            "description": "Number of usable RS256 and ES256 signing keys."
+          }
         }
       },
       "Health": {

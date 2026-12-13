@@ -36,6 +36,14 @@ func newUpstream(t *testing.T) *upstream {
 		u.reqs = append(u.reqs, r.Header.Clone())
 		u.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			_, _ = io.WriteString(w, `{"issuer":"`+u.URL+`","authorization_endpoint":"`+u.URL+`/authorize","token_endpoint":"`+u.URL+`/token","jwks_uri":"`+u.URL+`/jwks"}`)
+			return
+		case "/jwks":
+			_, _ = io.WriteString(w, `{"keys":[{"kty":"EC","crv":"P-256","kid":"g","x":"axfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpY","y":"T-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU"}]}`)
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, "/api/v3/queue") {
 			_, _ = io.WriteString(w, `{"records":[{"id":1,"seriesId":2,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":2},"title":"Show.S01E02","quality":{"quality":{"name":"HDTV-720p"}},"size":10,"sizeleft":5,"timeleft":"00:00:05","status":"downloading","trackedDownloadState":"downloading","statusMessages":[{"messages":["slow"]}],"downloadId":"SABnzbd_nzo_x"}]}`)
 			return

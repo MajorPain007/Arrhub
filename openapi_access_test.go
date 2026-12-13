@@ -127,6 +127,10 @@ func requestBody(t *testing.T, e *tokenEnv, op opDoc, upURL string) string {
 		return `{"current":"` + tokenPassword + `","new":"another long pass phrase 987"}`
 	case "PUT /api/overview/layout":
 		return `{"order":["recent","apps"],"hidden":["stats"]}`
+	case "PUT /api/auth/oidc":
+		return `{"issuer":"https://id.example.com","clientId":"arrhub","clientSecret":"oidc-secret-123"}`
+	case "POST /api/auth/oidc/test":
+		return `{"issuer":"` + upURL + `"}`
 	case "PUT /api/auth/mode":
 		b, _ := json.Marshal(map[string]string{"mode": modeLocal})
 		return string(b)

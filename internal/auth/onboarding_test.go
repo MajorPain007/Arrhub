@@ -84,7 +84,7 @@ func TestStatusOffersOnboardingWithBothModes(t *testing.T) {
 	if e.flag(raw, "modeLocked") {
 		t.Error("modeLocked true without ARRHUB_AUTH_MODE")
 	}
-	e.wantModes(raw, "local", "none")
+	e.wantModes(raw, "local", "none", "oidc")
 }
 
 func TestStatusAfterSetupIsClosed(t *testing.T) {
@@ -175,7 +175,7 @@ func TestSetupAfterPasswordIsConflictAndNotCounted(t *testing.T) {
 
 func TestSetupRejectsUnknownMode(t *testing.T) {
 	e := newEnv(t)
-	for _, m := range []string{"bogus", "LOCAL", "oidc"} {
+	for _, m := range []string{"bogus", "LOCAL", "OIDC"} {
 		rec := e.do(http.MethodPost, "/api/auth/setup", fields{"mode": m, "username": "admin", "password": password})
 		e.want(rec, http.StatusBadRequest)
 		if sessionCookie(rec) != nil {
@@ -405,7 +405,7 @@ func TestResetReopensOnboardingEvenAfterStoredNone(t *testing.T) {
 	if !e.flag(raw, "setupOpen") {
 		t.Error("setupOpen false after reset")
 	}
-	e.wantModes(raw, "local", "none")
+	e.wantModes(raw, "local", "none", "oidc")
 	e.want(e.get("/api/instances", nil), http.StatusUnauthorized)
 
 	same := newEnvIn(t, dir, "ARRHUB_RESET_PASSWORD=new-value-1")

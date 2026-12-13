@@ -34,7 +34,7 @@ func main() {
 	for _, n := range cfg.Notices {
 		log.Warn(n)
 	}
-	log.Info("configuration loaded", "version", version, "file", cfg.Path(), "port", cfg.Port, "instances", len(cfg.Instances()), "trustedProxies", cfg.TrustedProxies, "hosts", cfg.Hosts)
+	log.Info("configuration loaded", "version", version, "file", cfg.Path(), "port", cfg.Port, "instances", len(cfg.Instances()), "trustedProxies", cfg.TrustedProxies, "hosts", cfg.Hosts, "publicUrl", cfg.PublicURL, "oidcFromEnv", cfg.OIDCLocked())
 	srv := &http.Server{
 		Addr:              ":" + strconv.Itoa(cfg.Port),
 		Handler:           routes(cfg, log, version),

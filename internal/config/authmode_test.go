@@ -30,7 +30,7 @@ func TestAuthModeEnvEmptyChangesNothing(t *testing.T) {
 }
 
 func TestAuthModeEnvRejectsOtherValues(t *testing.T) {
-	for _, m := range []string{"bogus", "LOCAL", "None", "oidc", "true"} {
+	for _, m := range []string{"bogus", "LOCAL", "None", "OIDC", "true"} {
 		t.Run(m, func(t *testing.T) {
 			_, err := config.Load(envFor(t.TempDir(), authModeEnv+m))
 			if err == nil || !strings.Contains(err.Error(), "ARRHUB_AUTH_MODE") {

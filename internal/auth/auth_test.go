@@ -120,7 +120,7 @@ func (e *env) do(method, path string, body any, opts ...func(*http.Request)) *ht
 		rd = bytes.NewReader(b)
 		if f, ok := body.(fields); ok {
 			for k, v := range f {
-				if k != "mode" && k != "username" {
+				if k != "mode" && k != "username" && k != "issuer" && k != "clientId" {
 					e.remember(v)
 				}
 			}
