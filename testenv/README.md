@@ -15,6 +15,8 @@ docker compose -f testenv/compose.yml down -v
 | prowlarr | 9696 | `44444444444444444444444444444444` |
 | sabnzbd | 8080 | `55555555555555555555555555555555` |
 | arrhub | 9797 | – |
+| pocketid | 1411 | `88888888888888888888888888888888` (static API key) |
+| arrhub-oidc | 9798 | – |
 
 The Servarr apps take their key from `<APP>__AUTH__APIKEY`. SABnzbd gets a prepared `sabnzbd.ini` with the key before its first start; an existing `sabnzbd.ini` in the volume is kept. Keep the keys quoted in YAML, otherwise they become numbers.
 
@@ -46,6 +48,17 @@ ARRHUB_SONARR_TYPE=sonarr ARRHUB_SONARR_URL=http://127.0.0.1:8989 ARRHUB_SONARR_
 ARRHUB_SABNZBD_TYPE=sabnzbd ARRHUB_SABNZBD_URL=http://127.0.0.1:8080 ARRHUB_SABNZBD_APIKEY=55555555555555555555555555555555 \
 go run .
 ```
+
+## OIDC with Pocket ID
+
+`pocketid` is Pocket ID, pinned by digest. `arrhub-oidc` is a second arrhub for the OIDC sign-in. It runs in the host network of the VM, so it reaches Pocket ID under the same address as the test: `http://localhost:1411`.
+
+```bash
+docker compose -f testenv/compose.yml up -d --build pocketid arrhub-oidc
+go test -tags integration -count=1 -run OIDC ./testenv/
+```
+
+The test creates the Pocket ID user `arrhub-oidc-test` and recreates the client `arrhub-oidc-test` with the static API key. It signs the user in with a one-time access token instead of a passkey. On a fresh `arrhub-oidc` volume it finishes the setup with OIDC and the emergency login `admin` / `arrhub-testenv`, otherwise it logs in locally and stores the new client. Then it walks through the redirect to Pocket ID, the consent, the callback, the session and the logout. A second test stops `pocketid` with `limactl shell arrhubtest docker stop`, expects the error page and the emergency login, and starts it again.
 
 SABnzbd accepts the host names `sabnzbd` and `localhost` and IP addresses. Seerr needs a Plex or Jellyfin login and is not part of this environment.
 

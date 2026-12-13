@@ -94,6 +94,34 @@ services:
     ports:
       - 127.0.0.1:9797:9797
 
+  pocketid:
+    image: ghcr.io/pocket-id/pocket-id@sha256:1245337d448f53626d7dad60babd8971360ffc1feef7950a49664b6ba69d7002
+    environment:
+      APP_URL: http://localhost:1411
+      ENCRYPTION_KEY: "77777777777777777777777777777777"
+      STATIC_API_KEY: "88888888888888888888888888888888"
+      ANALYTICS_DISABLED: "true"
+      VERSION_CHECK_DISABLED: "true"
+    volumes:
+      - pocketid:/app/data
+    ports:
+      - 127.0.0.1:1411:1411
+
+  arrhub-oidc:
+    build: ..
+    network_mode: host
+    environment:
+      ARRHUB_PORT: "9798"
+      ARRHUB_LOG_LEVEL: debug
+      ARRHUB_PUBLIC_URL: http://localhost:9798
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - arrhub-oidc:/config
+
 configs:
   sabnzbd_ini:
     content: |
@@ -109,3 +137,5 @@ volumes:
   prowlarr:
   sabnzbd:
   arrhub:
+  pocketid:
+  arrhub-oidc:
