@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -297,8 +298,9 @@ func TestOIDCKeepsAtMostHundredOpenLogins(t *testing.T) {
 	e := oidcEnv(t, idp)
 	first := e.newFlow(idp)
 	var last *flow
-	for range 100 {
-		last = e.newFlow(idp)
+	for i := range 100 {
+		last = e.start(fromAddr(fmt.Sprintf("192.0.2.%d:1234", 100+i)))
+		last.idp = idp
 	}
 	e.wantFailed(first.callback("code=x&state="+first.q("state"), first.browser), "expired", "state")
 	if s := sessionCookie(last.finish(idp.sign("RS256", "rsa1", idp.claims(last.q("nonce"))))); s == nil {
@@ -470,4 +472,62 @@ func TestChangesNameTheOIDCUserOrLocal(t *testing.T) {
 			t.Errorf("log does not contain %q", want)
 		}
 	}
+}
+
+func TestOIDCStartsFromOneAddressDoNotPushOutOthers(t *testing.T) {
+	idp := newIDP(t)
+	e := oidcEnv(t, idp)
+	other := e.start(fromAddr("192.0.2.10:1234"))
+	other.idp = idp
+	flood := e.start(fromAddr("192.0.2.20:1234"))
+	for range 150 {
+		e.start(fromAddr("192.0.2.20:1234"))
+	}
+	e.wantFailed(flood.callback("code=x&state="+flood.q("state"), flood.browser), "expired", "state")
+	if s := sessionCookie(other.finish(idp.sign("RS256", "rsa1", idp.claims(other.q("nonce"))))); s == nil {
+		t.Error("a sign-in from another address was pushed out by many starts from one address")
+	}
+}
+
+func TestOIDCKeepsTenOpenLoginsPerAddress(t *testing.T) {
+	idp := newIDP(t)
+	e := oidcEnv(t, idp)
+	first := e.newFlow(idp)
+	second := e.newFlow(idp)
+	for range 8 {
+		e.start()
+	}
+	if s := sessionCookie(first.finish(idp.sign("RS256", "rsa1", idp.claims(first.q("nonce"))))); s == nil {
+		t.Fatal("one of ten open logins of an address was dropped")
+	}
+	e.start()
+	e.start()
+	e.wantFailed(second.callback("code=x&state="+second.q("state"), second.browser), "expired", "state")
+}
+
+func TestOIDCRemembersAFailedDiscoveryForTenSeconds(t *testing.T) {
+	idp := newIDP(t)
+	idp.srv.Config.SetKeepAlivesEnabled(false)
+	idp.issuer = "https://someone-else.example.com"
+	synctest.Test(t, func(t *testing.T) {
+		e := oidcEnv(t, idp)
+		e.wantFailed(e.get("/api/auth/oidc/start", nil), "rejected", "OIDC login failed")
+		n := idp.discoveries()
+		for range 20 {
+			e.wantFailed(e.get("/api/auth/oidc/start", nil), "rejected", "OIDC login failed")
+		}
+		time.Sleep(9 * time.Second)
+		e.wantFailed(e.get("/api/auth/oidc/start", nil), "rejected", "OIDC login failed")
+		if got := idp.discoveries() - n; got != 0 {
+			t.Errorf("discovery fetched %d more times within 10 s after a failure, want 0", got)
+		}
+		idp.mu.Lock()
+		idp.issuer = ""
+		idp.mu.Unlock()
+		time.Sleep(time.Second)
+		e.start()
+		if got := idp.discoveries() - n; got != 1 {
+			t.Errorf("discovery fetched %d times after 10 s, want 1", got)
+		}
+	})
 }

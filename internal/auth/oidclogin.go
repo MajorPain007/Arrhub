@@ -18,12 +18,13 @@ const (
 	stateCookie = "arrhub_oidc"
 	stateFor    = 10 * time.Minute
 	maxPending  = 100
+	maxPerAddr  = 10
 	maxBrowser  = 64
 )
 
 type attempt struct {
-	browser, verifier, nonce, redirect string
-	at                                 time.Time
+	browser, verifier, nonce, redirect, addr string
+	at                                       time.Time
 }
 
 func (a *Auth) startOIDC(w http.ResponseWriter, r *http.Request) {
@@ -46,20 +47,32 @@ func (a *Auth) startOIDC(w http.ResponseWriter, r *http.Request) {
 		a.loginFailed(w, r, failCode(err), err.Error())
 		return
 	}
-	now := time.Now()
+	now, addr := time.Now(), a.Sender(r)
 	a.mu.Lock()
-	var oldest string
+	var oldest, mine string
+	n := 0
 	for s, at := range a.pending {
 		if now.Sub(at.at) >= stateFor {
 			delete(a.pending, s)
-		} else if oldest == "" || at.at.Before(a.pending[oldest].at) {
+			continue
+		}
+		if oldest == "" || at.at.Before(a.pending[oldest].at) {
 			oldest = s
 		}
+		if at.addr == addr {
+			n++
+			if mine == "" || at.at.Before(a.pending[mine].at) {
+				mine = s
+			}
+		}
 	}
-	if len(a.pending) >= maxPending {
+	switch {
+	case n >= maxPerAddr:
+		delete(a.pending, mine)
+	case len(a.pending) >= maxPending:
 		delete(a.pending, oldest)
 	}
-	a.pending[state] = attempt{browser: browser, verifier: verifier, nonce: nonce, redirect: redirect, at: now}
+	a.pending[state] = attempt{browser: browser, verifier: verifier, nonce: nonce, redirect: redirect, addr: addr, at: now}
 	a.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: stateCookie, Value: browser, Path: "/api/auth/oidc", MaxAge: int(stateFor.Seconds()), HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode})
 	http.Redirect(w, r, target, http.StatusSeeOther)

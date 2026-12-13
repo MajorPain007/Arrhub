@@ -37,8 +37,9 @@ type Metadata struct {
 type Client struct {
 	http *http.Client
 
-	mu  sync.Mutex
-	cur *provider
+	mu   sync.Mutex
+	cur  *provider
+	down failure
 }
 
 func New() *Client {

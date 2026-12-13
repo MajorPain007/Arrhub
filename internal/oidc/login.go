@@ -25,6 +25,7 @@ import (
 const (
 	cacheFor   = time.Hour
 	keysReload = 5 * time.Minute
+	failedFor  = 10 * time.Second
 	leeway     = 60 * time.Second
 	scopes     = "openid profile email"
 )
@@ -35,6 +36,12 @@ type provider struct {
 	keys     map[string]crypto.PublicKey
 	fetched  time.Time
 	reloaded time.Time
+}
+
+type failure struct {
+	issuer string
+	at     time.Time
+	err    error
 }
 
 type audience []string
@@ -63,13 +70,21 @@ type claims struct {
 
 func (c *Client) provider(ctx context.Context, issuer string) (*provider, error) {
 	c.mu.Lock()
-	p := c.cur
+	p, down := c.cur, c.down
 	c.mu.Unlock()
 	if p != nil && p.issuer == issuer && time.Since(p.fetched) < cacheFor {
 		return p, nil
 	}
+	if down.issuer == issuer && time.Since(down.at) < failedFor {
+		return nil, down.err
+	}
 	m, keys, err := c.discover(ctx, issuer)
 	if err != nil {
+		if ctx.Err() == nil {
+			c.mu.Lock()
+			c.down = failure{issuer: issuer, at: time.Now(), err: err}
+			c.mu.Unlock()
+		}
 		return nil, err
 	}
 	p = &provider{issuer: issuer, meta: m, keys: keys, fetched: time.Now()}

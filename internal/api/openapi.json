@@ -944,7 +944,7 @@
           "Login"
         ],
         "summary": "Start the OIDC login",
-        "description": "Open it in the browser. Only in login mode oidc. Redirects to the provider with PKCE (S256), state and nonce, and sets a short cookie (arrhub_oidc, 10 minutes, SameSite=Lax) that ties the login to this browser. If the provider cannot be reached or OIDC is not active, it redirects to /#/login/failed/<reason> instead.",
+        "description": "Open it in the browser. Only in login mode oidc. Redirects to the provider with PKCE (S256), state and nonce, and sets a short cookie (arrhub_oidc, 10 minutes, SameSite=Lax) that ties the login to this browser. If the provider cannot be reached or OIDC is not active, it redirects to /#/login/failed/<reason> instead. At most 10 sign-ins per address stay open (the oldest of that address is dropped), and a failed discovery is remembered for 10 seconds.",
         "x-arrhub-access": "public",
         "security": [],
         "responses": {
