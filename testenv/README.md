@@ -58,7 +58,7 @@ docker compose -f testenv/compose.yml up -d --build pocketid arrhub-oidc
 go test -tags integration -count=1 -run OIDC ./testenv/
 ```
 
-The test creates the Pocket ID user `arrhub-oidc-test` and recreates the client `arrhub-oidc-test` with the static API key. It signs the user in with a one-time access token instead of a passkey. On a fresh `arrhub-oidc` volume it finishes the setup with OIDC and the emergency login `admin` / `arrhub-testenv`, otherwise it logs in locally and stores the new client. Then it walks through the redirect to Pocket ID, the consent, the callback, the session and the logout. A second test stops `pocketid` with `limactl shell arrhubtest docker stop`, expects the error page and the emergency login, and starts it again.
+The test creates the Pocket ID user `arrhub-oidc-test` and recreates the client `arrhub-oidc-test` with the static API key. It signs the user in with a one-time access token instead of a passkey. On a fresh `arrhub-oidc` volume it finishes the setup with OIDC and the emergency login `admin` / `arrhub-testenv`, otherwise it logs in locally and stores the new client. Then it walks through the redirect to Pocket ID, the consent, the callback, the session and the logout. A second test stops `pocketid` with `limactl shell arrhubtest docker stop`, expects the error page and the emergency login, and starts it again. This needs the VM `arrhubtest` and the compose project name `arrhubtest`, because the test stops the container `arrhubtest-pocketid-1`.
 
 SABnzbd accepts the host names `sabnzbd` and `localhost` and IP addresses. Seerr needs a Plex or Jellyfin login and is not part of this environment.
 
