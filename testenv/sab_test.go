@@ -245,3 +245,54 @@ func queueSlot(t *testing.T, id string) map[string]any {
 	}
 	return nil
 }
+
+func TestSabSavedPasswordsGoOnlyToTheSavedServer(t *testing.T) {
+	c := session(t)
+	misc := sabSection(t, "misc")["misc"].(map[string]any)
+	t.Cleanup(func() {
+		for _, k := range []string{"email_server", "email_account"} {
+			direct(t, "mode", "set_config", "section", "misc", "keyword", k, "value", misc[k].(string))
+		}
+		direct(t, "mode", "set_config", "section", "misc", "keyword", "email_pwd", "value", "")
+		direct(t, "mode", "del_config", "section", "servers", "keyword", "arrhubtest-target")
+	})
+	direct(t, "mode", "set_config", "section", "misc", "keyword", "email_server", "value", "smtp.saved.invalid")
+	direct(t, "mode", "set_config", "section", "misc", "keyword", "email_account", "value", "arrhubtest")
+	direct(t, "mode", "set_config", "section", "misc", "keyword", "email_pwd", "value", "Mailpw-arrhubtest")
+	direct(t, "mode", "set_config", "section", "servers", "name", "arrhubtest-target", "host", "news.saved.invalid", "port", "563", "username", "u", "connections", "1", "enable", "0", "password", "Serverpw-arrhubtest")
+
+	refused := [][]string{
+		{"mode", "test_email", "email_server", "smtp.other.invalid", "email_account", "arrhubtest", "email_to", "a@b.invalid", "email_pwd", "**********"},
+		{"mode", "test_email", "email_server", "smtp.saved.invalid", "email_account", "other", "email_to", "a@b.invalid", "email_pwd", "(hidden)"},
+		{"mode", "set_config", "section", "misc", "keyword", "email_server", "value", "smtp.other.invalid"},
+		{"mode", "config", "name", "test_server", "server", "arrhubtest-target", "host", "news.other.invalid", "port", "563", "username", "u", "password", "**********", "connections", "1", "timeout", "5"},
+		{"mode", "set_config", "section", "servers", "name", "arrhubtest-target", "host", "news.other.invalid", "username", "u"},
+		{"mode", "config", "name", "test_server", "server", "\x1carrhubtest-target", "host", "news.other.invalid", "port", "563", "username", "u", "password", "**********", "connections", "1", "timeout", "5"},
+		{"mode", "config", "name", "test_server", "server", "arrhubtest-target", "host", "news.other.invalid", "port", "563", "username", "u", "password", "\x1c**********", "connections", "1", "timeout", "5"},
+	}
+	for _, pairs := range refused {
+		if a := viaProxy(t, c, pairs...); a.status != http.StatusBadRequest || !strings.Contains(string(a.body), "password again") && !strings.Contains(string(a.body), "control characters") {
+			t.Errorf("%v: status %d %s, want 400 with a hint", pairs[1], a.status, a.body)
+		}
+	}
+	if a := fetch(t, c, http.MethodPost, arrhub+"/api/i/sabnzbd/config/server/saveServer?server=arrhubtest-target&host=news.other.invalid&password=**********", nil, nil); a.status != http.StatusForbidden {
+		t.Errorf("saveServer: status %d, want 403", a.status)
+	}
+	if got := sabSection(t, "misc")["misc"].(map[string]any)["email_server"]; got != "smtp.saved.invalid" {
+		t.Errorf("email_server = %v, want it unchanged", got)
+	}
+	if got := sabSection(t, "servers")["servers"].([]any)[0].(map[string]any)["host"]; got != "news.saved.invalid" {
+		t.Errorf("server host = %v, want it unchanged", got)
+	}
+
+	if a := viaProxy(t, c, "mode", "test_email", "email_server", "smtp.saved.invalid", "email_account", "arrhubtest", "email_to", "a@b.invalid", "email_pwd", "**********"); a.status != http.StatusOK {
+		t.Errorf("mail test to the saved server: status %d %s, want 200", a.status, a.body)
+	}
+	test := mustOK(t, viaProxy(t, c, "mode", "config", "name", "test_server", "server", "arrhubtest-target", "host", "news.saved.invalid", "port", "563", "ssl", "0", "username", "u", "password", "**********", "connections", "1", "timeout", "5"))
+	if v, _ := test["value"].(map[string]any); v == nil || v["result"] != false {
+		t.Errorf("test_server to the saved host: %v", test)
+	}
+	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "misc", "keyword", "email_pwd", "value", ""))
+	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "misc", "keyword", "email_server", "value", "smtp.other.invalid"))
+	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "servers", "name", "arrhubtest-target", "host", "news.other.invalid", "username", "u", "password", "Typed-arrhubtest"))
+}

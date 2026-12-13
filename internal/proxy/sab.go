@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/MajorPain007/arrhub/internal/config"
 )
@@ -16,6 +17,13 @@ import (
 const sabHiddenNames = `prowl_apikey|pushover_token|pushover_userkey|pushbullet_apikey|apprise_urls|apprise_target_[a-z_]+|email_pwd|socks5_proxy_url`
 
 const sabPlaceholder = "(hidden)"
+
+const (
+	sabMailRetype   = "the SMTP server or account differs from the saved one: enter the email password again, arrhub sends the saved password only to the saved server and account"
+	sabServerRetype = "the host, port, SSL or username differs from the saved server: enter the password again, arrhub sends the saved password only to the saved host, port, SSL and username"
+)
+
+var sabTargetFields = []string{"section", "keyword", "name", "value", "server", "host", "port", "ssl", "username", "password", "email_server", "email_account", "email_pwd"}
 
 var (
 	sabSecretJSON = regexp.MustCompile(`(?i)("(?:` + sabHiddenNames + `)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
@@ -127,6 +135,9 @@ func (p *Proxy) sabCheck(r *http.Request, in config.Instance, form url.Values) (
 	if field := sabLockedField(form); field != "" {
 		return http.StatusForbidden, "the SABnzbd setting " + field + " cannot be changed through arrhub: change it in the app itself (SABnzbd)"
 	}
+	if status, msg := p.sabTarget(r, in, form); status != 0 {
+		return status, msg
+	}
 	test := slices.ContainsFunc(formValues(form, "mode"), func(m string) bool { return strings.HasPrefix(strings.ToLower(strings.TrimSpace(m)), "test_") })
 	if !test && !hasValue(form, "mode", "set_config") {
 		return 0, ""
@@ -152,27 +163,17 @@ func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Value
 	if keyword == "" {
 		keyword = first(form["name"])
 	}
-	query := "mode=get_config&output=json&section=" + url.QueryEscape(section)
 	if test {
-		query = "mode=get_config&output=json"
+		section = ""
 	}
-	resp, err := p.Get(r.Context(), in, "api", query)
-	if err != nil {
-		p.log.Warn("saved value lookup failed", "instance", in.ID, "error", err)
-		return http.StatusBadGateway, in.ID + " unreachable: " + Explain(err)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
-	_ = resp.Body.Close()
-	var stored struct {
-		Config map[string]json.RawMessage `json:"config"`
-	}
-	if err != nil || resp.StatusCode != http.StatusOK || len(body) > maxBody || json.Unmarshal(body, &stored) != nil {
-		return http.StatusBadGateway, "the saved values of " + in.ID + " could not be read, nothing was changed"
+	stored, status, msg := p.savedConfig(r, in, section)
+	if status != 0 {
+		return status, msg
 	}
 	for _, k := range held {
-		value, ok := savedValue(stored.Config[section], keyword, k)
+		value, ok := savedValue(stored[section], keyword, k)
 		if test {
-			value, ok = savedAnywhere(stored.Config, k)
+			value, ok = savedAnywhere(stored, k)
 		}
 		if !ok {
 			return http.StatusBadRequest, "the saved value of " + k + " is not known any more: enter it again"
@@ -193,6 +194,110 @@ func (p *Proxy) restoreSaved(r *http.Request, in config.Instance, form url.Value
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Body = io.NopCloser(strings.NewReader(encoded))
 	r.ContentLength = int64(len(encoded))
+	return 0, ""
+}
+
+func (p *Proxy) savedConfig(r *http.Request, in config.Instance, section string) (map[string]json.RawMessage, int, string) {
+	query := "mode=get_config&output=json"
+	if section != "" {
+		query += "&section=" + url.QueryEscape(section)
+	}
+	resp, err := p.Get(r.Context(), in, "api", query)
+	if err != nil {
+		p.log.Warn("saved value lookup failed", "instance", in.ID, "error", err)
+		return nil, http.StatusBadGateway, in.ID + " unreachable: " + Explain(err)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	_ = resp.Body.Close()
+	var stored struct {
+		Config map[string]json.RawMessage `json:"config"`
+	}
+	if err != nil || resp.StatusCode != http.StatusOK || len(body) > maxBody || json.Unmarshal(body, &stored) != nil {
+		return nil, http.StatusBadGateway, "the saved values of " + in.ID + " could not be read, nothing was changed"
+	}
+	return stored.Config, 0, ""
+}
+
+func masked(v string) bool {
+	v = strings.TrimSpace(v)
+	return v == sabPlaceholder || v != "" && strings.Trim(v, "*") == ""
+}
+
+func same(a string, b json.RawMessage) bool {
+	s, _ := text(b)
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(s))
+}
+
+func saved(raw json.RawMessage) bool {
+	s, _ := text(raw)
+	return s != ""
+}
+
+func (p *Proxy) sabTarget(r *http.Request, in config.Instance, form url.Values) (int, string) {
+	mailTest := hasValue(form, "mode", "test_email")
+	mailSet := hasValue(form, "mode", "set_config") && hasValue(form, "section", "misc") && (hasValue(form, "keyword", "email_server") || hasValue(form, "keyword", "email_account"))
+	serverTest := hasValue(form, "mode", "config") && hasValue(form, "name", "test_server")
+	serverSet := hasValue(form, "mode", "set_config") && hasValue(form, "section", "servers") && (form.Has("host") || form.Has("username"))
+	if !mailTest && !mailSet && !serverTest && !serverSet {
+		return 0, ""
+	}
+	for _, k := range sabTargetFields {
+		values := formValues(form, k)
+		if len(values) > 1 {
+			return http.StatusBadRequest, k + " may be given once"
+		}
+		if strings.ContainsFunc(first(values), unicode.IsControl) {
+			return http.StatusBadRequest, k + " must not contain control characters"
+		}
+	}
+	if mailTest && !masked(first(form["email_pwd"])) || serverTest && !masked(first(form["password"])) {
+		return 0, ""
+	}
+	section := "misc"
+	if serverTest || serverSet {
+		section = "servers"
+	}
+	stored, status, msg := p.savedConfig(r, in, section)
+	if status != 0 {
+		return status, msg
+	}
+	var misc map[string]json.RawMessage
+	var servers []map[string]json.RawMessage
+	_ = json.Unmarshal(stored["misc"], &misc)
+	_ = json.Unmarshal(stored["servers"], &servers)
+	switch {
+	case mailTest && (!same(first(form["email_server"]), misc["email_server"]) || !same(first(form["email_account"]), misc["email_account"])):
+		return http.StatusBadRequest, sabMailRetype
+	case mailSet && saved(misc["email_pwd"]) && !same(first(form["value"]), misc[strings.ToLower(first(formValues(form, "keyword")))]):
+		return http.StatusBadRequest, sabMailRetype
+	}
+	name := first(form["server"])
+	if serverSet {
+		name = first(form["keyword"])
+		if name == "" {
+			name = first(form["name"])
+		}
+	}
+	known := false
+	for _, s := range servers {
+		if !same(name, s["name"]) {
+			continue
+		}
+		known = true
+		moved := false
+		for _, k := range []string{"host", "port", "ssl", "username"} {
+			if v, ok := form[k]; (serverTest || ok) && !same(first(v), s[k]) {
+				moved = true
+			}
+		}
+		pw, typed := form["password"]
+		if moved && saved(s["password"]) && (!typed || masked(first(pw))) {
+			return http.StatusBadRequest, sabServerRetype
+		}
+	}
+	if serverTest && !known {
+		return http.StatusBadRequest, sabServerRetype
+	}
 	return 0, ""
 }
 

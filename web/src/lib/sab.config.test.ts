@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sabAreas, fieldsOf, notifyTestCall, defaultsCall, backupCall, sabLockedKeys, isLocked, valueOf, draftOf, savedSecret, changesOf, setConfigCall, restartNeeded,
-  configCall, unwrapConfig, type SabField,
+  configCall, unwrapConfig, retypeHint, type SabField,
 } from './sab.ts';
+import { ApiError } from './api.ts';
 
 const base = '/api/i/sab/api?output=json&';
 const all = sabAreas.flatMap((a) => fieldsOf(a.groups));
@@ -241,4 +242,28 @@ test('a notification test sends the form, saved secrets as placeholders and the 
 test('restore defaults resets every key of the group at once, the backup is created on the server', () => {
   assert.equal(defaultsCall('sab', { label: 'X', fields: [sw, num] }).path, `${base}mode=set_config_default&keyword=a&keyword=n`);
   assert.equal(backupCall('sab').path, `${base}mode=config&name=create_backup`);
+});
+
+test('a new mail server or account with a typed password clears the saved password first', () => {
+  const mail = sabAreas.find((a) => a.key === 'notifications')!.groups.find((g) => g.label === 'Email')!.fields;
+  const config = { misc: { email_server: 'smtp.old', email_account: 'me', email_pwd: '**********' } };
+  const draft = { ...draftOf(mail, config), 'misc.email_server': 'smtp.new', 'misc.email_pwd': 'typed' };
+  assert.deepEqual(changesOf(mail, config, draft).filter((c) => c.key.startsWith('email_') && c.key !== 'email_cats'), [
+    { section: 'misc', key: 'email_pwd', value: '' },
+    { section: 'misc', key: 'email_server', value: 'smtp.new' },
+    { section: 'misc', key: 'email_pwd', value: 'typed' },
+  ]);
+  const untyped = { ...draftOf(mail, config), 'misc.email_account': 'you' };
+  assert.deepEqual(changesOf(mail, config, untyped), [{ section: 'misc', key: 'email_account', value: 'you' }]);
+  const onlyPassword = { ...draftOf(mail, config), 'misc.email_pwd': 'typed' };
+  assert.deepEqual(changesOf(mail, config, onlyPassword), [{ section: 'misc', key: 'email_pwd', value: 'typed' }]);
+});
+
+test('a refusal of the proxy is shown at the password field', () => {
+  assert.equal(retypeHint(new ApiError(400, 'enter the password again')), 'enter the password again');
+  assert.equal(retypeHint(new ApiError(400, 'password must not contain control characters')), 'password must not contain control characters');
+  assert.equal(retypeHint(new ApiError(400, 'host must not contain control characters')), 'host must not contain control characters');
+  assert.equal(retypeHint(new ApiError(502, 'unreachable')), '');
+  assert.equal(retypeHint(new ApiError(400, 'section, keyword and name may be given once')), '');
+  assert.equal(retypeHint(new Error('SABnzbd refused the request')), '');
 });

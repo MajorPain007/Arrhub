@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { size } from '../lib/activity.ts';
-  import { clearServerCounters, deleteCall, listOf, statsCall, sabRun, sectionCall, serverCall, serverDraftOf, serverTestCall, serverVerify, testResult, type ServerDraft } from '../lib/sab.ts';
+  import { clearServerCounters, deleteCall, listOf, retypeHint, statsCall, sabRun, sectionCall, serverCall, serverDraftOf, serverTestCall, serverVerify, testResult, type ServerDraft } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   type Server = Record<string, unknown>;
@@ -18,6 +18,7 @@
   let draft = $state<ServerDraft>(serverDraftOf());
   let hasPassword = $state(false);
   let message = $state('');
+  let retype = $state('');
   let tested = $state<{ ok: boolean; message: string } | null>(null);
   let busy = $state(false);
   let removing = $state<Server | null>(null);
@@ -43,6 +44,7 @@
     draft = serverDraftOf(s);
     hasPassword = !!s?.password;
     message = '';
+    retype = '';
     tested = null;
     open = true;
   }
@@ -50,13 +52,15 @@
   async function save() {
     busy = true;
     message = '';
+    retype = '';
     try {
       await sabRun(serverCall(instance, $state.snapshot(draft), name));
       open = false;
       toast('Server saved');
       await load();
     } catch (e) {
-      message = messageOf(e);
+      retype = retypeHint(e);
+      message = retype ? '' : messageOf(e);
     } finally {
       busy = false;
     }
@@ -65,11 +69,13 @@
   async function test() {
     busy = true;
     tested = null;
+    retype = '';
     try {
       const a = await sabRun<{ value?: unknown }>(serverTestCall(instance, $state.snapshot(draft), name));
       tested = testResult(a.value);
     } catch (e) {
-      tested = { ok: false, message: messageOf(e) };
+      retype = retypeHint(e);
+      tested = retype ? null : { ok: false, message: messageOf(e) };
     } finally {
       busy = false;
     }
@@ -129,7 +135,8 @@
     <div class="field"><label for="srv-username">Username</label><input id="srv-username" class="input" bind:value={draft.username as string} autocomplete="off" autocapitalize="none" /></div>
     <div class="field">
       <label for="srv-password">Password</label>
-      <input id="srv-password" class="input" type="password" autocomplete="new-password" placeholder={hasPassword ? 'Saved, empty keeps it' : ''} bind:value={draft.password as string} />
+      <input id="srv-password" class="input" type="password" autocomplete="new-password" placeholder={hasPassword ? 'Saved, empty keeps it' : ''} aria-invalid={retype ? 'true' : undefined} aria-describedby={retype ? 'srv-password-hint' : undefined} bind:value={draft.password as string} />
+      {#if retype}<small id="srv-password-hint" class="error">{retype}</small>{/if}
     </div>
     <div class="field"><label for="srv-connections">Connections</label><input id="srv-connections" class="input" type="number" bind:value={draft.connections as string} /></div>
     <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.ssl as boolean} /> SSL</label></div>
@@ -167,3 +174,9 @@
 <ConfirmDialog bind:open={clearOpen} title="Reset the counters of {clearing?.displayname || clearing?.name}?" label="Reset counters" danger onconfirm={clearCounters}>
   <p>SABnzbd sets the downloaded amounts of this server back to zero. If SABnzbd has its own login, this works only in SABnzbd itself.</p>
 </ConfirmDialog>
+
+<style>
+  .error {
+    color: var(--err);
+  }
+</style>

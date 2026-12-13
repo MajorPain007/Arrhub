@@ -345,8 +345,14 @@ export function changesOf(fields: SabField[], config: SabConfig, draft: Draft): 
     const text = String(now ?? '').trim();
     if (x.kind === 'secret' ? text !== '' : text !== String(was).trim()) out.push({ section: x.section, key: x.key, value: text });
   }
+  const target = out.findIndex((c) => c.section === 'misc' && mailTargets.includes(c.key));
+  if (target >= 0 && out.some((c) => c.key === 'email_pwd')) out.splice(target, 0, { section: 'misc', key: 'email_pwd', value: '' });
   return out;
 }
+
+const mailTargets = ['email_server', 'email_account'];
+
+export const retypeHint = (e: unknown): string => (e instanceof ApiError && e.status === 400 && /password|control characters/.test(e.message) ? e.message : '');
 
 const testValue = (config: SabConfig, x: SabField, v: string | boolean): string => {
   if (x.kind === 'switch') return v ? '1' : '0';

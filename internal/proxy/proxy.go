@@ -123,6 +123,10 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	switch {
 	case in.Type == "sabnzbd" && slices.ContainsFunc(strings.Split(lower(rest), "/"), func(s string) bool { return s == "uploadconfig" || s == "savegeneral" || s == "savespecial" }):
 		status, msg = http.StatusForbidden, sabRestore
+	case in.Type == "sabnzbd" && slices.ContainsFunc(strings.Split(lower(rest), "/"), func(s string) bool {
+		return s == "saveserver" || s == "addserver" || s == "savenotify" || s == "wizard"
+	}):
+		status, msg = http.StatusForbidden, sabForms
 	case in.Type == "sabnzbd":
 		form, status, msg = sabForm(r)
 		if status == 0 {
@@ -250,6 +254,8 @@ var (
 var errTooLarge = errors.New("the answer of the app is larger than 10 MB and cannot be checked for secrets, ask for less (paging, filters)")
 
 const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_"
+
+const sabForms = "this SABnzbd form keeps a saved password when the server changes: use the SABnzbd settings in arrhub or SABnzbd itself"
 
 const sabRestore = "a SABnzbd config backup or the general settings form of SABnzbd can replace the API key, port or login and lock arrhub out: use SABnzbd itself, then enter the new values in the arrhub settings"
 

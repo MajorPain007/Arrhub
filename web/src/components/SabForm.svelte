@@ -4,7 +4,7 @@
   import SabRestart from './SabRestart.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, notifyTestCall, restartNeeded, sabAreas, sabRun, savedSecret, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
+  import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, notifyTestCall, restartNeeded, retypeHint, sabAreas, sabRun, savedSecret, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance, area, dirty = $bindable(false) }: { instance: string; area: string; dirty?: boolean } = $props();
@@ -19,6 +19,7 @@
   let restart = $state(false);
   let scripts = $state<string[]>([]);
   let results = $state<Record<string, { ok: boolean; message: string }>>({});
+  let hints = $state<Record<string, string>>({});
   let resetting = $state<SabGroup | null>(null);
   let resetOpen = $state(false);
   let categories = $derived(((config?.categories ?? []) as unknown as { name?: unknown }[]).map((c) => String(c.name ?? '')).filter(Boolean));
@@ -44,10 +45,14 @@
 
   async function run(g: SabGroup, work: () => Promise<{ ok: boolean; message: string }>) {
     busy = true;
+    const secret = g.fields.find((x) => x.kind === 'secret');
+    if (secret) hints[`${secret.section}.${secret.key}`] = '';
     try {
       results[g.label] = await work();
     } catch (e) {
-      results[g.label] = { ok: false, message: messageOf(e) };
+      const hint = retypeHint(e);
+      if (hint && secret) hints[`${secret.section}.${secret.key}`] = hint;
+      results[g.label] = { ok: false, message: hint && secret ? `Test not sent, see ${secret.label}.` : messageOf(e) };
     } finally {
       busy = false;
     }
@@ -84,6 +89,7 @@
     if (!config) return;
     busy = true;
     message = '';
+    hints = {};
     let failed = false;
     const done: Change[] = [];
     try {
@@ -93,6 +99,7 @@
       }
       toast(`${def.label} saved`);
     } catch (e) {
+      if (retypeHint(e) && fields.some((x) => x.key === 'email_pwd')) hints['misc.email_pwd'] = retypeHint(e);
       failed = true;
       message = `${done.length ? 'Saved up to the failing setting, the rest is still in the form. ' : ''}${messageOf(e)}`;
     }
@@ -145,7 +152,8 @@
                 {#each choices as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
               </select>
             {:else if f.kind === 'secret'}
-              <input id="sab-{id}" class="input" type="password" autocomplete="new-password" placeholder={savedSecret(config, f) ? 'Saved, type to replace' : ''} bind:value={draft[id] as string} />
+              <input id="sab-{id}" class="input" type="password" autocomplete="new-password" placeholder={savedSecret(config, f) ? 'Saved, type to replace' : ''} aria-invalid={hints[id] ? 'true' : undefined} aria-describedby={hints[id] ? `sab-${id}-hint` : undefined} bind:value={draft[id] as string} />
+              {#if hints[id]}<small id="sab-{id}-hint" class="error">{hints[id]}</small>{/if}
             {:else}
               <input id="sab-{id}" class="input" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" autocapitalize="none" spellcheck="false" bind:value={draft[id] as string} />
             {/if}
@@ -219,6 +227,10 @@
   h3 {
     margin: var(--s4) 0 var(--s2);
     font-size: var(--fs-m);
+  }
+
+  .error {
+    color: var(--err);
   }
 
   .locked {

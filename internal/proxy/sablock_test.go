@@ -92,7 +92,7 @@ func TestSabnzbdOtherKeysPassThrough(t *testing.T) {
 		"mode=set_config&section=misc&keyword=queue_limit&value=30",
 		"mode=set_config&section=prowl&keyword=prowl_enable&value=1",
 		"mode=set_config&section=categories&name=port&dir=x",
-		"mode=set_config&section=servers&name=host&host=news.example",
+		"mode=set_config&section=servers&name=host&port=563",
 		"mode=set_config&section=rss&name=password&uri=https://x.example/rss",
 		"mode=set_config_default&keyword=queue_limit",
 		"mode=queue&keyword=port",
