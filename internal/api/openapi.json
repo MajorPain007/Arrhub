@@ -938,6 +938,81 @@
         }
       }
     },
+    "/api/auth/oidc/start": {
+      "get": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Start the OIDC login",
+        "description": "Open it in the browser. Only in login mode oidc. Redirects to the provider with PKCE (S256), state and nonce, and sets a short cookie (arrhub_oidc, 10 minutes, SameSite=Lax) that ties the login to this browser. If the provider cannot be reached or OIDC is not active, it redirects to /#/login/failed/<reason> instead.",
+        "x-arrhub-access": "public",
+        "security": [],
+        "responses": {
+          "303": {
+            "description": "To the provider, or to /#/login/failed/unreachable or /#/login/failed/config.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/callback": {
+      "get": {
+        "tags": [
+          "Login"
+        ],
+        "summary": "Return from the OIDC provider",
+        "description": "The provider sends the browser here. arrhub checks state and browser cookie, exchanges the code, checks the ID token (RS256 or ES256, iss, aud, exp, iat, nbf with 60 seconds tolerance, nonce) and starts a session like the local login. The user name is preferred_username, else email, else sub. Tokens are not kept. On success it redirects to /, otherwise to /#/login/failed/<reason> with reason expired, denied, rejected, unreachable or config. The log names the reason.",
+        "x-arrhub-access": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "To / with the session cookie, or to /#/login/failed/<reason>.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [

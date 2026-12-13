@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
@@ -41,6 +42,11 @@ const (
 	setupWindow = 30 * time.Minute
 )
 
+type session struct {
+	last time.Time
+	user string
+}
+
 type Auth struct {
 	cfg     *config.Config
 	log     *slog.Logger
@@ -49,7 +55,8 @@ type Auth struct {
 	started time.Time
 
 	mu       sync.Mutex
-	sessions map[string]time.Time
+	sessions map[string]session
+	pending  map[string]attempt
 	rejected map[string]bool
 
 	loginMu sync.Mutex
@@ -59,7 +66,7 @@ type Auth struct {
 
 func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{
-		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), oidc: oidc.New(), started: time.Now(), sessions: map[string]time.Time{}, rejected: map[string]bool{},
+		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), oidc: oidc.New(), started: time.Now(), sessions: map[string]session{}, pending: map[string]attempt{}, rejected: map[string]bool{},
 		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
 	}
 	if cur := cfg.Auth(); cur.PasswordHash == "" && cur.Mode != config.ModeNone {
@@ -82,6 +89,8 @@ func (a *Auth) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/oidc", a.getOIDC)
 	mux.HandleFunc("PUT /api/auth/oidc", a.putOIDC)
 	mux.HandleFunc("POST /api/auth/oidc/test", a.testOIDC)
+	mux.HandleFunc("GET /api/auth/oidc/start", a.startOIDC)
+	mux.HandleFunc("GET /api/auth/oidc/callback", a.callbackOIDC)
 	mux.HandleFunc("GET /api/tokens", a.listTokens)
 	mux.HandleFunc("POST /api/tokens", a.createToken)
 	mux.HandleFunc("DELETE /api/tokens/{id}", a.deleteToken)
@@ -146,8 +155,8 @@ func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 	if s.SetupRequired {
 		s.SetupOpen, s.SetupModes = cur.Mode != config.ModeNone && a.setupOpen(), a.setupModes()
 	}
-	if _, ok := a.session(w, r); ok {
-		s.Authenticated, s.Username = true, cur.Username
+	if _, user, ok := a.session(w, r); ok {
+		s.Authenticated, s.Username = true, cmp.Or(user, cur.Username)
 	}
 	respond.JSON(w, http.StatusOK, s)
 }
@@ -215,7 +224,8 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.log.Info("login set up", "mode", req.Mode)
-	a.startSession(w, r)
+	a.startSession(w, r, "")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func alreadySet(w http.ResponseWriter) {
@@ -268,7 +278,8 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.log.Info("login successful")
-	a.startSession(w, r)
+	a.startSession(w, r, "")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
@@ -282,7 +293,7 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
-	token, ok := a.session(w, r)
+	token, _, ok := a.session(w, r)
 	if !ok && a.cfg.Auth().Mode != config.ModeNone {
 		respond.Error(w, http.StatusUnauthorized, "login required")
 		return
@@ -355,6 +366,13 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
+	if req.Mode != config.ModeOIDC {
+		for t, s := range a.sessions {
+			if s.user != "" {
+				delete(a.sessions, t)
+			}
+		}
+	}
 	if req.Mode == config.ModeNone {
 		a.log.Warn("login disabled, everyone who can reach arrhub has full access")
 	} else {
@@ -423,41 +441,40 @@ func (a *Auth) authorized(w http.ResponseWriter, r *http.Request) bool {
 	if a.cfg.Auth().Mode == config.ModeNone {
 		return true
 	}
-	_, ok := a.session(w, r)
+	_, _, ok := a.session(w, r)
 	return ok
 }
 
-func (a *Auth) session(w http.ResponseWriter, r *http.Request) (string, bool) {
+func (a *Auth) session(w http.ResponseWriter, r *http.Request) (string, string, bool) {
 	c, err := r.Cookie(cookieName)
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
 	now := time.Now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	last, ok := a.sessions[c.Value]
-	if !ok || now.Sub(last) >= sessionIdle {
+	s, ok := a.sessions[c.Value]
+	if !ok || now.Sub(s.last) >= sessionIdle {
 		delete(a.sessions, c.Value)
-		return "", false
+		return "", "", false
 	}
-	a.sessions[c.Value] = now
+	a.sessions[c.Value] = session{now, s.user}
 	setCookie(w, r, c.Value, int(sessionIdle.Seconds()))
-	return c.Value, true
+	return c.Value, s.user, true
 }
 
-func (a *Auth) startSession(w http.ResponseWriter, r *http.Request) {
+func (a *Auth) startSession(w http.ResponseWriter, r *http.Request, user string) {
 	token := rand.Text()
 	now := time.Now()
 	a.mu.Lock()
-	for t, last := range a.sessions {
-		if now.Sub(last) >= sessionIdle {
+	for t, s := range a.sessions {
+		if now.Sub(s.last) >= sessionIdle {
 			delete(a.sessions, t)
 		}
 	}
-	a.sessions[token] = now
+	a.sessions[token] = session{now, user}
 	a.mu.Unlock()
 	setCookie(w, r, token, int(sessionIdle.Seconds()))
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Auth) check(w http.ResponseWriter, r *http.Request, ok func() bool, code int, msg string) bool {

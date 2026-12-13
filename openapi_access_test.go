@@ -25,7 +25,7 @@ func describedOperations(t *testing.T) []opDoc {
 					t.Fatalf("%s %s: response code %q is not a number", o.method, path, code)
 				}
 				o.codes = append(o.codes, n)
-				if n/100 == 2 {
+				if n/100 == 2 || n/100 == 3 {
 					if o.success != 0 {
 						t.Fatalf("%s %s describes more than one successful status", o.method, path)
 					}

@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/MajorPain007/arrhub/internal/config"
@@ -35,6 +36,9 @@ type Metadata struct {
 
 type Client struct {
 	http *http.Client
+
+	mu  sync.Mutex
+	cur *provider
 }
 
 func New() *Client {
@@ -45,23 +49,28 @@ func New() *Client {
 }
 
 func (c *Client) Check(ctx context.Context, issuer string) (Metadata, int, error) {
+	m, keys, err := c.discover(ctx, issuer)
+	return m, len(keys), err
+}
+
+func (c *Client) discover(ctx context.Context, issuer string) (Metadata, map[string]crypto.PublicKey, error) {
 	var m Metadata
 	if err := c.getJSON(ctx, issuer+"/.well-known/openid-configuration", &m); err != nil {
-		return Metadata{}, 0, err
+		return Metadata{}, nil, err
 	}
 	if strings.TrimSuffix(m.Issuer, "/") != issuer {
-		return Metadata{}, 0, fmt.Errorf("the provider names its issuer %q, but arrhub is set to %q; enter the issuer exactly as the provider names it", m.Issuer, issuer)
+		return Metadata{}, nil, fmt.Errorf("the provider names its issuer %q, but arrhub is set to %q; enter the issuer exactly as the provider names it", m.Issuer, issuer)
 	}
 	for _, e := range []struct{ name, v string }{{"authorization_endpoint", m.Authorization}, {"token_endpoint", m.Token}, {"jwks_uri", m.JWKS}} {
 		if err := config.CheckIssuer(e.v); err != nil {
-			return Metadata{}, 0, fmt.Errorf("the discovery document of %s has an unusable %s: %w", issuer, e.name, err)
+			return Metadata{}, nil, fmt.Errorf("the discovery document of %s has an unusable %s: %w", issuer, e.name, err)
 		}
 	}
 	keys, err := c.keys(ctx, m.JWKS)
 	if err != nil {
-		return Metadata{}, 0, err
+		return Metadata{}, nil, err
 	}
-	return m, len(keys), nil
+	return m, keys, nil
 }
 
 func (c *Client) keys(ctx context.Context, uri string) (map[string]crypto.PublicKey, error) {
