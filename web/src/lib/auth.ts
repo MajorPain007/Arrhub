@@ -46,6 +46,7 @@ const failures: Record<string, string> = {
   rejected: 'arrhub could not verify the answer of the provider. The log of arrhub says why.',
   unreachable: 'The provider cannot be reached right now.',
   config: 'Sign-in with OIDC is not set up completely.',
+  loop: 'The provider let you in, but this browser did not keep the session of arrhub. Allow cookies for arrhub. Behind a reverse proxy with HTTPS, the proxy must send X-Forwarded-Proto.',
 };
 
 export function loginView(mode: Mode, hash: string): LoginView {
@@ -58,6 +59,20 @@ export function loginView(mode: Mode, hash: string): LoginView {
 
 export const oidcStart = '/api/auth/oidc/start';
 export const localLogin = '#/login/local';
+
+const startedKey = 'arrhub.oidc.started';
+const loopWindow = 10_000;
+
+export function mayStartOIDC(store: Pick<Storage, 'getItem' | 'setItem'>, now: number): boolean {
+  try {
+    const last = store.getItem(startedKey);
+    if (last !== null && now - Number(last) < loopWindow) return false;
+    store.setItem(startedKey, String(now));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function afterLogin(hash: string): string {
   return hash.startsWith('#/login') ? '#/' : hash;

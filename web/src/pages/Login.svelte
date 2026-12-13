@@ -3,7 +3,7 @@
   import Loading from '../components/Loading.svelte';
   import Notice from '../components/Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { localLogin, loginView, oidcStart, type AuthStatus } from '../lib/auth.ts';
+  import { localLogin, loginView, mayStartOIDC, oidcStart, type AuthStatus } from '../lib/auth.ts';
 
   let { status, ondone }: { status: AuthStatus; ondone: () => void } = $props();
   let hash = $state(location.hash);
@@ -14,7 +14,9 @@
   let busy = $state(false);
 
   $effect(() => {
-    if (shown.view === 'redirect') location.assign(oidcStart);
+    if (shown.view !== 'redirect') return;
+    if (mayStartOIDC(sessionStorage, Date.now())) location.assign(oidcStart);
+    else location.replace('#/login/failed/loop');
   });
 
   async function submit(e: SubmitEvent) {

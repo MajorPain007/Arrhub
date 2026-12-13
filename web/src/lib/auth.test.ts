@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterLogin, clampRunes, firstStep, loginView, newPasswordProblem, screenFor, type AuthStatus } from './auth.ts';
+import { afterLogin, clampRunes, firstStep, loginView, mayStartOIDC, newPasswordProblem, screenFor, type AuthStatus } from './auth.ts';
 
 const base: AuthStatus = { mode: 'local', modeLocked: false, setupRequired: false, setupOpen: false, authenticated: false };
 
@@ -67,4 +67,35 @@ test('after the login the login pages lead to the overview', () => {
   assert.equal(afterLogin('#/login/local'), '#/');
   assert.equal(afterLogin('#/login/signedout'), '#/');
   assert.equal(afterLogin('#/calendar'), '#/calendar');
+});
+
+function memoryStore(): Pick<Storage, 'getItem' | 'setItem'> {
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
+}
+
+test('a second automatic OIDC start within 10 seconds is held back', () => {
+  const store = memoryStore();
+  assert.equal(mayStartOIDC(store, 1_000_000), true);
+  assert.equal(mayStartOIDC(store, 1_009_999), false);
+  assert.equal(mayStartOIDC(store, 1_010_000), true);
+  assert.equal(mayStartOIDC(store, 1_015_000), false);
+});
+
+test('an automatic OIDC start a while later is allowed again', () => {
+  const store = memoryStore();
+  assert.equal(mayStartOIDC(store, 5_000), true);
+  assert.equal(mayStartOIDC(store, 60_000), true);
+});
+
+test('no automatic OIDC start when the browser blocks storage', () => {
+  const blocked = { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); } };
+  assert.equal(mayStartOIDC(blocked, 1_000_000), false);
+});
+
+test('the loop failure explains cookies and HTTPS behind a proxy', () => {
+  const v = loginView('oidc', '#/login/failed/loop');
+  assert.equal(v.view, 'failed');
+  assert.match(v.view === 'failed' ? v.reason : '', /cookies/);
+  assert.match(v.view === 'failed' ? v.reason : '', /X-Forwarded-Proto/);
 });
