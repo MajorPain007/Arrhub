@@ -29,6 +29,7 @@ export function appMenu(type: string): MenuItem[] {
   }
   if (type === 'prowlarr') {
     return [
+      item(t('menu.stats'), 'stats'),
       group(t('menu.settings'), 'settings', sectionsFor(type).map((s) => item(sectionLabel(s), 'settings', s.key))),
       group(t('menu.system'), 'system', systemSections.map((s) => item(sectionLabel(s), 'system', s.key))),
     ];
@@ -51,13 +52,13 @@ export function isActive(m: MenuItem, at: { area?: Area; sub: string }, group = 
   return m.area === at.area && (group || (m.sub ?? '') === at.sub);
 }
 
-export type BarIcon = 'tv' | 'film' | 'calendar' | 'activity' | 'search' | 'settings' | 'server' | 'home' | 'logs' | 'diagnostics' | 'api';
+export type BarIcon = 'gauge' | 'tv' | 'film' | 'calendar' | 'activity' | 'search' | 'settings' | 'server' | 'home' | 'logs' | 'diagnostics' | 'api';
 
 export type BarEntry = { label: string; icon: BarIcon; href: string; active: boolean; queue?: string };
 
 export type Bar = { items: BarEntry[]; more: BarEntry[]; moreActive: boolean };
 
-const areaIcons: Record<Area, BarIcon> = { library: 'tv', calendar: 'calendar', activity: 'activity', wanted: 'search', settings: 'settings', system: 'server' };
+const areaIcons: Record<Area, BarIcon> = { library: 'tv', calendar: 'calendar', activity: 'activity', wanted: 'search', stats: 'gauge', settings: 'settings', system: 'server' };
 
 const barSize = 5;
 

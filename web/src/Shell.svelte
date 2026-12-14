@@ -27,6 +27,7 @@
   import ArrSettings from './pages/ArrSettings.svelte';
   import SabSettings from './pages/SabSettings.svelte';
   import ManualImport from './pages/ManualImport.svelte';
+  import ProwlarrStats from './pages/ProwlarrStats.svelte';
   import Wanted from './pages/Wanted.svelte';
   import { ambientFor, latestOf, rotateEvery, rotates } from './lib/ambient.ts';
   import { messageOf, request } from './lib/api.ts';
@@ -148,6 +149,8 @@
             <SabSettings {instance} group={page} area={route.sub} />
           {:else if page === 'settings' || page === 'system'}
             <ArrSettings {instance} group={page} area={route.sub} />
+          {:else if page === 'stats'}
+            <ProwlarrStats {instance} />
           {:else if page === 'wanted'}
             <Wanted {instance} kind={route.sub === 'cutoff' ? 'cutoff' : 'missing'} />
           {:else if page === 'library'}
