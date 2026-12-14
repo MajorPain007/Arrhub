@@ -8,7 +8,8 @@
   import Skeleton from './Skeleton.svelte';
   import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { filterReleases, grabCall, sortReleases, type ReleaseRow, type ReleaseSort } from '../lib/releases.ts';
+  import { filterActive, filterReleases, grabCall, noFilter, releaseChoices, sortReleases, type ReleaseFilter, type ReleaseRow, type ReleaseSort } from '../lib/releases.ts';
+  import { protocolText } from '../lib/prowlarr.ts';
   import { closeSearch, minimizeSearch, searches } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -18,19 +19,42 @@
   let entry = $derived(searches.list.find((s) => s.id === searches.shown));
   let sort = $state<ReleaseSort>('score');
   let direction = $state<'asc' | 'desc'>('desc');
-  let text = $state('');
-  let hideRejected = $state(false);
+  let filter = $state<ReleaseFilter>({ ...noFilter });
+  let filtersOpen = $state(false);
+  let find: HTMLInputElement | undefined = $state();
   let grabbing = $state<ReleaseRow | null>(null);
   let confirming = $state(false);
   let busy = $state(false);
   let failure = $state('');
-  let shownRows = $derived(entry ? sortReleases(filterReleases(entry.rows, text, hideRejected), sort, direction) : []);
+  let shownRows = $derived(entry ? sortReleases(filterReleases(entry.rows, filter), sort, direction) : []);
+  let choices = $derived(releaseChoices(entry?.rows ?? []));
+  let active = $derived(filterActive(filter));
+  let selects = $derived([
+    { key: 'quality', label: t('release.col.quality'), values: choices.quality.map((v) => [v, v]) },
+    { key: 'indexer', label: t('release.col.indexer'), values: choices.indexer.map((v) => [v, v]) },
+    { key: 'protocol', label: t('prowlarr.protocol'), values: choices.protocol.map((v) => [v, protocolText(v)]) },
+    { key: 'language', label: t('release.col.language'), values: choices.language.map((v) => [v, v]) },
+  ] as const);
 
   $effect(() => {
     void searches.shown;
-    text = '';
+    filter = { ...noFilter };
+    filtersOpen = false;
     failure = '';
   });
+
+  function jumpToFind(e: KeyboardEvent) {
+    if (!find || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'f') return;
+    e.preventDefault();
+    find.focus();
+    find.select();
+  }
+
+  function clearFind(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !filter.text) return;
+    e.preventDefault();
+    filter.text = '';
+  }
 
   function sortBy(key: ReleaseSort) {
     if (sort === key) direction = direction === 'asc' ? 'desc' : 'asc';
@@ -65,21 +89,49 @@
   }
 </script>
 
+<svelte:window onkeydown={jumpToFind} />
+
 <Dialog open={!!entry} title={entry ? t('release.title', { title: entry.title }) : ''} wide onrequestclose={minimizeSearch} onclosebutton={() => entry && closeSearch(entry.id)}>
   {#if entry}
     <div class="bar">
       {#if entry.state === 'done' && entry.rows.length}
-        <input class="input find" type="search" placeholder={t('release.filter')} aria-label={t('release.filter')} bind:value={text} />
+        <div class="find">
+          <Icon name="search" size={16} />
+          <input class="input" type="search" placeholder={t('release.filter')} aria-label={t('release.filter')} bind:this={find} bind:value={filter.text} onkeydown={clearFind} />
+        </div>
+        <button class="btn small" class:primary={active} aria-expanded={filtersOpen} aria-controls="release-filters" onclick={() => (filtersOpen = !filtersOpen)}><Icon name="filter" size={16} />{t('release.filters')}</button>
         <select class="input" aria-label={t('release.sortBy')} bind:value={sort}>
           {#each sortKeys as k (k)}<option value={k}>{t('release.sortOption', { name: label(k) })}</option>{/each}
         </select>
         <button class="btn small" aria-label={direction === 'asc' ? t('release.ascending') : t('release.descending')} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
           <Icon name="chevron" size={16} />{direction === 'asc' ? t('release.asc') : t('release.desc')}
         </button>
-        <label class="check"><input type="checkbox" bind:checked={hideRejected} />{t('release.hideRejected')}</label>
+        {#if active}<button class="btn small" onclick={() => (filter = { ...noFilter, text: filter.text })}><Icon name="close" size={16} />{t('release.filterReset')}</button>{/if}
       {/if}
       <button class="btn small background" onclick={minimizeSearch}>{entry.state === 'running' ? t('release.background') : t('release.minimize')}</button>
     </div>
+    {#if filtersOpen && entry.state === 'done' && entry.rows.length}
+      <div class="filters" id="release-filters" role="group" aria-label={t('release.filters')}>
+        {#each selects as s (s.key)}
+          <label>
+            <span>{s.label}</span>
+            <select class="input" bind:value={filter[s.key]}>
+              <option value="">{t('release.all')}</option>
+              {#each s.values as [value, name] (value)}<option {value}>{name}</option>{/each}
+            </select>
+          </label>
+        {/each}
+        <label>
+          <span>{t('release.minSize')}</span>
+          <input class="input" type="number" min="0" step="0.1" inputmode="decimal" bind:value={filter.minGB} />
+        </label>
+        <label>
+          <span>{t('release.maxSize')}</span>
+          <input class="input" type="number" min="0" step="0.1" inputmode="decimal" bind:value={filter.maxGB} />
+        </label>
+        <label class="check"><input type="checkbox" bind:checked={filter.hideRejected} />{t('release.hideRejected')}</label>
+      </div>
+    {/if}
     {#if failure}<Notice>{failure}</Notice>{/if}
     {#if entry.state === 'running'}
       <Skeleton rows={3} label={t('release.asking')} />
@@ -146,9 +198,49 @@
   }
 
   .find {
+    position: relative;
+    display: flex;
+    align-items: center;
     flex: 1 1 200px;
     min-width: 0;
-    width: auto;
+  }
+
+  .find :global(svg) {
+    position: absolute;
+    left: var(--s2);
+    color: var(--dim);
+    pointer-events: none;
+  }
+
+  .find input {
+    width: 100%;
+    min-width: 0;
+    padding-left: calc(var(--s2) + 22px);
+  }
+
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+    align-items: end;
+    gap: var(--s2) var(--s3);
+    margin-bottom: var(--s3);
+    padding: var(--s3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel2);
+  }
+
+  .filters label:not(.check) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+    font-size: var(--fs-s);
+  }
+
+  .filters .input {
+    width: 100%;
+    min-width: 0;
   }
 
   .bar select {
