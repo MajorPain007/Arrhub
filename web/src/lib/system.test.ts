@@ -9,6 +9,7 @@ import {
   commandState,
   downloadName,
   durationText,
+  hasDisks,
   intervalText,
   logFilePath,
   logPagePath,
@@ -22,6 +23,12 @@ test('the base path depends on the app: v3 for Sonarr and Radarr, v1 for Prowlar
   assert.equal(apiBase('sonarr', 'sonarr'), '/api/i/sonarr/api/v3');
   assert.equal(apiBase('radarr-4k', 'radarr'), '/api/i/radarr-4k/api/v3');
   assert.equal(apiBase('prowlarr', 'prowlarr'), '/api/i/prowlarr/api/v1');
+});
+
+test('Prowlarr has no disk space endpoint, Sonarr and Radarr have one', () => {
+  assert.equal(hasDisks('prowlarr'), false);
+  assert.equal(hasDisks('sonarr'), true);
+  assert.equal(hasDisks('radarr'), true);
 });
 
 test('a command is posted with its name only', () => {
@@ -58,7 +65,8 @@ test('command states map the status and the result to a label and a tone', () =>
   assert.deepEqual(commandState({ status: 'started' }), { label: 'Running', tone: 'busy' });
   assert.deepEqual(commandState({ status: 'completed', result: 'successful' }), { label: 'Done', tone: 'ok' });
   assert.deepEqual(commandState({ status: 'completed', result: 'unsuccessful' }), { label: 'Failed', tone: 'err' });
-  assert.deepEqual(commandState({ status: 'completed' }), { label: 'Failed', tone: 'err' });
+  assert.deepEqual(commandState({ status: 'completed' }), { label: 'Done', tone: 'ok' });
+  assert.deepEqual(commandState({ status: 'completed', result: 'unknown' }), { label: 'Failed', tone: 'err' });
   assert.deepEqual(commandState({ status: 'failed' }), { label: 'Failed', tone: 'err' });
   assert.deepEqual(commandState({ status: 'aborted' }), { label: 'Cancelled', tone: 'dim' });
   assert.deepEqual(commandState({ status: 'cancelled' }), { label: 'Cancelled', tone: 'dim' });

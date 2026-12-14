@@ -7,7 +7,6 @@
   import Guard from './components/Guard.svelte';
   import Header from './components/Header.svelte';
   import PageTabs from './components/PageTabs.svelte';
-  import LogView from './components/LogView.svelte';
   import Notice from './components/Notice.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Activity from './pages/Activity.svelte';
@@ -157,8 +156,6 @@
             <Calendar {instances} only={instance.id} />
           {:else if page === 'queue' || page === 'history'}
             <Activity {instances} only={instance.id} tab={page} tabHref={(tab) => hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: tab === 'history' ? tab : undefined })} />
-          {:else}
-            <LogView {instance} />
           {/if}
         {:else if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />

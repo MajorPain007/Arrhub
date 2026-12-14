@@ -6,7 +6,7 @@
   import type { Health } from '../lib/health.ts';
   import type { Instance } from '../lib/instances.ts';
   import { sizeText } from '../lib/format.ts';
-  import { apiBase, whenText } from '../lib/system.ts';
+  import { apiBase, hasDisks, whenText } from '../lib/system.ts';
   import { t } from '../lib/i18n.ts';
 
   type Disk = { path: string; label: string; freeSpace: number; totalSpace: number };
@@ -24,7 +24,7 @@
       [status, health, disks] = await Promise.all([
         request<Record<string, unknown>>('GET', `${base}/system/status`),
         request<Health[]>('GET', `${base}/health`),
-        request<Disk[]>('GET', `${base}/diskspace`),
+        hasDisks(instance.type) ? request<Disk[]>('GET', `${base}/diskspace`) : [],
       ]);
     } catch (e) {
       error = messageOf(e);
@@ -77,22 +77,24 @@
     {#each rows as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
   </dl>
 
-  <h3>{t('sys.disks')}</h3>
-  {#if disks.length === 0}
-    <p class="dim">{t('sys.noDisks')}</p>
-  {:else}
-    <table class="list">
-      <thead><tr><th>{t('rec.path')}</th><th>{t('sys.free')}</th><th>{t('sys.total')}</th></tr></thead>
-      <tbody>
-        {#each disks as d, n (n)}
-          <tr>
-            <td data-label={t('rec.path')}>{d.path}{d.label ? ` (${d.label})` : ''}</td>
-            <td data-label={t('sys.free')}>{sizeText(d.freeSpace)}</td>
-            <td data-label={t('sys.total')}>{sizeText(d.totalSpace)}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+  {#if hasDisks(instance.type)}
+    <h3>{t('sys.disks')}</h3>
+    {#if disks.length === 0}
+      <p class="dim">{t('sys.noDisks')}</p>
+    {:else}
+      <table class="list">
+        <thead><tr><th>{t('rec.path')}</th><th>{t('sys.free')}</th><th>{t('sys.total')}</th></tr></thead>
+        <tbody>
+          {#each disks as d, n (n)}
+            <tr>
+              <td data-label={t('rec.path')}>{d.path}{d.label ? ` (${d.label})` : ''}</td>
+              <td data-label={t('sys.free')}>{sizeText(d.freeSpace)}</td>
+              <td data-label={t('sys.total')}>{sizeText(d.totalSpace)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   {/if}
 {/if}
 

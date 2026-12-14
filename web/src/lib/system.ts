@@ -6,6 +6,8 @@ export function apiBase(id: string, type: string): string {
   return `/api/i/${id}/api/${type === 'prowlarr' ? 'v1' : 'v3'}`;
 }
 
+export const hasDisks = (type: string): boolean => type !== 'prowlarr';
+
 export function commandCall(base: string, name: string): Call {
   return { method: 'POST', path: `${base}/command`, body: { name } };
 }
@@ -39,7 +41,7 @@ export function commandState(c: { status: string; result?: string }): { label: s
     case 'started':
       return { label: t('sys.running'), tone: 'busy' };
     case 'completed':
-      return c.result === 'successful' ? { label: t('sys.done'), tone: 'ok' } : { label: t('sys.failed'), tone: 'err' };
+      return c.result === undefined || c.result === 'successful' ? { label: t('sys.done'), tone: 'ok' } : { label: t('sys.failed'), tone: 'err' };
     case 'failed':
       return { label: t('sys.failed'), tone: 'err' };
     case 'aborted':

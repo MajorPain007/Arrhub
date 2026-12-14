@@ -27,7 +27,7 @@ export function appMenu(type: string): MenuItem[] {
       group(t('menu.system'), 'system', sabSystem.map((s) => item(sectionLabel(s), 'system', s.key))),
     ];
   }
-  if (type === 'prowlarr') return [group(t('menu.system'), 'system', [item(t('menu.logs'), 'system', 'logs')])];
+  if (type === 'prowlarr') return [group(t('menu.system'), 'system', systemSections.map((s) => item(sectionLabel(s), 'system', s.key)))];
   return [];
 }
 

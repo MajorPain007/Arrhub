@@ -1,7 +1,7 @@
 import type { AppRoute, Area } from './router.ts';
-import { sabSections, sabSystem } from './settings.ts';
+import { sabSections, sabSystem, systemSections } from './settings.ts';
 
-export type AppPage = 'library' | 'add' | 'libimport' | 'collections' | 'discover' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'import' | 'wanted' | 'settings' | 'system' | 'logs';
+export type AppPage = 'library' | 'add' | 'libimport' | 'collections' | 'discover' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'import' | 'wanted' | 'settings' | 'system';
 
 const homes: Record<string, Area> = { sonarr: 'library', radarr: 'library', sabnzbd: 'activity', prowlarr: 'system' };
 
@@ -21,7 +21,7 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
     if (area === 'system' && (sub === '' || sabSystem.some((s) => s.key === sub))) return 'system';
     return null;
   }
-  if ((type === 'sabnzbd' || type === 'prowlarr') && area === 'system' && (sub === '' || sub === 'logs')) return 'logs';
+  if (type === 'prowlarr' && area === 'system' && (sub === '' || systemSections.some((s) => s.key === sub))) return 'system';
   return null;
 }
 
