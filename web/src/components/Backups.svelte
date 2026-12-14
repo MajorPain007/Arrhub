@@ -8,7 +8,7 @@
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
   import { sizeText } from '../lib/format.ts';
-  import { apiBase, backupPath, commandCall, deleteBackupCall, restartCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
+  import { apiBase, backupPath, backupType, commandCall, deleteBackupCall, restartCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
 
   type Backup = { id: number; name: string; type: string; size: number; time: string };
 
@@ -164,7 +164,7 @@
       {#each items as b (b.id)}
         <tr>
           <td class="long" data-label={t('common.name')}>{b.name}</td>
-          <td data-label={t('arr.type')}>{b.type}</td>
+          <td data-label={t('arr.type')}>{backupType(b.type)}</td>
           <td data-label={t('backup.size')}>{sizeText(b.size)}</td>
           <td data-label={t('backup.created')}>{whenText(b.time)}</td>
           <td class="end">

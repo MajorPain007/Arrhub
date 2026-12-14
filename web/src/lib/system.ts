@@ -1,6 +1,6 @@
 import type { Call } from './activity.ts';
 import { dateTimeText, numberText, sizeText } from './format.ts';
-import { t } from './i18n.ts';
+import { has, t } from './i18n.ts';
 
 export function apiBase(id: string, type: string): string {
   return `/api/i/${id}/api/${type === 'prowlarr' ? 'v1' : 'v3'}`;
@@ -104,6 +104,11 @@ export function blocklistPath(base: string, page: number): string {
 
 export function blocklistRemove(base: string, ids: number[]): Call {
   return ids.length === 1 ? { method: 'DELETE', path: `${base}/blocklist/${ids[0]}` } : { method: 'DELETE', path: `${base}/blocklist/bulk`, body: { ids } };
+}
+
+export function backupType(type: string): string {
+  const key = `backup.type.${type}`;
+  return has(key) ? t(key) : type;
 }
 
 export function whenText(iso: string | undefined): string {

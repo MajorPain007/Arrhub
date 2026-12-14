@@ -193,7 +193,7 @@
   </div>
 
   <h3>{t('sab.rss.filters')}</h3>
-  <div class="wide">
+  <div class="scrollx">
     <table class="list filters">
       <thead><tr><th>{t('arr.enabled')}</th><th>{t('sab.rss.order')}</th><th>{t('arr.type')}</th><th>{t('sab.rss.filter')}</th><th>{t('act.col.category')}</th><th>{t('prov.priority')}</th><th>{t('sab.col.pp')}</th><th>{t('sab.col.script')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
       <tbody>
@@ -363,10 +363,6 @@
   h3 {
     margin: var(--s4) 0 var(--s2);
     font-size: var(--fs-m);
-  }
-
-  .wide {
-    overflow-x: auto;
   }
 
   .filters .input {

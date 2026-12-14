@@ -60,6 +60,8 @@ go test -tags integration -count=1 -run MockIndexer ./testenv/
 
 The test adds it to Prowlarr as the indexer `arrhub-test-newznab` (Generic Newznab), tests it, searches, follows the download link and grabs a release. Prowlarr sends Usenet releases only as links, so a blackhole client cannot take them. Without an enabled Usenet client the test adds the client `arrhub-test-sabnzbd` for `sabnzbd` with priority Paused and waits until SABnzbd has fetched the NZB from the mock. Afterwards it removes the indexer, the client and the SABnzbd jobs of the mock, and does the same first with leftovers of an aborted run. Other tests get the indexer from `mockIndexer(t)` and the client from `prowlarrClient(t)`.
 
+`go test -tags integration -count=1 -run TestProwlarr ./testenv/` checks the Prowlarr history, an app connection to `sonarr` with sync level Disabled and the sync command, and the system pages. It creates a backup, restores it and restarts Prowlarr.
+
 ## OIDC with Pocket ID
 
 `pocketid` is Pocket ID, pinned by digest. `arrhub-oidc` is a second arrhub for the OIDC sign-in. It runs in the host network of the VM, so it reaches Pocket ID under the same address as the test: `http://localhost:1411`.

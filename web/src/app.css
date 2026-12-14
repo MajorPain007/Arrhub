@@ -488,6 +488,10 @@ table.list::before,
   text-transform: uppercase;
 }
 
+.scrollx {
+  overflow-x: auto;
+}
+
 .list tbody tr:last-child td {
   border-bottom: 0;
 }

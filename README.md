@@ -16,9 +16,10 @@ One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, i
 - **Library** of every Sonarr and Radarr instance: list and poster views, filters, detail pages, add, edit, delete, files, rename, interactive search, manual import, mass editing, Radarr collections and discover.
 - **Activity**: one merged queue and history of all Sonarr, Radarr and SABnzbd instances, with pause, resume, delete, priority, category and import of stuck downloads.
 - **Calendar** of all instances and **Wanted** (missing, cutoff unmet) per instance.
-- **Settings and system pages** of Sonarr, Radarr and SABnzbd, following the menus of the original apps.
+- **Settings and system pages** of Sonarr, Radarr, SABnzbd and Prowlarr, following the menus of the original apps.
+- **Prowlarr**: indexers (add from the definitions, test, bulk edit), statistics, release search with grab and download, and history.
 - **Login** or no login behind another authentication layer, **API tokens** (`read`/`full`) with OpenAPI description, a **Homepage** widget and a **diagnostics** page.
-- Search across all instances, dark and light mode, works on phones. Prowlarr shows status and health, its own pages are not done yet.
+- Search across all instances, dark and light mode, works on phones.
 
 ## Quick start
 

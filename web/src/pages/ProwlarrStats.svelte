@@ -70,25 +70,27 @@
   </div>
   {#if stats.indexers.length}
     <h3>{t('stats.table')}</h3>
-    <table class="list">
-      <thead>
-        <tr><th>{t('stats.indexer')}</th><th>{t('stats.response')}</th><th>{t('stats.grabResponse')}</th><th>{t('stats.queriesCol')}</th><th>{t('stats.rss')}</th><th>{t('stats.auth')}</th><th>{t('stats.grabsCol')}</th><th>{t('stats.failuresCol')}</th></tr>
-      </thead>
-      <tbody>
-        {#each stats.indexers as s (s.indexerId)}
-          <tr>
-            <td data-label={t('stats.indexer')}>{s.indexerName}</td>
-            <td data-label={t('stats.response')}>{count(s.averageResponseTime)}</td>
-            <td data-label={t('stats.grabResponse')}>{count(s.averageGrabResponseTime)}</td>
-            <td data-label={t('stats.queriesCol')}>{count(s.numberOfQueries)}</td>
-            <td data-label={t('stats.rss')}>{count(s.numberOfRssQueries)}</td>
-            <td data-label={t('stats.auth')}>{count(s.numberOfAuthQueries)}</td>
-            <td data-label={t('stats.grabsCol')}>{count(s.numberOfGrabs)}</td>
-            <td data-label={t('stats.failuresCol')}>{count(failuresOf(s))}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    <div class="scrollx">
+      <table class="list">
+        <thead>
+          <tr><th>{t('stats.indexer')}</th><th>{t('stats.response')}</th><th>{t('stats.grabResponse')}</th><th>{t('stats.queriesCol')}</th><th>{t('stats.rss')}</th><th>{t('stats.auth')}</th><th>{t('stats.grabsCol')}</th><th>{t('stats.failuresCol')}</th></tr>
+        </thead>
+        <tbody>
+          {#each stats.indexers as s (s.indexerId)}
+            <tr>
+              <td data-label={t('stats.indexer')}>{s.indexerName}</td>
+              <td data-label={t('stats.response')}>{count(s.averageResponseTime)}</td>
+              <td data-label={t('stats.grabResponse')}>{count(s.averageGrabResponseTime)}</td>
+              <td data-label={t('stats.queriesCol')}>{count(s.numberOfQueries)}</td>
+              <td data-label={t('stats.rss')}>{count(s.numberOfRssQueries)}</td>
+              <td data-label={t('stats.auth')}>{count(s.numberOfAuthQueries)}</td>
+              <td data-label={t('stats.grabsCol')}>{count(s.numberOfGrabs)}</td>
+              <td data-label={t('stats.failuresCol')}>{count(failuresOf(s))}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 {/if}
 

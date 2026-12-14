@@ -309,29 +309,31 @@
 {:else if items.length === 0}
   <p class="dim">{t('arr.empty')}</p>
 {:else}
-  <table class="list">
-    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th>{#if hub}<th>{t('prowlarr.protocol')}</th>{:else if area === 'indexer'}<th>{t('prov.capabilities')}</th>{/if}{#if hasPriority && tools}<th>{t('prov.priority')}</th>{/if}{#if hub}<th>{t('prowlarr.appProfile')}</th><th>{t('arr.tags')}</th>{/if}<th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
-    <tbody>
-      {#each items as p (p.id)}
-        {@const f = hub ? indexerFacts(p, lists) : null}
-        <tr>
-          <td data-label={t('common.name')}>{p.name}</td>
-          <td data-label={t('arr.type')}>{p.implementationName}</td>
-          {#if f}<td data-label={t('prowlarr.protocol')}>{f.protocol}</td>{:else if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
-          {#if hasPriority && tools}<td data-label={t('prov.priority')}>{p.priority ?? '–'}</td>{/if}
-          {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag (tag)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
-          <td data-label={t('arr.status')}>
-            {#if f}<span class="badge" class:ok={f.state.tone === 'ok'} class:err={f.state.tone === 'err'}>{f.state.label}</span>{:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
-            {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">{t('prov.testPassed')}</span>{:else}<span class="badge err" title={r.messages.join(' ')}>{t('prov.testFailed')}</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
-          </td>
-          <td class="end">
-            <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
-            <button class="btn small danger" onclick={() => ((removing = p), (removeOpen = true))}>{t('common.delete')}</button>
-          </td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+  <div class:scrollx={hub}>
+    <table class="list">
+      <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th>{#if hub}<th>{t('prowlarr.protocol')}</th>{:else if area === 'indexer'}<th>{t('prov.capabilities')}</th>{/if}{#if hasPriority && tools}<th>{t('prov.priority')}</th>{/if}{#if hub}<th>{t('prowlarr.appProfile')}</th><th>{t('arr.tags')}</th>{/if}<th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
+      <tbody>
+        {#each items as p (p.id)}
+          {@const f = hub ? indexerFacts(p, lists) : null}
+          <tr>
+            <td data-label={t('common.name')}>{p.name}</td>
+            <td data-label={t('arr.type')}>{p.implementationName}</td>
+            {#if f}<td data-label={t('prowlarr.protocol')}>{f.protocol}</td>{:else if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
+            {#if hasPriority && tools}<td data-label={t('prov.priority')}>{p.priority ?? '–'}</td>{/if}
+            {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag (tag)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
+            <td data-label={t('arr.status')}>
+              {#if f}<span class="badge" class:ok={f.state.tone === 'ok'} class:err={f.state.tone === 'err'}>{f.state.label}</span>{:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
+              {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">{t('prov.testPassed')}</span>{:else}<span class="badge err" title={r.messages.join(' ')}>{t('prov.testFailed')}</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
+            </td>
+            <td class="end">
+              <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
+              <button class="btn small danger" onclick={() => ((removing = p), (removeOpen = true))}>{t('common.delete')}</button>
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {/if}
 
 {#if optionAreas.includes(area) && !hub}

@@ -1732,12 +1732,11 @@ func TestOwnKeysNeverReachTheBrowser(t *testing.T) {
 	if !bytes.Contains(a.body, []byte(`"api_key":"(hidden)"`)) || !bytes.Contains(a.body, []byte(`"nzb_key":"(hidden)"`)) {
 		t.Errorf("SABnzbd misc answered %d %s, want both keys hidden", a.status, a.body)
 	}
-	general := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config/general/", nil, nil)
-	if general.status != http.StatusOK || !bytes.Contains(general.body, []byte(`id="nzbkey"`)) {
-		t.Fatalf("SABnzbd config/general answered %d without the NZB key field", general.status)
+	if a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config/general/", nil, nil); a.status != http.StatusForbidden {
+		t.Errorf("SABnzbd config/general answered %d, want 403 because arrhub passes on only the pages it uses", a.status)
 	}
-	if bytes.Contains(general.body, []byte(sabNzbKey)) {
-		t.Errorf("SABnzbd config/general shows the NZB key")
+	if a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config/", nil, nil); a.status != http.StatusOK || bytes.Contains(a.body, []byte(sabNzbKey)) {
+		t.Errorf("SABnzbd config/ answered %d or shows the NZB key", a.status)
 	}
 }
 

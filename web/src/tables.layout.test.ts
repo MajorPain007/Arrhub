@@ -31,3 +31,10 @@ test('on phones card values break anywhere and the action buttons wrap inside th
   assert.match(end, /flex-wrap:\s*wrap/);
   assert.match(end, /white-space:\s*normal/);
 });
+
+test('wide tables scroll inside their own box instead of widening the page next to the open sidebar', () => {
+  assert.match(body(css, '.scrollx'), /overflow-x:\s*auto/);
+  assert.match(read('components/ProviderArea.svelte'), /<div class:scrollx=\{hub\}>\s*<table class="list">/);
+  assert.match(read('pages/ProwlarrStats.svelte'), /<div class="scrollx">\s*<table class="list">/);
+  assert.match(read('components/SabRSS.svelte'), /<div class="scrollx">\s*<table class="list filters">/);
+});

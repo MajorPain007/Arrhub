@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   apiBase,
   backupPath,
+  backupType,
   blocklistPath,
   blocklistRemove,
   commandCall,
@@ -18,6 +19,7 @@ import {
   whenText,
 } from './system.ts';
 import { dateTimeText } from './format.ts';
+import { useLang } from './i18n.ts';
 
 test('the base path depends on the app: v3 for Sonarr and Radarr, v1 for Prowlarr', () => {
   assert.equal(apiBase('sonarr', 'sonarr'), '/api/i/sonarr/api/v3');
@@ -136,4 +138,13 @@ test('a time shows in local format, the empty .NET date and broken values show a
   assert.equal(whenText('0001-01-01T00:00:00Z'), '–');
   assert.equal(whenText(undefined), '–');
   assert.equal(whenText('soon'), '–');
+});
+
+test('backup types are named in the chosen language and unknown types stay as the app sends them', () => {
+  useLang('de');
+  assert.equal(backupType('manual'), 'Manuell');
+  assert.equal(backupType('scheduled'), 'Geplant');
+  assert.equal(backupType('nightly'), 'nightly');
+  useLang('en');
+  assert.equal(backupType('manual'), 'Manual');
 });

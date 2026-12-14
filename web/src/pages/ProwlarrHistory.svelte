@@ -82,9 +82,11 @@
   </label>
   <div class="actions">
     <button class="btn small" disabled={busy} onclick={load}>{t('log.reload')}</button>
-    <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>{t('pager.newer')}</button>
-    <span class="dim">{t('pager.page', { page, pages: pagesOf(data?.totalRecords ?? 0) })}</span>
-    <button class="btn small" disabled={busy || page >= pagesOf(data?.totalRecords ?? 0)} onclick={() => go(page + 1)}>{t('pager.older')}</button>
+    <span class="inline">
+      <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>{t('pager.newer')}</button>
+      <span class="dim">{t('pager.page', { page, pages: pagesOf(data?.totalRecords ?? 0) })}</span>
+      <button class="btn small" disabled={busy || page >= pagesOf(data?.totalRecords ?? 0)} onclick={() => go(page + 1)}>{t('pager.older')}</button>
+    </span>
   </div>
 </div>
 
