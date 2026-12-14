@@ -14,11 +14,15 @@
   import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, priorityOf, saveCall, switches, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';
+  import { indexerFacts, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
 
   let { instance, area, label, dirty = $bindable(false) }: { instance: Instance; area: Area; label: string; dirty?: boolean } = $props();
   let tools = $derived(toolAreas.includes(area));
+  let hub = $derived(instance.type === 'prowlarr' && area === 'indexer');
+  let lists = $state<IndexerLists>({ statuses: [], profiles: [], tags: [] });
+  let clients = $state<{ id: number; name: string }[]>([]);
   let base = $derived(areaBase(instance.id, instance.type, area));
   let api = $derived(apiBase(instance.id, instance.type));
 
@@ -75,6 +79,7 @@
       const bad = list.filter((r) => !r.ok).length;
       testNote = list.length === 0 ? t('prov.nothingToTest') : bad === 0 ? t('prov.allPassed', { count: list.length }) : t('prov.someFailed', { bad, count: list.length });
       testFailed = bad > 0;
+      if (hub) await load();
     } catch (e) {
       testNote = t('prov.testFailedRun', { error: messageOf(e) });
       testFailed = true;
@@ -132,6 +137,10 @@
   async function load() {
     try {
       items = await request<Provider[]>('GET', base);
+      if (hub) {
+        const [statuses, profiles, tags] = await Promise.all([request<IndexerStatus[]>('GET', `${api}/indexerstatus`), request<IndexerLists['profiles']>('GET', `${api}/appprofile`), request<IndexerLists['tags']>('GET', `${api}/tag`)]);
+        lists = { statuses, profiles, tags };
+      }
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -156,6 +165,7 @@
   async function loadChoices(fresh: boolean) {
     try {
       if (hasTags(editing!)) tags = await request<{ id: number; label: string }[]>('GET', `${api}/tag`);
+      if (hub) clients = await request<{ id: number; name: string }[]>('GET', `${api}/downloadclient`);
       if (listed.length) {
         roots = await request<{ path: string }[]>('GET', `${api}/rootfolder`);
         profiles = await request<{ id: number; name: string }[]>('GET', `${api}/qualityprofile`);
@@ -266,9 +276,9 @@
   <AdvancedToggle />
   {#if tools}
     <button class="btn small" disabled={testing || !items?.length} onclick={testAll}>{testing ? t('prov.testing') : t('prov.testAll')}</button>
-    <button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>
+    {#if !hub}<button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>{/if}
   {/if}
-  <button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>
+  {#if !hub}<button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>{/if}
 </div>
 
 {#if testNote}<Notice kind={testFailed ? 'error' : 'info'}>{testNote}</Notice>{/if}
@@ -281,16 +291,18 @@
   <p class="dim">{t('arr.empty')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th>{#if area === 'indexer'}<th>{t('prov.capabilities')}</th>{/if}{#if hasPriority && tools}<th>{t('prov.priority')}</th>{/if}<th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
+    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th>{#if hub}<th>{t('prowlarr.protocol')}</th>{:else if area === 'indexer'}<th>{t('prov.capabilities')}</th>{/if}{#if hasPriority && tools}<th>{t('prov.priority')}</th>{/if}{#if hub}<th>{t('prowlarr.appProfile')}</th><th>{t('arr.tags')}</th>{/if}<th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as p (p.id)}
+        {@const f = hub ? indexerFacts(p, lists) : null}
         <tr>
           <td data-label={t('common.name')}>{p.name}</td>
           <td data-label={t('arr.type')}>{p.implementationName}</td>
-          {#if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
+          {#if f}<td data-label={t('prowlarr.protocol')}>{f.protocol}</td>{:else if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
           {#if hasPriority && tools}<td data-label={t('prov.priority')}>{p.priority ?? '–'}</td>{/if}
+          {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag (tag)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
           <td data-label={t('arr.status')}>
-            {#if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
+            {#if f}<span class="badge" class:ok={f.state.tone === 'ok'} class:err={f.state.tone === 'err'}>{f.state.label}</span>{:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
             {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">{t('prov.testPassed')}</span>{:else}<span class="badge err" title={r.messages.join(' ')}>{t('prov.testFailed')}</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
           </td>
           <td class="end">
@@ -303,7 +315,7 @@
   </table>
 {/if}
 
-{#if tools}
+{#if tools && !hub}
   <ConfigArea {instance} path={area} label={t('fi.group.options')} embedded bind:dirty />
 {/if}
 
@@ -385,6 +397,16 @@
       {#if typeof editing.priority === 'number'}
         <label class="field"><span>{t('prov.priority')}</span><input class="input" type="number" min="1" max="50" bind:value={editing.priority} /></label>
       {/if}
+      {#if hub}
+        <label class="field">
+          <span>{t('prowlarr.appProfile')}</span>
+          <select class="input" bind:value={editing.appProfileId}>{#each lists.profiles as q (q.id)}<option value={q.id}>{q.name}</option>{/each}</select>
+        </label>
+        <label class="field">
+          <span>{t('prowlarr.downloadClient')}</span>
+          <select class="input" bind:value={editing.downloadClientId}><option value={0}>{t('prowlarr.anyClient')}</option>{#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
+        </label>
+      {/if}
       {#if listed.length}
         {#each listed as x (x.key)}
           {#if x.kind === 'checkbox'}
@@ -443,7 +465,7 @@
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
-  <p>{t('prov.removeText', { name: removing?.name ?? '', type: removing?.implementationName ?? '', instance: instance.name || instance.id })}</p>
+  <p>{hub ? t('prowlarr.removeText', { name: removing?.name ?? '', instance: instance.name || instance.id }) : t('prov.removeText', { name: removing?.name ?? '', type: removing?.implementationName ?? '', instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>

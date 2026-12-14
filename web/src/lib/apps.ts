@@ -1,9 +1,9 @@
 import type { AppRoute, Area } from './router.ts';
 import { sabSections, sabSystem, systemSections } from './settings.ts';
 
-export type AppPage = 'library' | 'add' | 'libimport' | 'collections' | 'discover' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'import' | 'wanted' | 'settings' | 'system';
+export type AppPage = 'library' | 'add' | 'libimport' | 'collections' | 'discover' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'import' | 'wanted' | 'settings' | 'system' | 'indexers';
 
-const homes: Record<string, Area> = { sonarr: 'library', radarr: 'library', sabnzbd: 'activity', prowlarr: 'system' };
+const homes: Record<string, Area> = { sonarr: 'library', radarr: 'library', sabnzbd: 'activity', prowlarr: 'indexer' };
 
 export const homeArea = (type: string): Area | undefined => homes[type];
 
@@ -13,7 +13,7 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
   if (type === 'sonarr' || type === 'radarr') {
     if (area === 'library') return route.item ? 'detail' : sub === 'add' ? 'add' : sub === 'import' ? 'libimport' : type === 'radarr' && (sub === 'collections' || sub === 'discover') ? sub : 'library';
     if (area === 'activity') return sub === 'history' || sub === 'blocklist' || sub === 'import' ? sub : 'queue';
-    return area ?? null;
+    return area === 'indexer' ? null : (area ?? null);
   }
   if (type === 'sabnzbd') {
     if (area === 'activity' && (sub === '' || sub === 'history')) return sub === 'history' ? 'history' : 'queue';
@@ -21,6 +21,7 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
     if (area === 'system' && (sub === '' || sabSystem.some((s) => s.key === sub))) return 'system';
     return null;
   }
+  if (type === 'prowlarr' && area === 'indexer' && sub === '') return 'indexers';
   if (type === 'prowlarr' && area === 'system' && (sub === '' || systemSections.some((s) => s.key === sub))) return 'system';
   return null;
 }

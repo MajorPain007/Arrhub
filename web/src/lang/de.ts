@@ -1,6 +1,16 @@
 import type { Key, Text } from '../lib/i18n.ts';
 
 export const de: Partial<Record<Key, Text>> = {
+  'prov.switch.redirect': 'Umleiten',
+  'menu.indexers': 'Indexer',
+  'prowlarr.disabledTill': 'Deaktiviert bis {time}',
+  'prowlarr.protocol.usenet': 'Usenet',
+  'prowlarr.protocol.torrent': 'Torrent',
+  'prowlarr.protocol': 'Protokoll',
+  'prowlarr.appProfile': 'App-Profil',
+  'prowlarr.downloadClient': 'Download-Client',
+  'prowlarr.anyClient': 'Beliebig',
+  'prowlarr.removeText': '{name} wird aus {instance} gelöscht. Beim nächsten Sync löscht Prowlarr ihn auch aus Sonarr und Radarr.',
   'arr.yes': 'Ja',
   'arr.no': 'Nein',
   'cfg.downloadPropersAndRepacks.preferAndUpgrade': 'Bevorzugen und aktualisieren',

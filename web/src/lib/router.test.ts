@@ -123,7 +123,7 @@ test('each app type opens on its home page, other types have no pages yet', () =
   assert.equal(pageOf('sabnzbd', { page: 'app', id: 'sab', area: 'system', sub: 'logs' }), 'system');
   assert.equal(pageOf('sabnzbd', { page: 'app', id: 'sab', area: 'system', sub: 'status' }), 'system');
   assert.equal(pageOf('sabnzbd', { page: 'app', id: 'sab', area: 'settings', sub: 'servers' }), 'settings');
-  assert.equal(pageOf('prowlarr', { page: 'app', id: 'p' }), 'system');
+  assert.equal(pageOf('prowlarr', { page: 'app', id: 'p' }), 'indexers');
   for (const sub of ['status', 'tasks', 'backup', 'updates', 'logs']) assert.equal(pageOf('prowlarr', { page: 'app', id: 'p', area: 'system', sub }), 'system', sub);
   for (const r of [{ area: 'library' }, { area: 'activity', sub: 'blocklist' }, { area: 'system', sub: 'tasks' }, { area: 'settings' }, { area: 'calendar' }] as const) {
     if (r.area !== 'settings') assert.equal(pageOf('sabnzbd', { page: 'app', id: 'sab', ...r }), null, JSON.stringify(r));

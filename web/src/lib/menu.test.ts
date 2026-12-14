@@ -26,7 +26,7 @@ test('Sonarr and Radarr have the structure of the original apps', () => {
 
 test('SABnzbd and Prowlarr show only what exists, Seerr nothing', () => {
   assert.deepEqual(appMenu('sabnzbd').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Activity', ['Queue', 'History']], ['Settings', ['General', 'Folders', 'Servers', 'Categories', 'Switches', 'Sorting', 'Notifications', 'Scheduling', 'RSS', 'Special']], ['System', ['Status', 'Logs']]]);
-  assert.deepEqual(appMenu('prowlarr').map((m) => [m.label, m.children?.map((c) => c.label)]), [['System', ['Status', 'Tasks', 'Backup', 'Updates', 'Logs']]]);
+  assert.deepEqual(appMenu('prowlarr').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Indexers', undefined], ['System', ['Status', 'Tasks', 'Backup', 'Updates', 'Logs']]]);
   assert.deepEqual(appMenu('seerr'), []);
 });
 
@@ -58,7 +58,7 @@ test('exactly one point is active, the open group follows the address', () => {
   assert.deepEqual(active('radarr', '#/app/x/settings/indexer'), ['Settings/Indexers']);
   assert.deepEqual(active('sonarr', '#/app/x/system'), ['System/Status']);
   assert.deepEqual(active('sabnzbd', '#/app/x'), ['Activity/Queue']);
-  assert.deepEqual(active('prowlarr', '#/app/x'), ['System/Status']);
+  assert.deepEqual(active('prowlarr', '#/app/x'), ['Indexers/Indexers']);
   assert.deepEqual(active('prowlarr', '#/app/x/system/backup'), ['System/Backup']);
   const at = place('sonarr', parseHash('#/app/x/wanted/cutoff'));
   assert.deepEqual(appMenu('sonarr').filter((m) => isActive(m, at, true)).map((m) => m.label), ['Wanted']);

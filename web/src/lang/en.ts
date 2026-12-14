@@ -1,6 +1,16 @@
 import type { Text } from '../lib/i18n.ts';
 
 export const en = {
+  'prov.switch.redirect': 'Redirect',
+  'menu.indexers': 'Indexers',
+  'prowlarr.disabledTill': 'Disabled until {time}',
+  'prowlarr.protocol.usenet': 'Usenet',
+  'prowlarr.protocol.torrent': 'Torrent',
+  'prowlarr.protocol': 'Protocol',
+  'prowlarr.appProfile': 'App Profile',
+  'prowlarr.downloadClient': 'Download Client',
+  'prowlarr.anyClient': 'Any',
+  'prowlarr.removeText': '{name} is removed from {instance}. On the next sync Prowlarr also removes it from Sonarr and Radarr.',
   'arr.yes': 'Yes',
   'arr.no': 'No',
   'cfg.downloadPropersAndRepacks.preferAndUpgrade': 'Prefer and Upgrade',

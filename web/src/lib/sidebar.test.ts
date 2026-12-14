@@ -67,7 +67,7 @@ test('the open app lists its menu outline with one active entry', () => {
   assert.deepEqual(names('sonarr', 'tv'), ['Series', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
   assert.deepEqual(names('radarr', 'film'), ['Movies', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
   assert.deepEqual(names('sabnzbd', 'sab'), ['Activity', 'Settings', 'System']);
-  assert.deepEqual(names('prowlarr', 'prow'), ['System']);
+  assert.deepEqual(names('prowlarr', 'prow'), ['Indexers', 'System']);
 });
 
 test('only the active entry carries children', () => {

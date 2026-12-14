@@ -1,0 +1,113 @@
+//go:build integration
+
+package testenv
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+	"time"
+)
+
+const brokenIndexerName = "arrhub-test-newznab-broken"
+
+func viaArrhub(t *testing.T, c *http.Client, method, path string, body any) answer {
+	t.Helper()
+	return fetch(t, c, method, arrhub+"/api/i/prowlarr/api/v1/"+path, body, nil)
+}
+
+func prowlarrList(t *testing.T, c *http.Client, path string) []map[string]any {
+	t.Helper()
+	return listOf(t, c, arrhub+"/api/i/prowlarr/api/v1/"+path)
+}
+
+func brokenIndexer(t *testing.T, c *http.Client) map[string]any {
+	t.Helper()
+	removeNamed(t, "indexer", brokenIndexerName)
+	var schemas []map[string]any
+	_ = json.Unmarshal(prowlarr(t, http.MethodGet, "indexer/schema", nil).body, &schemas)
+	i := slices.IndexFunc(schemas, func(s map[string]any) bool { return s["name"] == "Generic Newznab" })
+	if i < 0 {
+		t.Fatal("prowlarr has no Generic Newznab schema")
+	}
+	indexer := schemas[i]
+	indexer["name"], indexer["appProfileId"], indexer["enable"] = brokenIndexerName, 1, false
+	setField(t, indexer, "baseUrl", newznabURL)
+	setField(t, indexer, "apiKey", "wrong")
+	a := prowlarr(t, http.MethodPost, "indexer", indexer)
+	if a.status != http.StatusCreated || json.Unmarshal(a.body, &indexer) != nil {
+		t.Fatalf("prowlarr did not take the disabled broken indexer: %d %s", a.status, a.body)
+	}
+	t.Cleanup(func() { prowlarr(t, http.MethodDelete, fmt.Sprintf("indexer/%d", numberID(indexer)), nil) })
+	if a := viaArrhub(t, c, http.MethodPut, "indexer/bulk", map[string]any{"ids": []int{numberID(indexer)}, "enable": true}); a.status/100 != 2 {
+		t.Fatalf("enabling the broken indexer through arrhub answered %d %s", a.status, a.body)
+	}
+	return indexer
+}
+
+func TestIndexerListShowsStatusProtocolPriorityProfileAndTags(t *testing.T) {
+	mock := mockIndexer(t)
+	c := session(t)
+	list := prowlarrList(t, c, "indexer")
+	i := slices.IndexFunc(list, func(m map[string]any) bool { return m["name"] == mockIndexerName })
+	if i < 0 {
+		t.Fatalf("the indexer list through arrhub lacks %s: %v", mockIndexerName, list)
+	}
+	row := list[i]
+	if row["enable"] != true || row["protocol"] != "usenet" || row["priority"] == nil || row["appProfileId"] != float64(1) {
+		t.Errorf("the mock indexer row lacks status, protocol, priority or app profile: %v", row)
+	}
+	if _, ok := row["tags"].([]any); !ok {
+		t.Errorf("the mock indexer row has no tag list: %v", row)
+	}
+	if numberID(row) != numberID(mock) {
+		t.Errorf("the list shows id %d, prowlarr made %d", numberID(row), numberID(mock))
+	}
+	profiles := prowlarrList(t, c, "appprofile")
+	if !slices.ContainsFunc(profiles, func(p map[string]any) bool { return p["id"] == float64(1) && p["name"] != "" }) {
+		t.Errorf("the app profiles through arrhub lack profile 1: %v", profiles)
+	}
+	prowlarrList(t, c, "tag")
+	prowlarrList(t, c, "indexerstatus")
+}
+
+func TestTestAllReportsEachIndexerAndTheFailedOneIsDisabledUntilLater(t *testing.T) {
+	good := mockIndexer(t)
+	c := session(t)
+	bad := brokenIndexer(t, c)
+	var results []struct {
+		ID                 int
+		IsValid            bool
+		ValidationFailures []struct{ ErrorMessage string }
+	}
+	a := viaArrhub(t, c, http.MethodPost, "indexer/testall", nil)
+	if a.status/100 != 2 && a.status != http.StatusBadRequest || json.Unmarshal(a.body, &results) != nil {
+		t.Fatalf("test all through arrhub answered %d %s", a.status, a.body)
+	}
+	byID := map[int]int{}
+	for i, r := range results {
+		byID[r.ID] = i
+	}
+	g, okGood := byID[numberID(good)]
+	b, okBad := byID[numberID(bad)]
+	if !okGood || !okBad {
+		t.Fatalf("test all lacks a result for the mock (%d) or the broken indexer (%d): %s", numberID(good), numberID(bad), a.body)
+	}
+	if !results[g].IsValid {
+		t.Errorf("the mock indexer failed the test: %s", a.body)
+	}
+	if results[b].IsValid || len(results[b].ValidationFailures) == 0 || results[b].ValidationFailures[0].ErrorMessage == "" {
+		t.Errorf("the broken indexer passed or came without the message of the app: %s", a.body)
+	}
+	statuses := prowlarrList(t, c, "indexerstatus")
+	i := slices.IndexFunc(statuses, func(s map[string]any) bool { return s["indexerId"] == float64(numberID(bad)) })
+	if i < 0 {
+		t.Fatalf("indexerstatus has no entry for the broken indexer after the failed test: %v", statuses)
+	}
+	till, err := time.Parse(time.RFC3339, fmt.Sprint(statuses[i]["disabledTill"]))
+	if err != nil || !till.After(time.Now()) {
+		t.Errorf("the broken indexer is not disabled until a later time: %v", statuses[i])
+	}
+}
