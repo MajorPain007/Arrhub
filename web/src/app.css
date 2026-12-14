@@ -486,7 +486,6 @@ table.list::before,
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .list tbody tr:last-child td {
@@ -500,6 +499,14 @@ table.list::before,
 .list .end {
   text-align: right;
   white-space: nowrap;
+}
+
+.list .end .dim {
+  white-space: normal;
+}
+
+.list td.long {
+  overflow-wrap: anywhere;
 }
 
 .optionrow {
@@ -663,6 +670,7 @@ table.list::before,
     gap: 8px;
     padding: 3px 0;
     border: 0;
+    overflow-wrap: anywhere;
   }
 
   .list td[data-label]::before {
@@ -679,8 +687,10 @@ table.list::before,
   }
 
   .list .end {
+    flex-wrap: wrap;
     justify-content: flex-end;
     padding-top: 6px;
+    white-space: normal;
   }
 }
 

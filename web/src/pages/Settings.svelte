@@ -192,7 +192,7 @@
             <td data-label={t('common.name')}>{i.name}</td>
             <td data-label={t('settings.col.id')} class="dim">{i.id}</td>
             <td data-label={t('settings.col.type')}>{typeLabels[i.type]}</td>
-            <td data-label={t('settings.col.url')}>{i.url}</td>
+            <td class="long" data-label={t('settings.col.url')}>{i.url}</td>
             <td data-label={t('settings.col.source')}>{#if i.locked}<span class="badge" title={t('settings.fromEnv')}>{'env'}</span>{:else}<span class="badge">{'arrhub.json'}</span>{/if}</td>
             <td data-label={t('settings.col.calendar')}>
               {#if i.type === 'sonarr' || i.type === 'radarr'}

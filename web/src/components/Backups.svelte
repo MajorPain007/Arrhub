@@ -163,7 +163,7 @@
     <tbody>
       {#each items as b (b.id)}
         <tr>
-          <td data-label={t('common.name')}>{b.name}</td>
+          <td class="long" data-label={t('common.name')}>{b.name}</td>
           <td data-label={t('arr.type')}>{b.type}</td>
           <td data-label={t('backup.size')}>{sizeText(b.size)}</td>
           <td data-label={t('backup.created')}>{whenText(b.time)}</td>
