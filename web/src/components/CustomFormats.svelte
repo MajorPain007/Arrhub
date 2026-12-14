@@ -192,7 +192,7 @@
         <span>{t('arr.addCondition')}</span>
         <select class="input" onchange={(e) => ((e.currentTarget.value && addSpec(schema[Number(e.currentTarget.value) - 1])), (e.currentTarget.value = ''))}>
           <option value="">–</option>
-          {#each schema as s, i (s.implementation)}<option value={i + 1}>{s.implementationName ?? s.implementation}</option>{/each}
+          {#each schema as s, i (i)}<option value={i + 1}>{s.implementationName ?? s.implementation}</option>{/each}
         </select>
       </label>
       {#each failures as f, i (i)}<Notice kind="error">{f.errorMessage}</Notice>{/each}

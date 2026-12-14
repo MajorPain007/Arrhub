@@ -35,7 +35,7 @@
 {:else if items.length === 0}
   <p class="dim">{t('updates.none')}</p>
 {:else}
-  {#each items as u (u.version)}
+  {#each items as u, n (n)}
     <section>
       <h3>
         {u.version}

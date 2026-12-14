@@ -68,8 +68,9 @@ function posterOf(instance: string, images: unknown): string {
 
 export function lookupResults(type: ArrType, raw: Record<string, unknown>[], instance = ''): Result[] {
   const idField = type === 'sonarr' ? 'tvdbId' : 'tmdbId';
+  const seen = new Set<unknown>();
   return raw
-    .filter((r) => r[idField])
+    .filter((r) => r[idField] && !seen.has(r[idField]) && seen.add(r[idField]))
     .map((r) => ({
       key: String(r[idField]),
       title: String(r.title ?? ''),

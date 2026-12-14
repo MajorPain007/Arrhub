@@ -123,7 +123,7 @@
       </header>
       {#if row.overview}<p class="dim overview">{row.overview}</p>{/if}
       <ul class="movies">
-        {#each row.movies as m (m.tmdbId)}
+        {#each row.movies as m, n (n)}
           {@const id = m.isExisting ? ids.get(m.tmdbId) : undefined}
           <li>
             <span>{#if id}<a class="link" href={detailHref(instance.id, id)}>{m.title}</a>{:else}{m.title}{/if} <span class="dim">{m.year || ''}</span></span>

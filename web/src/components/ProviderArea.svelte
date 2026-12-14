@@ -47,7 +47,7 @@
   let forceOpen = $state(false);
   let extras = $state<Record<string, unknown>>({});
   let tags = $state<{ id: number; label: string }[]>([]);
-  let roots = $state<{ path: string }[]>([]);
+  let roots = $state<{ id: number; path: string }[]>([]);
   let profiles = $state<{ id: number; name: string }[]>([]);
   let removing = $state<Provider | null>(null);
   let removeOpen = $state(false);
@@ -182,7 +182,7 @@
       if (hasTags(editing!)) tags = await request<{ id: number; label: string }[]>('GET', `${api}/tag`);
       if (hub) clients = await request<{ id: number; name: string }[]>('GET', `${api}/downloadclient`);
       if (listed.length) {
-        roots = await request<{ path: string }[]>('GET', `${api}/rootfolder`);
+        roots = await request<{ id: number; path: string }[]>('GET', `${api}/rootfolder`);
         profiles = await request<{ id: number; name: string }[]>('GET', `${api}/qualityprofile`);
         if (fresh) {
           extras.rootFolderPath ||= roots[0]?.path ?? '';
@@ -320,7 +320,7 @@
             <td data-label={t('arr.type')}>{p.implementationName}</td>
             {#if f}<td data-label={t('prowlarr.protocol')}>{f.protocol}</td>{:else if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
             {#if hasPriority && tools}<td data-label={t('prov.priority')}>{p.priority ?? '–'}</td>{/if}
-            {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag (tag)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
+            {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag, n (n)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
             <td data-label={t('arr.status')}>
               {#if f}<span class="badge" class:ok={f.state.tone === 'ok'} class:err={f.state.tone === 'err'}>{f.state.label}</span>{:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
               {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">{t('prov.testPassed')}</span>{:else}<span class="badge err" title={r.messages.join(' ')}>{t('prov.testFailed')}</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
@@ -438,7 +438,7 @@
     </ul>
   {:else}
     <div class="choices">
-      {#each schemas as s (s.implementation)}<button class="btn" onclick={() => edit(s)}>{s.implementationName}</button>{/each}
+      {#each schemas as s (s)}<button class="btn" onclick={() => edit(s)}>{s.implementationName}</button>{/each}
     </div>
   {/if}
   <div class="actions"><button class="btn" onclick={() => (pickOpen = false)}>{t('common.cancel')}</button></div>
@@ -481,7 +481,7 @@
               <span>{x.label}</span>
               <select class="input" bind:value={extras[x.key]}>
                 {#if x.kind === 'root'}
-                  {#each roots as r (r.path)}<option value={r.path}>{r.path}</option>{/each}
+                  {#each roots as r (r.id)}<option value={r.path}>{r.path}</option>{/each}
                   {#if extras[x.key] && !roots.some((r) => r.path === extras[x.key])}<option value={extras[x.key]}>{extras[x.key]}</option>{/if}
                 {:else if x.kind === 'profile'}
                   {#each profiles as q (q.id)}<option value={q.id}>{q.name}</option>{/each}

@@ -178,7 +178,7 @@
       <span>{t('arr.addCondition')}</span>
       <select class="input" value="" onchange={(e) => (addCondition(e.currentTarget.value), (e.currentTarget.value = ''))}>
         <option value="">{t('autotag.choose')}</option>
-        {#each schemas as s (s.implementation)}<option value={s.implementation}>{s.implementationName}</option>{/each}
+        {#each schemas as s (s)}<option value={s.implementation}>{s.implementationName}</option>{/each}
       </select>
     </label>
     {#each failures as f, i (i)}<Notice kind={f.isWarning ? 'info' : 'error'}>{f.errorMessage}</Notice>{/each}

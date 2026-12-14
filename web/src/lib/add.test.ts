@@ -42,3 +42,8 @@ test('a movie is added with the minimum availability and without a search when o
     addOptions: { monitor: 'movieAndCollection', searchForMovie: false },
   });
 });
+
+test('lookupResults keeps the first of results with the same id, so Discover and Add get unique keys', () => {
+  const r = lookupResults('radarr', [{ title: 'A', tmdbId: 5 }, { title: 'A again', tmdbId: 5 }, { title: 'B', tmdbId: 6 }]);
+  assert.deepEqual(r.map((x) => [x.key, x.title]), [['5', 'A'], ['6', 'B']]);
+});
