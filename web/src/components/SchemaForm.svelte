@@ -61,7 +61,7 @@
         {#each optionsFor(f) as o (o.value)}
           <label class="check"><input type="checkbox" checked={(draft[f.name] as unknown[]).includes(o.value)} onchange={(e) => toggle(f.name, o.value, e.currentTarget.checked)} /> {o.name}</label>
         {:else}
-          <small class="dim">No choices.</small>
+          <small class="dim">{t('schema.noChoices')}</small>
         {/each}
       </div>
     {:else}
@@ -80,24 +80,24 @@
           {#each optionsFor(f) as o (o.value)}<option value={String(o.value)}>{o.name}</option>{/each}
         </select>
       {:else if kind === 'tag'}
-        <input {id} class="input" value={draft[f.name]} oninput={input(f.name)} placeholder="Separate with commas" autocapitalize="none" spellcheck="false" />
+        <input {id} class="input" value={draft[f.name]} oninput={input(f.name)} placeholder={t('schema.commas')} autocapitalize="none" spellcheck="false" />
       {:else if kind === 'keyValue'}
         {#each pairs(f.name) as p, i (i)}
           <div class="pair">
-            <input class="input" aria-label="{f.label ?? f.name} key {i + 1}" placeholder="Key" bind:value={p.key} />
-            <input class="input" aria-label="{f.label ?? f.name} value {i + 1}" placeholder="Value" bind:value={p.value} />
-            <button type="button" class="btn small ghost" onclick={() => (draft[f.name] = pairs(f.name).filter((_, j) => j !== i))}>Remove</button>
+            <input class="input" aria-label={t('schema.keyOf', { name: f.label ?? f.name, n: i + 1 })} placeholder={t('schema.key')} bind:value={p.key} />
+            <input class="input" aria-label={t('schema.valueOf', { name: f.label ?? f.name, n: i + 1 })} placeholder={t('schema.value')} bind:value={p.value} />
+            <button type="button" class="btn small ghost" onclick={() => (draft[f.name] = pairs(f.name).filter((_, j) => j !== i))}>{t('schema.remove')}</button>
           </div>
         {/each}
-        <button type="button" class="btn small" onclick={() => (draft[f.name] = [...pairs(f.name), { key: '', value: '' }])}>Add row</button>
+        <button type="button" class="btn small" onclick={() => (draft[f.name] = [...pairs(f.name), { key: '', value: '' }])}>{t('schema.addRow')}</button>
       {:else}
-        <p class="unsupported">Not editable here. {#if safeLink(original)}<a href={safeLink(original)} target="_blank" rel="noopener noreferrer">Change it in the app</a>{:else}Change it in the app{/if}.</p>
+        <p class="unsupported">{t('schema.notEditable')} {#if safeLink(original)}<a href={safeLink(original)} target="_blank" rel="noopener noreferrer">{t('schema.changeInApp')}</a>{:else}{t('schema.changeInApp')}{/if}.</p>
       {/if}
     {/if}
-    {#if f.selectOptionsProviderAction && loadErrors[f.selectOptionsProviderAction]}<small class="error">Choices could not be loaded: {loadErrors[f.selectOptionsProviderAction]}</small>{/if}
+    {#if f.selectOptionsProviderAction && loadErrors[f.selectOptionsProviderAction]}<small class="error">{t('schema.choicesFailed', { error: loadErrors[f.selectOptionsProviderAction] })}</small>{/if}
     {#if f.helpText}<small class="dim">{f.helpText}</small>{/if}
     {#if f.helpTextWarning}<small class="warn">{f.helpTextWarning}</small>{/if}
-    {#if f.helpLink}<small>{#if safeLink(f.helpLink)}<a href={safeLink(f.helpLink)} target="_blank" rel="noopener noreferrer">More info</a>{:else}More info{/if}</small>{/if}
+    {#if f.helpLink}<small>{#if safeLink(f.helpLink)}<a href={safeLink(f.helpLink)} target="_blank" rel="noopener noreferrer">{t('schema.moreInfo')}</a>{:else}{t('schema.moreInfo')}{/if}</small>{/if}
     {#each errs as x, i (i)}<small class={x.isWarning ? 'warn' : 'error'}>{x.errorMessage}</small>{/each}
   </div>
 {/each}

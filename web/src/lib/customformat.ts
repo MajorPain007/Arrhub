@@ -1,3 +1,4 @@
+import { t } from './i18n.ts';
 import type { Field } from './schema.ts';
 
 export type Spec = { name: string; implementation: string; implementationName?: string; infoLink?: string; negate: boolean; required: boolean; fields: Field[] };
@@ -21,15 +22,15 @@ export function importFormat(text: string, schema: Spec[]): CustomFormat {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('This is not valid JSON.');
+    throw new Error(t('cf.notJson'));
   }
-  if (!isObject(data)) throw new Error('The JSON must be an object with a name and specifications.');
-  if (typeof data.name !== 'string' || data.name === '') throw new Error('The name is missing.');
-  if (!Array.isArray(data.specifications)) throw new Error('The specifications must be a list.');
+  if (!isObject(data)) throw new Error(t('cf.notObject'));
+  if (typeof data.name !== 'string' || data.name === '') throw new Error(t('cf.noName'));
+  if (!Array.isArray(data.specifications)) throw new Error(t('cf.notList'));
   const specifications = data.specifications.map((raw: unknown) => {
     const s = isObject(raw) ? raw : {};
     const base = schema.find((x) => x.implementation === s.implementation);
-    if (!base) throw new Error(`Unknown specification type ${String(s.implementation)}.`);
+    if (!base) throw new Error(t('cf.unknownType', { type: String(s.implementation) }));
     const given = new Map(Array.isArray(s.fields) ? s.fields.filter(isObject).map((f) => [f.name, f.value]) : Object.entries(isObject(s.fields) ? s.fields : {}));
     return {
       name: String(s.name ?? base.implementationName ?? base.implementation),

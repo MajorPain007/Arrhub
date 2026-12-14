@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './testkit.ts';
+import { en } from './lang/en.ts';
+import { de } from './lang/de.ts';
 
 test('restoring a backup from the list and from a file asks with a danger confirmation that names the key', () => {
   const src = read('components/Backups.svelte');
@@ -8,8 +10,16 @@ test('restoring a backup from the list and from a file asks with a danger confir
   const restores = tags.filter((t) => t.includes('onconfirm={restore}') || t.includes('onconfirm={restoreUpload}'));
   assert.equal(restores.length, 2);
   for (const t of restores) assert.match(t, /\sdanger(?=[\s>=])/);
-  assert.equal((src.match(/The app restarts\. If the key/g) ?? []).length, 2);
+  for (const key of ['backup.restoreText', 'backup.uploadText'] as const) {
+    assert.match(src, new RegExp(`t\\('${key}'`));
+    assert.match(en[key], /The app restarts\. If the key/);
+    assert.match(String(de[key]), /Die App startet neu\. Weicht der Schlüssel/);
+  }
   assert.match(src, /restoreVerdict\(/);
+});
+
+test('creating a backup sends the command name backup', () => {
+  assert.match(read('components/Backups.svelte'), /commandCall\(base, 'backup'\)/);
 });
 
 test('the log page has Events and Log Files with the clear actions behind a confirmation', () => {

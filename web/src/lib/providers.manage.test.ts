@@ -14,7 +14,7 @@ test('import lists name their switches per app', () => {
 
 test('areas without bulk fields offer none, tags can be added, removed or replaced', () => {
   assert.deepEqual(manageFlagsOf('notification', 'sonarr'), []);
-  assert.deepEqual(tagModes.map((m) => m.value), ['add', 'remove', 'replace']);
+  assert.deepEqual(tagModes().map((m) => m.value), ['add', 'remove', 'replace']);
 });
 
 test('a priority is a whole number from 1 to 50, empty means no change', async () => {

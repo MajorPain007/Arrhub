@@ -4,6 +4,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { apiBase, whenText } from '../lib/system.ts';
+  import { t } from '../lib/i18n.ts';
 
   type Update = { version: string; releaseDate: string; installed: boolean; latest: boolean; changes?: { new?: string[]; fixed?: string[] } };
 
@@ -24,25 +25,25 @@
   load();
 </script>
 
-<div class="bar"><h2>Updates</h2></div>
-<p class="dim">Updates are not installed from here. The container is updated with its image.</p>
+<div class="bar"><h2>{t('section.updates')}</h2></div>
+<p class="dim">{t('updates.intro')}</p>
 
 {#if error}
-  <Notice>The updates could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('section.updates'), error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label="Loading the updates…" />
+  <Skeleton rows={3} label={t('arr.loading', { name: t('section.updates') })} />
 {:else if items.length === 0}
-  <p class="dim">No versions listed.</p>
+  <p class="dim">{t('updates.none')}</p>
 {:else}
   {#each items as u (u.version)}
     <section>
       <h3>
         {u.version}
-        {#if u.installed}<span class="badge ok">Installed</span>{/if}
-        {#if u.latest}<span class="badge">Latest</span>{/if}
+        {#if u.installed}<span class="badge ok">{t('updates.installed')}</span>{/if}
+        {#if u.latest}<span class="badge">{t('updates.latest')}</span>{/if}
       </h3>
       <p class="dim">{whenText(u.releaseDate)}</p>
-      {#each [['New', u.changes?.new], ['Fixed', u.changes?.fixed]] as [title, lines] (title)}
+      {#each [[t('updates.new'), u.changes?.new], [t('updates.fixed'), u.changes?.fixed]] as [title, lines] (title)}
         {#if (lines as string[] | undefined)?.length}
           <h4>{title}</h4>
           <ul>{#each lines as string[] as l, i (i)}<li>{l}</li>{/each}</ul>

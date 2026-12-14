@@ -9,6 +9,7 @@
   import { hostPayload } from '../lib/host.ts';
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
+  import { has, t } from '../lib/i18n.ts';
   import { failuresFor, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -82,7 +83,7 @@
       start = JSON.stringify(draft);
       failures = [];
       message = '';
-      toast(`${label} saved`);
+      toast(t('arr.saved', { name: label }));
     } catch (e) {
       failures = e instanceof ApiError ? (e.failures as Failure[]) : [];
       message = failures.length ? '' : messageOf(e);
@@ -101,13 +102,13 @@
 </div>
 
 {#if error}
-  <Notice>{label} could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: label, error })}</Notice>
 {:else if !config}
-  <Skeleton rows={4} label="Loading {label}…" />
+  <Skeleton rows={4} label={t('arr.loading', { name: label })} />
 {:else}
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
     {#each groups as g (g.title)}
-      {#if groups.length > 1 || g.title !== 'Options'}<h3>{g.title}</h3>{/if}
+      {#if groups.length > 1 || g.title !== t('fi.group.options')}<h3>{g.title}</h3>{/if}
       {#each g.fields as f (f.key)}
         {@const errs = failuresFor(failures, f.key)}
         <div class="field" class:invalid={errs.length > 0}>
@@ -134,7 +135,7 @@
                   oninput={changed}
                 />
                 {#if f.unit}<span class="unit">{f.unit}</span>{/if}
-                {#if isFormat(f.key)}<button type="button" class="btn small" aria-label="Tokens for {f.label}" onclick={() => ((tokenKey = f.key), (tokensOpen = true))}>?</button>{/if}
+                {#if isFormat(f.key)}<button type="button" class="btn small" aria-label={t('naming.tokensFor', { name: f.label })} onclick={() => ((tokenKey = f.key), (tokensOpen = true))}>?</button>{/if}
               </div>
             {/if}
           {/if}
@@ -146,20 +147,21 @@
     {/each}
 
     {#if path === 'naming'}
-      <h3>Examples</h3>
-      {#if Object.entries(draft).some(([k, v]) => k.startsWith('rename') && v === false)}<p class="dim">Renaming is off, so the examples show the original file name.</p>{/if}
-      {#if exampleError}<Notice>The examples could not be loaded: {exampleError}</Notice>{/if}
+      <h3>{t('naming.examples')}</h3>
+      {#if Object.entries(draft).some(([k, v]) => k.startsWith('rename') && v === false)}<p class="dim">{t('naming.renameOff')}</p>{/if}
+      {#if exampleError}<Notice>{t('naming.examplesFailed', { error: exampleError })}</Notice>{/if}
       <dl class="examples" aria-live="polite">
         {#each Object.entries(examples).filter(([, v]) => hasText(v)) as [k, v] (k)}
-          <dt>{k.replace(/Example$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()}</dt>
+          {@const name = `naming.${k}`}
+          <dt>{has(name) ? t(name) : k}</dt>
           <dd>{v}</dd>
         {/each}
       </dl>
     {/if}
 
     {#if locked.length}
-      <h3>Locked in arrhub</h3>
-      <p class="dim">Changing these could lock arrhub out of the app. Change them in the app itself.</p>
+      <h3>{t('cfg.lockedTitle')}</h3>
+      <p class="dim">{t('cfg.lockedText')}</p>
       <dl class="examples">
         {#each locked as f (f.key)}
           <dt>{f.label}</dt>
@@ -170,7 +172,7 @@
 
     {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
     {#if message}<Notice>{message}</Notice>{/if}
-    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button></div>
+    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
   </form>
   <NamingTokens bind:open={tokensOpen} type={instance.type} input={inputs[tokenKey] ?? null} />
 {/if}

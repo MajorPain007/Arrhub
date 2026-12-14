@@ -20,8 +20,8 @@ test('ConfigArea shows fields through shownFields and groupsOf', () => {
 
 test('ProviderArea has the test all and manage buttons for the tool areas', () => {
   const s = code('components/ProviderArea.svelte');
-  assert.match(s, /Test All/);
-  assert.match(s, /Manage/);
+  assert.match(s, /t\('prov\.testAll'\)/);
+  assert.match(s, /t\('prov\.manage'\)/);
   assert.match(s, /\btoolAreas\b/);
 });
 
@@ -51,8 +51,8 @@ test('a field with a validation error stays visible and the bulk delete sends th
 });
 
 test('the two Add buttons of the Tags page have different accessible names', () => {
-  assert.match(code('components/RecordArea.svelte'), /<button class="btn primary" aria-label="Add to \{label\}".*>Add<\/button>/);
-  assert.match(code('components/AutoTagging.svelte'), /<button class="btn primary" aria-label="Add to Auto Tagging".*>Add<\/button>/);
+  assert.match(code('components/RecordArea.svelte'), /<button class="btn primary" aria-label=\{t\('arr\.addTo', \{ name: label \}\)\}.*>\{t\('arr\.add'\)\}<\/button>/);
+  assert.match(code('components/AutoTagging.svelte'), /<button class="btn primary" aria-label=\{t\('arr\.addTo', \{ name: t\('autotag\.title'\) \}\)\}.*>\{t\('arr\.add'\)\}<\/button>/);
 });
 
 test('ArrSettings guards every link of the page with a capturing click handler on the window', () => {

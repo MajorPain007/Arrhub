@@ -1,3 +1,5 @@
+import { t } from './i18n.ts';
+
 export type QItem = { id?: number; name?: string; quality?: { id: number; name: string }; items: QItem[]; allowed: boolean };
 export type Language = { id: number; name: string };
 export type FormatItem = { format: number; name: string; score: number };
@@ -37,8 +39,8 @@ export function setAllowed(items: QItem[], index: number, allowed: boolean): QIt
 export const nextGroupId = (items: QItem[]): number => Math.max(999, ...items.filter((i) => i.items.length > 0).map((i) => i.id as number)) + 1;
 
 export function groupError(count: number, name: string): string {
-  if (count < 2) return 'Choose at least two qualities.';
-  if (name.trim() === '') return 'Enter a name for the group.';
+  if (count < 2) return t('qp.twoQualities');
+  if (name.trim() === '') return t('qp.groupName');
   return '';
 }
 

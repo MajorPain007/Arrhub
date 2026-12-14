@@ -17,6 +17,7 @@
   import { leaveTarget } from '../lib/leave.ts';
   import { hrefFor } from '../lib/router.ts';
   import { sectionLabel, sectionsFor, systemSections } from '../lib/settings.ts';
+  import { t } from '../lib/i18n.ts';
 
   let { instance, group, area }: { instance: Instance; group: 'settings' | 'system'; area?: string } = $props();
   let list = $derived(group === 'system' ? systemSections : sectionsFor(instance.type));
@@ -36,7 +37,7 @@
 
 <svelte:window onclickcapture={leave} />
 
-<nav class="sections" aria-label="{group === 'system' ? 'System' : 'Settings'} sections">
+<nav class="sections" aria-label={t('nav.sections', { name: t(group === 'system' ? 'menu.system' : 'menu.settings') })}>
   {#each list as a (a.key)}
     {@const href = hrefFor({ page: 'app', id: instance.id, area: group, sub: a.key })}
     <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined}>{sectionLabel(a)}</a>
@@ -56,8 +57,8 @@
   {:else if section.kind === 'qualitydefinition'}
     <QualityDefinitions {instance} bind:dirty />
   {:else if section.kind === 'info'}
-    <h2>TheTVDB</h2>
-    <p>Series and episode information is provided by <a href="https://www.thetvdb.com" target="_blank" rel="noopener noreferrer">TheTVDB.com</a>. Please consider supporting them.</p>
+    <h2>{t('arr.tvdb')}</h2>
+    <p>{t('arr.tvdbBefore')} <a href="https://www.thetvdb.com" target="_blank" rel="noopener noreferrer">{t('arr.tvdbLink')}</a>{t('arr.tvdbAfter')}</p>
   {:else if section.kind === 'system'}
     <SystemInfo {instance} />
   {:else if section.kind === 'tasks'}
@@ -73,11 +74,11 @@
   {/if}
 {/key}
 
-<ConfirmDialog bind:open={leaveOpen} title="Discard changes?" label="Discard" danger onconfirm={async () => {
+<ConfirmDialog bind:open={leaveOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => {
     dirty = false;
     location.hash = leaving;
   }}>
-  <p>The changes on this page are not saved.</p>
+  <p>{t('arr.leaveText')}</p>
 </ConfirmDialog>
 
 <style>

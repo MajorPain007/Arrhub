@@ -3,6 +3,31 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const files = [
+  'pages/ArrSettings.svelte',
+  'components/ProviderArea.svelte',
+  'components/ConfigArea.svelte',
+  'components/RecordArea.svelte',
+  'components/QualityProfiles.svelte',
+  'components/QualityDefinitions.svelte',
+  'components/CustomFormats.svelte',
+  'components/AutoTagging.svelte',
+  'components/NamingTokens.svelte',
+  'components/SchemaForm.svelte',
+  'components/AdvancedToggle.svelte',
+  'components/SystemInfo.svelte',
+  'components/Tasks.svelte',
+  'components/Backups.svelte',
+  'components/Updates.svelte',
+  'lib/records.ts',
+  'lib/config.ts',
+  'lib/fieldinfo.ts',
+  'lib/providers.ts',
+  'lib/importlist.ts',
+  'lib/qualityprofile.ts',
+  'lib/customformat.ts',
+  'lib/naming.ts',
+  'lib/system.ts',
+  'lib/autotag.ts',
   'Shell.svelte',
   'components/Header.svelte',
   'components/Sidebar.svelte',
@@ -101,7 +126,9 @@ const technical = new Set(['class', 'style', 'href', 'src', 'type', 'id', 'name'
 
 const letters = (v: string) => /[A-Za-z]{2}/.test(v.replace(names, '')) && !v.includes('://');
 
-const wording = (v: string) => letters(v) && !v.startsWith('(') && (/[A-Za-z]\s+[A-Za-z0-9]|[A-Za-z0-9]\s+[A-Za-z]|^\s|\s$/.test(v) || /^[A-Z][a-z]+[.…!?:]?$/.test(v.trim()) || /^[A-Z]{2,}$/.test(v.trim()));
+const pattern = (v: string) => /YYYY|MMM|ddd|HH:mm|[MD]\/[MD]/.test(v) && /^[DMYdHhma/:,.\s()-]+$/.test(v);
+
+const wording = (v: string) => letters(v) && !v.startsWith('(') && !pattern(v) && (/[A-Za-z]\s+[A-Za-z0-9]|[A-Za-z0-9]\s+[A-Za-z]|^\s|\s$/.test(v) || /^[A-Z][a-z]+[.…!?:]?$/.test(v.trim()) || /^[A-Z]{2,}$/.test(v.trim()));
 
 function bare(text: string, inner: string[] = []): string {
   let out = text;
@@ -148,5 +175,6 @@ test('the check finds fixed texts in markup, attributes and code', () => {
   assert.deepEqual(lib("const a = `Saved ${n} items`; const b = 'Delete 3 files?'; const c = 'Episode 1'; const d = n + ' items'; const e = 'Log out: ' + n;"), ['Saved  items', 'Delete 3 files?', 'Episode 1', ' items', 'Log out: ']);
   assert.deepEqual(svelte(`<Card heading="Old stuff" hint='Read me' kind="info" /><p>save</p><p>{n} items</p><p>OK</p><a aria-label="{n} items" class="btn primary" href="#/x">{t('k')}</a>`), ['save', 'items', 'OK', 'Old stuff', 'Read me', '{n} items']);
   assert.deepEqual(svelte('<p>{`Saved ${n} items`}</p><i title={`Hello ${name}`}></i><b>{ok ? `${n} done` : t(`k.${x}`)}</b>'), ['Saved  items', 'Hello ', ' done']);
+  assert.deepEqual(lib("const a = ['MMM D YYYY', 'dddd, D MMMM YYYY', 'ddd M/D', 'h(:mm)a']; const b = 'Mad Max'; const c = 'MMM D YYYY Day';"), ['Mad Max', 'MMM D YYYY Day']);
   assert.deepEqual(lib("import { t } from './i18n.ts';\nconst k = t(`login.fail.${ok ? x : 'other'}` as Key); console.error('arrhub: failed', e); const m = '(prefers-reduced-motion: reduce)'; request('POST', '/api/x'); el.style.width = `${w}px`;"), []);
 });

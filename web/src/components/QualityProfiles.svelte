@@ -11,6 +11,7 @@
   import { createGroup, cutoffChoices, groupError, itemId, itemKey, itemName, moveTo, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Language, type Profile, type QItem } from '../lib/qualityprofile.ts';
   import type { Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
+  import { t } from '../lib/i18n.ts';
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(`/api/i/${instance.id}/api/v3/qualityprofile`);
@@ -53,7 +54,7 @@
     try {
       languages = await request<Language[]>('GET', `/api/i/${instance.id}/api/v3/language`);
     } catch (e) {
-      message = `Languages could not be loaded: ${messageOf(e)}`;
+      message = t('qp.languagesFailed', { error: messageOf(e) });
     }
   }
 
@@ -85,7 +86,7 @@
       if (p.id) await request('PUT', `${base}/${p.id}`, p);
       else await request('POST', base, p);
       open = false;
-      toast(`${p.name} saved`);
+      toast(t('arr.saved', { name: p.name }));
       await load();
     } catch (e) {
       failures = e instanceof ApiError ? (e.failures as Failure[]) : [];
@@ -133,7 +134,7 @@
     if (!removing?.id) return;
     await request('DELETE', `${base}/${removing.id}`);
     if (editing?.id === removing.id) open = false;
-    toast(`${removing.name} deleted`);
+    toast(t('arr.deleted', { name: removing.name }));
     await load();
   }
 
@@ -145,7 +146,7 @@
     if (!editing || to < 0 || to >= editing.items.length || from === to) return;
     const item = editing.items[from];
     editing.items = moveTo(editing.items, from, to);
-    moved = `${itemName(item)} is now at place ${editing.items.length - to} of ${editing.items.length}.`;
+    moved = t('qp.moved', { name: itemName(item), place: editing.items.length - to, count: editing.items.length });
     await tick();
     list?.querySelector<HTMLElement>(`[data-key="${itemKey(item)}"] .grip`)?.focus();
   }
@@ -196,26 +197,26 @@
 </script>
 
 <div class="bar">
-  <h2>Profiles</h2>
-  <button class="btn primary" onclick={add}>Add</button>
+  <h2>{t('section.qualityprofile')}</h2>
+  <button class="btn primary" onclick={add}>{t('arr.add')}</button>
 </div>
 
 {#if error}
-  <Notice>Profiles could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('section.qualityprofile'), error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label="Loading profiles…" />
+  <Skeleton rows={3} label={t('arr.loading', { name: t('section.qualityprofile') })} />
 {:else}
   <table class="list">
-    <thead><tr><th>Name</th><th>Cutoff</th><th>Upgrades</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+    <thead><tr><th>{t('common.name')}</th><th>{t('qp.cutoff')}</th><th>{t('qp.upgrades')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as p (p.id)}
         <tr>
-          <td data-label="Name">{p.name}</td>
-          <td data-label="Cutoff">{cutoffName(p)}</td>
-          <td data-label="Upgrades">{p.upgradeAllowed ? 'Yes' : 'No'}</td>
+          <td data-label={t('common.name')}>{p.name}</td>
+          <td data-label={t('qp.cutoff')}>{cutoffName(p)}</td>
+          <td data-label={t('qp.upgrades')}>{t(p.upgradeAllowed ? 'arr.yes' : 'arr.no')}</td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(p)}>Edit</button>
-            <button class="btn small danger" onclick={() => askRemove(p)}>Delete</button>
+            <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
+            <button class="btn small danger" onclick={() => askRemove(p)}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}
@@ -223,15 +224,15 @@
   </table>
 {/if}
 
-<Dialog bind:open wide title={editing?.id ? `Edit ${editing.name}` : 'Add profile'} {busy} onrequestclose={cancel}>
+<Dialog bind:open wide title={editing?.id ? t('arr.editName', { name: editing.name }) : t('qp.add')} {busy} onrequestclose={cancel}>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
       <section class="general card">
-        <label class="field"><span>Name</span><input class="input" bind:value={editing.name} /></label>
-        <label class="check"><input type="checkbox" bind:checked={editing.upgradeAllowed} /> Upgrades allowed</label>
+        <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={editing.name} /></label>
+        <label class="check"><input type="checkbox" bind:checked={editing.upgradeAllowed} /> {t('qp.upgradesAllowed')}</label>
         {#if editing.upgradeAllowed}
           <label class="field">
-            <span>Upgrade until</span>
+            <span>{t('qp.upgradeUntil')}</span>
             <select class="input" bind:value={editing.cutoff}>
               {#each editing.items.filter((i) => i.allowed) as c (itemKey(c))}<option value={itemId(c)}>{itemName(c)}</option>{/each}
             </select>
@@ -239,17 +240,17 @@
         {/if}
         {#if editing.language}
           <label class="field">
-            <span>Language</span>
+            <span>{t('qp.language')}</span>
             <select class="input" value={editing.language.id} onchange={(e) => editing && (editing.language = languages.find((l) => l.id === Number(e.currentTarget.value)) ?? editing.language)}>
               {#each languages.length ? languages : [editing.language] as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
             </select>
           </label>
         {/if}
-        <label class="field"><span>Minimum custom format score</span><input class="input" type="number" bind:value={editing.minFormatScore} /></label>
+        <label class="field"><span>{t('rec.minimumCustomFormatScore')}</span><input class="input" type="number" bind:value={editing.minFormatScore} /></label>
         {#if editing.upgradeAllowed}
-          <label class="field"><span>Upgrade until custom format score</span><input class="input" type="number" bind:value={editing.cutoffFormatScore} /></label>
+          <label class="field"><span>{t('qp.cutoffScore')}</span><input class="input" type="number" bind:value={editing.cutoffFormatScore} /></label>
           {#if editing.minUpgradeFormatScore !== undefined}
-            <label class="field"><span>Minimum custom format score increment</span><input class="input" type="number" min="1" bind:value={editing.minUpgradeFormatScore} /></label>
+            <label class="field"><span>{t('qp.minIncrement')}</span><input class="input" type="number" min="1" bind:value={editing.minUpgradeFormatScore} /></label>
           {/if}
         {/if}
       </section>
@@ -257,14 +258,14 @@
       <div class="columns">
         <section aria-labelledby="qp-qualities">
           <div class="head">
-            <h3 id="qp-qualities">Qualities</h3>
-            <button type="button" class="btn small" aria-pressed={grouping} onclick={() => (grouping ? stopGrouping() : (grouping = true))}>{grouping ? 'Done' : 'Edit groups'}</button>
+            <h3 id="qp-qualities">{t('qp.qualities')}</h3>
+            <button type="button" class="btn small" aria-pressed={grouping} onclick={() => (grouping ? stopGrouping() : (grouping = true))}>{grouping ? t('common.done') : t('qp.editGroups')}</button>
           </div>
-          <p class="dim hint">Higher is better. Qualities in a group are equal. Drag the handle or use the arrow keys on it to reorder.</p>
+          <p class="dim hint">{t('qp.hint')}</p>
           {#if grouping}
             <div class="newgroup">
-              <input class="input" aria-label="Name of the new group" placeholder="Group name" bind:value={groupName} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), makeGroup())} />
-              <button type="button" class="btn small primary" onclick={makeGroup}>Group {picked.length || ''} selected</button>
+              <input class="input" aria-label={t('qp.newGroupName')} placeholder={t('qp.groupNamePlaceholder')} bind:value={groupName} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), makeGroup())} />
+              <button type="button" class="btn small primary" onclick={makeGroup}>{picked.length ? t('qp.groupSelected', { count: picked.length }) : t('qp.group')}</button>
             </div>
             {#if groupMsg}<Notice>{groupMsg}</Notice>{/if}
           {/if}
@@ -272,15 +273,15 @@
             {#each order as i (itemKey(editing.items[i]))}
               {@const item = editing.items[i]}
               <li class="row" class:group={groupOf(item)} class:lifted={dragFrom === i} class:target={dragTo === i && dragFrom !== i} data-index={i} data-key={itemKey(item)}>
-                <button type="button" class="grip" aria-label="Move {itemName(item)}, place {editing.items.length - i} of {editing.items.length}" onpointerdown={(e) => grab(e, i)} onkeydown={(e) => keyMove(e, i)}><Icon name="grip" /></button>
-                <label class="hit"><input type="checkbox" aria-label="Allow {itemName(item)}" checked={item.allowed} onchange={(e) => editing && (editing.items = setAllowed(editing.items, i, e.currentTarget.checked))} /></label>
+                <button type="button" class="grip" aria-label={t('qp.move', { name: itemName(item), place: editing.items.length - i, count: editing.items.length })} onpointerdown={(e) => grab(e, i)} onkeydown={(e) => keyMove(e, i)}><Icon name="grip" /></button>
+                <label class="hit"><input type="checkbox" aria-label={t('qp.allow', { name: itemName(item) })} checked={item.allowed} onchange={(e) => editing && (editing.items = setAllowed(editing.items, i, e.currentTarget.checked))} /></label>
                 {#if groupOf(item) && grouping}
-                  <input class="input name" aria-label="Name of group {itemName(item)}" value={itemName(item)} oninput={(e) => change((p) => renameGroup(p, itemId(item), e.currentTarget.value))} />
-                  <button type="button" class="btn small ghost" onclick={() => change((p) => ungroup(p, itemId(item)))}>Ungroup</button>
+                  <input class="input name" aria-label={t('qp.groupNameOf', { name: itemName(item) })} value={itemName(item)} oninput={(e) => change((p) => renameGroup(p, itemId(item), e.currentTarget.value))} />
+                  <button type="button" class="btn small ghost" onclick={() => change((p) => ungroup(p, itemId(item)))}>{t('qp.ungroup')}</button>
                 {:else}
                   <span class="label">{itemName(item)}</span>
                   {#if grouping}
-                    <label class="hit pick"><input type="checkbox" aria-label="Select {itemName(item)} for a new group" checked={picked.includes(itemId(item))} onchange={(e) => pick(itemId(item), e.currentTarget.checked)} /></label>
+                    <label class="hit pick"><input type="checkbox" aria-label={t('qp.pick', { name: itemName(item) })} checked={picked.includes(itemId(item))} onchange={(e) => pick(itemId(item), e.currentTarget.checked)} /></label>
                   {/if}
                 {/if}
                 {#if groupOf(item)}
@@ -288,7 +289,7 @@
                     {#each item.items as m (itemKey(m))}
                       <span class="chip">
                         {itemName(m)}
-                        {#if grouping}<button type="button" class="out" aria-label="Take {itemName(m)} out of {itemName(item)}" onclick={() => change((p) => takeOut(p, itemId(item), itemId(m)))}><Icon name="close" size={14} /></button>{/if}
+                        {#if grouping}<button type="button" class="out" aria-label={t('qp.takeOut', { name: itemName(m), group: itemName(item) })} onclick={() => change((p) => takeOut(p, itemId(item), itemId(m)))}><Icon name="close" size={14} /></button>{/if}
                       </span>
                     {/each}
                   </span>
@@ -301,19 +302,19 @@
 
         <section aria-labelledby="qp-formats">
           <div class="head">
-            <h3 id="qp-formats">Custom formats</h3>
+            <h3 id="qp-formats">{t('section.customformat')}</h3>
           </div>
           {#if editing.formatItems?.length}
-            <input class="input" type="search" aria-label="Filter custom formats" placeholder="Filter" bind:value={filter} />
+            <input class="input" type="search" aria-label={t('qp.filterFormats')} placeholder={t('qp.filter')} bind:value={filter} />
             <div class="scores card">
               {#each formats as f (f.format)}
                 <label class="score"><span>{f.name}</span><input class="input" type="number" value={f.score} oninput={(e) => editing && !Number.isNaN(e.currentTarget.valueAsNumber) && (editing = setScore(editing, f.format, e.currentTarget.valueAsNumber))} /></label>
               {:else}
-                <p class="dim">No custom format matches.</p>
+                <p class="dim">{t('qp.noMatch')}</p>
               {/each}
             </div>
           {:else}
-            <p class="dim">No custom formats yet. Scores appear here once the app has custom formats.</p>
+            <p class="dim">{t('qp.noFormats')}</p>
           {/if}
         </section>
       </div>
@@ -321,20 +322,20 @@
       {#each failures as f, i (i)}<Notice kind="error">{f.propertyName ? `${f.propertyName}: ` : ''}{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
-        {#if editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => editing && askRemove(editing)}>Delete</button>{/if}
-        <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
-        <button class="btn primary" disabled={busy}>Save</button>
+        {#if editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => editing && askRemove(editing)}>{t('common.delete')}</button>{/if}
+        <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
+        <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>
     </form>
   {/if}
 </Dialog>
 
-<ConfirmDialog bind:open={discardOpen} title="Discard changes?" label="Discard" danger onconfirm={async () => void (open = false)}>
-  <p>The changes to {editing?.name || 'the profile'} are not saved.</p>
+<ConfirmDialog bind:open={discardOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => void (open = false)}>
+  <p>{editing?.name ? t('arr.discardNamed', { name: editing.name }) : t('arr.discardText')}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title="Delete {removing?.name}?" label="Delete" danger onconfirm={remove}>
-  <p>The profile is removed from {instance.name || instance.id}. A profile that is still in use cannot be deleted.</p>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+  <p>{t('qp.removeText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>

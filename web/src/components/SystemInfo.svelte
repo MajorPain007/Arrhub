@@ -7,6 +7,7 @@
   import type { Instance } from '../lib/instances.ts';
   import { sizeText } from '../lib/format.ts';
   import { apiBase, whenText } from '../lib/system.ts';
+  import { t } from '../lib/i18n.ts';
 
   type Disk = { path: string; label: string; freeSpace: number; totalSpace: number };
 
@@ -35,59 +36,59 @@
   let rows = $derived(
     status
       ? [
-          ['Version', status.version],
-          ['Package', status.packageVersion],
-          ['Branch', status.branch],
-          ['Started', whenText(status.startTime as string)],
-          ['Runtime', `${status.runtimeName ?? ''} ${status.runtimeVersion ?? ''}`.trim()],
-          ['OS', `${status.osName ?? ''} ${status.osVersion ?? ''}`.trim()],
-          ['Database', `${status.databaseType ?? ''} ${status.databaseVersion ?? ''}`.trim()],
-          ['Docker', status.isDocker ? 'yes' : 'no'],
-          ['App data', status.appData],
+          [t('sys.version'), status.version],
+          [t('sys.package'), status.packageVersion],
+          [t('sys.branch'), status.branch],
+          [t('sys.started'), whenText(status.startTime as string)],
+          [t('sys.runtime'), `${status.runtimeName ?? ''} ${status.runtimeVersion ?? ''}`.trim()],
+          [t('sys.os'), `${status.osName ?? ''} ${status.osVersion ?? ''}`.trim()],
+          [t('sys.database'), `${status.databaseType ?? ''} ${status.databaseVersion ?? ''}`.trim()],
+          [t('sys.docker'), t(status.isDocker ? 'arr.yes' : 'arr.no')],
+          [t('sys.appData'), status.appData],
         ].filter((r) => r[1])
       : [],
   );
 </script>
 
-<div class="bar"><h2>System</h2></div>
+<div class="bar"><h2>{t('menu.system')}</h2></div>
 
 {#if error}
-  <Notice>The system information could not be loaded: {error}</Notice>
+  <Notice>{t('sys.infoFailed', { error })}</Notice>
 {:else if !status}
-  <Skeleton rows={5} label="Loading the system information…" />
+  <Skeleton rows={5} label={t('sys.loading')} />
 {:else}
-  <h3>Health</h3>
+  <h3>{t('sys.health')}</h3>
   {#if health.length === 0}
-    <Notice kind="ok">No issues.</Notice>
+    <Notice kind="ok">{t('sys.noIssues')}</Notice>
   {:else}
     <ul class="issues">
       {#each health as h, i (i)}
         <li class:err={h.type.toLowerCase() === 'error'}>
           <span class="badge" class:err={h.type.toLowerCase() === 'error'}>{h.type}</span>
           {h.message}
-          {#if h.wikiUrl}{#if safeLink(h.wikiUrl)}<a href={safeLink(h.wikiUrl)} target="_blank" rel="noopener noreferrer">More</a>{:else}More{/if}{/if}
+          {#if h.wikiUrl}{#if safeLink(h.wikiUrl)}<a href={safeLink(h.wikiUrl)} target="_blank" rel="noopener noreferrer">{t('common.more')}</a>{:else}{t('common.more')}{/if}{/if}
         </li>
       {/each}
     </ul>
   {/if}
 
-  <h3>Status</h3>
+  <h3>{t('arr.status')}</h3>
   <dl class="facts">
     {#each rows as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
   </dl>
 
-  <h3>Disk space</h3>
+  <h3>{t('sys.disks')}</h3>
   {#if disks.length === 0}
-    <p class="dim">No disks reported.</p>
+    <p class="dim">{t('sys.noDisks')}</p>
   {:else}
     <table class="list">
-      <thead><tr><th>Path</th><th>Free</th><th>Total</th></tr></thead>
+      <thead><tr><th>{t('rec.path')}</th><th>{t('sys.free')}</th><th>{t('sys.total')}</th></tr></thead>
       <tbody>
         {#each disks as d, n (n)}
           <tr>
-            <td data-label="Path">{d.path}{d.label ? ` (${d.label})` : ''}</td>
-            <td data-label="Free">{sizeText(d.freeSpace)}</td>
-            <td data-label="Total">{sizeText(d.totalSpace)}</td>
+            <td data-label={t('rec.path')}>{d.path}{d.label ? ` (${d.label})` : ''}</td>
+            <td data-label={t('sys.free')}>{sizeText(d.freeSpace)}</td>
+            <td data-label={t('sys.total')}>{sizeText(d.totalSpace)}</td>
           </tr>
         {/each}
       </tbody>

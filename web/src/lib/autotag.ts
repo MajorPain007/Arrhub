@@ -1,3 +1,4 @@
+import { t } from './i18n.ts';
 import type { Field } from './schema.ts';
 
 export type Spec = { implementation: string; implementationName: string; name: string; negate: boolean; required: boolean; fields: Field[] };
@@ -30,4 +31,4 @@ export function fillChoices(fields: Field[], choices: Choices): Field[] {
   });
 }
 
-export const conditionSummary = (spec: Spec): string => `${spec.name}${spec.negate ? ' (negated)' : ''}${spec.required ? ' (required)' : ''}`;
+export const conditionSummary = (spec: Spec): string => [spec.name, spec.negate && t('autotag.negated'), spec.required && t('autotag.isRequired')].filter(Boolean).join(' ');

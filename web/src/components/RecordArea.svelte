@@ -9,6 +9,7 @@
   import { draftOfRecord, recordDef, toRecord, usageOf } from '../lib/records.ts';
   import { failuresFor, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
+  import { t } from '../lib/i18n.ts';
 
   type Rec = Record<string, unknown>;
 
@@ -74,7 +75,7 @@
       if (current.id) await request('PUT', `${base}/${def.path}/${current.id}`, body);
       else await request('POST', `${base}/${def.path}`, body);
       open = false;
-      toast(`${label} saved`);
+      toast(t('arr.saved', { name: label }));
       await load();
     } catch (e) {
       failures = e instanceof ApiError ? (e.failures as Failure[]) : [];
@@ -87,7 +88,7 @@
   async function remove() {
     if (!def || !removing) return;
     await request('DELETE', `${base}/${def.path}/${removing.id}`);
-    toast(`${def.title(removing) || 'Entry'} deleted`);
+    toast(t('arr.deleted', { name: def.title(removing) || t('rec.entry') }));
     await load();
   }
 
@@ -102,30 +103,30 @@
 {#if def}
   <div class="bar">
     <h2>{label}</h2>
-    <button class="btn primary" aria-label="Add to {label}" onclick={() => edit(def.fresh())}>Add</button>
+    <button class="btn primary" aria-label={t('arr.addTo', { name: label })} onclick={() => edit(def.fresh())}>{t('arr.add')}</button>
   </div>
 
   {#if error}
-    <Notice>{label} could not be loaded: {error}</Notice>
+    <Notice>{t('arr.loadFailed', { name: label, error })}</Notice>
   {:else if !items}
-    <Skeleton rows={3} label="Loading {label}…" />
+    <Skeleton rows={3} label={t('arr.loading', { name: label })} />
   {:else if items.length === 0}
-    <p class="dim">Nothing set up yet.</p>
+    <p class="dim">{t('arr.empty')}</p>
   {:else}
     <table class="list">
-      <thead><tr><th>Name</th><th>Details</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+      <thead><tr><th>{t('common.name')}</th><th>{t('rec.details')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
       <tbody>
         {#each items as r (r.id)}
           <tr>
-            <td data-label="Name">{def.title(r)}</td>
-            <td data-label="Details">
+            <td data-label={t('common.name')}>{def.title(r)}</td>
+            <td data-label={t('rec.details')}>
               {def.summary(r)}
-              {#if def.usage}{used[r.id as number] ? `Used ${used[r.id as number]} times` : 'Not used'}{/if}
+              {#if def.usage}{used[r.id as number] ? t('rec.used', { count: used[r.id as number] }) : t('rec.unused')}{/if}
               {#each (r.tags as number[] | undefined) ?? [] as t, n (n)}<span class="badge">{tags.find((x) => x.id === t)?.label ?? t}</span>{/each}
             </td>
             <td class="end">
-              {#if def.editable}<button class="btn small" onclick={() => edit(r)}>Edit</button>{/if}
-              {#if !def.protect?.(r)}<button class="btn small danger" onclick={() => ((removing = r), (removeOpen = true))}>Delete</button>{/if}
+              {#if def.editable}<button class="btn small" onclick={() => edit(r)}>{t('common.edit')}</button>{/if}
+              {#if !def.protect?.(r)}<button class="btn small danger" onclick={() => ((removing = r), (removeOpen = true))}>{t('common.delete')}</button>{/if}
             </td>
           </tr>
         {/each}
@@ -133,7 +134,7 @@
     </table>
   {/if}
 
-  <Dialog bind:open title={current.id ? `Edit ${def.title(current)}` : `Add to ${label}`} {busy} onrequestclose={cancel}>
+  <Dialog bind:open title={current.id ? t('arr.editName', { name: def.title(current) }) : t('arr.addTo', { name: label })} {busy} onrequestclose={cancel}>
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
       {#each def.fields as f (f.key)}
         {@const errs = failuresFor(failures, f.key)}
@@ -146,7 +147,7 @@
               {#each tags as t (t.id)}
                 <label class="check"><input type="checkbox" checked={(draft.tags as number[]).includes(t.id)} onchange={(e) => toggleTag(t.id, e.currentTarget.checked)} /> {t.label}</label>
               {:else}
-                <small class="dim">No tags yet.</small>
+                <small class="dim">{t('arr.noTags')}</small>
               {/each}
             </div>
           {:else}
@@ -168,21 +169,21 @@
       {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
-        <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
-        <button class="btn primary" disabled={busy}>Save</button>
+        <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
+        <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>
     </form>
   </Dialog>
 
-  <ConfirmDialog bind:open={discardOpen} title="Discard changes?" label="Discard" danger onconfirm={async () => void (open = false)}>
-    <p>The changes are not saved.</p>
+  <ConfirmDialog bind:open={discardOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => void (open = false)}>
+    <p>{t('arr.discardText')}</p>
   </ConfirmDialog>
 
-  <ConfirmDialog bind:open={removeOpen} title="Delete {removing ? def.title(removing) : ''}?" label="Delete" danger onconfirm={remove}>
-    <p>{section === 'rootfolder' ? 'The folder is only removed from the app, its files stay.' : `It is removed from ${instance.name || instance.id}.`}</p>
+  <ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing ? def.title(removing) : '' })} label={t('common.delete')} danger onconfirm={remove}>
+    <p>{section === 'rootfolder' ? t('rec.rootRemove') : t('rec.remove', { instance: instance.name || instance.id })}</p>
   </ConfirmDialog>
 {:else}
-  <Notice>{label} does not exist for this app.</Notice>
+  <Notice>{t('rec.missing', { name: label })}</Notice>
 {/if}
 
 <style>
