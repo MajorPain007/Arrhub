@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, yearSpan } from './facts.ts';
+import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, stateText, yearSpan } from './facts.ts';
+import { useLang } from './i18n.ts';
 
 test('runtime shows minutes below an hour and hours with minutes above', () => {
   assert.equal(runtimeText(undefined), '');
@@ -130,4 +131,23 @@ test('movie ratings without a value, metacritic and no input are left out', () =
   assert.deepEqual(movieRatings({ tmdb: { value: 0 }, imdb: {}, metacritic: { value: 70 }, trakt: { value: 7 } }), [{ name: 'Trakt', text: '70%' }]);
   assert.deepEqual(movieRatings(undefined), []);
   assert.deepEqual(movieRatings({}), []);
+});
+
+test('runtime, download states and app states follow the language, unknown states stay as the app sent them', () => {
+  useLang('de');
+  try {
+    assert.equal(runtimeText(1), '1 Minute');
+    assert.equal(runtimeText(45), '45 Minuten');
+    assert.equal(runtimeText(125), '2 Std. 5 Min.');
+    assert.equal(downloadLabel({ status: 'paused', progress: 0 }), 'Pausiert');
+    assert.equal(downloadLabel({ status: 'completed', progress: 100 }), 'Wird importiert');
+    assert.equal(downloadLabel({ status: 'whatever', progress: 1 }), 'Wird heruntergeladen');
+    assert.equal(stateText('continuing'), 'Fortlaufend');
+    assert.equal(stateText('inCinemas'), 'Im Kino');
+    assert.equal(stateText('daily'), 'Täglich');
+    assert.equal(stateText('weird'), 'weird');
+  } finally {
+    useLang('en');
+  }
+  assert.equal(stateText('continuing'), 'Continuing');
 });

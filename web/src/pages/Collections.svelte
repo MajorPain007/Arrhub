@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import AddDialog from '../components/AddDialog.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Empty from '../components/Empty.svelte';
@@ -7,6 +8,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { send } from '../lib/activity.ts';
+  import { stateText } from '../lib/facts.ts';
   import { addUrls, availabilities, lookupResults, type Folder, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { collectionEditCall, collectionRows, collectionSearchCall, collectionsUrl, libraryByTmdb, type CollectionMovie, type CollectionRow } from '../lib/collections.ts';
@@ -67,11 +69,11 @@
     act(async () => {
       const call = collectionEditCall(instance.id, row, { monitored: !row.monitored });
       await request(call.method, call.path, call.body);
-    }, `${row.title} is now ${row.monitored ? 'unmonitored' : 'monitored'}`);
+    }, t(row.monitored ? 'collection.nowUnmonitored' : 'collection.nowMonitored', { title: row.title }));
 
   const searchFor = (row: CollectionRow) => {
     const call = collectionSearchCall(instance.id, row, library);
-    return call ? act(() => send(call), `Search started for ${row.title}`) : undefined;
+    return call ? act(() => send(call), t('wanted.searchStartedFor', { title: row.title })) : undefined;
   };
 
   async function edit(row: CollectionRow) {
@@ -88,7 +90,7 @@
   async function save() {
     const call = collectionEditCall(instance.id, editing!, draft);
     await request(call.method, call.path, call.body);
-    toast(`${editing!.title} saved`);
+    toast(t('collection.saved', { title: editing!.title }));
     await load();
   }
 
@@ -98,12 +100,12 @@
   }
 </script>
 
-<Toolbar label="Library" {segments} />
+<Toolbar label={t('menu.library')} {segments} />
 
 <div class="page">
-  {#if error}<Notice>The collections could not be loaded: {error}</Notice>{/if}
-  {#if rows === null && !error}<Skeleton rows={3} label="Loading collections…" />{/if}
-  {#if rows && rows.length === 0}<Empty icon="inbox" text="No collections yet. They appear when a movie of a collection is in the library." />{/if}
+  {#if error}<Notice>{t('collection.failed', { error })}</Notice>{/if}
+  {#if rows === null && !error}<Skeleton rows={3} label={t('collection.loading')} />{/if}
+  {#if rows && rows.length === 0}<Empty icon="inbox" text={t('collection.empty')} />{/if}
 
   {#each rows ?? [] as row (row.id)}
     {@const find = collectionSearchCall(instance.id, row, library)}
@@ -111,12 +113,12 @@
       <header>
         <div class="head">
           <h3>{row.title}</h3>
-          <p class="dim">{row.owned} of {row.total} in the library{#if row.missing > 0}{' · '}{row.missing} missing{/if}</p>
+          <p class="dim">{t('collection.owned', { n: row.owned, count: row.total })}{#if row.missing > 0}{' · '}{t('collection.missing', { count: row.missing })}{/if}</p>
         </div>
         <div class="buttons">
-          <button class="btn small" aria-pressed={row.monitored} disabled={busy} onclick={() => toggle(row)}><Icon name="bookmark" size={16} />{row.monitored ? 'Monitored' : 'Unmonitored'}</button>
-          <button class="btn small" disabled={busy || !find} title="Search the missing movies of this collection that are in the library" onclick={() => searchFor(row)}><Icon name="search" size={16} />Search</button>
-          <button class="btn small" disabled={busy} onclick={() => edit(row)}><Icon name="edit" size={16} />Edit</button>
+          <button class="btn small" aria-pressed={row.monitored} disabled={busy} onclick={() => toggle(row)}><Icon name="bookmark" size={16} />{row.monitored ? t('wanted.monitored') : t('calendar.status.unmonitored')}</button>
+          <button class="btn small" disabled={busy || !find} title={t('collection.searchHint')} onclick={() => searchFor(row)}><Icon name="search" size={16} />{t('add.search')}</button>
+          <button class="btn small" disabled={busy} onclick={() => edit(row)}><Icon name="edit" size={16} />{t('common.edit')}</button>
         </div>
       </header>
       {#if row.overview}<p class="dim overview">{row.overview}</p>{/if}
@@ -126,9 +128,9 @@
           <li>
             <span>{#if id}<a class="link" href={detailHref(instance.id, id)}>{m.title}</a>{:else}{m.title}{/if} <span class="dim">{m.year || ''}</span></span>
             {#if m.isExisting}
-              <span class="badge ok">In library</span>
+              <span class="badge ok">{t('add.inLibrary')}</span>
             {:else}
-              <button class="btn small primary" disabled={busy} onclick={() => add(m)}><Icon name="plus" size={16} />Add</button>
+              <button class="btn small primary" disabled={busy} onclick={() => add(m)}><Icon name="plus" size={16} />{t('add.add')}</button>
             {/if}
           </li>
         {/each}
@@ -139,28 +141,28 @@
 
 <AddDialog bind:open={addOpen} {instance} result={picked} />
 
-<ConfirmDialog bind:open={editOpen} title="Edit {editing?.title ?? ''}" label="Save" onconfirm={save}>
-  <label class="check"><input type="checkbox" bind:checked={draft.monitored} />Monitored</label>
+<ConfirmDialog bind:open={editOpen} title={t('collection.editOf', { title: editing?.title ?? '' })} label={t('files.save')} onconfirm={save}>
+  <label class="check"><input type="checkbox" bind:checked={draft.monitored} />{t('wanted.monitored')}</label>
   <label class="field">
-    <span>Quality profile</span>
+    <span>{t('lib.col.profile')}</span>
     <select class="input" bind:value={draft.qualityProfileId}>
       {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
     </select>
   </label>
   <label class="field">
-    <span>Root folder</span>
+    <span>{t('add.rootFolder')}</span>
     <select class="input" bind:value={draft.rootFolderPath}>
       {#each folders as f (f.id)}<option value={f.path}>{f.path}</option>{/each}
       {#if draft.rootFolderPath && !folders.some((f) => f.path === draft.rootFolderPath)}<option value={draft.rootFolderPath}>{draft.rootFolderPath}</option>{/if}
     </select>
   </label>
   <label class="field">
-    <span>Minimum availability</span>
+    <span>{t('lib.col.minAvailability')}</span>
     <select class="input" bind:value={draft.minimumAvailability}>
-      {#each availabilities as a (a)}<option value={a}>{a}</option>{/each}
+      {#each availabilities as a (a)}<option value={a}>{stateText(a)}</option>{/each}
     </select>
   </label>
-  <label class="check"><input type="checkbox" bind:checked={draft.searchOnAdd} />Search on add</label>
+  <label class="check"><input type="checkbox" bind:checked={draft.searchOnAdd} />{t('collection.searchOnAdd')}</label>
 </ConfirmDialog>
 
 <style>

@@ -65,7 +65,7 @@
   }
 
   .pick {
-    max-width: 120px;
+    max-width: 150px;
   }
 
   .pick span {

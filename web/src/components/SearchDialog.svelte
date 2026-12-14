@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
@@ -11,16 +12,8 @@
   import { closeSearch, minimizeSearch, searches } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
-  const sortKeys: { key: ReleaseSort; label: string }[] = [
-    { key: 'title', label: 'Title' },
-    { key: 'indexer', label: 'Indexer' },
-    { key: 'quality', label: 'Quality' },
-    { key: 'language', label: 'Language' },
-    { key: 'size', label: 'Size' },
-    { key: 'age', label: 'Age' },
-    { key: 'peers', label: 'Peers' },
-    { key: 'score', label: 'Score' },
-  ];
+  const sortKeys: ReleaseSort[] = ['title', 'indexer', 'quality', 'language', 'size', 'age', 'peers', 'score'];
+  const label = (key: ReleaseSort) => t(`release.col.${key}`);
 
   let entry = $derived(searches.list.find((s) => s.id === searches.shown));
   let sort = $state<ReleaseSort>('score');
@@ -50,7 +43,7 @@
   async function grab(row: ReleaseRow) {
     const call = grabCall(entry!.instance, row, entry!.target);
     await request(call.method, call.path, call.body);
-    toast(`${row.title} was sent to the download client`, true);
+    toast(t('release.sent', { title: row.title }), true);
   }
 
   async function grabNow(row: ReleaseRow) {
@@ -59,7 +52,7 @@
     try {
       await grab(row);
     } catch (e) {
-      failure = `The release could not be downloaded: ${messageOf(e)}`;
+      failure = t('release.grabFailed', { error: messageOf(e) });
     } finally {
       busy = false;
     }
@@ -72,37 +65,37 @@
   }
 </script>
 
-<Dialog open={!!entry} title={entry ? `Interactive search · ${entry.title}` : ''} wide onrequestclose={minimizeSearch} onclosebutton={() => entry && closeSearch(entry.id)}>
+<Dialog open={!!entry} title={entry ? t('release.title', { title: entry.title }) : ''} wide onrequestclose={minimizeSearch} onclosebutton={() => entry && closeSearch(entry.id)}>
   {#if entry}
     <div class="bar">
       {#if entry.state === 'done' && entry.rows.length}
-        <input class="input find" type="search" placeholder="Filter the releases" aria-label="Filter the releases" bind:value={text} />
-        <select class="input" aria-label="Sort by" bind:value={sort}>
-          {#each sortKeys as k (k.key)}<option value={k.key}>Sort: {k.label}</option>{/each}
+        <input class="input find" type="search" placeholder={t('release.filter')} aria-label={t('release.filter')} bind:value={text} />
+        <select class="input" aria-label={t('release.sortBy')} bind:value={sort}>
+          {#each sortKeys as k (k)}<option value={k}>{t('release.sortOption', { name: label(k) })}</option>{/each}
         </select>
-        <button class="btn small" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
-          <Icon name="chevron" size={16} />{direction === 'asc' ? 'Asc' : 'Desc'}
+        <button class="btn small" aria-label={direction === 'asc' ? t('release.ascending') : t('release.descending')} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>
+          <Icon name="chevron" size={16} />{direction === 'asc' ? t('release.asc') : t('release.desc')}
         </button>
-        <label class="check"><input type="checkbox" bind:checked={hideRejected} />Hide rejected</label>
+        <label class="check"><input type="checkbox" bind:checked={hideRejected} />{t('release.hideRejected')}</label>
       {/if}
-      <button class="btn small background" onclick={minimizeSearch}>{entry.state === 'running' ? 'Run in background' : 'Minimize'}</button>
+      <button class="btn small background" onclick={minimizeSearch}>{entry.state === 'running' ? t('release.background') : t('release.minimize')}</button>
     </div>
     {#if failure}<Notice>{failure}</Notice>{/if}
     {#if entry.state === 'running'}
-      <Skeleton rows={3} label="Asking the indexers…" />
-      <p class="dim">This can take several minutes. Run it in the background and keep working, the result shows up at the bottom right. Close (×) cancels the search.</p>
+      <Skeleton rows={3} label={t('release.asking')} />
+      <p class="dim">{t('release.longHint')}</p>
     {:else if entry.state === 'error'}
-      <Notice>The search failed: {entry.error}</Notice>
+      <Notice>{t('release.failed', { error: entry.error })}</Notice>
     {:else if entry.rows.length === 0}
-      <p class="dim">No releases found</p>
+      <p class="dim">{t('release.none')}</p>
     {:else}
-      <p class="dim count" role="status">{shownRows.length} of {entry.rows.length} releases</p>
+      <p class="dim count" role="status">{t('release.count', { n: shownRows.length, count: entry.rows.length })}</p>
       <table class="list">
         <thead>
           <tr>
-            {#each sortKeys as k (k.key)}
-              <th aria-sort={sort === k.key ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                <button class="btn ghost small" onclick={() => sortBy(k.key)}>{k.label}</button>
+            {#each sortKeys as k (k)}
+              <th aria-sort={sort === k ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                <button class="btn ghost small" onclick={() => sortBy(k)}>{label(k)}</button>
               </th>
             {/each}
             <th></th>
@@ -111,22 +104,22 @@
         <tbody>
           {#each shownRows as r (`${r.indexerId}/${r.guid}`)}
             <tr>
-              <td data-label="Title">
+              <td data-label={label('title')}>
                 <div class="titlebox">
                   {r.title}
                   {#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}
                 </div>
               </td>
-              <td data-label="Indexer">{r.indexer}</td>
-              <td data-label="Quality"><span class="badge">{r.quality}</span></td>
-              <td data-label="Language">{r.language}</td>
-              <td data-label="Size">{sizeText(r.size)}</td>
-              <td data-label="Age">{r.age}</td>
-              <td data-label="Peers">{r.seeders === null ? '–' : `${r.seeders} / ${r.leechers ?? 0}`}</td>
-              <td data-label="Score">
+              <td data-label={label('indexer')}>{r.indexer}</td>
+              <td data-label={label('quality')}><span class="badge">{r.quality}</span></td>
+              <td data-label={label('language')}>{r.language}</td>
+              <td data-label={label('size')}>{sizeText(r.size)}</td>
+              <td data-label={label('age')}>{r.age}</td>
+              <td data-label={label('peers')}>{r.seeders === null ? '–' : `${r.seeders} / ${r.leechers ?? 0}`}</td>
+              <td data-label={label('score')}>
                 <ScoreCell score={r.score} formats={r.formats} />
               </td>
-              <td class="end"><button class="btn small" class:danger={r.rejected} disabled={busy} aria-label="Download {r.title}" onclick={() => askGrab(r)}>{r.rejected ? 'Download…' : 'Download'}</button></td>
+              <td class="end"><button class="btn small" class:danger={r.rejected} disabled={busy} aria-label={t('release.downloadOf', { title: r.title })} onclick={() => askGrab(r)}>{r.rejected ? t('release.downloadAsk') : t('release.download')}</button></td>
             </tr>
           {/each}
         </tbody>
@@ -135,9 +128,9 @@
   {/if}
 </Dialog>
 
-<ConfirmDialog bind:open={confirming} title="Download a rejected release?" label="Download anyway" danger onconfirm={() => grab(grabbing!)}>
+<ConfirmDialog bind:open={confirming} title={t('release.rejectedAsk')} label={t('release.anyway')} danger onconfirm={() => grab(grabbing!)}>
   <p class="long"><strong>{grabbing?.title ?? ''}</strong></p>
-  <p>This release was rejected:</p>
+  <p>{t('release.rejectedWhy')}</p>
   <ul class="reasons">
     {#each grabbing?.rejections ?? [] as why, n (n)}<li>{why}</li>{/each}
   </ul>

@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
 import { base } from './detail.ts';
 import { numberText } from './format.ts';
+import { t } from './i18n.ts';
 
 export type ReleaseTarget = { kind: 'episode'; id: number } | { kind: 'season'; seriesId: number; season: number } | { kind: 'movie'; id: number };
 
@@ -71,7 +72,7 @@ export async function profileScores(get: (url: string) => Promise<unknown>, inst
   let owner: string;
   if (target.kind === 'movie') owner = `${api}/movie/${target.id}`;
   else if (target.kind === 'season') owner = `${api}/series/${target.seriesId}`;
-  else owner = `${api}/series/${((await get(`${api}/episode/${target.id}`)) as { seriesId: number }).seriesId}`;
+  else owner = api + '/series/' + ((await get(`${api}/episode/${target.id}`)) as { seriesId: number }).seriesId;
   const { qualityProfileId } = (await get(owner)) as { qualityProfileId: number };
   return scoresOf((await get(`${api}/qualityprofile/${qualityProfileId}`)) as Parameters<typeof scoresOf>[0]);
 }
@@ -79,7 +80,7 @@ export async function profileScores(get: (url: string) => Promise<unknown>, inst
 export const signedScore = (score: number, formats: number): string => (score > 0 ? `+${score}` : score < 0 ? String(score) : formats ? '+0' : '');
 
 export function formatsTip(row: Pick<ReleaseRow, 'formats'>): string {
-  if (!row.formats.length) return 'No custom formats';
+  if (!row.formats.length) return t('release.noFormats');
   return row.formats.map((f) => (f.score === null ? f.name : `${f.name}: ${f.score > 0 ? '+' : ''}${f.score}`)).join('\n');
 }
 
@@ -89,7 +90,7 @@ export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = 
     indexerId: r.indexerId,
     indexer: r.indexer ?? '',
     title: r.title,
-    quality: r.quality?.quality?.name ?? 'Unknown',
+    quality: r.quality?.quality?.name ?? t('lib.unknown'),
     language: (r.languages ?? []).map((l) => l.name).join(', '),
     size: r.size,
     ageMinutes: r.ageMinutes,

@@ -1,5 +1,6 @@
 import { pendingStates, type QueueItem } from './activity.ts';
 import { numberText } from './format.ts';
+import { has, t } from './i18n.ts';
 import { safeLink } from './url.ts';
 import type { ArrType } from './wanted.ts';
 
@@ -8,8 +9,8 @@ type Queued = Pick<QueueItem, 'instance' | 'seriesId' | 'movieId' | 'episodes' |
 
 export function runtimeText(minutes?: number): string {
   if (!minutes) return '';
-  if (minutes < 60) return `${minutes} Minute${minutes === 1 ? '' : 's'}`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return t('lib.minutes', { count: minutes });
+  return t('lib.hours', { h: Math.floor(minutes / 60), m: minutes % 60 });
 }
 
 const percent = (value?: number) => (value ? `${Math.round(value * 10)}%` : '');
@@ -56,8 +57,8 @@ export function linksOf(type: ArrType, item: LinkSource): { name: string; url: s
           { name: 'TMDb', url: item.tmdbId ? https('www.themoviedb.org/movie/' + item.tmdbId) : '' },
           { name: 'IMDb', url: imdb },
           { name: 'Trakt', url: item.tmdbId ? https('trakt.tv/search/tmdb/' + item.tmdbId + '?id_type=movie') : '' },
-          { name: 'Trailer', url: trailer },
-          { name: 'Website', url: site },
+          { name: t('lib.trailer'), url: trailer },
+          { name: t('lib.website'), url: site },
         ];
   return all.filter((l) => l.url);
 }
@@ -78,6 +79,14 @@ export function movieDownload(items: Queued[], instance: string, movieId: number
 
 export function downloadLabel(d: Download): string {
   const s = d.status.toLowerCase();
-  if (pendingStates.includes(s)) return 'Pending';
-  return ({ paused: 'Paused', queued: 'Queued', completed: 'Importing', warning: 'Warning' } as Record<string, string>)[s] ?? 'Downloading';
+  if (pendingStates.includes(s)) return t('lib.dl.pending');
+  const own = `lib.dl.${s}`;
+  return has(own) ? t(own) : t('calendar.status.downloading');
+}
+
+export const capital = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : '');
+
+export function stateText(value: string): string {
+  const own = `lib.state.${value}`;
+  return has(own) ? t(own) : value;
 }

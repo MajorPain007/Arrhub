@@ -3,6 +3,7 @@ import { profileScores, releaseRows, releasesUrl, type ReleaseRecord, type Relea
 import { addSearch, canStart, doneText, failSearch, finishSearch, removeSearch, searchError, type SearchEntry } from './searches.ts';
 import { toast } from './toast.svelte.ts';
 import type { ArrType } from './wanted.ts';
+import { t } from './i18n.ts';
 
 export const searches = $state<{ list: SearchEntry[]; shown: number | null }>({ list: [], shown: null });
 
@@ -36,11 +37,11 @@ async function run(id: number, instance: string, target: ReleaseTarget, stop: Ab
     if (stop.signal.aborted) return;
     searches.list = finishSearch(searches.list, id, rows);
     const entry = searches.list.find((s) => s.id === id);
-    if (entry && searches.shown !== id) toast(doneText(entry), true, { label: 'Open', run: () => openSearch(id) });
+    if (entry && searches.shown !== id) toast(doneText(entry), true, { label: t('search.open'), run: () => openSearch(id) });
   } catch (e) {
     if (stop.signal.aborted) return;
     searches.list = failSearch(searches.list, id, searchError(e instanceof ApiError ? e : { message: messageOf(e) }));
-    if (searches.shown !== id) toast('A release search failed, open it from the bottom right', false, { label: 'Open', run: () => openSearch(id) });
+    if (searches.shown !== id) toast(t('search.failedToast'), false, { label: t('search.open'), run: () => openSearch(id) });
   } finally {
     stops.delete(id);
   }
@@ -50,7 +51,7 @@ export function startSearch(instance: string, type: ArrType, target: ReleaseTarg
   const old = searches.list.find((s) => s.instance === instance && same(s.target, target));
   if (old?.state === 'running') return openSearch(old.id);
   if (old) closeSearch(old.id);
-  if (!canStart(searches.list)) return toast('Five searches are already running, wait for one to finish or close it');
+  if (!canStart(searches.list)) return toast(t('search.tooMany'));
   const id = next++;
   const stop = new AbortController();
   stops.set(id, stop);

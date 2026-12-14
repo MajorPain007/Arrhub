@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import { onDestroy, untrack } from 'svelte';
   import AddDialog from '../components/AddDialog.svelte';
   import Icon from '../components/Icon.svelte';
@@ -16,7 +17,6 @@
   let { instance, term: initial = '' }: { instance: Instance; term?: string } = $props();
   let type = $derived(instance.type as ArrType);
   const urls = $derived(addUrls(type, instance.id));
-  const noun = $derived(type === 'sonarr' ? 'series' : 'movie');
   let term = $state(untrack(() => initial));
   let results = $state<Result[] | null>(null);
   let searching = $state(false);
@@ -78,23 +78,23 @@
   let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
 
-<Toolbar label="Library" {segments} />
+<Toolbar label={t('menu.library')} {segments} />
 
 <div class="page">
   <form class="searchbar" onsubmit={submit}>
-    <input class="input" type="search" placeholder="Search for a {noun} to add" aria-label="Search for a {noun} to add" bind:value={term} oninput={typing} />
-    <button class="btn primary" type="submit" disabled={!searchable(term)}><Icon name="search" size={16} />Search</button>
+    <input class="input" type="search" placeholder={type === 'sonarr' ? t('add.findSeries') : t('add.findMovie')} aria-label={type === 'sonarr' ? t('add.findSeries') : t('add.findMovie')} bind:value={term} oninput={typing} />
+    <button class="btn primary" type="submit" disabled={!searchable(term)}><Icon name="search" size={16} />{t('add.search')}</button>
   </form>
-  <p class="dim">Enter at least 3 characters, the search starts while you type. Want to add folders that are already on the disk? <a href={hrefFor({ page: 'app', id: instance.id, area: 'library', sub: 'import' })}>Import existing library</a></p>
+  <p class="dim">{t('add.hint')} <a href={hrefFor({ page: 'app', id: instance.id, area: 'library', sub: 'import' })}>{t('add.importExisting')}</a></p>
 
-  {#if searchError}<Notice>The search failed: {searchError}</Notice>{/if}
-  {#if searching}<Skeleton rows={3} label="Searching…" />{/if}
+  {#if searchError}<Notice>{t('release.failed', { error: searchError })}</Notice>{/if}
+  {#if searching}<Skeleton rows={3} label={t('add.searching')} />{/if}
 
   {#if results && !searching}
     {#if results.length === 0}
-      <p class="dim">No results</p>
+      <p class="dim">{t('add.noResults')}</p>
     {:else}
-      <ResultList {results} {type} status={(r) => (r.id ? { label: 'In library', href: detailHref(instance.id, r.id) } : null)} onadd={choose} />
+      <ResultList {results} {type} status={(r) => (r.id ? { label: t('add.inLibrary'), href: detailHref(instance.id, r.id) } : null)} onadd={choose} />
     {/if}
   {/if}
 </div>

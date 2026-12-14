@@ -63,7 +63,7 @@ test('Detail deletes without files and exclusion and edits without moving by def
     'edit: askEdit,',
     'delete: askDelete,',
     'bind:checked={moveFiles}',
-    "label={deleteFiles ? 'Delete with files' : 'Delete'}",
+    "label={deleteFiles ? t('detail.deleteWithFiles') : t('common.delete')}",
     '{#if deleteFiles}',
     'bind:checked={deleteFiles}',
     'bind:checked={exclusion}',
@@ -96,7 +96,7 @@ test('Detail locks its buttons until a command ends', () => {
     'busy = true;',
     'busy = false;',
     'busy = false;',
-    "detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? 'Collapse All' : 'Expand All') : a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
+    "detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? t('detail.collapseAll') : t('detail.expandAll')) : a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
@@ -180,6 +180,7 @@ test('ManualImport copies by default', () => {
     'let mode = $state<ImportMode>(defaultImportMode());',
     'const call = importCall(type, instance.id, chosen, mode);',
     'mode = defaultImportMode();',
+    "<span>{t('import.mode')}</span>",
     'bind:value={mode}',
     "danger={mode === 'move'}",
     "{#if mode === 'move'}",
@@ -193,17 +194,17 @@ test('Wanted locks both search buttons while a search starts', () => {
     'busy = false;',
     'busy = true;',
     'busy = false;',
-    "{ label: 'Search selected', icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },",
-    "{ label: 'Search all', icon: 'search', disabled: busy, onclick: () => (allOpen = true) },",
-    "{ label: 'Unmonitor Selected', icon: 'bookmark', disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },",
+    "{ label: t('lib.searchSelected'), icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },",
+    "{ label: t('lib.searchAll'), icon: 'search', disabled: busy, onclick: () => (allOpen = true) },",
+    "{ label: t('wanted.unmonitorSelected'), icon: 'bookmark', disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },",
     'disabled={busy}',
   ], why);
 });
 
 test('Wanted row buttons search exactly their own row', () => {
   const src = source('Wanted');
-  assert.match(src, /aria-label="Automatic search [^"]*" disabled=\{busy\} onclick=\{\(\) => searchOne\(row\)\}/);
-  assert.match(src, /aria-label="Interactive search [^"]*" onclick=\{\(\) => interactive\(row\)\}/);
+  assert.match(src, /aria-label=\{t\('wanted\.autoSearchOf'[^\n]*\} disabled=\{busy\} onclick=\{\(\) => searchOne\(row\)\}/);
+  assert.match(src, /aria-label=\{t\('wanted\.interactiveOf'[^\n]*\} onclick=\{\(\) => interactive\(row\)\}/);
   assert.match(src, /await send\(searchSelected\(type, instance\.id, \[row\.id\]\)\);/);
   assert.match(src, /startSearch\(instance\.id, type, interactiveTarget\(type, row\), /);
   assert.equal(src.match(/\bsearchSelected\(/g)?.length, 2);
@@ -214,7 +215,7 @@ test('Wanted unmonitors only the selection and only after a confirmation that na
   const src = source('Wanted');
   const tags = src.match(/<ConfirmDialog\b[^\n]*>/g)?.filter((t) => t.includes('onconfirm={unmonitor}')) ?? [];
   assert.equal(tags.length, 1);
-  assert.match(tags[0], /title="Unmonitor \{selected\.length\}/);
+  assert.match(tags[0], /title=\{t\(per\('unmonitorAsk'\), \{ count: selected\.length \}\)\}/);
   assert.equal(src.match(/\bunmonitor\(/g)?.length, 1);
   assert.match(src, /const ids = selected;\n\s+actionError = '';\n\s+await send\(unmonitorCall\(type, instance\.id, ids\)\);/);
 });
@@ -233,13 +234,15 @@ test('Library renames only from the preview dialog after a confirm and never mov
     'let monitoring = $state(false);',
     'let renaming = $state(false);',
     'tagging = true;',
+    "if (!monitorHow) throw new Error(t('monitoring.choose'));",
     'onclick={() => ((monitorHow = \'\'), (monitoring = true))}',
     'onclick={() => (renaming = true)}',
     'bind:open={tagging}',
     'bind:open={monitoring}',
-    '<p>This changes the monitoring of every season and episode of {count(selected.length)}.</p>',
+    '<option value="">{t(\'monitoring.chooseOption\')}</option>',
     'bind:open={renaming}',
   ], why);
+  assert.ok(source('Library').includes("<p>{t('library.monitoringHint', { title: count(selected.length) })}</p>"), why);
   assert.deepEqual(uses('components/BulkRenameDialog', ['bulkRenameCall', 'onconfirm']), [
     "import { bulkRenameCall, bulkRenamePreviewUrls, renameCounts } from '../lib/library.ts';",
     'const call = bulkRenameCall(type, instance, rows.map(([id]) => id));',

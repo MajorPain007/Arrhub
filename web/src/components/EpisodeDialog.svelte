@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
@@ -6,6 +7,7 @@
   import Progress from './Progress.svelte';
   import ScoreCell from './ScoreCell.svelte';
   import Skeleton from './Skeleton.svelte';
+  import { runtimeText } from '../lib/facts.ts';
   import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { episodeHistoryUrl, episodeMarker, historyRows, markFailedCall, mediaSummary, type Episode, type EpisodeState, type HistoryRecord } from '../lib/detail.ts';
@@ -49,11 +51,7 @@
   let rows = $derived(records && episode ? historyRows(records, [episode]) : null);
   let file = $derived(episode?.hasFile ? episode.episodeFile : undefined);
   let marker = $derived(episode ? episodeMarker(episode) : '');
-  const tabs = [
-    { key: 'details', label: 'Details' },
-    { key: 'history', label: 'History' },
-    { key: 'search', label: 'Search' },
-  ] as const;
+  const tabs = ['details', 'history', 'search'] as const;
 
   async function loadHistory(stop?: AbortController) {
     if (!episode) return;
@@ -83,83 +81,83 @@
   async function fail() {
     const call = markFailedCall(instance, failing!);
     await request(call.method, call.path);
-    toast('The download was marked as failed');
+    toast(t('episode.markedFailed'));
     await loadHistory();
   }
 
-  const canFail = (event: string) => event === 'Grabbed' || event === 'Imported';
+  const canFail = (event: string) => event === t('detail.event.grabbed') || event === t('detail.event.downloadFolderImported');
 </script>
 
 <Dialog bind:open title="{series} · {episode ? episodeCode(episode.seasonNumber, episode.episodeNumber) : ''} {episode?.title ?? ''}" wide>
   {#if episode}
     <div class="top">
       <button class="btn" aria-pressed={episode.monitored} disabled={busy} onclick={onmonitor}>
-        <Icon name="bookmark" size={16} />{episode.monitored ? 'Monitored' : 'Not monitored'}
+        <Icon name="bookmark" size={16} />{episode.monitored ? t('episode.monitored') : t('episode.notMonitored')}
       </button>
       {#if status}<span class="badge" class:ok={status.kind === 'downloaded'} class:err={status.kind === 'missing'}>{status.label}</span>{/if}
       {#if marker}<span class="badge">{marker}</span>{/if}
     </div>
-    <div class="tabs" role="tablist" aria-label="Episode">
-      {#each tabs as t (t.key)}
-        <button class="btn ghost" role="tab" aria-selected={tab === t.key} onclick={() => (tab = t.key)}>{t.label}</button>
+    <div class="tabs" role="tablist" aria-label={t('episode.label')}>
+      {#each tabs as key (key)}
+        <button class="btn ghost" role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{t(`episode.tab.${key}`)}</button>
       {/each}
     </div>
 
     {#if tab === 'details'}
       <dl class="facts">
-        <dt>Airs</dt>
-        <dd>{episode.airDateUtc ? when(episode.airDateUtc) : 'TBA'}{network ? ` on ${network}` : ''}</dd>
-        <dt>Quality profile</dt>
+        <dt>{t('episode.airs')}</dt>
+        <dd>{episode.airDateUtc ? when(episode.airDateUtc) : t('episode.tba')}{network ? ' ' + t('episode.on', { network }) : ''}</dd>
+        <dt>{t('lib.col.profile')}</dt>
         <dd>{profile}</dd>
-        {#if episode.runtime}<dt>Runtime</dt><dd>{episode.runtime} min</dd>{/if}
-        {#if episode.absoluteEpisodeNumber}<dt>Absolute #</dt><dd>{episode.absoluteEpisodeNumber}</dd>{/if}
+        {#if episode.runtime}<dt>{t('lib.col.runtime')}</dt><dd>{runtimeText(episode.runtime)}</dd>{/if}
+        {#if episode.absoluteEpisodeNumber}<dt>{t('lib.epcol.absolute')}</dt><dd>{episode.absoluteEpisodeNumber}</dd>{/if}
       </dl>
       {#if episode.overview}<p>{episode.overview}</p>{/if}
       {#if status?.kind === 'downloading'}
-        <Progress value={status.progress ?? 0} label="Download of {episode.title}" shine={status.label === 'Downloading'} />
+        <Progress value={status.progress ?? 0} label={t('episode.downloadOf', { title: episode.title })} shine={status.label === t('calendar.status.downloading')} />
       {/if}
       {#if file}
-        <h3>File</h3>
+        <h3>{t('lib.file')}</h3>
         <dl class="facts">
-          <dt>Path</dt><dd>{file.relativePath ?? ''}</dd>
-          <dt>Quality</dt><dd>{file.quality?.quality?.name ?? 'Unknown'}</dd>
-          <dt>Size</dt><dd>{sizeText(file.size ?? 0)}</dd>
-          <dt>Custom format score</dt><dd><ScoreCell score={file.customFormatScore ?? 0} formats={formatRows(file.customFormats, scores)} /></dd>
-          {#if file.languages?.length}<dt>Languages</dt><dd>{file.languages.map((l) => l.name).join(', ')}</dd>{/if}
-          {#if file.releaseGroup}<dt>Release group</dt><dd>{file.releaseGroup}</dd>{/if}
-          {#if mediaSummary(file.mediaInfo)}<dt>Media info</dt><dd>{mediaSummary(file.mediaInfo)}</dd>{/if}
+          <dt>{t('lib.col.path')}</dt><dd>{file.relativePath ?? ''}</dd>
+          <dt>{t('act.col.quality')}</dt><dd>{file.quality?.quality?.name ?? t('lib.unknown')}</dd>
+          <dt>{t('act.col.size')}</dt><dd>{sizeText(file.size ?? 0)}</dd>
+          <dt>{t('episode.score')}</dt><dd><ScoreCell score={file.customFormatScore ?? 0} formats={formatRows(file.customFormats, scores)} /></dd>
+          {#if file.languages?.length}<dt>{t('act.col.languages')}</dt><dd>{file.languages.map((l) => l.name).join(', ')}</dd>{/if}
+          {#if file.releaseGroup}<dt>{t('act.col.group')}</dt><dd>{file.releaseGroup}</dd>{/if}
+          {#if mediaSummary(file.mediaInfo)}<dt>{t('episode.mediaInfo')}</dt><dd>{mediaSummary(file.mediaInfo)}</dd>{/if}
         </dl>
       {/if}
     {:else if tab === 'history'}
       {#if error}
-        <Notice>The history could not be loaded: {error}</Notice>
+        <Notice>{t('detail.historyFailed', { error })}</Notice>
       {:else if !rows}
-        <Skeleton rows={3} label="Loading…" />
+        <Skeleton rows={3} />
       {:else}
         <div class="rows">
           {#each rows as h (h.id)}
             <div class="row">
-              <span class="badge" class:err={h.event === 'Failed'}>{h.event}</span>
+              <span class="badge" class:err={h.event === t('detail.event.downloadFailed')}>{h.event}</span>
               <span class="name">{h.title}{#if h.detail} <span class="dim">{h.detail}</span>{/if}</span>
               <span class="dim date">{when(h.date)}</span>
-              {#if canFail(h.event)}<button class="btn small" disabled={busy} onclick={() => ask(h.id)}>Mark as failed</button>{/if}
+              {#if canFail(h.event)}<button class="btn small" disabled={busy} onclick={() => ask(h.id)}>{t('episode.markFailed')}</button>{/if}
             </div>
           {:else}
-            <p class="dim">No history</p>
+            <p class="dim">{t('detail.noHistory')}</p>
           {/each}
         </div>
       {/if}
     {:else}
       <div class="actions">
-        <button class="btn primary" disabled={busy} onclick={onsearch}><Icon name="search" size={16} />Automatic search</button>
-        <button class="btn" onclick={oninteractive}><Icon name="user" size={16} />Interactive search</button>
+        <button class="btn primary" disabled={busy} onclick={onsearch}><Icon name="search" size={16} />{t('episode.autoSearch')}</button>
+        <button class="btn" onclick={oninteractive}><Icon name="user" size={16} />{t('detail.interactive')}</button>
       </div>
     {/if}
   {/if}
 </Dialog>
 
-<ConfirmDialog bind:open={confirming} title="Mark as failed?" label="Mark as failed" danger onconfirm={fail}>
-  <p>The release is added to the blocklist and the app searches for another one. A downloaded file stays on the disk.</p>
+<ConfirmDialog bind:open={confirming} title={t('episode.markFailedAsk')} label={t('episode.markFailed')} danger onconfirm={fail}>
+  <p>{t('episode.markFailedHint')}</p>
 </ConfirmDialog>
 
 <style>

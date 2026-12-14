@@ -1,5 +1,6 @@
 import type { Filter, Named, Tag } from './library.ts';
 import type { ArrType } from './wanted.ts';
+import { t } from './i18n.ts';
 
 export type Conditions = Pick<Filter, 'monitored' | 'missing' | 'status' | 'profile' | 'tag' | 'extra'>;
 export type StoredConditions = Omit<Conditions, 'profile' | 'tag' | 'extra'> & { profile: string | number; tag: string | number; extra?: Conditions['extra'] };
@@ -36,8 +37,8 @@ export function parseFilters(raw: string | null): CustomFilter[] {
 
 export function saveFilter(list: CustomFilter[], name: string, conditions: StoredConditions, id?: string): CustomFilter[] {
   const label = name.trim();
-  if (!label) throw new Error('Give the filter a name');
-  if (list.some((f) => f.id !== id && f.name.toLowerCase() === label.toLowerCase())) throw new Error('A filter with this name already exists');
+  if (!label) throw new Error(t('filter.noName'));
+  if (list.some((f) => f.id !== id && f.name.toLowerCase() === label.toLowerCase())) throw new Error(t('filter.exists'));
   const entry = { id: id ?? crypto.randomUUID(), name: label, conditions: { ...conditions } };
   return id && list.some((f) => f.id === id) ? list.map((f) => (f.id === id ? entry : f)) : [...list, entry];
 }

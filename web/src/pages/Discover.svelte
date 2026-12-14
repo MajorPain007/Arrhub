@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import AddDialog from '../components/AddDialog.svelte';
   import Empty from '../components/Empty.svelte';
   import Notice from '../components/Notice.svelte';
@@ -47,9 +48,9 @@
     const state = states.get(r.key);
     if (state === 'added') {
       const id = ids.get(Number(r.key));
-      return id ? { label: 'In library', href: detailHref(instance.id, id) } : { label: 'In library' };
+      return id ? { label: t('add.inLibrary'), href: detailHref(instance.id, id) } : { label: t('add.inLibrary') };
     }
-    return state === 'excluded' ? { label: 'Excluded' } : null;
+    return state === 'excluded' ? { label: t('discover.excluded') } : null;
   }
 
   function choose(r: Result) {
@@ -58,17 +59,17 @@
   }
 </script>
 
-<Toolbar label="Library" {segments} />
+<Toolbar label={t('menu.library')} {segments} />
 
 <div class="page">
-  <div class="filters" role="group" aria-label="Show">
+  <div class="filters" role="group" aria-label={t('discover.show')}>
     {#each discoverFilters as f (f.key)}
       <button class="btn small" class:primary={filter === f.key} aria-pressed={filter === f.key} onclick={() => (filter = f.key)}>{f.label}</button>
     {/each}
   </div>
-  {#if error}<Notice>The suggestions could not be loaded: {error}</Notice>{/if}
-  {#if raw === null && !error}<Skeleton rows={3} label="Loading suggestions…" />{/if}
-  {#if raw && results.length === 0}<Empty icon="inbox" text="Nothing to show. Recommendations appear when the library has movies; import lists add more." />{/if}
+  {#if error}<Notice>{t('discover.failed', { error })}</Notice>{/if}
+  {#if raw === null && !error}<Skeleton rows={3} label={t('discover.loading')} />{/if}
+  {#if raw && results.length === 0}<Empty icon="inbox" text={t('discover.empty')} />{/if}
   {#if results.length > 0}<ResultList {results} type="radarr" {status} onadd={choose} />{/if}
 </div>
 

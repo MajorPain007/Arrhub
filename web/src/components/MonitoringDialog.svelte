@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { request } from '../lib/api.ts';
   import { monitorOptions, seasonPassCall } from '../lib/detail.ts';
@@ -12,20 +13,20 @@
   });
 
   async function save() {
-    if (!monitor) throw new Error('Choose which episodes to monitor');
+    if (!monitor) throw new Error(t('monitoring.choose'));
     const call = seasonPassCall(instance, id, monitor);
     await request(call.method, call.path, call.body);
-    toast(`Monitoring of ${title} was saved`);
+    toast(t('monitoring.saved', { title }));
     onsaved();
   }
 </script>
 
-<ConfirmDialog bind:open title="Series monitoring · {title}" label="Save" onconfirm={save}>
-  <p>Choose which episodes of {title} are monitored from now on. This changes the monitoring of every season and episode.</p>
+<ConfirmDialog bind:open title={t('monitoring.title', { title })} label={t('monitoring.save')} onconfirm={save}>
+  <p>{t('monitoring.intro', { title })}</p>
   <label class="field">
-    <span>Monitor</span>
+    <span>{t('add.monitor')}</span>
     <select class="input" bind:value={monitor}>
-      <option value="">Choose…</option>
+      <option value="">{t('monitoring.chooseOption')}</option>
       {#each monitorOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
     </select>
   </label>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import { onDestroy } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Notice from '../components/Notice.svelte';
@@ -35,7 +36,7 @@
 
   let chosen = $derived((rows ?? []).filter((r) => r.selected && canImport(type, r)));
   let titleOf = $derived(new Map(titles.map((t) => [t.id, t])));
-  const noun = $derived(type === 'sonarr' ? 'series' : 'movie');
+  const itemLabel = $derived(t(type === 'sonarr' ? 'act.col.series' : 'act.col.movie'));
 
   onDestroy(() => {
     leave.abort();
@@ -53,7 +54,7 @@
       titles = list.map((t) => ({ id: t.id, title: t.title, path: t.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
       downloads = queueDownloads(queue.records);
     } catch (e) {
-      error = `The library could not be loaded: ${messageOf(e)}`;
+      error = t('import.libraryFailed', { error: messageOf(e) });
     }
   }
 
@@ -63,7 +64,7 @@
       const list = await request<Episode[]>('GET', `${base(instance.id)}/episode?seriesId=${id}`);
       if (!leave.signal.aborted) episodes[id] = list.sort(newestFirst);
     } catch (e) {
-      error = `The episodes could not be loaded: ${messageOf(e)}`;
+      error = t('import.episodesFailed', { error: messageOf(e) });
     }
   }
 
@@ -80,7 +81,7 @@
     } catch (e) {
       if (mine === latest) {
         rows = null;
-        error = `The files could not be listed: ${messageOf(e)}`;
+        error = t('import.filesFailed', { error: messageOf(e) });
       }
     } finally {
       if (mine === latest) scanning = false;
@@ -91,8 +92,8 @@
   const scanDownload = () => download && scan({ downloadId: download });
 
   function setItem(index: number, id: number) {
-    const t = titleOf.get(id);
-    rows![index] = assignItem(rows![index], t ?? { id: 0, title: '' });
+    const title = titleOf.get(id);
+    rows![index] = assignItem(rows![index], title ?? { id: 0, title: '' });
     void loadEpisodes(id);
   }
 
@@ -101,15 +102,15 @@
     rows![index] = assignEpisodes(rows![index], e ? [e] : []);
   }
 
-  const target = (r: ManualRow) => `${r.title}${r.episode ? ` ${r.episode}` : ''}`;
+  const target = (r: ManualRow) => (r.episode ? `${r.title} ${r.episode}` : r.title);
 
   async function run() {
     const call = importCall(type, instance.id, chosen, mode);
     const started = await request<{ id: number }>(call.method, call.path, call.body);
     const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120, leave.signal);
     if (end.state === 'stopped') return;
-    if (end.state === 'failed') throw new Error(`The import failed: ${end.message}`);
-    toast(end.state === 'completed' ? `${chosen.length} file${chosen.length === 1 ? '' : 's'} imported` : 'The import is still running, see Activity', end.state === 'completed');
+    if (end.state === 'failed') throw new Error(t('import.failed', { error: end.message }));
+    toast(end.state === 'completed' ? t('import.done', { count: chosen.length }) : t('import.running'), end.state === 'completed');
     mode = defaultImportMode();
     if (fixed) ondone?.();
     else await scan(source!);
@@ -118,88 +119,88 @@
 </script>
 
 {#if !fixed}
-  <Toolbar label="Activity" {segments} />
+  <Toolbar label={t('menu.activity')} {segments} />
 {/if}
 
 <div class="page">
   {#if !fixed}
   <form class="source" onsubmit={(e) => (e.preventDefault(), scanFolder())}>
     <label class="field grow">
-      <span>Folder in {instance.name || instance.id}</span>
-      <input class="input" placeholder="/downloads/complete/Show" bind:value={folder} />
+      <span>{t('import.folderIn', { name: instance.name || instance.id })}</span>
+      <input class="input" placeholder={t('import.folderExample')} bind:value={folder} />
     </label>
-    <button class="btn primary" disabled={scanning || !folder.trim()}>Scan folder</button>
+    <button class="btn primary" disabled={scanning || !folder.trim()}>{t('import.scanFolder')}</button>
   </form>
   {#if downloads.length}
     <div class="source">
       <label class="field grow">
-        <span>Or a download from the queue</span>
+        <span>{t('import.orDownload')}</span>
         <select class="input" bind:value={download}>
-          <option value="">Choose a download</option>
+          <option value="">{t('import.chooseDownload')}</option>
           {#each downloads as d (d.id)}<option value={d.id}>{d.title}</option>{/each}
         </select>
       </label>
-      <button class="btn" disabled={scanning || !download} onclick={scanDownload}>Scan download</button>
+      <button class="btn" disabled={scanning || !download} onclick={scanDownload}>{t('import.scanDownload')}</button>
     </div>
   {/if}
   {/if}
 
   {#if error}<Notice>{error}</Notice>{/if}
-  {#if scanning}<Skeleton rows={3} label="Scanning…" />{/if}
+  {#if scanning}<Skeleton rows={3} label={t('import.scanning')} />{/if}
 
   {#if rows && !scanning}
     {#if rows.length === 0}
-      <p class="dim">No importable files found</p>
+      <p class="dim">{t('import.none')}</p>
     {:else}
       <table class="list">
-        <thead><tr><th></th><th>File</th><th>{noun === 'series' ? 'Series' : 'Movie'}</th>{#if type === 'sonarr'}<th>Episode</th>{/if}<th>Quality</th><th>Language</th></tr></thead>
+        <thead><tr><th></th><th>{t('lib.file')}</th><th>{itemLabel}</th>{#if type === 'sonarr'}<th>{t('files.episode')}</th>{/if}<th>{t('act.col.quality')}</th><th>{t('files.language')}</th></tr></thead>
         <tbody>
           {#each rows as r, i (r.path)}
             <tr>
-              <td class="end"><input type="checkbox" aria-label="Import {r.name}" disabled={!canImport(type, r)} bind:checked={r.selected} /></td>
-              <td data-label="File"><div class="wrap">{r.name}<span class="dim small">{r.path} ({sizeText(r.size)})</span>{#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}</div></td>
-              <td data-label={noun === 'series' ? 'Series' : 'Movie'}>
-                <select class="input" aria-label="{noun === 'series' ? 'Series' : 'Movie'} for {r.name}" value={r.itemId} onfocus={() => (using = r.path)} onpointerdown={() => (using = r.path)} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
-                  <option value={0}>Choose…</option>
+              <td class="end"><input type="checkbox" aria-label={t('act.importItem', { name: r.name })} disabled={!canImport(type, r)} bind:checked={r.selected} /></td>
+              <td data-label={t('lib.file')}><div class="wrap">{r.name}<span class="dim small">{r.path} ({sizeText(r.size)})</span>{#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}</div></td>
+              <td data-label={itemLabel}>
+                <select class="input" aria-label={t('import.titleFor', { item: itemLabel, name: r.name })} value={r.itemId} onfocus={() => (using = r.path)} onpointerdown={() => (using = r.path)} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
+                  <option value={0}>{t('monitoring.chooseOption')}</option>
                   {#if r.itemId}<option value={r.itemId}>{r.title}</option>{/if}
-                  {#if using === r.path}{#each titles as t (t.id)}{#if t.id !== r.itemId}<option value={t.id}>{t.title}</option>{/if}{/each}{/if}
+                  {#if using === r.path}{#each titles as item (item.id)}{#if item.id !== r.itemId}<option value={item.id}>{item.title}</option>{/if}{/each}{/if}
                 </select>
               </td>
               {#if type === 'sonarr'}
-                <td data-label="Episode">
-                  <select class="input" aria-label="Episode for {r.name}" value={r.episodeIds.length === 1 ? r.episodeIds[0] : 0} onchange={(e) => setEpisode(i, Number(e.currentTarget.value))} disabled={!r.itemId}>
-                    <option value={0}>{r.episodeIds.length > 1 ? r.episode : 'Choose…'}</option>
+                <td data-label={t('files.episode')}>
+                  <select class="input" aria-label={t('import.episodeFor', { name: r.name })} value={r.episodeIds.length === 1 ? r.episodeIds[0] : 0} onchange={(e) => setEpisode(i, Number(e.currentTarget.value))} disabled={!r.itemId}>
+                    <option value={0}>{r.episodeIds.length > 1 ? r.episode : t('monitoring.chooseOption')}</option>
                     {#each episodes[r.itemId] ?? [] as ep (ep.id)}<option value={ep.id}>{episodeLabel([ep])} {ep.title}</option>{/each}
                   </select>
                 </td>
               {/if}
-              <td data-label="Quality"><span class="badge">{r.qualityName}</span></td>
-              <td data-label="Language">{r.language}</td>
+              <td data-label={t('act.col.quality')}><span class="badge">{r.qualityName}</span></td>
+              <td data-label={t('files.language')}>{r.language}</td>
             </tr>
           {/each}
         </tbody>
       </table>
       <div class="source">
         <label class="field">
-          <span>Mode</span>
+          <span>{t('import.mode')}</span>
           <select class="input" bind:value={mode}>
-            <option value="copy">Copy</option>
-            <option value="move">Move</option>
+            <option value="copy">{t('import.copy')}</option>
+            <option value="move">{t('import.move')}</option>
           </select>
         </label>
-        <button class="btn primary" disabled={chosen.length === 0} onclick={() => (confirming = true)}>Import {chosen.length} file{chosen.length === 1 ? '' : 's'}…</button>
+        <button class="btn primary" disabled={chosen.length === 0} onclick={() => (confirming = true)}>{t('import.importCount', { count: chosen.length })}</button>
       </div>
     {/if}
   {/if}
 </div>
 
-<ConfirmDialog bind:open={confirming} title="Import {chosen.length} file{chosen.length === 1 ? '' : 's'}?" label="{mode === 'move' ? 'Move' : 'Copy'} {chosen.length} file{chosen.length === 1 ? '' : 's'}" danger={mode === 'move'} onconfirm={run}>
+<ConfirmDialog bind:open={confirming} title={t('import.importAsk', { count: chosen.length })} label={t(mode === 'move' ? 'import.moveCount' : 'import.copyCount', { count: chosen.length })} danger={mode === 'move'} onconfirm={run}>
   <p>
-    {#if mode === 'move'}<strong>Move</strong>: the files leave their folder and are not kept there.{:else}<strong>Copy</strong>: the files stay in their folder.{/if}
+    {#if mode === 'move'}<strong>{t('import.move')}</strong>{t('import.moveHint')}{:else}<strong>{t('import.copy')}</strong>{t('import.copyHint')}{/if}
   </p>
   <ul class="steps">
     {#each chosen as r (r.path)}
-      <li><span class="dim">{r.path}</span> → <strong>{target(r)}</strong><span class="dim">{' in '}{titleOf.get(r.itemId)?.path ?? ''}</span></li>
+      <li><span class="dim">{r.path}</span> → <strong>{target(r)}</strong><span class="dim">{' ' + t('import.in', { path: titleOf.get(r.itemId)?.path ?? '' })}</span></li>
     {/each}
   </ul>
 </ConfirmDialog>

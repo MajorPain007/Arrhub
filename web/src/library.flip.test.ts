@@ -50,7 +50,7 @@ test('flip: bulk edit checkbox with its label', () => {
   const b = branch('flip');
   assert.match(b, /\{#if selecting\}/);
   assert.match(b, /type="checkbox"/);
-  assert.match(b, /aria-label="Select \{i\.title\}"/);
+  assert.match(b, /aria-label=\{t\('files\.select', \{ name: i\.title \}\)\}/);
   assert.match(b, /checked=\{selected\.includes\(i\.id\)\}/);
   assert.match(b, /onchange=\{\(\) => toggle\(i\.id\)\}/);
 });

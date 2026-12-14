@@ -1,6 +1,8 @@
 import type { Call, QueueItem } from './activity.ts';
 import { dateText } from './format.ts';
-import { downloadLabel, downloadsOf, movieDownload, runtimeText } from './facts.ts';
+import { capital, downloadLabel, downloadsOf, movieDownload, runtimeText, stateText } from './facts.ts';
+import { t } from './i18n.ts';
+import { columnLabel } from './library.ts';
 import type { ReleaseTarget } from './releases.ts';
 import type { AppRoute } from './router.ts';
 import { known } from './pick.ts';
@@ -51,19 +53,19 @@ export function wantedUrl(type: ArrType, instance: string, kind: Kind, page: num
 export const wantedSorts = (type: ArrType): { key: string; label: string }[] =>
   type === 'sonarr'
     ? [
-        { key: 'series.sortTitle', label: 'Series' },
-        { key: 'episodes.airDateUtc', label: 'Air Date' },
-        { key: 'episodes.lastSearchTime', label: 'Last Searched' },
+        { key: 'series.sortTitle', label: t('act.col.series') },
+        { key: 'episodes.airDateUtc', label: t('wanted.airDate') },
+        { key: 'episodes.lastSearchTime', label: t('wanted.lastSearched') },
       ]
     : [
-        { key: 'movieMetadata.sortTitle', label: 'Movie' },
-        { key: 'movieMetadata.year', label: 'Year' },
-        { key: 'movieMetadata.status', label: 'Status' },
-        { key: 'movieMetadata.inCinemas', label: 'In Cinemas' },
-        { key: 'movieMetadata.digitalRelease', label: 'Digital' },
-        { key: 'movieMetadata.physicalRelease', label: 'Physical' },
-        { key: 'movieMetadata.runtime', label: 'Runtime' },
-        { key: 'movies.lastSearchTime', label: 'Last Searched' },
+        { key: 'movieMetadata.sortTitle', label: t('act.col.movie') },
+        { key: 'movieMetadata.year', label: columnLabel('year') },
+        { key: 'movieMetadata.status', label: columnLabel('status') },
+        { key: 'movieMetadata.inCinemas', label: columnLabel('inCinemas') },
+        { key: 'movieMetadata.digitalRelease', label: t('wanted.digital') },
+        { key: 'movieMetadata.physicalRelease', label: t('wanted.physical') },
+        { key: 'movieMetadata.runtime', label: columnLabel('runtime') },
+        { key: 'movies.lastSearchTime', label: t('wanted.lastSearched') },
       ];
 
 export const defaultWantedView = (type: ArrType): WantedView =>
@@ -82,10 +84,11 @@ export const rowRoute = (type: ArrType, instance: string, row: { id: number; ser
 export const manualImportRoute = (instance: string): AppRoute => ({ page: 'app', id: instance, area: 'activity', sub: 'import' });
 
 export function wantedFields(type: ArrType, kind: Kind): { key: string; label: string }[] {
-  const quality = kind === 'cutoff' ? [{ key: 'quality', label: 'Quality' }, { key: 'languages', label: 'Languages' }] : [];
-  const searched = { key: 'lastSearched', label: 'Last Searched' };
-  if (type === 'sonarr') return [{ key: 'airDate', label: 'Air Date' }, ...quality, searched, { key: 'status', label: 'Status' }];
-  return [{ key: 'status', label: 'Status' }, { key: 'inCinemas', label: 'In Cinemas' }, { key: 'digital', label: 'Digital Release' }, { key: 'physical', label: 'Physical Release' }, { key: 'runtime', label: 'Runtime' }, ...quality, searched];
+  const quality = kind === 'cutoff' ? [{ key: 'quality', label: t('act.col.quality') }, { key: 'languages', label: t('act.col.languages') }] : [];
+  const searched = { key: 'lastSearched', label: t('wanted.lastSearched') };
+  const status = { key: 'status', label: columnLabel('status') };
+  if (type === 'sonarr') return [{ key: 'airDate', label: t('wanted.airDate') }, ...quality, searched, status];
+  return [status, ...['inCinemas', 'digital', 'physical', 'runtime'].map((key) => ({ key, label: columnLabel(key) })), ...quality, searched];
 }
 
 export const wantedFieldsKey = (type: ArrType) => `arrhub.wanted.fields.${type}`;
@@ -96,13 +99,11 @@ export function storedWantedFields(type: ArrType, kind: Kind, raw: string | null
   return all.filter((k) => list.includes(k));
 }
 
-const availability: Record<string, string> = { announced: 'Announced', inCinemas: 'In Cinemas', released: 'Released' };
-
 function statusText(type: ArrType, kind: Kind, r: WantedRecord, ctx: { instance: string; queue: QueueItem[] }): string {
   const download = type === 'sonarr' ? downloadsOf(ctx.queue, ctx.instance, r.seriesId ?? 0).get(episodeCode(r.seasonNumber, r.episodeNumber)) : movieDownload(ctx.queue, ctx.instance, r.id);
   if (download) return downloadLabel(download);
-  if (type === 'sonarr') return kind === 'cutoff' ? 'Cutoff Unmet' : 'Missing';
-  return availability[r.status ?? ''] ?? (r.status ? r.status[0].toUpperCase() + r.status.slice(1) : '');
+  if (type === 'sonarr') return kind === 'cutoff' ? t('lib.quick.cutoff') : t('calendar.status.missing');
+  return capital(stateText(r.status ?? ''));
 }
 
 export function wantedCells(type: ArrType, kind: Kind, r: WantedRecord, ctx: { instance: string; queue: QueueItem[] }): Record<string, string> {
@@ -134,7 +135,7 @@ export function searchAll(type: ArrType, instance: string, kind: Kind): Call {
 
 const two = (n = 0) => String(n).padStart(2, '0');
 
-export const episodeCode = (season?: number, episode?: number) => `S${two(season)}E${two(episode)}`;
+export const episodeCode = (season?: number, episode?: number) => 'S' + two(season) + 'E' + two(episode);
 
 export function wantedRows(type: ArrType, page: WantedPage): WantedRow[] {
   return page.records.map((r) =>

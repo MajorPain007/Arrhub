@@ -1,5 +1,6 @@
 import type { ReleaseRow, ReleaseTarget } from './releases.ts';
 import type { ArrType } from './wanted.ts';
+import { t } from './i18n.ts';
 
 export type SearchEntry = {
   id: number;
@@ -32,11 +33,9 @@ export const failSearch = (list: SearchEntry[], id: number, error: string) => up
 export const removeSearch = (list: SearchEntry[], id: number) => list.filter((s) => s.id !== id);
 
 export function searchError(e: { status?: number; message: string }): string {
-  return e.status === 502 && e.message.includes('no answer in time') ? 'The indexers did not answer within 15 minutes' : e.message;
+  return e.status === 502 && /no answer in time/.test(e.message) ? t('search.timeout') : e.message;
 }
 
-const count = (n: number) => `${n} release${n === 1 ? '' : 's'}`;
+export const doneText = (s: SearchEntry) => t('search.done', { title: s.title, count: s.rows.length });
 
-export const doneText = (s: SearchEntry) => `Search for ${s.title} done – ${count(s.rows.length)}`;
-
-export const pillText = (s: SearchEntry) => (s.state === 'running' ? s.title : s.state === 'done' ? `${s.title} · ${s.rows.length}` : `${s.title} · failed`);
+export const pillText = (s: SearchEntry) => (s.state === 'running' ? s.title : s.state === 'done' ? `${s.title} · ${s.rows.length}` : t('search.failedPill', { title: s.title }));

@@ -1,7 +1,8 @@
 import type { Call } from './activity.ts';
 import { base, newestFirst } from './detail.ts';
 import { formatRows, type ReleaseRow } from './releases.ts';
-import { command, type ArrType } from './wanted.ts';
+import { command, episodeCode, type ArrType } from './wanted.ts';
+import { t } from './i18n.ts';
 
 export type Named = { id?: number; name?: string };
 export type QualityValue = { quality?: { id?: number; name?: string; source?: string; resolution?: number }; revision?: { version: number; real: number; isRepack: boolean } };
@@ -15,7 +16,7 @@ export type RenameRow = { fileId: number; before: string; after: string };
 export const filesUrl = (type: ArrType, instance: string, id: number) => (type === 'sonarr' ? `${base(instance)}/episodefile?seriesId=${id}` : `${base(instance)}/moviefile?movieId=${id}`);
 
 export const renameUrl = (type: ArrType, instance: string, id: number, season?: number) =>
-  `${base(instance)}/rename?${type === 'sonarr' ? 'seriesId' : 'movieId'}=${id}${type === 'sonarr' && season !== undefined ? `&seasonNumber=${season}` : ''}`;
+  `${base(instance)}/rename?${type === 'sonarr' ? 'seriesId' : 'movieId'}=${id}` + (type === 'sonarr' && season !== undefined ? '&seasonNumber=' + season : '');
 
 export const deleteFileCall = (type: ArrType, instance: string, fileId: number): Call => ({ method: 'DELETE', path: `${base(instance)}/${type === 'sonarr' ? 'episodefile' : 'moviefile'}/${fileId}` });
 
@@ -23,11 +24,9 @@ export function renameCall(type: ArrType, instance: string, id: number, fileIds:
   return command(instance, type === 'sonarr' ? { name: 'RenameFiles', seriesId: id, files: fileIds } : { name: 'RenameFiles', movieId: id, files: fileIds });
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 function episodeLabel(eps: FileEpisode[]): string {
   if (eps.length === 0) return '';
-  const code = (e: FileEpisode) => `S${pad(e.seasonNumber)}E${pad(e.episodeNumber)}`;
+  const code = (e: FileEpisode) => episodeCode(e.seasonNumber, e.episodeNumber);
   return eps.length === 1 ? `${code(eps[0])} ${eps[0].title}` : eps.map(code).join(', ');
 }
 
@@ -45,7 +44,7 @@ export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpiso
       name: r.relativePath,
       path: r.path,
       episode: episodeLabel(episodes.filter((e) => e.episodeFileId === r.id)),
-      quality: r.quality?.quality?.name ?? 'Unknown',
+      quality: r.quality?.quality?.name ?? t('lib.unknown'),
       languages: (r.languages ?? []).map((l) => l.name).join(', '),
       releaseGroup: r.releaseGroup ?? '',
       size: r.size,
@@ -65,7 +64,7 @@ export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpiso
 export const sortByScore = (rows: FileRow[], direction: 'asc' | 'desc'): FileRow[] => [...rows].sort((a, b) => (direction === 'asc' ? a.score - b.score : b.score - a.score));
 
 export function bulkFilesCall(type: ArrType, instance: string, records: FileRecord[], edit: FileEdit): Call {
-  if (records.length === 0 || Object.keys(edit).length === 0) throw new Error('Nothing to change');
+  if (records.length === 0 || Object.keys(edit).length === 0) throw new Error(t('files.nothingToChange'));
   return { method: 'PUT', path: `${base(instance)}/${type === 'sonarr' ? 'episodefile' : 'moviefile'}/bulk`, body: records.map((r) => ({ ...r, ...edit })) };
 }
 
@@ -79,9 +78,9 @@ export function qualityChoices(defs: { quality: { id: number; name: string; sour
 export const withRevision = (value: QualityValue, proper: boolean, real: boolean): QualityValue => ({ ...value, revision: { version: proper ? 2 : 1, real: real ? 1 : 0, isRepack: false } });
 
 export function languageChoices(raw: { id: number; name: string }[]): { id: number; name: string }[] {
-  const last = (l: { name: string }) => (l.name === 'Any' ? 1 : l.name === 'Unknown' ? 2 : 0);
+  const last = (l: { name: string }) => (/^Any$/.test(l.name) ? 1 : /^Unknown$/.test(l.name) ? 2 : 0);
   return raw
-    .filter((l) => l.id > 0 || l.name === 'Any' || l.name === 'Unknown')
+    .filter((l) => l.id > 0 || last(l) > 0)
     .sort((a, b) => last(a) - last(b) || a.name.localeCompare(b.name));
 }
 

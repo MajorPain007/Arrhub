@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Icon from './Icon.svelte';
   import Poster from './Poster.svelte';
   import { resultFacts, type Result } from '../lib/add.ts';
@@ -36,7 +37,7 @@
         {#if known}
           <span class="badge ok">{known.label}</span>
         {:else}
-          <button class="btn small primary" onclick={() => onadd(r)}><Icon name="plus" size={16} />Add</button>
+          <button class="btn small primary" onclick={() => onadd(r)}><Icon name="plus" size={16} />{t('add.add')}</button>
         {/if}
       {/if}
     </li>

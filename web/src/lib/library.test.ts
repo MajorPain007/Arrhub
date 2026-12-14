@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { useLang } from './i18n.ts';
 import { bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, libraryOrder, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
@@ -486,4 +487,17 @@ test('the library order lists ids by title ascending like the title sort', () =>
   assert.deepEqual(libraryOrder(raw), [2, 3, 1]);
   assert.deepEqual(libraryOrder([]), []);
   assert.deepEqual(raw.map((r) => r.id), [3, 1, 2]);
+});
+
+test('library texts follow the language with German plurals', () => {
+  useLang('de');
+  try {
+    const stats = { titles: 1, episodes: 2, files: 1, size: 0, ended: 0, continuing: 1, monitored: 1, unmonitored: 0 };
+    assert.equal(statsText('sonarr', stats), '1 Serie · 0 beendet · 1 fortlaufend · 1 überwacht · 0 nicht überwacht · 2 Episoden · 1 Datei · 0 B');
+    assert.equal(statsText('radarr', { ...stats, titles: 3, files: 2 }), '3 Filme · 2 Filmdateien · 1 überwacht · 0 nicht überwacht · 0 B');
+    assert.deepEqual(sortOptions('radarr').slice(0, 3).map((o) => o.label), ['Überwacht/Status', 'Titel', 'Studio']);
+    assert.deepEqual(views.slice(0, 2).map((v) => v.label), ['Tabelle', 'Poster']);
+  } finally {
+    useLang('en');
+  }
 });

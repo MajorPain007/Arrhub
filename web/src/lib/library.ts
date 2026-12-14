@@ -2,7 +2,7 @@ import type { Call } from './activity.ts';
 import { coverUrl, coverVersions } from './detail.ts';
 import { dateText, sizeText } from './format.ts';
 import { command, type ArrType } from './wanted.ts';
-import { t } from './i18n.ts';
+import { t, type Key } from './i18n.ts';
 
 export type LibItem = {
   id: number;
@@ -102,43 +102,9 @@ export type Filter = { query: string; monitored: 'all' | 'yes' | 'no'; missing: 
 export type SortKey = string;
 export type SortContext = { profiles: Map<number, string>; tags: Map<number, string> };
 
-const sortLabels: Record<string, string> = {
-  monitored: 'Monitored/Status',
-  title: 'Title',
-  network: 'Network',
-  studio: 'Studio',
-  language: 'Original Language',
-  profile: 'Quality Profile',
-  next: 'Next Airing',
-  previous: 'Previous Airing',
-  added: 'Added',
-  seasons: 'Seasons',
-  episodes: 'Episodes',
-  count: 'Episode Count',
-  latest: 'Latest Season',
-  path: 'Path',
-  size: 'Size',
-  tags: 'Tags',
-  rating: 'Rating',
-  year: 'Year',
-  inCinemas: 'In Cinemas',
-  digital: 'Digital Release',
-  physical: 'Physical Release',
-  tmdb: 'TMDb Rating',
-  imdb: 'IMDb Rating',
-  tomato: 'Tomato Rating',
-  trakt: 'Trakt Rating',
-  popularity: 'Popularity',
-  certification: 'Certification',
-  originalTitle: 'Original Title',
-  runtime: 'Runtime',
-  minAvailability: 'Minimum Availability',
-  collection: 'Collection',
-};
-
 const sortKeys: Record<ArrType, string[]> = {
-  sonarr: 'monitored title network language profile next previous added seasons episodes count latest path size tags rating year'.split(' '),
-  radarr: 'monitored title studio profile added year inCinemas digital physical tmdb imdb tomato trakt popularity path size certification originalTitle language runtime minAvailability collection tags'.split(' '),
+  sonarr: ['monitored', 'title', 'network', 'language', 'profile', 'next', 'previous', 'added', 'seasons', 'episodes', 'count', 'latest', 'path', 'size', 'tags', 'rating', 'year'],
+  radarr: ['monitored', 'title', 'studio', 'profile', 'added', 'year', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'popularity', 'path', 'size', 'certification', 'originalTitle', 'language', 'runtime', 'minAvailability', 'collection', 'tags'],
 };
 
 const columnOnly: Record<ArrType, string[]> = {
@@ -146,7 +112,9 @@ const columnOnly: Record<ArrType, string[]> = {
   radarr: ['genres', 'groups', 'release'],
 };
 
-export const sortOptions = (type: ArrType): { key: SortKey; label: string }[] => sortKeys[type].map((key) => ({ key, label: sortLabels[key] }));
+export const columnLabel = (key: string): string => t(`lib.col.${key}` as Key);
+
+export const sortOptions = (type: ArrType): { key: SortKey; label: string }[] => sortKeys[type].map((key) => ({ key, label: columnLabel(key) }));
 
 export const sortStoreKey = (type: ArrType) => `arrhub.library.sort.${type}`;
 
@@ -173,7 +141,6 @@ export function libraryUrls(type: ArrType, instance: string) {
 
 const overviewLimit = 400;
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const hasImage = (r: RawItem, kind: string): boolean => !!r.images?.some((x) => x.coverType === kind);
 
@@ -224,7 +191,7 @@ export function libraryItems(type: ArrType, raw: RawItem[]): LibItem[] {
       available: !!r.isAvailable,
     };
     if (type === 'radarr') {
-      return { ...base, groups: r.movieFile?.releaseGroup ?? '', size: r.sizeOnDisk ?? 0, episodes: 0, seasons: 0, maker: r.studio ?? '', files: r.hasFile ? 1 : 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? 'File') : 'Missing' };
+      return { ...base, groups: r.movieFile?.releaseGroup ?? '', size: r.sizeOnDisk ?? 0, episodes: 0, seasons: 0, maker: r.studio ?? '', files: r.hasFile ? 1 : 0, missing: !r.hasFile && r.status === 'released', info: r.hasFile ? (r.movieFile?.quality?.quality?.name ?? t('lib.file')) : t('calendar.status.missing') };
     }
     return { ...base, groups: (s.releaseGroups ?? []).join(', '), size: s.sizeOnDisk ?? 0, seasons: s.seasonCount ?? 0, maker: r.network ?? '', episodes: all, files: have, missing: have < all, info: `${have}/${all}` };
   });
@@ -253,15 +220,15 @@ function extraMatches(i: LibItem, extra: Extra): boolean {
 
 export type QuickFilter = { key: string; label: string; conditions: Pick<Filter, 'monitored' | 'missing' | 'status' | 'extra'> };
 
-const quick = (key: string, label: string, c: Partial<QuickFilter['conditions']> = {}): QuickFilter => ({ key, label, conditions: { monitored: 'all', missing: false, status: '', extra: '', ...c } });
+const quick = (key: string, label: Key, c: Partial<QuickFilter['conditions']> = {}): QuickFilter => ({ key, label: t(label), conditions: { monitored: 'all', missing: false, status: '', extra: '', ...c } });
 
 export const quickFilters = (type: ArrType): QuickFilter[] => [
-  quick('all', 'All'),
-  quick('monitored', 'Monitored Only', { monitored: 'yes' }),
-  quick('unmonitored', 'Unmonitored Only', { monitored: 'no' }),
+  quick('all', 'lib.quick.all'),
+  quick('monitored', 'lib.quick.monitored', { monitored: 'yes' }),
+  quick('unmonitored', 'lib.quick.unmonitored', { monitored: 'no' }),
   ...(type === 'sonarr'
-    ? [quick('continuing', 'Continuing Only', { status: 'continuing' }), quick('ended', 'Ended Only', { status: 'ended' }), quick('missing', 'Missing Episodes', { missing: true })]
-    : [quick('missing', 'Missing', { missing: true }), quick('wanted', 'Wanted', { extra: 'wanted' }), quick('cutoff', 'Cutoff Unmet', { extra: 'cutoff' }), quick('downloaded', 'Downloaded', { extra: 'downloaded' })]),
+    ? [quick('continuing', 'lib.quick.continuing', { status: 'continuing' }), quick('ended', 'lib.quick.ended', { status: 'ended' }), quick('missing', 'lib.quick.missingEpisodes', { missing: true })]
+    : [quick('missing', 'calendar.status.missing', { missing: true }), quick('wanted', 'lib.quick.wanted', { extra: 'wanted' }), quick('cutoff', 'lib.quick.cutoff', { extra: 'cutoff' }), quick('downloaded', 'calendar.status.downloaded', { extra: 'downloaded' })]),
 ];
 
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
@@ -344,9 +311,9 @@ export const libraryStats = (items: LibItem[]) => ({
 });
 
 export function statsText(type: ArrType, s: ReturnType<typeof libraryStats>): string {
-  const tail = [`${s.monitored} monitored`, `${s.unmonitored} unmonitored`];
-  if (type === 'radarr') return [plural(s.titles, 'movie'), plural(s.files, 'movie file'), ...tail, sizeText(s.size)].join(' · ');
-  return [`${s.titles} series`, `${s.ended} ended`, `${s.continuing} continuing`, ...tail, plural(s.episodes, 'episode'), plural(s.files, 'file'), sizeText(s.size)].join(' · ');
+  const tail = [t('lib.stats.monitored', { count: s.monitored }), t('lib.stats.unmonitored', { count: s.unmonitored })];
+  if (type === 'radarr') return [t('lib.stats.movies', { count: s.titles }), t('lib.stats.movieFiles', { count: s.files }), ...tail, sizeText(s.size)].join(' · ');
+  return [t('lib.stats.series', { count: s.titles }), t('lib.stats.ended', { count: s.ended }), t('lib.stats.continuing', { count: s.continuing }), ...tail, t('lib.stats.episodes', { count: s.episodes }), t('lib.stats.files', { count: s.files }), sizeText(s.size)].join(' · ');
 }
 
 type QueuedRow = { instance: string; seriesId?: number; movieId?: number; episodes?: string[]; status: string };
@@ -379,20 +346,20 @@ export function libraryDownloads(rows: QueuedRow[], instance: string): Map<numbe
 export function legendOf(type: ArrType): { kind: string; label: string }[] {
   if (type === 'radarr') {
     return [
-      { kind: 'complete', label: 'Downloaded (Monitored)' },
-      { kind: 'unmonitoredDone', label: 'Downloaded (Unmonitored)' },
-      { kind: 'missing', label: 'Missing (Monitored)' },
-      { kind: 'unmonitored', label: 'Missing (Unmonitored)' },
-      { kind: 'downloading', label: 'Queued' },
-      { kind: 'unreleased', label: 'Unreleased' },
+      { kind: 'complete', label: t('lib.legend.complete') },
+      { kind: 'unmonitoredDone', label: t('lib.legend.unmonitoredDone') },
+      { kind: 'missing', label: t('lib.legend.missing') },
+      { kind: 'unmonitored', label: t('lib.legend.unmonitored') },
+      { kind: 'downloading', label: t('lib.queued') },
+      { kind: 'unreleased', label: t('lib.unreleased') },
     ];
   }
   return [
-    { kind: 'running', label: 'Continuing (All episodes downloaded)' },
-    { kind: 'complete', label: 'Ended (All episodes downloaded)' },
-    { kind: 'missing', label: 'Missing Episodes (Series monitored)' },
-    { kind: 'unmonitored', label: 'Missing Episodes (Series not monitored)' },
-    { kind: 'downloading', label: 'Downloading (One or more episodes)' },
+    { kind: 'running', label: t('lib.legend.running') },
+    { kind: 'complete', label: t('lib.legend.ended') },
+    { kind: 'missing', label: t('lib.legend.missingMonitored') },
+    { kind: 'unmonitored', label: t('lib.legend.missingUnmonitored') },
+    { kind: 'downloading', label: t('lib.legend.downloadingSome') },
   ];
 }
 
@@ -401,7 +368,7 @@ export function letterOf(title: string): string {
   return letter >= 'A' && letter <= 'Z' ? letter : '#';
 }
 
-const letters = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const letters = ['#', ...Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))];
 
 export const jumpTargets = (items: LibItem[]): { letter: string; id: number | null }[] =>
   letters.map((letter) => ({ letter, id: items.find((i) => letterOf(i.title) === letter)?.id ?? null }));
@@ -494,7 +461,7 @@ export const bulkRenameCall = (type: ArrType, instance: string, ids: number[]): 
 export function bulkRenamePreviewUrls(type: ArrType, instance: string, ids: number[]): string[] {
   const base = `/api/i/${encodeURIComponent(instance)}/api/v3/rename`;
   if (ids.length === 0) return [];
-  return type === 'sonarr' ? ids.map((id) => `${base}?seriesId=${id}`) : [`${base}?${ids.map((id) => `movieId=${id}`).join('&')}`];
+  return type === 'sonarr' ? ids.map((id) => `${base}?seriesId=${id}`) : [`${base}?movieId=${ids.join('&movieId=')}`];
 }
 
 export function renameCounts(raw: { seriesId?: number; movieId?: number }[]): Map<number, number> {
@@ -512,9 +479,9 @@ export const bulkMonitoringCall = (instance: string, ids: number[], monitor: str
   body: { series: ids.map((id) => ({ id })), monitoringOptions: { monitor } },
 });
 
-export const refreshLabel = (n: number): string => (n ? 'Update selected' : 'Update all');
+export const refreshLabel = (n: number): string => (n ? t('lib.updateSelected') : t('lib.updateAll'));
 
-export const searchLabel = (n: number): string => (n ? 'Search selected' : 'Search all');
+export const searchLabel = (n: number): string => (n ? t('lib.searchSelected') : t('lib.searchAll'));
 
 export const bulkEditDefaults = () => ({ moveFiles: false });
 
@@ -539,16 +506,12 @@ export const pinchTile = (start: number, startDistance: number, distance: number
 
 export type View = 'table' | 'grid' | 'overview' | 'fanart' | 'banner' | 'glass' | 'flip' | 'shelf';
 
-export const views: { key: View; label: string }[] = [
-  { key: 'table', label: 'Table' },
-  { key: 'grid', label: 'Posters' },
-  { key: 'overview', label: 'Overview' },
-  { key: 'fanart', label: 'Fanart' },
-  { key: 'banner', label: 'Banner' },
-  { key: 'glass', label: 'Glass' },
-  { key: 'flip', label: 'Flip' },
-  { key: 'shelf', label: 'Shelf' },
-];
+export const views = (['table', 'grid', 'overview', 'fanart', 'banner', 'glass', 'flip', 'shelf'] as View[]).map((key) => ({
+  key,
+  get label() {
+    return t(`lib.view.${key}`);
+  },
+}));
 
 export const storedView = (raw: string | null): View => views.find((v) => v.key === raw)?.key ?? 'table';
 
@@ -560,11 +523,11 @@ export const logoUrl = (instance: string, id: number, version = ''): string => c
 
 export const blurUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'fanart-180.jpg', version);
 
-export const nextOf = (i: LibItem): string => (i.next ? `Next episode ${dateText(i.next)}` : '');
+export const nextOf = (i: LibItem): string => (i.next ? t('lib.nextEpisode', { date: dateText(i.next) }) : '');
 
 export function factsOf(type: ArrType, i: LibItem, profile?: string): string[] {
-  const seasons = type === 'sonarr' && i.seasons ? plural(i.seasons, 'season') : '';
+  const seasons = type === 'sonarr' && i.seasons ? t('lib.seasons', { count: i.seasons }) : '';
   return [i.maker, seasons, i.year ? String(i.year) : '', profile ?? '', i.size ? sizeText(i.size) : ''].filter(Boolean);
 }
 
-export const progressOf = (type: ArrType, i: LibItem, queued = 0): string => (type === 'sonarr' ? `${queued ? `${i.files} + ${queued}` : i.files} of ${i.episodes} episodes` : i.info);
+export const progressOf = (type: ArrType, i: LibItem, queued = 0): string => (type === 'sonarr' ? t('lib.progress', { have: queued ? i.files + ' + ' + queued : i.files, count: i.episodes }) : i.info);

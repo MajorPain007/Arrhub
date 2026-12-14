@@ -23,9 +23,9 @@ test('the app strip uses shortLabels', () => {
 
 test('library rows are two-column cards on phones', () => {
   const rs = mobile(styleOf(library));
-  const title = find(rs, (s) => s.endsWith('td[data-label="Title"]'));
+  const title = find(rs, (s) => s.endsWith('td.name'));
   assert.match(title, /grid-column\s*:/);
-  assert.match(find(rs, (s) => s.endsWith('td[data-label="Title"]::before')), /display\s*:\s*none/);
+  assert.match(find(rs, (s) => s.endsWith('td.name::before')), /display\s*:\s*none/);
   const row = find(rs, (s) => /(^|[\s>])tr$/.test(s));
   assert.match(row, /display\s*:\s*grid/);
   assert.match(row, /grid-template-columns\s*:\s*(1fr 1fr|repeat\(2)/);

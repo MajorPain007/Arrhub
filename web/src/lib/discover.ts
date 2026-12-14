@@ -1,12 +1,13 @@
+import { t } from './i18n.ts';
+
 export type DiscoverFilter = 'all' | 'recommendations' | 'trending' | 'popular' | 'lists';
 
-export const discoverFilters: { key: DiscoverFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'recommendations', label: 'Recommendations' },
-  { key: 'trending', label: 'Trending' },
-  { key: 'popular', label: 'Popular' },
-  { key: 'lists', label: 'From lists' },
-];
+export const discoverFilters = (['all', 'recommendations', 'trending', 'popular', 'lists'] as DiscoverFilter[]).map((key) => ({
+  key,
+  get label() {
+    return t(`discover.${key}`);
+  },
+}));
 
 export const discoverUrl = (instance: string) => `/api/i/${encodeURIComponent(instance)}/api/v3/importlist/movie?includeRecommendations=true&includeTrending=true&includePopular=true`;
 

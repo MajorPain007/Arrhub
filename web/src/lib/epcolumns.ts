@@ -1,4 +1,5 @@
-import { sizeText } from './format.ts';
+import { locale, sizeText } from './format.ts';
+import { t, type Key } from './i18n.ts';
 import type { Episode } from './detail.ts';
 import { runtimeText } from './facts.ts';
 import { known } from './pick.ts';
@@ -6,33 +7,20 @@ import { signedScore } from './releases.ts';
 
 export const episodeColumnsKey = 'arrhub.episode.columns';
 
-export const episodeColumns = [
-  { key: 'absolute', label: 'Absolute #' },
-  { key: 'path', label: 'Path' },
-  { key: 'relativePath', label: 'Relative Path' },
-  { key: 'runtime', label: 'Runtime' },
-  { key: 'languages', label: 'Languages' },
-  { key: 'audio', label: 'Audio' },
-  { key: 'video', label: 'Video' },
-  { key: 'dynamicRange', label: 'Video Dynamic Range' },
-  { key: 'audioLanguages', label: 'Audio Languages' },
-  { key: 'subtitles', label: 'Subtitles' },
-  { key: 'size', label: 'Size' },
-  { key: 'releaseGroup', label: 'Release Group' },
-  { key: 'formats', label: 'Formats' },
-  { key: 'score', label: 'Score' },
-  { key: 'indexerFlags', label: 'Indexer Flags' },
-];
+export const episodeColumns = ['absolute', 'path', 'relativePath', 'runtime', 'languages', 'audio', 'video', 'dynamicRange', 'audioLanguages', 'subtitles', 'size', 'releaseGroup', 'formats', 'score', 'indexerFlags'].map((key) => ({
+  key,
+  get label() {
+    return t(`lib.epcol.${key}` as Key);
+  },
+}));
 
 const flags = ['Freeleech', 'Halfleech', 'DoubleUpload', 'Internal', 'Scene', 'Freeleech75', 'Freeleech25', 'Nuked'];
 
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
-
 function languageName(code: string): string {
   const short = code.split('_')[0];
-  if (short === 'und') return 'Unknown';
+  if (short === 'und') return t('lib.unknown');
   try {
-    return languageNames.of(short) ?? short;
+    return new Intl.DisplayNames([locale()], { type: 'language' }).of(short) ?? short;
   } catch {
     return short;
   }

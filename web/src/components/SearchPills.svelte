@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Icon from './Icon.svelte';
   import { closeSearch, openSearch, searches } from '../lib/searches.svelte.ts';
   import { pillText } from '../lib/searches.ts';
@@ -12,14 +13,14 @@
 </script>
 
 {#if pills.length}
-  <div class="pills" role="group" aria-label="Release searches">
+  <div class="pills" role="group" aria-label={t('search.pills')}>
     {#each pills as s (s.id)}
       <div class="pill" class:err={s.state === 'error'}>
-        <button class="open" onclick={() => openSearch(s.id)} aria-label="Open the search {pillText(s)}">
+        <button class="open" onclick={() => openSearch(s.id)} aria-label={t('search.openOne', { title: pillText(s) })}>
           {#if s.state === 'running'}<span class="spinner" aria-hidden="true"></span>{:else if s.state === 'done'}<Icon name="check" size={16} />{:else}<Icon name="alert" size={16} />{/if}
           <span class="text">{pillText(s)}</span>
         </button>
-        <button class="x" onclick={() => closeSearch(s.id)} aria-label="{s.state === 'running' ? 'Cancel' : 'Close'} the search {s.title}"><Icon name="close" size={14} /></button>
+        <button class="x" onclick={() => closeSearch(s.id)} aria-label={t(s.state === 'running' ? 'search.cancelOne' : 'search.closeOne', { title: s.title })}><Icon name="close" size={14} /></button>
       </div>
     {/each}
   </div>

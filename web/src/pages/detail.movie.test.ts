@@ -24,12 +24,12 @@ test('deleting a movie file goes through a confirm dialog', () => {
   const src = detail();
   assert.ok(src.includes('deleteFileCall'));
   assert.ok(src.includes('ConfirmDialog'));
-  assert.ok(src.includes('Delete file'));
+  assert.ok(src.includes("t('detail.deleteFile')"));
 });
 
 test('the movie detail has its section headings', () => {
   const src = detail();
-  for (const title of ['Files', 'Extra files', 'Cast', 'Crew']) assert.ok(src.includes(title), title);
+  for (const key of ['files', 'extraFiles', 'cast', 'crew']) assert.ok(src.includes(`<h3>{t('detail.${key}')}</h3>`), key);
 });
 
 test('the files dialog can preselect and the detail renders no raw html', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -32,30 +33,30 @@
       }
       if (!signal.aborted) counts = renameCounts(found);
     } catch (e) {
-      if (!signal.aborted) error = `The rename preview could not be loaded: ${messageOf(e)}`;
+      if (!signal.aborted) error = t('rename.previewFailed', { error: messageOf(e) });
     }
   }
 
   async function rename() {
-    if (!counts) throw new Error('The preview is not loaded yet');
-    if (!rows.length) throw new Error('All files already have the right names');
+    if (!counts) throw new Error(t('rename.notLoaded'));
+    if (!rows.length) throw new Error(t('rename.allRight'));
     const call = bulkRenameCall(type, instance, rows.map(([id]) => id));
     await request(call.method, call.path, call.body);
-    toast(`Rename of ${total} file${total === 1 ? '' : 's'} started`);
+    toast(t('rename.started', { count: total }));
   }
 </script>
 
-<ConfirmDialog bind:open title="Rename files" label={total ? `Rename ${total} file${total === 1 ? '' : 's'}` : 'Rename'} onconfirm={rename}>
+<ConfirmDialog bind:open title={t('rename.files')} label={total ? t('rename.count', { count: total }) : t('rename.run')} onconfirm={rename}>
   {#if error}
     <Notice>{error}</Notice>
   {:else if !counts}
-    <Skeleton rows={3} label="Loading the preview…" />
+    <Skeleton rows={3} label={t('rename.loading')} />
   {:else if rows.length === 0}
-    <p class="dim">All files of the {ids.length} chosen titles already have the right names.</p>
+    <p class="dim">{t('rename.allRightOf', { count: ids.length })}</p>
   {:else}
-    <p>These files will be renamed. Nothing changes until you confirm.</p>
+    <p>{t('rename.intro')}</p>
     <ul class="renaming">
-      {#each rows as [id, n] (id)}<li><span>{titles.get(id) ?? id}</span><span class="dim">{n} file{n === 1 ? '' : 's'}</span></li>{/each}
+      {#each rows as [id, n] (id)}<li><span>{titles.get(id) ?? id}</span><span class="dim">{t('rename.files.count', { count: n })}</span></li>{/each}
     </ul>
   {/if}
 </ConfirmDialog>

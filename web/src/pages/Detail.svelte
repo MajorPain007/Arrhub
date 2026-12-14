@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import { onDestroy } from 'svelte';
   import EpisodeDialog from '../components/EpisodeDialog.svelte';
   import Backdrop from '../components/Backdrop.svelte';
@@ -15,7 +16,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { dateText, sizeText } from '../lib/format.ts';
-  import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, yearSpan } from '../lib/facts.ts';
+  import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, stateText, yearSpan } from '../lib/facts.ts';
   import { episodeCell, episodeColumns, episodeColumnsKey, storedEpisodeColumns, toggleEpisodeColumn } from '../lib/epcolumns.ts';
   import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
@@ -200,7 +201,7 @@
       actionError = '';
       await load();
     } catch (e) {
-      actionError = `The change could not be saved: ${messageOf(e)}`;
+      actionError = t('detail.changeFailed', { error: messageOf(e) });
     } finally {
       busy = false;
     }
@@ -213,21 +214,21 @@
     try {
       started = await request<{ id: number }>(call.method, call.path, call.body);
     } catch (e) {
-      actionError = `${label} could not be started: ${messageOf(e)}`;
+      actionError = t('detail.notStarted', { label, error: messageOf(e) });
       busy = false;
       return;
     }
-    toast(`${label} started`);
+    toast(t('detail.started', { label }));
     const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1500, 80, leave.signal);
     busy = false;
     if (end.state === 'stopped') return;
     if (end.state === 'completed') {
-      toast(`${label} finished`);
+      toast(t('detail.finished', { label }));
       await load();
     } else if (end.state === 'failed') {
-      actionError = `${label} failed: ${end.message}`;
+      actionError = t('detail.failed', { label, error: end.message });
     } else {
-      toast(`${label} is still running, see Activity`);
+      toast(t('detail.running', { label }));
     }
   }
 
@@ -243,7 +244,7 @@
   async function remove() {
     const call = deleteCall(type, instance.id, id, deleteFiles, exclusion);
     await request(call.method, call.path);
-    toast(`${item!.title} was deleted`);
+    toast(t('detail.deleted', { title: item!.title }));
     location.hash = back;
   }
 
@@ -256,12 +257,12 @@
   async function save() {
     const call = editCall(type, instance.id, item!, form, pathChanged(item!, form) && moveFiles);
     await request(call.method, call.path, call.body);
-    toast(`${item!.title} was saved`);
+    toast(t('collection.saved', { title: item!.title }));
     await load();
   }
 
   function toggleTag(tag: number) {
-    form.tags = form.tags.includes(tag) ? form.tags.filter((t) => t !== tag) : [...form.tags, tag];
+    form.tags = form.tags.includes(tag) ? form.tags.filter((x) => x !== tag) : [...form.tags, tag];
   }
 
   function toggle(n: number) {
@@ -280,7 +281,7 @@
   async function removeFile() {
     const call = deleteFileCall(type, instance.id, doomed!);
     await request(call.method, call.path);
-    toast('The file was deleted');
+    toast(t('detail.fileDeleted'));
     await load();
   }
 
@@ -295,9 +296,9 @@
   const icons = { refresh: 'refresh', search: 'search', interactive: 'user', rename: 'sitemap', files: 'file', history: 'history', monitoring: 'bookmark', edit: 'edit', delete: 'trash', expand: 'chevron' } as const;
 
   const doing: Record<string, () => void> = {
-    refresh: () => void run(refreshCommand(type, instance.id, id), 'Refresh & scan'),
-    search: () => void search(type === 'sonarr' ? { kind: 'series' } : { kind: 'movie' }, 'Search'),
-    interactive: () => interactive({ kind: 'movie', id }, 'Interactive search'),
+    refresh: () => void run(refreshCommand(type, instance.id, id), t('detail.refresh')),
+    search: () => void search(type === 'sonarr' ? { kind: 'series' } : { kind: 'movie' }, t('add.search')),
+    interactive: () => interactive({ kind: 'movie', id }, t('detail.interactive')),
     rename: () => dialog('rename'),
     files: () => dialog('files'),
     history: () => dialog('history'),
@@ -308,19 +309,19 @@
   };
 
   let actions = $derived(
-    detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? 'Collapse All' : 'Expand All') : a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),
+    detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? t('detail.collapseAll') : t('detail.expandAll')) : a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),
   );
 </script>
 
-<Toolbar label="Details" {actions} menuOnly />
+<Toolbar label={t('episode.tab.details')} {actions} menuOnly />
 
 <div class="page">
-  <a class="back scrim" href={back}>← Library</a>
+  <a class="back scrim" href={back}>← {t('menu.library')}</a>
 
   {#if error}
-    <Notice>The details could not be loaded: {error}</Notice>
+    <Notice>{t('detail.loadFailed', { error })}</Notice>
   {:else if !item}
-    <Skeleton rows={3} label="Loading…" />
+    <Skeleton rows={3} />
   {/if}
   {#if actionError}
     <Notice>{actionError}</Notice>
@@ -332,18 +333,18 @@
         <Poster src={coverUrl(instance.id, id, 'poster-500.jpg', versions.poster)} title={item.title} width="clamp(80px, 14vw, 130px)" />
         <div class="titles">
           <h2>
-            <button class="mark" aria-pressed={item.monitored} disabled={busy} aria-label={item.monitored ? 'Monitored, click to stop monitoring' : 'Not monitored, click to monitor'} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}><Icon name="bookmark" size={28} /></button>
+            <button class="mark" aria-pressed={item.monitored} disabled={busy} aria-label={item.monitored ? t('detail.monitoredClick') : t('detail.unmonitoredClick')} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}><Icon name="bookmark" size={28} /></button>
             {item.title} <span class="dim">{item.year || ''}</span>
           </h2>
           <span class="chips">
             {#if movieLoad}
               <span class="badge tone info">{downloadLabel(movieLoad)} {Math.round(movieLoad.progress)}%</span>
             {:else}
-              <span class="badge">{item.status}</span>
+              <span class="badge">{stateText(item.status)}</span>
             {/if}
             {#if item.certification}<span class="badge">{item.certification}</span>{/if}
             {#if item.network || item.studio}<span class="badge">{item.network ?? item.studio}</span>{/if}
-            {#if !item.monitored}<span class="badge">not monitored</span>{/if}
+            {#if !item.monitored}<span class="badge">{t('detail.notMonitored')}</span>{/if}
           </span>
           <span class="line">
             {#if runtimeText(item.runtime)}<span>{runtimeText(item.runtime)}</span>{/if}
@@ -354,79 +355,79 @@
           </span>
         </div>
         {#if around.prev !== undefined && around.next !== undefined}
-          <nav class="steps" aria-label="Library">
-            <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.prev })} aria-label="Previous {type === 'sonarr' ? 'series' : 'movie'}">←</a>
-            <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.next })} aria-label="Next {type === 'sonarr' ? 'series' : 'movie'}">→</a>
+          <nav class="steps" aria-label={t('menu.library')}>
+            <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.prev })} aria-label={t(`detail.previous.${type}`)}>←</a>
+            <a class="btn small" href={hrefFor({ page: 'app', id: instance.id, area: 'library', item: around.next })} aria-label={t(`detail.next.${type}`)}>→</a>
           </nav>
         {/if}
       </div>
     </Backdrop>
 
     <dl class="facts scrim">
-      <dt>Path</dt><dd>{item.path}</dd>
-      <dt>Profile</dt><dd>{profile}</dd>
-      <dt>Size</dt><dd>{sizeText(total)}</dd>
-      {#if item.originalLanguage?.name}<dt>Original language</dt><dd>{item.originalLanguage.name}</dd>{/if}
-      {#if item.collection?.title}<dt>Collection</dt><dd>{item.collection.title}</dd>{/if}
+      <dt>{t('lib.col.path')}</dt><dd>{item.path}</dd>
+      <dt>{t('detail.profile')}</dt><dd>{profile}</dd>
+      <dt>{t('act.col.size')}</dt><dd>{sizeText(total)}</dd>
+      {#if item.originalLanguage?.name}<dt>{t('lib.col.language')}</dt><dd>{item.originalLanguage.name}</dd>{/if}
+      {#if item.collection?.title}<dt>{t('lib.col.collection')}</dt><dd>{item.collection.title}</dd>{/if}
       {#if links.length}
-        <dt>Links</dt>
+        <dt>{t('detail.links')}</dt>
         <dd class="links">{#each links as l (l.name)}<a href={l.url} target="_blank" rel="noopener noreferrer">{l.name}</a>{/each}</dd>
       {/if}
-      {#if tagNames}<dt>Tags</dt><dd>{tagNames}</dd>{/if}
+      {#if tagNames}<dt>{t('lib.col.tags')}</dt><dd>{tagNames}</dd>{/if}
     </dl>
     {#if item.overview}<p class="overview scrim">{item.overview}</p>{/if}
     {#if item.alternateTitles?.length}
       <details class="alt scrim">
-        <summary>Alternative titles ({item.alternateTitles.length})</summary>
-        <ul>{#each [...new Set(item.alternateTitles.map((a) => a.title))] as t (t)}<li>{t}</li>{/each}</ul>
+        <summary>{t('detail.altTitles', { count: item.alternateTitles.length })}</summary>
+        <ul>{#each [...new Set(item.alternateTitles.map((a) => a.title))] as alt (alt)}<li>{alt}</li>{/each}</ul>
       </details>
     {/if}
 
     {#if type === 'radarr'}
       <section class="block scrim">
-        <h3>Files</h3>
+        <h3>{t('detail.files')}</h3>
         {#if fileList.length}
           <table class="list">
             <thead>
-              <tr><th>Path</th><th>Media info</th><th>Languages</th><th>Quality</th><th>Formats</th><th>Score</th><th>Size</th><th></th></tr>
+              <tr><th>{t('lib.col.path')}</th><th>{t('episode.mediaInfo')}</th><th>{t('act.col.languages')}</th><th>{t('act.col.quality')}</th><th>{t('lib.epcol.formats')}</th><th>{t('lib.epcol.score')}</th><th>{t('act.col.size')}</th><th></th></tr>
             </thead>
             <tbody>
               {#each fileList as f (f.id)}
                 <tr>
-                  <td data-label="Path" class="path">{f.path}</td>
-                  <td data-label="Media info">{f.media}</td>
-                  <td data-label="Languages">{f.languages}</td>
-                  <td data-label="Quality"><span class="badge">{f.quality}</span></td>
-                  <td data-label="Formats">{f.formats}</td>
-                  <td data-label="Score"><ScoreCell score={f.score} formats={f.formatList} /></td>
-                  <td data-label="Size">{sizeText(f.size)}</td>
+                  <td data-label={t('lib.col.path')} class="path">{f.path}</td>
+                  <td data-label={t('episode.mediaInfo')}>{f.media}</td>
+                  <td data-label={t('act.col.languages')}>{f.languages}</td>
+                  <td data-label={t('act.col.quality')}><span class="badge">{f.quality}</span></td>
+                  <td data-label={t('lib.epcol.formats')}>{f.formats}</td>
+                  <td data-label={t('lib.epcol.score')}><ScoreCell score={f.score} formats={f.formatList} /></td>
+                  <td data-label={t('act.col.size')}>{sizeText(f.size)}</td>
                   <td class="row-actions">
-                    <button class="btn small ghost" disabled={busy} title="Edit file" aria-label="Edit file {f.path}" onclick={() => editFile(f.id)}><Icon name="edit" size={16} /></button>
-                    <button class="btn small ghost danger" disabled={busy} title="Delete file" aria-label="Delete file {f.path}" onclick={() => askDeleteFile(f.id)}><Icon name="trash" size={16} /></button>
+                    <button class="btn small ghost" disabled={busy} title={t('detail.editFile')} aria-label={t('detail.editFileOf', { path: f.path })} onclick={() => editFile(f.id)}><Icon name="edit" size={16} /></button>
+                    <button class="btn small ghost danger" disabled={busy} title={t('detail.deleteFile')} aria-label={t('detail.deleteFileOf', { path: f.path })} onclick={() => askDeleteFile(f.id)}><Icon name="trash" size={16} /></button>
                   </td>
                 </tr>
               {/each}
             </tbody>
           </table>
         {:else}
-          <p class="dim">No movie files to manage.</p>
+          <p class="dim">{t('detail.noMovieFiles')}</p>
         {/if}
-        <h3>Extra files</h3>
+        <h3>{t('detail.extraFiles')}</h3>
         {#if extras.length}
           <ul class="plain">
             {#each extraRows(extras) as x (x.id)}<li><span class="badge">{x.type}</span> {x.name}</li>{/each}
           </ul>
         {:else}
-          <p class="dim">No extra files to manage.</p>
+          <p class="dim">{t('detail.noExtraFiles')}</p>
         {/if}
       </section>
       {#if people.cast.length || people.crew.length}
         <section class="block scrim">
-          <h3>Cast</h3>
+          <h3>{t('detail.cast')}</h3>
           <ul class="people">
             {#each people.cast as c, i (i)}<li><span>{c.name}</span><span class="dim">{c.role}</span></li>{/each}
           </ul>
-          <h3>Crew</h3>
+          <h3>{t('detail.crew')}</h3>
           <ul class="people">
             {#each people.crew as c, i (i)}<li><span>{c.name}</span><span class="dim">{c.role}</span></li>{/each}
           </ul>
@@ -436,7 +437,7 @@
 
     {#if groups.length}
       <div class="colbar">
-        <Menu label="Columns" icon="view">
+        <Menu label={t('detail.columns')} icon="view">
           {#each episodeColumns as c (c.key)}
             <label class="check"><input type="checkbox" checked={columns.includes(c.key)} onchange={() => setColumns(toggleEpisodeColumn(columns, c.key))} />{c.label}</label>
           {/each}
@@ -447,17 +448,17 @@
       <section class="season scrim">
         <div class="season-head">
           <span class="lead">
-            <button class="btn ghost small mark" aria-pressed={g.monitored} disabled={busy} aria-label="{g.monitored ? 'Unmonitor' : 'Monitor'} {seasonLabel(g.number)}" onclick={() => change(monitorSeason(instance.id, { ...item!, seasons: item!.seasons ?? [] }, g.number, !g.monitored))}><Icon name="bookmark" size={18} /></button>
+            <button class="btn ghost small mark" aria-pressed={g.monitored} disabled={busy} aria-label={t(g.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: seasonLabel(g.number) })} onclick={() => change(monitorSeason(instance.id, { ...item!, seasons: item!.seasons ?? [] }, g.number, !g.monitored))}><Icon name="bookmark" size={18} /></button>
             <button class="btn ghost toggle" aria-expanded={open.includes(g.number)} onclick={() => toggle(g.number)}>
               <Icon name="chevron" size={16} />{seasonLabel(g.number)} <span class="badge tone {g.tone}">{g.summary}</span>{#if g.size}<span class="dim size">{sizeText(g.size)}</span>{/if}
             </button>
           </span>
           <span class="icons">
-            <button class="btn small ghost" disabled={busy} title="Search" aria-label="Search {seasonLabel(g.number)}" onclick={() => search({ kind: 'season', season: g.number }, `Search of ${seasonLabel(g.number)}`)}><Icon name="search" size={16} /></button>
-            <button class="btn small ghost" title="Interactive search" aria-label="Interactive search {seasonLabel(g.number)}" onclick={() => interactive({ kind: 'season', seriesId: id, season: g.number }, seasonLabel(g.number))}><Icon name="user" size={16} /></button>
-            <button class="btn small ghost" disabled={busy} title="Preview rename" aria-label="Preview rename {seasonLabel(g.number)}" onclick={() => dialog('rename', g.number)}><Icon name="sitemap" size={16} /></button>
-            <button class="btn small ghost" disabled={busy} title="Manage files" aria-label="Manage files {seasonLabel(g.number)}" onclick={() => dialog('files', g.number)}><Icon name="file" size={16} /></button>
-            <button class="btn small ghost" title="History" aria-label="History {seasonLabel(g.number)}" onclick={() => dialog('history', g.number)}><Icon name="history" size={16} /></button>
+            <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: seasonLabel(g.number) })} onclick={() => search({ kind: 'season', season: g.number }, t('detail.searchOf', { name: seasonLabel(g.number) }))}><Icon name="search" size={16} /></button>
+            <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: seasonLabel(g.number) })} onclick={() => interactive({ kind: 'season', seriesId: id, season: g.number }, seasonLabel(g.number))}><Icon name="user" size={16} /></button>
+            <button class="btn small ghost" disabled={busy} title={t('detail.previewRename')} aria-label={t('detail.previewRenameOf', { name: seasonLabel(g.number) })} onclick={() => dialog('rename', g.number)}><Icon name="sitemap" size={16} /></button>
+            <button class="btn small ghost" disabled={busy} title={t('detail.manageFiles')} aria-label={t('detail.manageFilesOf', { name: seasonLabel(g.number) })} onclick={() => dialog('files', g.number)}><Icon name="file" size={16} /></button>
+            <button class="btn small ghost" title={t('detail.history')} aria-label={t('detail.historyOfSeason', { name: seasonLabel(g.number) })} onclick={() => dialog('history', g.number)}><Icon name="history" size={16} /></button>
           </span>
         </div>
         {#if open.includes(g.number)}
@@ -465,7 +466,7 @@
             {#each g.episodes as e (e.id)}
               {@const st = episodeState(e, now, downloads.get(episodeCode(e.seasonNumber, e.episodeNumber)))}
               <div class="episode" class:target={e.id === episode} aria-current={e.id === episode ? 'true' : undefined} use:reveal={e.id === episode}>
-                <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label="{e.monitored ? 'Unmonitor' : 'Monitor'} episode {e.episodeNumber}" onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button>
+                <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label={t(e.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: t('detail.episodeN', { n: e.episodeNumber }) })} onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button>
                 <span class="num dim">{e.episodeNumber}</span>
                 <span class="etitle"><button class="link" onclick={() => ((shown = e.id), (showEpisode = true))}>{e.title}</button>{#if episodeMarker(e)} <span class="badge marker">{episodeMarker(e)}</span>{/if}</span>
                 <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{dateText(e.airDateUtc ?? '')}</span>
@@ -477,11 +478,11 @@
                   {/if}
                 {/each}
                 <span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span>
-                <button class="btn small ghost" disabled={busy} title="Search" aria-label="Search episode {e.episodeNumber}" onclick={() => search({ kind: 'episode', id: e.id }, `Search of episode ${e.episodeNumber}`)}><Icon name="search" size={16} /></button>
-                <button class="btn small ghost" title="Interactive search" aria-label="Interactive search episode {e.episodeNumber}" onclick={() => interactive({ kind: 'episode', id: e.id }, `${seasonLabel(g.number)} episode ${e.episodeNumber}`)}><Icon name="user" size={16} /></button>
+                <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: t('detail.episodeN', { n: e.episodeNumber }) })} onclick={() => search({ kind: 'episode', id: e.id }, t('detail.searchOf', { name: t('detail.episodeN', { n: e.episodeNumber }) }))}><Icon name="search" size={16} /></button>
+                <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: t('detail.episodeN', { n: e.episodeNumber }) })} onclick={() => interactive({ kind: 'episode', id: e.id }, `${seasonLabel(g.number)} ${t('detail.episodeN', { n: e.episodeNumber })}`)}><Icon name="user" size={16} /></button>
               </div>
             {:else}
-              <p class="dim">No episodes</p>
+              <p class="dim">{t('detail.noEpisodes')}</p>
             {/each}
           </div>
         {/if}
@@ -504,74 +505,74 @@
   {scores}
   {busy}
   onmonitor={() => current && change(monitorEpisodes(instance.id, [current.id], !current.monitored))}
-  onsearch={() => current && search({ kind: 'episode', id: current.id }, `Search of episode ${current.episodeNumber}`)}
-  oninteractive={() => current && interactive({ kind: 'episode', id: current.id }, `${seasonLabel(current.seasonNumber)} episode ${current.episodeNumber}`)}
+  onsearch={() => current && search({ kind: 'episode', id: current.id }, t('detail.searchOf', { name: t('detail.episodeN', { n: current.episodeNumber }) }))}
+  oninteractive={() => current && interactive({ kind: 'episode', id: current.id }, `${seasonLabel(current.seasonNumber)} ${t('detail.episodeN', { n: current.episodeNumber })}`)}
 />
 <MonitoringDialog bind:open={monitoring} instance={instance.id} {id} title={item?.title ?? ''} onsaved={load} />
 
-<ConfirmDialog bind:open={editing} title="Edit {item?.title ?? ''}" label="Save" onconfirm={save}>
-  <label class="check"><input type="checkbox" bind:checked={form.monitored} />Monitored</label>
+<ConfirmDialog bind:open={editing} title={t('collection.editOf', { title: item?.title ?? '' })} label={t('files.save')} onconfirm={save}>
+  <label class="check"><input type="checkbox" bind:checked={form.monitored} />{t('wanted.monitored')}</label>
   <label class="field">
-    <span>Quality profile</span>
+    <span>{t('lib.col.profile')}</span>
     <select class="input" bind:value={form.profile}>
       {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
     </select>
   </label>
   <label class="field">
-    <span>Path</span>
+    <span>{t('lib.col.path')}</span>
     <input class="input" bind:value={form.path} />
   </label>
   {#if item && pathChanged(item, form)}
-    <label class="check"><input type="checkbox" bind:checked={moveFiles} />Move files to the new path</label>
+    <label class="check"><input type="checkbox" bind:checked={moveFiles} />{t('detail.moveFiles')}</label>
   {/if}
   {#if type === 'sonarr'}
     <label class="field">
-      <span>Series type</span>
+      <span>{t('lib.col.type')}</span>
       <select class="input" bind:value={form.seriesType}>
-        {#each seriesTypes as s (s)}<option value={s}>{s}</option>{/each}
+        {#each seriesTypes as s (s)}<option value={s}>{stateText(s)}</option>{/each}
       </select>
     </label>
     <label class="field">
-      <span>Monitor new seasons</span>
+      <span>{t('lib.col.monitorNew')}</span>
       <select class="input" bind:value={form.monitorNew}>
-        <option value="all">All seasons</option>
-        <option value="none">None</option>
+        <option value="all">{t('detail.allSeasons')}</option>
+        <option value="none">{t('lib.state.none')}</option>
       </select>
     </label>
-    <label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />Season folders</label>
+    <label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />{t('add.seasonFolders')}</label>
   {:else}
     <label class="field">
-      <span>Minimum availability</span>
+      <span>{t('lib.col.minAvailability')}</span>
       <select class="input" bind:value={form.availability}>
-        {#each availabilities as a (a)}<option value={a}>{a}</option>{/each}
+        {#each availabilities as a (a)}<option value={a}>{stateText(a)}</option>{/each}
       </select>
     </label>
   {/if}
   {#if tags.length}
-    <div class="field" role="group" aria-label="Tags">
-      <span>Tags</span>
-      {#each tags as t (t.id)}
-        <label class="check"><input type="checkbox" checked={form.tags.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
+    <div class="field" role="group" aria-label={t('lib.col.tags')}>
+      <span>{t('lib.col.tags')}</span>
+      {#each tags as tag (tag.id)}
+        <label class="check"><input type="checkbox" checked={form.tags.includes(tag.id)} onchange={() => toggleTag(tag.id)} />{tag.label}</label>
       {/each}
     </div>
   {/if}
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={deletingFile} title="Delete file?" label="Delete file" danger onconfirm={removeFile}>
-  <p>The file of {item?.title ?? ''} will be deleted from the disk and cannot be restored.</p>
+<ConfirmDialog bind:open={deletingFile} title={t('detail.deleteFileAsk')} label={t('detail.deleteFile')} danger onconfirm={removeFile}>
+  <p>{t('detail.deleteFileHint', { title: item?.title ?? '' })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={deleting} title="Delete {item?.title ?? ''}?" label={deleteFiles ? 'Delete with files' : 'Delete'} danger onconfirm={remove}>
+<ConfirmDialog bind:open={deleting} title={t('detail.deleteAsk', { title: item?.title ?? '' })} label={deleteFiles ? t('detail.deleteWithFiles') : t('common.delete')} danger onconfirm={remove}>
   <p>
-    {item?.title ?? ''} will be removed from {instance.name || instance.id}.
+    {t('detail.removedFrom', { title: item?.title ?? '', name: instance.name || instance.id })}
     {#if deleteFiles}
-      <strong>Its files in {item?.path ?? ''}{total ? ` (${sizeText(total)})` : ''} will be deleted from the disk and cannot be restored.</strong>
+      <strong>{t('detail.filesDeleted', { path: total ? `${item?.path ?? ''} (${sizeText(total)})` : (item?.path ?? '') })}</strong>
     {:else}
-      Its files stay on the disk.
+      {t('detail.filesStay')}
     {/if}
   </p>
-  <label class="check"><input type="checkbox" bind:checked={deleteFiles} />Delete files</label>
-  <label class="check"><input type="checkbox" bind:checked={exclusion} />Add import list exclusion</label>
+  <label class="check"><input type="checkbox" bind:checked={deleteFiles} />{t('detail.deleteFiles')}</label>
+  <label class="check"><input type="checkbox" bind:checked={exclusion} />{t('detail.exclusion')}</label>
 </ConfirmDialog>
 
 <style>

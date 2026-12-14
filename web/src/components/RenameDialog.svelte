@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import { onDestroy } from 'svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
@@ -28,7 +29,7 @@
         rows = renameRows(type, r);
         chosen = rows.map((x) => x.fileId);
       },
-      (e) => !stop.signal.aborted && (error = `The rename preview could not be loaded: ${messageOf(e)}`),
+      (e) => !stop.signal.aborted && (error = t('rename.previewFailed', { error: messageOf(e) })),
     );
     return () => stop.abort();
   });
@@ -43,8 +44,8 @@
       const started = await request<{ id: number }>(call.method, call.path, call.body);
       const end = await awaitCommand(() => request('GET', commandStatusUrl(instance, started.id)), 1000, 60, leave.signal);
       if (end.state === 'stopped') return;
-      if (end.state === 'failed') throw new Error(`Rename failed: ${end.message}`);
-      toast(end.state === 'completed' ? 'Files were renamed' : 'Rename is still running, see Activity');
+      if (end.state === 'failed') throw new Error(t('rename.failed', { error: end.message }));
+      toast(end.state === 'completed' ? t('rename.done') : t('rename.running'));
       open = false;
       onrenamed();
     } catch (e) {
@@ -55,11 +56,11 @@
   }
 </script>
 
-<Dialog bind:open title="Preview rename · {title}" wide {busy}>
+<Dialog bind:open title={t('rename.previewOf', { title })} wide {busy}>
   {#if !rows && !error}
-    <Skeleton rows={3} label="Loading…" />
+    <Skeleton rows={3} />
   {:else if rows && rows.length === 0}
-    <p class="dim">All files already have the right names.</p>
+    <p class="dim">{t('rename.allRightHint')}</p>
   {:else if rows}
     <ul class="renames">
       {#each rows as r (r.fileId)}
@@ -68,8 +69,8 @@
           <label class="check">
             <input type="checkbox" checked={chosen.includes(r.fileId)} onchange={() => toggle(r.fileId)} />
             <span class="pair">
-              <span class="line old"><span class="tag">Old</span><span class="name">{#each d.before as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>
-              <span class="line new"><span class="tag">New</span><span class="name">{#each d.after as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>
+              <span class="line old"><span class="tag">{t('rename.old')}</span><span class="name">{#each d.before as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>
+              <span class="line new"><span class="tag">{t('rename.new')}</span><span class="name">{#each d.after as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>
             </span>
           </label>
         </li>
@@ -78,8 +79,8 @@
   {/if}
   {#if error}<Notice>{error}</Notice>{/if}
   <div class="actions">
-    <button class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
-    <button class="btn primary" disabled={busy || chosen.length === 0 || !rows?.length} onclick={rename}>Rename {chosen.length || ''} file{chosen.length === 1 ? '' : 's'}</button>
+    <button class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
+    <button class="btn primary" disabled={busy || chosen.length === 0 || !rows?.length} onclick={rename}>{chosen.length ? t('rename.count', { count: chosen.length }) : t('rename.files')}</button>
   </div>
 </Dialog>
 

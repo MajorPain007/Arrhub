@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
@@ -71,7 +72,7 @@
       if (kind === 'language' && !languages.length) languages = languageChoices(await request<{ id: number; name: string }[]>('GET', `${base(instance)}/language`));
       if (kind === 'quality' && !qualities.length) qualities = qualityChoices(await request<Parameters<typeof qualityChoices>[0]>('GET', `${base(instance)}/qualitydefinition`));
     } catch (e) {
-      error = `The choices could not be loaded: ${messageOf(e)}`;
+      error = t('files.choicesFailed', { error: messageOf(e) });
       return;
     }
     if (kind === 'language') pickedLanguages = [];
@@ -86,7 +87,7 @@
   }
 
   async function save() {
-    if (editing === 'language' && !pickedLanguages.length) throw new Error('Choose at least one language');
+    if (editing === 'language' && !pickedLanguages.length) throw new Error(t('files.chooseLanguage'));
     const change: FileEdit =
       editing === 'language'
         ? { languages: languages.filter((l) => pickedLanguages.includes(l.id)) }
@@ -95,7 +96,7 @@
           : { releaseGroup: group.trim() };
     const call = bulkFilesCall(type, instance, picked.map((f) => f.record), change);
     await request(call.method, call.path, call.body);
-    toast(`${picked.length} file${picked.length === 1 ? '' : 's'} updated`);
+    toast(t('files.updated', { count: picked.length }));
     await load();
     onchanged();
   }
@@ -117,59 +118,59 @@
     }
     await load();
     onchanged();
-    if (failed) throw new Error(`${failed} of ${doomed.length} files could not be deleted`);
-    toast(`${doomed.length} file${doomed.length === 1 ? '' : 's'} deleted`);
+    if (failed) throw new Error(t('files.deleteFailed', { failed, count: doomed.length }));
+    toast(t('files.deleted', { count: doomed.length }));
   }
 </script>
 
-<Dialog bind:open title={type === 'sonarr' ? `Manage episodes · ${title}` : `Manage files · ${title}`} wide>
+<Dialog bind:open title={t(type === 'sonarr' ? 'files.manageEpisodes' : 'files.manageFiles', { title })} wide>
   {#if error}
     <Notice>{error}</Notice>
   {/if}
   {#if !files && !error}
-    <Skeleton rows={3} label="Loading…" />
+    <Skeleton rows={3} />
   {:else if files}
     {#if files.length === 0}
-      <p class="dim">No files</p>
+      <p class="dim">{t('files.none')}</p>
     {:else}
       <div class="selectall">
-        <label class="check"><input type="checkbox" checked={all} onchange={toggleAll} />Select all</label>
-        <button class="btn small" onclick={() => (byScore = byScore === 'desc' ? 'asc' : byScore === 'asc' ? null : 'desc')}>Sort by score{byScore === 'desc' ? ' ↓' : byScore === 'asc' ? ' ↑' : ''}</button>
+        <label class="check"><input type="checkbox" checked={all} onchange={toggleAll} />{t('files.selectAll')}</label>
+        <button class="btn small" onclick={() => (byScore = byScore === 'desc' ? 'asc' : byScore === 'asc' ? null : 'desc')}>{t('files.sortByScore')}{byScore === 'desc' ? ' ↓' : byScore === 'asc' ? ' ↑' : ''}</button>
       </div>
       <table class="list">
         <thead>
           <tr>
             <th class="pick"></th>
-            {#if type === 'sonarr'}<th>Episode</th>{/if}
-            <th>Path</th>
-            <th>Language</th>
-            <th>Quality</th>
-            <th>Release group</th>
-            <th aria-sort={byScore === 'asc' ? 'ascending' : byScore === 'desc' ? 'descending' : 'none'}>Score</th>
-            <th>Size</th>
+            {#if type === 'sonarr'}<th>{t('files.episode')}</th>{/if}
+            <th>{t('lib.col.path')}</th>
+            <th>{t('files.language')}</th>
+            <th>{t('act.col.quality')}</th>
+            <th>{t('act.col.group')}</th>
+            <th aria-sort={byScore === 'asc' ? 'ascending' : byScore === 'desc' ? 'descending' : 'none'}>{t('lib.epcol.score')}</th>
+            <th>{t('act.col.size')}</th>
           </tr>
         </thead>
         <tbody>
           {#each shown as f (f.id)}
             <tr class:picked={chosen.includes(f.id)}>
-              <td class="pick"><input type="checkbox" checked={chosen.includes(f.id)} onchange={() => toggle(f.id)} aria-label="Select {f.name}" /></td>
-              {#if type === 'sonarr'}<td data-label="Episode">{f.episode}</td>{/if}
-              <td data-label="Path" class="path">{f.name}</td>
-              <td data-label="Language">{f.languages}</td>
-              <td data-label="Quality"><span class="badge">{f.quality}</span></td>
-              <td data-label="Release group">{f.releaseGroup}</td>
-              <td data-label="Score"><ScoreCell score={f.score} formats={f.formats} /></td>
-              <td data-label="Size">{sizeText(f.size)}</td>
+              <td class="pick"><input type="checkbox" checked={chosen.includes(f.id)} onchange={() => toggle(f.id)} aria-label={t('files.select', { name: f.name })} /></td>
+              {#if type === 'sonarr'}<td data-label={t('files.episode')}>{f.episode}</td>{/if}
+              <td data-label={t('lib.col.path')} class="path">{f.name}</td>
+              <td data-label={t('files.language')}>{f.languages}</td>
+              <td data-label={t('act.col.quality')}><span class="badge">{f.quality}</span></td>
+              <td data-label={t('act.col.group')}>{f.releaseGroup}</td>
+              <td data-label={t('lib.epcol.score')}><ScoreCell score={f.score} formats={f.formats} /></td>
+              <td data-label={t('act.col.size')}>{sizeText(f.size)}</td>
             </tr>
           {/each}
         </tbody>
       </table>
       <div class="actions">
-        <span class="dim count" role="status">{chosen.length} of {files.length} selected</span>
-        <button class="btn" disabled={!chosen.length} onclick={() => edit('language')}>Language</button>
-        <button class="btn" disabled={!chosen.length} onclick={() => edit('quality')}>Quality</button>
-        <button class="btn" disabled={!chosen.length} onclick={() => edit('group')}>Release group</button>
-        <button class="btn danger" disabled={!chosen.length} onclick={ask}><Icon name="trash" size={16} /> Delete</button>
+        <span class="dim count" role="status">{t('files.selected', { n: chosen.length, count: files.length })}</span>
+        <button class="btn" disabled={!chosen.length} onclick={() => edit('language')}>{t('files.language')}</button>
+        <button class="btn" disabled={!chosen.length} onclick={() => edit('quality')}>{t('act.col.quality')}</button>
+        <button class="btn" disabled={!chosen.length} onclick={() => edit('group')}>{t('act.col.group')}</button>
+        <button class="btn danger" disabled={!chosen.length} onclick={ask}><Icon name="trash" size={16} /> {t('common.delete')}</button>
       </div>
     {/if}
   {/if}
@@ -177,37 +178,37 @@
 
 <ConfirmDialog
   bind:open={editOpen}
-  title={editing === 'language' ? 'Set language' : editing === 'quality' ? 'Set quality' : 'Set release group'}
-  label="Save"
+  title={editing === 'language' ? t('files.setLanguage') : editing === 'quality' ? t('files.setQuality') : t('files.setGroup')}
+  label={t('files.save')}
   onconfirm={save}
 >
-  <p class="dim">Applies to {picked.length} selected file{picked.length === 1 ? '' : 's'}.</p>
+  <p class="dim">{t('files.appliesTo', { count: picked.length })}</p>
   {#if editing === 'language'}
     <fieldset class="langs">
-      <legend class="dim">Languages</legend>
+      <legend class="dim">{t('act.col.languages')}</legend>
       {#each languages as l (l.id)}
         <label class="check"><input type="checkbox" checked={pickedLanguages.includes(l.id)} onchange={() => (pickedLanguages = pickedLanguages.includes(l.id) ? pickedLanguages.filter((x) => x !== l.id) : [...pickedLanguages, l.id])} />{l.name}</label>
       {/each}
     </fieldset>
   {:else if editing === 'quality'}
-    <label class="field"><span>Quality</span>
+    <label class="field"><span>{t('act.col.quality')}</span>
       <select class="input" bind:value={pickedQuality}>
         {#each qualities as q (q.key)}<option value={q.key}>{q.label}</option>{/each}
       </select>
     </label>
-    <label class="check"><input type="checkbox" bind:checked={proper} />Proper</label>
-    <label class="check"><input type="checkbox" bind:checked={real} />Real</label>
+    <label class="check"><input type="checkbox" bind:checked={proper} />{t('files.proper')}</label>
+    <label class="check"><input type="checkbox" bind:checked={real} />{t('files.real')}</label>
   {:else if editing === 'group'}
-    <label class="field"><span>Release group</span><input class="input" type="text" bind:value={group} placeholder="Empty clears the release group" /></label>
+    <label class="field"><span>{t('act.col.group')}</span><input class="input" type="text" bind:value={group} placeholder={t('files.groupHint')} /></label>
   {/if}
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={deleting} title="Delete {picked.length} file{picked.length === 1 ? '' : 's'}?" label="Delete {picked.length} file{picked.length === 1 ? '' : 's'}" danger onconfirm={remove}>
+<ConfirmDialog bind:open={deleting} title={t('files.deleteAsk', { count: picked.length })} label={t('files.deleteCount', { count: picked.length })} danger onconfirm={remove}>
   <ul class="doomed">
     {#each picked.slice(0, 5) as f (f.id)}<li>{f.name} <span class="dim">({sizeText(f.size)})</span></li>{/each}
-    {#if picked.length > 5}<li class="dim">and {picked.length - 5} more</li>{/if}
+    {#if picked.length > 5}<li class="dim">{t('files.andMore', { count: picked.length - 5 })}</li>{/if}
   </ul>
-  <p>The files will be deleted from the disk and cannot be restored. {title} stays in {instance}.</p>
+  <p>{t('files.deleteHint', { title, instance })}</p>
 </ConfirmDialog>
 
 <style>

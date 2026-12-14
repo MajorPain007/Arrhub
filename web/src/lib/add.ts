@@ -2,6 +2,7 @@ import type { Call } from './activity.ts';
 import type { ArrType } from './wanted.ts';
 import { coverUrl } from './detail.ts';
 import { numberText } from './format.ts';
+import { t, type Key } from './i18n.ts';
 
 export type Result = { key: string; title: string; year: number; overview: string; id: number; network: string; seasons: number; rating: number; poster: string; raw: Record<string, unknown> };
 
@@ -24,6 +25,8 @@ export type Folder = { id: number; path: string };
 export const seriesTypes = ['standard', 'daily', 'anime'];
 export const monitorOptions = ['all', 'future', 'missing', 'existing', 'firstSeason', 'lastSeason', 'pilot', 'none'];
 export const newItems = ['all', 'none'];
+
+export const monitorLabel = (value: string): string => t(`lib.monitor.${value}` as Key);
 export const movieMonitors = ['movieOnly', 'movieAndCollection', 'none'];
 export const availabilities = ['announced', 'inCinemas', 'released'];
 
@@ -83,8 +86,8 @@ export function lookupResults(type: ArrType, raw: Record<string, unknown>[], ins
 
 export function resultFacts(type: ArrType, r: Result): string[] {
   const facts = r.network ? [r.network] : [];
-  if (type === 'sonarr' && r.seasons > 0) facts.push(`${r.seasons} season${r.seasons === 1 ? '' : 's'}`);
-  if (r.rating > 0) facts.push(`Rating ${numberText(r.rating)}`);
+  if (type === 'sonarr' && r.seasons > 0) facts.push(t('lib.seasons', { count: r.seasons }));
+  if (r.rating > 0) facts.push(t('lib.rating', { rating: numberText(r.rating) }));
   return facts;
 }
 

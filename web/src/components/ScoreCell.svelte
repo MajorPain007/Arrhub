@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import { formatsTip, signedScore, type ReleaseRow } from '../lib/releases.ts';
 
   let { score, formats }: { score: number; formats: ReleaseRow['formats'] } = $props();
@@ -14,7 +15,7 @@
 
 <button
   class="score"
-  aria-label="Score {score}, show custom formats"
+  aria-label={t('release.scoreTip', { score })}
   aria-expanded={!!tip}
   onpointerenter={(e) => e.pointerType === 'mouse' && show(e.currentTarget)}
   onpointerleave={(e) => e.pointerType === 'mouse' && (tip = null)}

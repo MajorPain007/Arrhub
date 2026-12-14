@@ -55,11 +55,11 @@ test('the queue status icon has a screen reader text even without messages', () 
 
 test('the title select renders the whole library list only while its row is being used', () => {
   const src = read('pages/ManualImport.svelte');
-  const select = src.match(/<select[^>]*for \{r\.name\}[^>]*>[\s\S]*?<\/select>/);
+  const select = src.match(/<select[^>]*import\.titleFor[^>]*>[\s\S]*?<\/select>/);
   assert.ok(select, 'no title select');
   assert.match(select[0], /onfocus=\{\(\) => \(using = r\.path\)\}/);
   assert.match(select[0], /onpointerdown=\{\(\) => \(using = r\.path\)\}/);
-  assert.match(select[0], /\{#if using === r\.path\}\s*\{#each titles as t \(t\.id\)\}\s*\{#if t\.id !== r\.itemId\}/);
+  assert.match(select[0], /\{#if using === r\.path\}\s*\{#each titles as item \(item\.id\)\}\s*\{#if item\.id !== r\.itemId\}/);
   const loop = select[0].indexOf('{#each titles');
   assert.ok(loop > 0, 'no option loop over titles');
   const before = select[0].slice(0, loop);
@@ -70,7 +70,7 @@ test('the title select renders the whole library list only while its row is bein
 
 test('the title select always has an option for the row assignment', () => {
   const src = read('pages/ManualImport.svelte');
-  const select = src.match(/<select[^>]*for \{r\.name\}[^>]*>[\s\S]*?<\/select>/);
+  const select = src.match(/<select[^>]*import\.titleFor[^>]*>[\s\S]*?<\/select>/);
   assert.ok(select, 'no title select');
   assert.match(select[0], /<option[^>]*value=\{r\.itemId\}[^>]*>\s*\{r\.title\}/);
 });

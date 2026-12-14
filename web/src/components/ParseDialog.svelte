@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
@@ -33,23 +34,23 @@
   }
 </script>
 
-<Dialog bind:open title="Test parsing" {busy}>
+<Dialog bind:open title={t('parse.title')} {busy}>
   <form onsubmit={parse}>
     <label class="field">
-      <span>Release title or file name</span>
+      <span>{t('parse.input')}</span>
       <input class="input" bind:value={title} />
     </label>
-    <div class="actions"><button class="btn primary" disabled={busy || !title.trim()}>Parse</button></div>
+    <div class="actions"><button class="btn primary" disabled={busy || !title.trim()}>{t('parse.run')}</button></div>
   </form>
   {#if error}<Notice>{error}</Notice>{/if}
   {#if rows && rows.length === 0}
-    <p class="dim">Nothing was recognised in this title.</p>
+    <p class="dim">{t('parse.nothing')}</p>
   {:else if rows}
     <dl class="parsed">
       {#each rows as r (r.label)}<dt class="dim">{r.label}</dt><dd>{r.value}</dd>{/each}
     </dl>
   {/if}
-  <div class="actions"><button class="btn" onclick={() => (open = false)}>Close</button></div>
+  <div class="actions"><button class="btn" onclick={() => (open = false)}>{t('common.close')}</button></div>
 </Dialog>
 
 <style>

@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
 import type { Result } from './add.ts';
 import type { ArrType } from './wanted.ts';
+import { t } from './i18n.ts';
 
 export type Unmapped = { name: string; path: string; relativePath?: string };
 export type RootFolderRecord = { id: number; path: string; unmappedFolders?: Unmapped[] };
@@ -29,7 +30,7 @@ export const applyDefaults = (rows: ImportRow[], d: ImportDefaults): ImportRow[]
 
 export function importCall(type: ArrType, instance: string, rows: ImportRow[], rootFolder: string): Call {
   const chosen = rows.filter((r) => r.selected && canImport(r));
-  if (chosen.length === 0) throw new Error('Nothing to import');
+  if (chosen.length === 0) throw new Error(t('libimport.nothing'));
   const body = chosen.map((r) => {
     const { path: _path, added: _added, id: _id, ...suggestion } = r.choice!.raw;
     const common = { ...suggestion, path: r.path, rootFolderPath: rootFolder, qualityProfileId: r.profile, monitored: r.monitor !== 'none' };

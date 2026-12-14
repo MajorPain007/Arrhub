@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Empty from '../components/Empty.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
@@ -62,8 +63,8 @@
   let rows = $derived(data ? wantedRows(type, data) : []);
   let cells = $derived(new Map((data?.records ?? []).map((r) => [r.id, wantedCells(type, kind, r, { instance: instance.id, queue: live.queue?.items ?? [] })])));
   let allSelected = $derived(rows.length > 0 && rows.every((r) => selected.includes(r.id)));
-  const label = (k: Kind) => (k === 'missing' ? 'Missing' : 'Cutoff Unmet');
-  const noun = $derived(type === 'sonarr' ? 'episode' : 'movie');
+  const label = (k: Kind) => (k === 'missing' ? t('calendar.status.missing') : t('lib.quick.cutoff'));
+  const per = (text: 'searchStarted' | 'unmonitored' | 'unmonitorAsk' | 'unmonitorHint') => `wanted.${text}.${type}` as const;
 
   const labeled = ['inCinemas', 'digital', 'physical', 'runtime', 'lastSearched'];
 
@@ -113,7 +114,7 @@
     try {
       await send(searchSelected(type, instance.id, selected));
       actionError = '';
-      toast(`Search started for ${selected.length} ${noun}${selected.length === 1 ? '' : 's'}`);
+      toast(t(per('searchStarted'), { count: selected.length }));
     } catch (e) {
       actionError = messageOf(e);
     } finally {
@@ -126,7 +127,7 @@
     try {
       await send(searchSelected(type, instance.id, [row.id]));
       actionError = '';
-      toast(`Search started for ${row.title} ${row.detail}`);
+      toast(t('wanted.searchStartedFor', { title: `${row.title} ${row.detail}` }));
     } catch (e) {
       actionError = messageOf(e);
     } finally {
@@ -139,7 +140,7 @@
   async function searchEverything() {
     actionError = '';
     await send(searchAll(type, instance.id, kind));
-    toast(`Search started for all ${label(kind)} items`);
+    toast(t('wanted.searchAllStarted', { kind: label(kind) }));
   }
 
   async function unmonitor() {
@@ -147,60 +148,60 @@
     actionError = '';
     await send(unmonitorCall(type, instance.id, ids));
     selected = [];
-    toast(`${ids.length} ${noun}${ids.length === 1 ? '' : 's'} unmonitored`);
+    toast(t(per('unmonitored'), { count: ids.length }));
     await load();
   }
 </script>
 
 <Toolbar
-  label="Wanted"
+  label={t('wanted.title')}
   {segments}
   actions={[
-    { label: 'Search selected', icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },
-    { label: 'Search all', icon: 'search', disabled: busy, onclick: () => (allOpen = true) },
-    { label: 'Unmonitor Selected', icon: 'bookmark', disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },
-    { label: 'Manual Import', icon: 'inbox', onclick: () => (location.hash = hrefFor(manualImportRoute(instance.id))) },
-    { label: 'Options', icon: 'settings', onclick: () => (optioning = true) },
+    { label: t('lib.searchSelected'), icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },
+    { label: t('lib.searchAll'), icon: 'search', disabled: busy, onclick: () => (allOpen = true) },
+    { label: t('wanted.unmonitorSelected'), icon: 'bookmark', disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },
+    { label: t('wanted.manualImport'), icon: 'inbox', onclick: () => (location.hash = hrefFor(manualImportRoute(instance.id))) },
+    { label: t('wanted.options'), icon: 'settings', onclick: () => (optioning = true) },
   ]}
 />
 <div class="page">
   <div class="filters">
-    <label class="field"><span>Filter</span>
+    <label class="field"><span>{t('wanted.filter')}</span>
       <select class="input" value={filter} onchange={(e) => restart(() => (filter = e.currentTarget.value as WantedFilter))}>
-        <option value="monitored">Monitored</option>
-        <option value="unmonitored">Unmonitored</option>
+        <option value="monitored">{t('wanted.monitored')}</option>
+        <option value="unmonitored">{t('calendar.status.unmonitored')}</option>
       </select>
     </label>
-    <label class="field"><span>Sort by</span>
+    <label class="field"><span>{t('release.sortBy')}</span>
       <select class="input" value={sortKey} onchange={(e) => restart(() => (sortKey = e.currentTarget.value))}>
         {#each wantedSorts(type) as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
       </select>
     </label>
-    <button class="btn small" aria-label="Sort {direction === 'ascending' ? 'descending' : 'ascending'}" onclick={() => restart(() => (direction = direction === 'ascending' ? 'descending' : 'ascending'))}>
-      <Icon name="sort" size={16} />{direction === 'ascending' ? 'Ascending' : 'Descending'}
+    <button class="btn small" aria-label={direction === 'ascending' ? t('wanted.sortDescending') : t('wanted.sortAscending')} onclick={() => restart(() => (direction = direction === 'ascending' ? 'descending' : 'ascending'))}>
+      <Icon name="sort" size={16} />{direction === 'ascending' ? t('release.ascending') : t('release.descending')}
     </button>
   </div>
   {#if error}
-    <Notice>The list could not be loaded: {error}</Notice>
+    <Notice>{t('wanted.failed', { error })}</Notice>
   {/if}
   {#if actionError}
     <Notice>{actionError}</Notice>
   {/if}
 
   {#if data === null && !error}
-    <Skeleton rows={3} label="Loading {label(kind)}…" />
+    <Skeleton rows={3} label={t('wanted.loading', { kind: label(kind) })} />
   {:else if data && rows.length === 0}
-    <Empty icon="check" text="Nothing is {kind === 'missing' ? 'missing' : 'below the cutoff'}" />
+    <Empty icon="check" text={kind === 'missing' ? t('wanted.noneMissing') : t('wanted.noneCutoff')} />
   {/if}
 
   {#if rows.length > 0}
-    <label class="check"><input type="checkbox" checked={allSelected} onchange={toggleAll} />Select all on this page ({data?.totalRecords} in total)</label>
+    <label class="check"><input type="checkbox" checked={allSelected} onchange={toggleAll} />{t('wanted.selectPage', { count: data?.totalRecords ?? 0 })}</label>
   {/if}
   <div class="list">
     {#each rows as row, i (row.id)}
       {@const cell = cells.get(row.id)}
       <div class="row scrim rise" style:--i={i}>
-        <input type="checkbox" checked={selected.includes(row.id)} onchange={() => toggle(row.id)} aria-label="Select {row.title} {row.detail}" />
+        <input type="checkbox" checked={selected.includes(row.id)} onchange={() => toggle(row.id)} aria-label={t('files.select', { name: `${row.title} ${row.detail}` })} />
         <a class="thumb" href={hrefFor(rowRoute(type, instance.id, row))} tabindex="-1" aria-hidden="true"><Poster src={posterUrl({ instance: instance.id, seriesId: row.seriesId, movieId: row.movieId })} title={row.title} width="40px" /></a>
         <span class="meta">
           <span class="name"><a class="link" href={hrefFor(rowRoute(type, instance.id, row))}>{row.title}</a> <span class="dim">{row.detail}</span></span>
@@ -211,8 +212,8 @@
           </span>
         </span>
         <span class="buttons">
-          <button class="btn small ghost" title="Automatic search" aria-label="Automatic search {row.title} {row.detail}" disabled={busy} onclick={() => searchOne(row)}><Icon name="search" size={16} /></button>
-          <button class="btn small ghost" title="Interactive search" aria-label="Interactive search {row.title} {row.detail}" onclick={() => interactive(row)}><Icon name="user" size={16} /></button>
+          <button class="btn small ghost" title={t('episode.autoSearch')} aria-label={t('wanted.autoSearchOf', { title: `${row.title} ${row.detail}` })} disabled={busy} onclick={() => searchOne(row)}><Icon name="search" size={16} /></button>
+          <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: `${row.title} ${row.detail}` })} onclick={() => interactive(row)}><Icon name="user" size={16} /></button>
         </span>
       </div>
     {/each}
@@ -220,22 +221,22 @@
 
   {#if data && wantedPageCount(data) > 1}
     <div class="pager">
-      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>Previous</button>
-      <span class="dim">Page {data.page} of {wantedPageCount(data)}</span>
-      <button class="btn small" disabled={page >= wantedPageCount(data)} onclick={() => (page += 1)}>Next</button>
+      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>{t('wanted.previous')}</button>
+      <span class="dim">{t('pager.page', { page: data.page, pages: wantedPageCount(data) })}</span>
+      <button class="btn small" disabled={page >= wantedPageCount(data)} onclick={() => (page += 1)}>{t('wanted.next')}</button>
     </div>
   {/if}
 </div>
 
-<ConfirmDialog bind:open={allOpen} title="Search all {label(kind)} items?" label="Search all" onconfirm={searchEverything}>
-  <p>{instance.name || instance.id} searches every monitored {kind === 'missing' ? 'missing' : 'cutoff unmet'} {noun} {data ? `(${data.totalRecords})` : ''}. This can send many requests to your indexers.</p>
+<ConfirmDialog bind:open={allOpen} title={t('wanted.searchAllAsk', { kind: label(kind) })} label={t('lib.searchAll')} onconfirm={searchEverything}>
+  <p>{t(`wanted.searchAllHint.${kind}.${type}`, { name: instance.name || instance.id, count: data?.totalRecords ?? 0 })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={unmonitorOpen} title="Unmonitor {selected.length} {noun}{selected.length === 1 ? '' : 's'}?" label="Unmonitor" onconfirm={unmonitor}>
-  <p>{instance.name || instance.id} stops looking for {selected.length === 1 ? 'this' : 'these'} {noun}{selected.length === 1 ? '' : 's'}. No file is touched, you can monitor {selected.length === 1 ? 'it' : 'them'} again later.</p>
+<ConfirmDialog bind:open={unmonitorOpen} title={t(per('unmonitorAsk'), { count: selected.length })} label={t('wanted.unmonitor')} onconfirm={unmonitor}>
+  <p>{t(per('unmonitorHint'), { name: instance.name || instance.id, count: selected.length })}</p>
 </ConfirmDialog>
 
-<FieldPicker bind:open={optioning} title="Wanted options" options={wantedFields(type, kind)} value={fields} onchange={setFields} />
+<FieldPicker bind:open={optioning} title={t('wanted.optionsTitle')} options={wantedFields(type, kind)} value={fields} onchange={setFields} />
 
 <style>
   .page,

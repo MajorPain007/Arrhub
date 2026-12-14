@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import { untrack } from 'svelte';
   import BulkRenameDialog from '../components/BulkRenameDialog.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -30,6 +31,7 @@
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
   import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { coverSet, monitorOptions } from '../lib/detail.ts';
+  import { stateText } from '../lib/facts.ts';
   import { zoom } from '../lib/zoom.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
@@ -98,8 +100,8 @@
   let shownColumns = $derived(columnsOf(type).filter((c) => cols.includes(c.key)).sort((a, b) => cols.indexOf(a.key) - cols.indexOf(b.key)));
   const sortField = (key: string) => (key === 'status' ? 'monitored' : key);
   let allShown = $derived(shown.length > 0 && shown.every((i) => selected.includes(i.id)));
-  const count = (n: number) => `${n} ${n === 1 ? (type === 'sonarr' ? 'series' : 'movie') : noun}`;
-  const noun = $derived(type === 'sonarr' ? 'series' : 'movies');
+  const count = (n: number) => t(`library.count.${type}`, { count: n });
+  const noun = $derived(t(`library.noun.${type}`));
   const href = (i: LibItem) => detailHref(instance.id, i.id);
   const cover = (i: LibItem) => posterUrl({ instance: instance.id, seriesId: i.id, posterVersion: i.versions.poster });
 
@@ -128,15 +130,15 @@
       await request(call.method, call.path, call.body);
       toast(done);
     } catch (e) {
-      toast(`${label} could not be started: ${messageOf(e)}`);
+      toast(t('detail.notStarted', { label, error: messageOf(e) }));
     } finally {
       busy = false;
     }
   }
 
-  const refresh = (i: LibItem) => run(refreshCall(type, instance.id, i.id), 'Refresh', `Refresh of ${i.title} started`);
+  const refresh = (i: LibItem) => run(refreshCall(type, instance.id, i.id), t('library.refresh'), t('library.refreshOf', { title: i.title }));
 
-  const updateTitles = () => (selected.length ? run(bulkRefreshCall(type, instance.id, selected), 'Update', `Refresh of ${count(selected.length)} started`) : run(updateAllCall(type, instance.id), 'Update all', 'Refresh started'));
+  const updateTitles = () => (selected.length ? run(bulkRefreshCall(type, instance.id, selected), t('library.update'), t('library.refreshOf', { title: count(selected.length) })) : run(updateAllCall(type, instance.id), t('lib.updateAll'), t('library.refreshStarted')));
 
   async function searchTitles() {
     if (!selected.length) {
@@ -146,9 +148,9 @@
     busy = true;
     try {
       for (const call of bulkSearchCalls(type, instance.id, selected)) await request(call.method, call.path, call.body);
-      toast(`Search for ${count(selected.length)} started`);
+      toast(t('library.searchFor', { title: count(selected.length) }));
     } catch (e) {
-      toast(`Search could not be started: ${messageOf(e)}`);
+      toast(t('library.searchFailed', { error: messageOf(e) }));
     } finally {
       busy = false;
     }
@@ -162,24 +164,24 @@
 
   async function applyTags() {
     const change: BulkChange = { tags: { mode: tagMode || 'add', ids: tagIds } };
-    if (!hasChange(change)) throw new Error('Choose at least one tag');
+    if (!hasChange(change)) throw new Error(t('library.chooseTag'));
     const call = bulkEditCall(type, instance.id, selected, change);
     await request(call.method, call.path, call.body);
-    toast(`Tags of ${count(selected.length)} changed`);
+    toast(t('library.tagsChanged', { title: count(selected.length) }));
     await load();
   }
 
   async function updateMonitoring() {
-    if (!monitorHow) throw new Error('Choose which episodes to monitor');
+    if (!monitorHow) throw new Error(t('monitoring.choose'));
     const call = bulkMonitoringCall(instance.id, selected, monitorHow);
     await request(call.method, call.path, call.body);
-    toast(`Monitoring of ${count(selected.length)} changed`);
+    toast(t('library.monitoringChanged', { title: count(selected.length) }));
     await load();
   }
 
   const searchAllMissing = () => {
     const call = searchAll(type, instance.id, 'missing');
-    return request(call.method, call.path, call.body).then(() => toast('Search for missing started'));
+    return request(call.method, call.path, call.body).then(() => toast(t('library.missingSearchStarted')));
   };
 
   function readFilters(): CustomFilter[] {
@@ -206,12 +208,12 @@
 
   async function keepFilter() {
     persist(saveFilter(saved, draftName, toStored(draft, profiles, tags, saved.find((f) => f.id === draftId)?.conditions), draftId));
-    toast('Filter saved');
+    toast(t('library.filterSaved'));
   }
 
   function dropFilter(f: CustomFilter) {
     persist(removeFilter(saved, f.id));
-    toast(`Filter ${f.name} deleted`);
+    toast(t('library.filterDeleted', { name: f.name }));
   }
 
   let barHeight = $state(0);
@@ -287,10 +289,10 @@
       monitorNew,
       minAvailability,
     };
-    if (!hasChange(change)) throw new Error('Choose at least one change');
+    if (!hasChange(change)) throw new Error(t('library.chooseChange'));
     const call = bulkEditCall(type, instance.id, targets, change);
     await request(call.method, call.path, call.body);
-    toast(`${count(targets.length)} changed`);
+    toast(t('library.changed', { title: count(targets.length) }));
     await load();
   }
 
@@ -302,7 +304,7 @@
   async function removeSelected() {
     const call = bulkDeleteCall(type, instance.id, selected, exclusion);
     await request(call.method, call.path, call.body);
-    toast(`${count(selected.length)} removed`);
+    toast(t('library.removed', { title: count(selected.length) }));
     selected = [];
     await load();
   }
@@ -436,30 +438,30 @@
 </script>
 
 {#snippet conditionFields(c: Conditions)}
-  <select class="input" aria-label="Monitored" bind:value={c.monitored}>
-    <option value="all">Monitored: all</option>
-    <option value="yes">Monitored</option>
-    <option value="no">Not monitored</option>
+  <select class="input" aria-label={t('wanted.monitored')} bind:value={c.monitored}>
+    <option value="all">{t('library.monitoredAll')}</option>
+    <option value="yes">{t('wanted.monitored')}</option>
+    <option value="no">{t('episode.notMonitored')}</option>
   </select>
-  <select class="input" aria-label="Status" bind:value={c.status}>
-    <option value="">Status: all</option>
-    {#each statuses(items ?? []) as s (s)}<option value={s}>{s}</option>{/each}
+  <select class="input" aria-label={t('lib.col.status')} bind:value={c.status}>
+    <option value="">{t('library.statusAll')}</option>
+    {#each statuses(items ?? []) as s (s)}<option value={s}>{stateText(s)}</option>{/each}
   </select>
-  <select class="input" aria-label="Quality profile" bind:value={c.profile}>
-    <option value={0}>Profile: all</option>
+  <select class="input" aria-label={t('lib.col.profile')} bind:value={c.profile}>
+    <option value={0}>{t('library.profileAll')}</option>
     {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
   </select>
-  <select class="input" aria-label="Tag" bind:value={c.tag}>
-    <option value={0}>Tag: all</option>
-    {#each tags as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+  <select class="input" aria-label={t('library.tag')} bind:value={c.tag}>
+    <option value={0}>{t('library.tagAll')}</option>
+    {#each tags as tag (tag.id)}<option value={tag.id}>{tag.label}</option>{/each}
   </select>
-  <label class="check"><input type="checkbox" bind:checked={c.missing} />Missing only</label>
+  <label class="check"><input type="checkbox" bind:checked={c.missing} />{t('library.missingOnly')}</label>
   {#if type === 'radarr'}
-    <select class="input" aria-label="More" bind:value={c.extra}>
-      <option value="">More: none</option>
-      <option value="wanted">Wanted</option>
-      <option value="cutoff">Cutoff unmet</option>
-      <option value="downloaded">Downloaded</option>
+    <select class="input" aria-label={t('common.more')} bind:value={c.extra}>
+      <option value="">{t('library.moreNone')}</option>
+      <option value="wanted">{t('lib.quick.wanted')}</option>
+      <option value="cutoff">{t('lib.quick.cutoff')}</option>
+      <option value="downloaded">{t('calendar.status.downloaded')}</option>
     </select>
   {/if}
 {/snippet}
@@ -468,64 +470,64 @@
 
 <div class="lib">
 <Toolbar
-  label="Library"
+  label={t('menu.library')}
   {segments}
   actions={[
     { label: refreshLabel(selected.length), icon: 'refresh', disabled: busy, onclick: updateTitles },
-    { label: 'RSS Sync', icon: 'rss', disabled: busy, onclick: () => run(rssSyncCall(instance.id), 'RSS sync', 'RSS sync started') },
+    { label: t('library.rss'), icon: 'rss', disabled: busy, onclick: () => run(rssSyncCall(instance.id), t('library.rss'), t('library.rssStarted')) },
     { label: searchLabel(selected.length), icon: 'search', disabled: busy, onclick: searchTitles },
-    ...(type === 'radarr' ? [{ label: 'Manual Import', icon: 'inbox' as const, onclick: () => (location.hash = hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: 'import' })) }] : []),
-    { label: 'Select mode', icon: 'select', pressed: selecting, onclick: toggleSelecting },
-    ...(type === 'sonarr' ? [{ label: 'Test Parsing', icon: 'logs' as const, onclick: () => (parsing = true) }] : []),
+    ...(type === 'radarr' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, onclick: () => (location.hash = hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: 'import' })) }] : []),
+    { label: t('library.selectMode'), icon: 'select', pressed: selecting, onclick: toggleSelecting },
+    ...(type === 'sonarr' ? [{ label: t('parse.title'), icon: 'logs' as const, onclick: () => (parsing = true) }] : []),
   ]}
 >
-  {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size" title="Size" bind:value={tile} />{/if}
-  {#if !narrow.on}<input class="input search" type="search" placeholder="Search" aria-label="Search the title" bind:value={filter.query} />{/if}
-  <button class="btn tool optbtn" title="Options" aria-label="Options" onclick={() => (optioning = true)}><Icon name="settings" size={18} /></button>
-  <Menu label="View" icon="view" iconly>
+  {#if sized && !narrow.on}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label={t('library.tileSize')} title={t('library.tileSize')} bind:value={tile} />{/if}
+  {#if !narrow.on}<input class="input search" type="search" placeholder={t('add.search')} aria-label={t('library.searchTitle')} bind:value={filter.query} />{/if}
+  <button class="btn tool optbtn" title={t('wanted.options')} aria-label={t('wanted.options')} onclick={() => (optioning = true)}><Icon name="settings" size={18} /></button>
+  <Menu label={t('library.view')} icon="view" iconly>
     {#each views as v (v.key)}
       <button class="btn" class:primary={view === v.key} aria-pressed={view === v.key} onclick={() => show(v.key)}>{v.label}</button>
     {/each}
-    {#if sized}<input class="insizer" type="range" min={tileRange.min} max={tileRange.max} aria-label="Size in the menu" bind:value={tile} />{/if}
+    {#if sized}<input class="insizer" type="range" min={tileRange.min} max={tileRange.max} aria-label={t('library.tileSize')} bind:value={tile} />{/if}
   </Menu>
-  <Menu label="Sort" icon="sort" iconly>
+  <Menu label={t('library.sort')} icon="sort" iconly>
     {#each sortOptions(type) as o (o.key)}
       <button class="btn" class:primary={sortKey === o.key} aria-pressed={sortKey === o.key} onclick={() => sortTo(o.key)}>{o.label}</button>
     {/each}
-    <button class="btn" aria-label={direction === 'asc' ? 'Ascending' : 'Descending'} onclick={flip}>
-      <Icon name="chevron" size={16} />{direction === 'asc' ? 'Ascending' : 'Descending'}
+    <button class="btn" aria-label={direction === 'asc' ? t('release.ascending') : t('release.descending')} onclick={flip}>
+      <Icon name="chevron" size={16} />{direction === 'asc' ? t('release.ascending') : t('release.descending')}
     </button>
   </Menu>
-  <Menu label="Filter" icon="filter" iconly>
+  <Menu label={t('wanted.filter')} icon="filter" iconly>
     {#if items}
-      <input class="input infilter" type="search" placeholder="Search the title" aria-label="Search the title in the filter" bind:value={filter.query} />
-      <div class="saved quick" role="group" aria-label="Quick filters">
+      <input class="input infilter" type="search" placeholder={t('library.searchTitle')} aria-label={t('library.searchTitle')} bind:value={filter.query} />
+      <div class="saved quick" role="group" aria-label={t('library.quickFilters')}>
         {#each quickFilters(type) as q (q.key)}
           {@const on = sameConditions(conditionsOf(filter), { ...conditionsOf(noFilter), ...q.conditions })}
           <button class="btn" class:primary={on} aria-pressed={on} onclick={() => (filter = { ...filter, ...noQuick, ...q.conditions })}>{q.label}</button>
         {/each}
       </div>
       {@render conditionFields(filter)}
-      <div class="saved" role="group" aria-label="Saved filters">
+      <div class="saved" role="group" aria-label={t('library.savedFilters')}>
         {#each saved as f (f.id)}
           {@const ids = fromStored(f.conditions, profiles, tags)}
           <div class="savedrow">
             <button class="btn" class:primary={sameConditions(conditionsOf(filter), ids)} aria-pressed={sameConditions(conditionsOf(filter), ids)} onclick={() => (filter = applyConditions(filter, ids))}>{f.name}</button>
-            <button class="btn tool" title="Edit {f.name}" aria-label="Edit {f.name}" onclick={() => askFilter(f)}><Icon name="edit" size={16} /></button>
-            <button class="btn tool" title="Delete {f.name}" aria-label="Delete {f.name}" onclick={() => dropFilter(f)}><Icon name="trash" size={16} /></button>
+            <button class="btn tool" title={t('collection.editOf', { title: f.name })} aria-label={t('collection.editOf', { title: f.name })} onclick={() => askFilter(f)}><Icon name="edit" size={16} /></button>
+            <button class="btn tool" title={t('library.deleteOf', { name: f.name })} aria-label={t('library.deleteOf', { name: f.name })} onclick={() => dropFilter(f)}><Icon name="trash" size={16} /></button>
           </div>
         {/each}
-        <button class="btn" onclick={() => askFilter()}><Icon name="plus" size={16} />Save as custom filter…</button>
+        <button class="btn" onclick={() => askFilter()}><Icon name="plus" size={16} />{t('library.saveFilter')}</button>
       </div>
     {:else}
-      <span class="dim">Loading…</span>
+      <span class="dim">{t('common.loading')}</span>
     {/if}
   </Menu>
 </Toolbar>
 
 <div class="frame" bind:this={frame}>
 {#if jumps.length}
-  <nav class="jumpcol" aria-label="Jump to letter" style:height="{barHeight}px">
+  <nav class="jumpcol" aria-label={t('library.jump')} style:height="{barHeight}px">
     {#each jumps as j (j.letter)}
       <button disabled={j.id === null} onclick={() => jump(j.id)}>{j.letter}</button>
     {/each}
@@ -533,33 +535,33 @@
 {/if}
 <div class="page" style:--tile="{tile}px">
   {#if error}
-    <Notice>The library could not be loaded: {error}</Notice>
+    <Notice>{t('library.failed', { error })}</Notice>
   {/if}
 
   {#if items === null && !error}
-    <Skeleton rows={4} label="Loading the library…" />
+    <Skeleton rows={4} label={t('library.loading')} />
   {/if}
 
   {#if items}
     {#if narrow.on}
-      <input class="input search" type="search" placeholder="Search the title" aria-label="Search the title" bind:value={filter.query} />
+      <input class="input search" type="search" placeholder={t('library.searchTitle')} aria-label={t('library.searchTitle')} bind:value={filter.query} />
     {/if}
     {#if selecting}
-      <div class="bulk" role="group" aria-label="Selection">
-        <label class="check"><input type="checkbox" aria-label="Select all shown" checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{selected.length} selected</strong></label>
-        <button class="btn small" disabled={!selected.length} onclick={() => askEdit()}><Icon name="edit" size={16} />Edit…</button>
-        <button class="btn small" disabled={!selected.length} onclick={askTags}><Icon name="bookmark" size={16} />Set Tags…</button>
-        {#if type === 'sonarr'}<button class="btn small" disabled={!selected.length} onclick={() => ((monitorHow = ''), (monitoring = true))}><Icon name="calendar" size={16} />Update Monitoring…</button>{/if}
-        <button class="btn small" disabled={!selected.length} onclick={() => (renaming = true)}><Icon name="file" size={16} />Rename Files…</button>
-        <button class="btn small danger" disabled={!selected.length} onclick={askDelete}><Icon name="trash" size={16} />Delete…</button>
-        <button class="btn small" disabled={!selected.length} onclick={() => (selected = [])}>Clear</button>
+      <div class="bulk" role="group" aria-label={t('library.selection')}>
+        <label class="check"><input type="checkbox" aria-label={t('library.selectShown')} checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{t('library.selected', { count: selected.length })}</strong></label>
+        <button class="btn small" disabled={!selected.length} onclick={() => askEdit()}><Icon name="edit" size={16} />{t('library.editDots')}</button>
+        <button class="btn small" disabled={!selected.length} onclick={askTags}><Icon name="bookmark" size={16} />{t('library.setTags')}</button>
+        {#if type === 'sonarr'}<button class="btn small" disabled={!selected.length} onclick={() => ((monitorHow = ''), (monitoring = true))}><Icon name="calendar" size={16} />{t('library.updateMonitoring')}</button>{/if}
+        <button class="btn small" disabled={!selected.length} onclick={() => (renaming = true)}><Icon name="file" size={16} />{t('library.renameFiles')}</button>
+        <button class="btn small danger" disabled={!selected.length} onclick={askDelete}><Icon name="trash" size={16} />{t('library.deleteDots')}</button>
+        <button class="btn small" disabled={!selected.length} onclick={() => (selected = [])}>{t('library.clear')}</button>
       </div>
     {/if}
 
     {#if items.length === 0}
-      <p class="dim">This instance has no {noun} yet</p>
+      <p class="dim">{t(`library.none.${type}`)}</p>
     {:else if shown.length === 0}
-      <p class="dim">No {noun} match these filters</p>
+      <p class="dim">{t('library.noMatch', { noun })}</p>
     {:else if view === 'grid'}
       <div class="grid" use:zoom={sizer}>
         {#each shown as i (i.id)}
@@ -567,12 +569,12 @@
           <div class="card" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} srcset={coverSet(instance.id, i.id, 'poster', i.versions.poster)} sizes="{settled}px" title={i.title} lift /></a>
-              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
-            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {type === 'sonarr' ? `${i.files} of ${i.episodes} episodes` : st.kind === 'running' ? 'Not released' : i.info}{i.monitored ? '' : ', not monitored'}" />
+            <StatusBar kind={st.kind} pct={st.pct} label={`${i.title}: ${type === 'sonarr' ? t('lib.progress', { have: i.files, count: i.episodes }) : st.kind === 'running' ? t('lib.unreleased') : i.info}${i.monitored ? '' : ', ' + t('detail.notMonitored')}`} />
             <a class="title" href={href(i)}>{i.title}</a>
             {#each infoLines(type, infos, i, cellCtx) as line, n (n)}<span class="dim small">{line}</span>{/each}
-            {#if !i.monitored}<span class="dim small">not monitored</span>{/if}
+            {#if !i.monitored}<span class="dim small">{t('detail.notMonitored')}</span>{/if}
             {#if downloads.has(i.id)}<span class="small dl">{cellText(type, 'status', i, cellCtx)}{type === 'sonarr' ? ` · ${cellText(type, 'episodes', i, cellCtx)}` : ''}</span>{/if}
             {#if infos.includes('progress')}<span class="dim small">{progressOf(type, i, downloads.get(i.id)?.queued)}</span>{/if}
           </div>
@@ -585,10 +587,10 @@
           <article class="row scrim" id="item-{i.id}">
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} /></a>
-              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <div class="body">
-              <div class="head"><a class="title" href={href(i)}>{i.title}</a>{#if !i.monitored}<span class="badge">not monitored</span>{/if}</div>
+              <div class="head"><a class="title" href={href(i)}>{i.title}</a>{#if !i.monitored}<span class="badge">{t('detail.notMonitored')}</span>{/if}</div>
               {#if i.overview}<p class="plot">{i.overview}</p>{/if}
               <p class="facts dim small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</p>
               {#each infoLines(type, infos.filter((k) => !overviewHas.includes(k)), i, cellCtx) as line, n (n)}<p class="facts dim small">{line}</p>{/each}
@@ -603,10 +605,10 @@
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card fcard" id="item-{i.id}">
             <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id, i.versions.fanart)} srcset={coverSet(instance.id, i.id, 'fanart', i.versions.fanart)} sizes="{settled * 2}px" title={i.title} ratio="16 / 9" lift /></a>
-            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             <div class="cap">
               <a class="title" href={href(i)}>{#if i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="logo" src={logoUrl(instance.id, i.id, i.versions.clearlogo)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} /><span class="sr">{i.title}</span>{:else}{i.title}{/if}</a>
-              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
+              <StatusBar kind={st.kind} pct={st.pct} label={`${i.title}: ${progressOf(type, i, downloads.get(i.id)?.queued)}${i.monitored ? '' : ', ' + t('detail.notMonitored')}`} />
             </div>
           </div>
         {/each}
@@ -619,13 +621,13 @@
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={i.banner ? bannerUrl(instance.id, i.id, i.versions.banner) : fanartUrl(instance.id, i.id, i.versions.fanart)} srcset={i.banner ? coverSet(instance.id, i.id, 'banner', i.versions.banner) : coverSet(instance.id, i.id, 'fanart', i.versions.fanart)} sizes="{settled * 6}px" title={i.title} ratio="758 / 140" /></a>
               {#if !i.banner && i.logo && !logoBad.includes(`${instance.id}/${i.id}`)}<img class="blogo" src={logoUrl(instance.id, i.id, i.versions.clearlogo)} alt="" loading="lazy" onerror={() => (logoBad = [...logoBad, `${instance.id}/${i.id}`])} />{/if}
-              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <div class="binfo">
               <a class="title" href={href(i)}>{i.title}</a>
               <span class="small">{factsOf(type, i).join(' · ')}</span>
               <span class="small">{progressOf(type, i, downloads.get(i.id)?.queued)}{nextOf(i) ? ` · ${nextOf(i)}` : ''}</span>
-              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
+              <StatusBar kind={st.kind} pct={st.pct} label={`${i.title}: ${progressOf(type, i, downloads.get(i.id)?.queued)}${i.monitored ? '' : ', ' + t('detail.notMonitored')}`} />
             </div>
           </article>
         {/each}
@@ -638,14 +640,14 @@
             <img class="gsrc" src={blurUrl(instance.id, i.id, i.versions.fanart)} alt="" loading="lazy" onload={paint} /><canvas class="gbg" aria-hidden="true"></canvas>
             <div class="cover">
               <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} lift /></a>
-              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+              {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <div class="gbody">
               <a class="title" href={href(i)}>{i.title}</a>
               {#each infoLines(type, infos, i, cellCtx) as line, n (n)}<span class="small">{line}</span>{/each}
-              {#if !i.monitored}<span class="small">not monitored</span>{/if}
+              {#if !i.monitored}<span class="small">{t('detail.notMonitored')}</span>{/if}
               <span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
-              <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
+              <StatusBar kind={st.kind} pct={st.pct} label={`${i.title}: ${progressOf(type, i, downloads.get(i.id)?.queued)}${i.monitored ? '' : ', ' + t('detail.notMonitored')}`} />
             </div>
           </article>
         {/each}
@@ -665,8 +667,8 @@
                 <span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
               </div>
             </div>
-            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
-            <StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}{i.monitored ? '' : ', not monitored'}" />
+            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            <StatusBar kind={st.kind} pct={st.pct} label={`${i.title}: ${progressOf(type, i, downloads.get(i.id)?.queued)}${i.monitored ? '' : ', ' + t('detail.notMonitored')}`} />
             <a class="title" href={href(i)}>{i.title}</a>
           </div>
         {/each}
@@ -677,7 +679,7 @@
           <div class="book" id="item-{i.id}">
             <a class="spine" href={href(i)}><span class="stitle">{i.title}</span></a>
             <a class="open" href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} /></a>
-            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
+            {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
           </div>
         {/each}
       </div>
@@ -697,13 +699,13 @@
           <tbody>
             {#each shown as i (i.id)}
               <tr id="item-{i.id}">
-                {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label="Select {i.title}" checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
+                {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
                 <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
                 {#each shownColumns as c (c.key)}
                   {#if c.key === 'title'}
-                    <td data-label="Title"><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">not monitored</span>{/if}</td>
+                    <td class="name" data-label={t('lib.col.title')}><a href={href(i)}>{i.title}</a>{#if !i.monitored} <span class="badge">{t('detail.notMonitored')}</span>{/if}</td>
                   {:else if c.key === 'actions'}
-                    <td class="nw acts"><button class="btn tool small ghost" title="Refresh {i.title}" aria-label="Refresh {i.title}" disabled={busy} onclick={() => refresh(i)}><Icon name="refresh" size={16} /></button><button class="btn tool small ghost" title="Edit {i.title}" aria-label="Edit {i.title}" onclick={() => askEdit([i.id])}><Icon name="edit" size={16} /></button></td>
+                    <td class="nw acts"><button class="btn tool small ghost" title={t('library.refreshItem', { title: i.title })} aria-label={t('library.refreshItem', { title: i.title })} disabled={busy} onclick={() => refresh(i)}><Icon name="refresh" size={16} /></button><button class="btn tool small ghost" title={t('collection.editOf', { title: i.title })} aria-label={t('collection.editOf', { title: i.title })} onclick={() => askEdit([i.id])}><Icon name="edit" size={16} /></button></td>
                   {:else}
                     <td class="nw" data-label={c.label}><span class:warn={(c.key === 'episodes' || c.key === 'status') && i.missing} class:dl={downloads.has(i.id) && (c.key === 'episodes' || c.key === 'status')}>{cellText(type, c.key, i, cellCtx)}</span></td>
                   {/if}
@@ -714,26 +716,26 @@
         </table>
       </div>
     {/if}
-    <ul class="legend scrim" aria-label="Legend">
+    <ul class="legend scrim" aria-label={t('library.legend')}>
       {#each legendOf(type) as l (l.label)}<li><span class="swatch {l.kind}"></span>{l.label}</li>{/each}
     </ul>
-    <footer class="foot float"><span>{shown.length} of {items.length} {noun}</span><span class="dim">{statsText(type, libraryStats(shown))}</span></footer>
+    <footer class="foot float"><span>{t('library.shown', { n: shown.length, count: items.length, noun })}</span><span class="dim">{statsText(type, libraryStats(shown))}</span></footer>
   {/if}
 </div>
 </div>
 </div>
 
-<Dialog bind:open={optioning} title={view === 'table' ? 'Table options' : 'Poster options'}>
+<Dialog bind:open={optioning} title={view === 'table' ? t('library.tableOptions') : t('library.posterOptions')}>
   {#if view === 'table'}
-    <p class="dim">Choose which columns are visible and in which order they appear.</p>
+    <p class="dim">{t('library.columnsHint')}</p>
     <ul class="colpick">
       {#each cols as k, n (k)}
         {@const c = columnsOf(type).find((x) => x.key === k)}
         {#if c}
           <li>
             <label class="check"><input type="checkbox" checked disabled={k === 'title'} onchange={() => setColumns(toggleColumn(type, cols, k))} />{c.label}</label>
-            <button class="btn tool small ghost" aria-label="Move {c.label} up" disabled={n === 0} onclick={() => setColumns(moveColumn(cols, k, -1))}><Icon name="chevron" size={14} /></button>
-            <button class="btn tool small ghost down" aria-label="Move {c.label} down" disabled={n === cols.length - 1} onclick={() => setColumns(moveColumn(cols, k, 1))}><Icon name="chevron" size={14} /></button>
+            <button class="btn tool small ghost" aria-label={t('library.moveUp', { name: c.label })} disabled={n === 0} onclick={() => setColumns(moveColumn(cols, k, -1))}><Icon name="chevron" size={14} /></button>
+            <button class="btn tool small ghost down" aria-label={t('library.moveDown', { name: c.label })} disabled={n === cols.length - 1} onclick={() => setColumns(moveColumn(cols, k, 1))}><Icon name="chevron" size={14} /></button>
           </li>
         {/if}
       {/each}
@@ -742,136 +744,136 @@
       {/each}
     </ul>
   {:else}
-    <p class="dim">Choose which lines appear under each title in Posters, Glass, Flip and Overview.</p>
+    <p class="dim">{t('library.infoHint')}</p>
     <ul class="colpick">
       {#each infoOptions(type) as o (o.key)}
         <li><label class="check"><input type="checkbox" checked={infos.includes(o.key)} onchange={() => setInfos(infos.includes(o.key) ? infos.filter((k) => k !== o.key) : [...infos, o.key])} />{o.label}</label></li>
       {/each}
     </ul>
   {/if}
-  <div class="actions"><button class="btn primary" onclick={() => (optioning = false)}>Close</button></div>
+  <div class="actions"><button class="btn primary" onclick={() => (optioning = false)}>{t('common.close')}</button></div>
 </Dialog>
 
-<ConfirmDialog bind:open={naming} title={draftId ? 'Edit filter' : 'Save custom filter'} label="Save" onconfirm={keepFilter}>
+<ConfirmDialog bind:open={naming} title={draftId ? t('library.editFilter') : t('library.saveFilterTitle')} label={t('files.save')} onconfirm={keepFilter}>
   <label class="field">
-    <span>Name</span>
+    <span>{t('common.name')}</span>
     <input class="input" bind:value={draftName} />
   </label>
   {@render conditionFields(draft)}
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={searchingAll} title="Search all missing {noun}?" label="Search" onconfirm={searchAllMissing}>
-  <p>{instance.name || instance.id} will search for every monitored {type === 'sonarr' ? 'episode' : 'movie'} that is missing. This can send many requests to your indexers.</p>
+<ConfirmDialog bind:open={searchingAll} title={t('library.searchMissingAsk', { noun })} label={t('add.search')} onconfirm={searchAllMissing}>
+  <p>{t(`library.searchMissingHint.${type}`, { name: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={editing} title="Edit {count(targets.length)}" label="Apply to {count(targets.length)}" onconfirm={apply}>
+<ConfirmDialog bind:open={editing} title={t('collection.editOf', { title: count(targets.length) })} label={t('library.applyTo', { title: count(targets.length) })} onconfirm={apply}>
   <label class="field">
-    <span>Monitored</span>
+    <span>{t('wanted.monitored')}</span>
     <select class="input" bind:value={monitor}>
-      <option value="">No change</option>
-      <option value="yes">Monitored</option>
-      <option value="no">Not monitored</option>
+      <option value="">{t('library.noChange')}</option>
+      <option value="yes">{t('wanted.monitored')}</option>
+      <option value="no">{t('episode.notMonitored')}</option>
     </select>
   </label>
   <label class="field">
-    <span>Quality profile</span>
+    <span>{t('lib.col.profile')}</span>
     <select class="input" bind:value={profile}>
-      <option value={0}>No change</option>
+      <option value={0}>{t('library.noChange')}</option>
       {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
     </select>
   </label>
   <label class="field">
-    <span>Root folder</span>
+    <span>{t('add.rootFolder')}</span>
     <select class="input" bind:value={rootFolder}>
-      <option value="">No change</option>
+      <option value="">{t('library.noChange')}</option>
       {#each folders as f (f.id)}<option value={f.path}>{f.path}</option>{/each}
     </select>
   </label>
-  {#if foldersError}<Notice>The root folders could not be loaded: {foldersError}</Notice>{/if}
+  {#if foldersError}<Notice>{t('library.foldersFailed', { error: foldersError })}</Notice>{/if}
   {#if rootFolder}
-    <label class="check"><input type="checkbox" bind:checked={moveFiles} />Move the files to the new root folder</label>
+    <label class="check"><input type="checkbox" bind:checked={moveFiles} />{t('library.moveFiles')}</label>
   {/if}
   {#if type === 'sonarr'}
     <label class="field">
-      <span>Monitor new seasons</span>
+      <span>{t('lib.col.monitorNew')}</span>
       <select class="input" bind:value={monitorNew}>
-        <option value="">No change</option>
-        <option value="all">All</option>
-        <option value="none">None</option>
+        <option value="">{t('library.noChange')}</option>
+        <option value="all">{t('lib.state.all')}</option>
+        <option value="none">{t('lib.state.none')}</option>
       </select>
     </label>
     <label class="field">
-      <span>Series type</span>
+      <span>{t('lib.col.type')}</span>
       <select class="input" bind:value={seriesType}>
-        <option value="">No change</option>
-        <option value="standard">Standard</option>
-        <option value="daily">Daily</option>
-        <option value="anime">Anime</option>
+        <option value="">{t('library.noChange')}</option>
+        <option value="standard">{t('lib.state.standard')}</option>
+        <option value="daily">{t('lib.state.daily')}</option>
+        <option value="anime">{t('lib.state.anime')}</option>
       </select>
     </label>
     <label class="field">
-      <span>Season folders</span>
+      <span>{t('add.seasonFolders')}</span>
       <select class="input" bind:value={seasonFolder}>
-        <option value="">No change</option>
-        <option value="yes">Yes</option>
-        <option value="no">No</option>
+        <option value="">{t('library.noChange')}</option>
+        <option value="yes">{t('lib.yes')}</option>
+        <option value="no">{t('lib.no')}</option>
       </select>
     </label>
   {:else}
     <label class="field">
-      <span>Minimum availability</span>
+      <span>{t('lib.col.minAvailability')}</span>
       <select class="input" bind:value={minAvailability}>
-        <option value="">No change</option>
-        <option value="announced">Announced</option>
-        <option value="inCinemas">In Cinemas</option>
-        <option value="released">Released</option>
+        <option value="">{t('library.noChange')}</option>
+        <option value="announced">{t('lib.state.announced')}</option>
+        <option value="inCinemas">{t('lib.state.inCinemas')}</option>
+        <option value="released">{t('lib.state.released')}</option>
       </select>
     </label>
   {/if}
   <label class="field">
-    <span>Tags</span>
+    <span>{t('lib.col.tags')}</span>
     <select class="input" bind:value={tagMode}>
-      <option value="">No change</option>
-      <option value="add">Add the chosen tags</option>
-      <option value="remove">Remove the chosen tags</option>
-      <option value="replace">Replace all tags with the chosen tags</option>
+      <option value="">{t('library.noChange')}</option>
+      <option value="add">{t('library.tagsAdd')}</option>
+      <option value="remove">{t('library.tagsRemove')}</option>
+      <option value="replace">{t('library.tagsReplace')}</option>
     </select>
   </label>
   {#if tagMode}
-    <div class="field" role="group" aria-label="Tags">
-      {#each tags as t (t.id)}
-        <label class="check"><input type="checkbox" checked={tagIds.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
+    <div class="field" role="group" aria-label={t('lib.col.tags')}>
+      {#each tags as tag (tag.id)}
+        <label class="check"><input type="checkbox" checked={tagIds.includes(tag.id)} onchange={() => toggleTag(tag.id)} />{tag.label}</label>
       {:else}
-          <span class="dim">There are no tags yet</span>
+          <span class="dim">{t('library.noTags')}</span>
         {/each}
       </div>
   {/if}
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={tagging} title="Set tags · {count(selected.length)}" label="Apply tags" onconfirm={applyTags}>
+<ConfirmDialog bind:open={tagging} title={t('library.setTagsOf', { title: count(selected.length) })} label={t('library.applyTags')} onconfirm={applyTags}>
   <label class="field">
-    <span>Mode</span>
+    <span>{t('import.mode')}</span>
     <select class="input" bind:value={tagMode}>
-      <option value="add">Add the chosen tags</option>
-      <option value="remove">Remove the chosen tags</option>
-      <option value="replace">Replace all tags with the chosen tags</option>
+      <option value="add">{t('library.tagsAdd')}</option>
+      <option value="remove">{t('library.tagsRemove')}</option>
+      <option value="replace">{t('library.tagsReplace')}</option>
     </select>
   </label>
-  <div class="field" role="group" aria-label="Tags">
-    {#each tags as t (t.id)}
-      <label class="check"><input type="checkbox" checked={tagIds.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
+  <div class="field" role="group" aria-label={t('lib.col.tags')}>
+    {#each tags as tag (tag.id)}
+      <label class="check"><input type="checkbox" checked={tagIds.includes(tag.id)} onchange={() => toggleTag(tag.id)} />{tag.label}</label>
     {:else}
-      <span class="dim">There are no tags yet</span>
+      <span class="dim">{t('library.noTags')}</span>
     {/each}
   </div>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={monitoring} title="Update monitoring · {count(selected.length)}" label="Update monitoring" onconfirm={updateMonitoring}>
-  <p>This changes the monitoring of every season and episode of {count(selected.length)}.</p>
+<ConfirmDialog bind:open={monitoring} title={t('library.updateMonitoringOf', { title: count(selected.length) })} label={t('library.updateMonitoringRun')} onconfirm={updateMonitoring}>
+  <p>{t('library.monitoringHint', { title: count(selected.length) })}</p>
   <label class="field">
-    <span>Monitor</span>
+    <span>{t('add.monitor')}</span>
     <select class="input" bind:value={monitorHow}>
-      <option value="">Choose…</option>
+      <option value="">{t('monitoring.chooseOption')}</option>
       {#each monitorOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
     </select>
   </label>
@@ -881,9 +883,9 @@
 
 <ParseDialog bind:open={parsing} {type} instance={instance.id} />
 
-<ConfirmDialog bind:open={deleting} title="Delete {count(selected.length)}?" label="Delete {count(selected.length)}" danger onconfirm={removeSelected}>
-  <p>{count(selected.length)} will be removed from {instance.name || instance.id}. Their files stay on the disk.</p>
-  <label class="check"><input type="checkbox" bind:checked={exclusion} />Add import list exclusion</label>
+<ConfirmDialog bind:open={deleting} title={t('library.deleteAsk', { title: count(selected.length) })} label={t('library.deleteOf', { name: count(selected.length) })} danger onconfirm={removeSelected}>
+  <p>{t('library.removedFrom', { title: count(selected.length), name: instance.name || instance.id })}</p>
+  <label class="check"><input type="checkbox" bind:checked={exclusion} />{t('detail.exclusion')}</label>
 </ConfirmDialog>
 
 <style>
@@ -1665,15 +1667,18 @@
     .tablewrap td[data-label]::before {
       display: block;
       flex: none;
+      overflow: hidden;
       font-size: var(--fs-s);
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .tablewrap td[data-label="Title"] {
+    .tablewrap td.name {
       grid-column: 1 / -1;
       font-size: var(--fs-l);
     }
 
-    .tablewrap td[data-label="Title"]::before {
+    .tablewrap td.name::before {
       display: none;
     }
 

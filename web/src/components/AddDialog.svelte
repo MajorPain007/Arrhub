@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
-  import { addCall, addUrls, availabilities, monitorOptions, movieMonitors, newItems, seriesTypes, tagCall, tagLabel, type AddForm, type Folder, type Result } from '../lib/add.ts';
+  import { stateText } from '../lib/facts.ts';
+  import { addCall, addUrls, availabilities, monitorLabel, monitorOptions, movieMonitors, newItems, seriesTypes, tagCall, tagLabel, type AddForm, type Folder, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import type { Named, Tag } from '../lib/library.ts';
@@ -53,20 +55,20 @@
     }
   }
 
-  const toggleTag = (id: number) => (form.tags = form.tags.includes(id) ? form.tags.filter((t) => t !== id) : [...form.tags, id]);
+  const toggleTag = (id: number) => (form.tags = form.tags.includes(id) ? form.tags.filter((x) => x !== id) : [...form.tags, id]);
 
   async function createTag() {
     tagError = '';
     const label = tagLabel(newTag);
     if (!label) {
-      tagError = 'A tag may contain letters, numbers and hyphens';
+      tagError = t('add.tagRule');
       return;
     }
     try {
       const call = tagCall(instance.id, label);
       const created = await request<Tag>(call.method, call.path, call.body);
-      tags = [...tags.filter((t) => t.id !== created.id), created];
-      form.tags = [...form.tags.filter((t) => t !== created.id), created.id];
+      tags = [...tags.filter((x) => x.id !== created.id), created];
+      form.tags = [...form.tags.filter((x) => x !== created.id), created.id];
       newTag = '';
     } catch (e) {
       tagError = messageOf(e);
@@ -74,80 +76,80 @@
   }
 
   async function add() {
-    if (!folders.length) throw new Error('Add a root folder in Settings first');
+    if (!folders.length) throw new Error(t('add.noRootFolder'));
     const call = addCall(type, instance.id, result!, form);
     const created = await request<{ id: number }>(call.method, call.path, call.body);
     location.hash = detailHref(instance.id, created.id);
   }
 </script>
 
-<ConfirmDialog bind:open title="Add {result?.title ?? ''}" label="Add {type === 'sonarr' ? 'series' : 'movie'}" onconfirm={add}>
-  {#if setupError}<Notice>The instance settings could not be loaded: {setupError}</Notice>{/if}
-  {#if !setupError && folders.length === 0}<Notice kind="info">Add a root folder in Settings first.</Notice>{/if}
+<ConfirmDialog bind:open title={t('add.titleOf', { title: result?.title ?? '' })} label={type === 'sonarr' ? t('add.series') : t('add.movie')} onconfirm={add}>
+  {#if setupError}<Notice>{t('add.setupFailed', { error: setupError })}</Notice>{/if}
+  {#if !setupError && folders.length === 0}<Notice kind="info">{t('add.noRootFolderHint')}</Notice>{/if}
   <label class="field">
-    <span>Root folder</span>
+    <span>{t('add.rootFolder')}</span>
     <select class="input" bind:value={form.rootFolder}>
       {#each folders as f (f.id)}<option value={f.path}>{f.path}</option>{/each}
     </select>
   </label>
   <label class="field">
-    <span>Monitor</span>
+    <span>{t('add.monitor')}</span>
     {#if type === 'sonarr'}
       <select class="input" bind:value={form.monitor}>
-        {#each monitorOptions as m (m)}<option value={m}>{m}</option>{/each}
+        {#each monitorOptions as m (m)}<option value={m}>{monitorLabel(m)}</option>{/each}
       </select>
     {:else}
       <select class="input" bind:value={form.movieMonitor}>
-        {#each movieMonitors as m (m)}<option value={m}>{m}</option>{/each}
+        {#each movieMonitors as m (m)}<option value={m}>{monitorLabel(m)}</option>{/each}
       </select>
     {/if}
   </label>
   {#if type === 'sonarr'}
     <label class="field">
-      <span>Monitor new seasons</span>
+      <span>{t('lib.col.monitorNew')}</span>
       <select class="input" bind:value={form.monitorNewItems}>
-        {#each newItems as m (m)}<option value={m}>{m}</option>{/each}
+        {#each newItems as m (m)}<option value={m}>{stateText(m)}</option>{/each}
       </select>
     </label>
   {:else}
     <label class="field">
-      <span>Minimum availability</span>
+      <span>{t('lib.col.minAvailability')}</span>
       <select class="input" bind:value={form.availability}>
-        {#each availabilities as a (a)}<option value={a}>{a}</option>{/each}
+        {#each availabilities as a (a)}<option value={a}>{stateText(a)}</option>{/each}
       </select>
     </label>
   {/if}
   <label class="field">
-    <span>Quality profile</span>
+    <span>{t('lib.col.profile')}</span>
     <select class="input" bind:value={form.profile}>
       {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
     </select>
   </label>
   {#if type === 'sonarr'}
     <label class="field">
-      <span>Series type</span>
+      <span>{t('lib.col.type')}</span>
       <select class="input" bind:value={form.seriesType}>
-        {#each seriesTypes as s (s)}<option value={s}>{s}</option>{/each}
+        {#each seriesTypes as s (s)}<option value={s}>{stateText(s)}</option>{/each}
       </select>
     </label>
-    <label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />Season folders</label>
+    <label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />{t('add.seasonFolders')}</label>
   {/if}
-  <div class="field" role="group" aria-label="Tags">
-    <span>Tags</span>
+  <div class="field" role="group" aria-label={t('lib.col.tags')}>
+    <span>{t('lib.col.tags')}</span>
     <div class="tags">
-      {#each tags as t (t.id)}
-        <label class="check"><input type="checkbox" checked={form.tags.includes(t.id)} onchange={() => toggleTag(t.id)} />{t.label}</label>
+      {#each tags as tag (tag.id)}
+        <label class="check"><input type="checkbox" checked={form.tags.includes(tag.id)} onchange={() => toggleTag(tag.id)} />{tag.label}</label>
       {/each}
     </div>
     <div class="newtag">
-      <input class="input" type="text" placeholder="New tag" aria-label="New tag" bind:value={newTag} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), void createTag())} />
-      <button class="btn small" type="button" disabled={!newTag.trim()} onclick={createTag}>Add tag</button>
+      <input class="input" type="text" placeholder={t('add.newTag')} aria-label={t('add.newTag')} bind:value={newTag} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), void createTag())} />
+      <button class="btn small" type="button" disabled={!newTag.trim()} onclick={createTag}>{t('add.addTag')}</button>
     </div>
     {#if tagError}<span class="dim">{tagError}</span>{/if}
   </div>
-  <label class="check"><input type="checkbox" bind:checked={form.search} />Start search for {type === 'sonarr' ? 'missing episodes' : 'missing movie'}</label>
+  <label class="check"><input type="checkbox" bind:checked={form.search} />{type === 'sonarr' ? t('add.searchMissingEpisodes') : t('add.searchMissingMovie')}</label>
   {#if type === 'sonarr'}
-    <label class="check"><input type="checkbox" bind:checked={form.searchCutoff} />Start search for cutoff unmet episodes</label>
+    <label class="check"><input type="checkbox" bind:checked={form.searchCutoff} />{t('add.searchCutoff')}</label>
   {/if}
 </ConfirmDialog>
 

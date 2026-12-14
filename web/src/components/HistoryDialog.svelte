@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -25,21 +26,21 @@
   });
 </script>
 
-<Dialog bind:open title="History · {title}" wide>
+<Dialog bind:open title={t('detail.historyOf', { title })} wide>
   {#if error}
-    <Notice>The history could not be loaded: {error}</Notice>
+    <Notice>{t('detail.historyFailed', { error })}</Notice>
   {:else if !rows}
-    <Skeleton rows={3} label="Loading…" />
+    <Skeleton rows={3} />
   {:else}
     <div class="rows">
       {#each rows as h (h.id)}
         <div class="row">
-          <span class="badge" class:err={h.event === 'Failed'}>{h.event}</span>
+          <span class="badge" class:err={h.event === t('detail.event.downloadFailed')}>{h.event}</span>
           <span class="name">{h.title}{#if h.detail} <span class="dim">{h.detail}</span>{/if}</span>
           <span class="dim date">{dateText(h.date)}</span>
         </div>
       {:else}
-        <p class="dim">No history</p>
+        <p class="dim">{t('detail.noHistory')}</p>
       {/each}
     </div>
   {/if}

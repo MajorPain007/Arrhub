@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
 import { base } from './detail.ts';
 import { command, episodeCode, type ArrType } from './wanted.ts';
+import { t } from './i18n.ts';
 
 type Quality = { quality?: { name?: string } };
 type EpisodeRef = { id: number; seasonNumber: number; episodeNumber: number };
@@ -77,7 +78,7 @@ export function manualRows(type: ArrType, raw: ManualRecord[]): ManualRow[] {
       name: r.path.split(/[/\\]/).pop() ?? r.path,
       size: r.size,
       quality: r.quality,
-      qualityName: r.quality?.quality?.name ?? 'Unknown',
+      qualityName: r.quality?.quality?.name ?? t('lib.unknown'),
       languages: r.languages ?? [],
       language: (r.languages ?? []).map((l) => l.name).join(', '),
       releaseGroup: r.releaseGroup ?? '',

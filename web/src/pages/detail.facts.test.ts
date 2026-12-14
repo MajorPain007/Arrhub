@@ -29,11 +29,12 @@ test('the episode dialog asks before marking a download as failed and has its ta
   const src = episodeDialog();
   assert.ok(src.includes('ConfirmDialog'));
   assert.ok(src.includes('markFailedCall'));
-  for (const label of ['Details', 'History', 'Search']) assert.ok(src.includes(label), label);
+  assert.ok(src.includes("const tabs = ['details', 'history', 'search'] as const;"));
+  assert.ok(src.includes('t(`episode.tab.${key}`)'));
 });
 
 test('the detail page has the expand all and the monitor new seasons controls', () => {
   const src = detail().toLowerCase();
-  assert.ok(src.includes('expand all'));
-  assert.ok(src.includes('monitor new seasons'));
+  assert.ok(src.includes("t('detail.expandall')"));
+  assert.ok(src.includes("t('lib.col.monitornew')"));
 });

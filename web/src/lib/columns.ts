@@ -1,57 +1,16 @@
-import { runtimeText } from './facts.ts';
 import { dateText, numberText, sizeText } from './format.ts';
-import { type LibDownload, type LibItem } from './library.ts';
+import { columnLabel, type LibDownload, type LibItem } from './library.ts';
+import { has, t } from './i18n.ts';
+import { capital, runtimeText, stateText } from './facts.ts';
 import { known } from './pick.ts';
 import type { ArrType } from './wanted.ts';
 
 export type Column = { key: string; label: string; sort: boolean };
 export type CellContext = { profiles: Map<number, string>; tags: Map<number, string>; downloads?: Map<number, LibDownload> };
 
-const labels: Record<string, string> = {
-  status: 'Status',
-  title: 'Title',
-  type: 'Type',
-  network: 'Network',
-  profile: 'Quality Profile',
-  next: 'Next Airing',
-  previous: 'Previous Airing',
-  language: 'Original Language',
-  added: 'Added',
-  seasons: 'Seasons',
-  folder: 'Season Folder',
-  episodes: 'Episodes',
-  count: 'Episode Count',
-  latest: 'Latest Season',
-  year: 'Year',
-  path: 'Path',
-  size: 'Size',
-  genres: 'Genres',
-  rating: 'Rating',
-  certification: 'Certification',
-  groups: 'Release Groups',
-  tags: 'Tags',
-  scene: 'Scene Numbering',
-  monitorNew: 'Monitor New Seasons',
-  actions: 'Actions',
-  originalTitle: 'Original Title',
-  collection: 'Collection',
-  studio: 'Studio',
-  inCinemas: 'In Cinemas',
-  digital: 'Digital Release',
-  physical: 'Physical Release',
-  runtime: 'Runtime',
-  minAvailability: 'Minimum Availability',
-  release: 'Release Status',
-  tmdb: 'TMDb Rating',
-  imdb: 'IMDb Rating',
-  tomato: 'Tomato Rating',
-  trakt: 'Trakt Rating',
-  popularity: 'Popularity',
-};
-
 const keys: Record<ArrType, string[]> = {
-  sonarr: 'status title type network profile next previous language added seasons folder episodes count latest year path size genres rating certification groups tags scene monitorNew actions'.split(' '),
-  radarr: 'title originalTitle collection studio profile language added year inCinemas digital physical runtime minAvailability path size genres release status tmdb imdb tomato trakt popularity certification groups tags actions'.split(' '),
+  sonarr: ['status', 'title', 'type', 'network', 'profile', 'next', 'previous', 'language', 'added', 'seasons', 'folder', 'episodes', 'count', 'latest', 'year', 'path', 'size', 'genres', 'rating', 'certification', 'groups', 'tags', 'scene', 'monitorNew', 'actions'],
+  radarr: ['title', 'originalTitle', 'collection', 'studio', 'profile', 'language', 'added', 'year', 'inCinemas', 'digital', 'physical', 'runtime', 'minAvailability', 'path', 'size', 'genres', 'release', 'status', 'tmdb', 'imdb', 'tomato', 'trakt', 'popularity', 'certification', 'groups', 'tags', 'actions'],
 };
 
 const defaults: Record<ArrType, string[]> = {
@@ -59,7 +18,7 @@ const defaults: Record<ArrType, string[]> = {
   radarr: ['title', 'studio', 'profile', 'status', 'size', 'actions'],
 };
 
-export const columnsOf = (type: ArrType): Column[] => keys[type].map((key) => ({ key, label: key === 'groups' && type === 'radarr' ? 'Release Group' : labels[key], sort: key !== 'tags' && key !== 'actions' }));
+export const columnsOf = (type: ArrType): Column[] => keys[type].map((key) => ({ key, label: key === 'groups' && type === 'radarr' ? t('act.col.group') : columnLabel(key), sort: key !== 'tags' && key !== 'actions' }));
 
 export const defaultColumns = (type: ArrType): string[] => [...defaults[type]];
 
@@ -87,13 +46,16 @@ export function moveColumn(list: string[], key: string, delta: -1 | 1): string[]
 }
 
 const info: Record<ArrType, string[]> = {
-  sonarr: 'year network profile next previous added seasons path size tags progress'.split(' '),
-  radarr: 'year studio profile inCinemas digital physical tmdb imdb tomato trakt tags progress'.split(' '),
+  sonarr: ['year', 'network', 'profile', 'next', 'previous', 'added', 'seasons', 'path', 'size', 'tags', 'progress'],
+  radarr: ['year', 'studio', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags', 'progress'],
 };
 
-const infoLabels: Record<string, string> = { ...labels, inCinemas: 'Cinema Release Date', digital: 'Digital Release Date', physical: 'Physical Release Date', progress: 'Detailed Progress Bar' };
+function infoLabel(key: string): string {
+  const own = `lib.info.${key}`;
+  return has(own) ? t(own) : columnLabel(key);
+}
 
-export const infoOptions = (type: ArrType): { key: string; label: string }[] => info[type].map((key) => ({ key, label: infoLabels[key] }));
+export const infoOptions = (type: ArrType): { key: string; label: string }[] => info[type].map((key) => ({ key, label: infoLabel(key) }));
 
 export const defaultInfo = (_type: ArrType): string[] => ['year'];
 
@@ -101,18 +63,16 @@ export const infoKey = (type: ArrType) => `arrhub.library.info.${type}`;
 
 export const storedInfo = (type: ArrType, raw: string | null): string[] => known(info[type], raw, defaultInfo(type));
 
-const capital = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : '');
-const yesNo = (b: boolean): string => (b ? 'Yes' : 'No');
+const yesNo = (b: boolean): string => (b ? t('lib.yes') : t('lib.no'));
 const number = (n: number): string => (n ? String(n) : '');
 const oneDecimal = (n: number): string => (n ? numberText(n) : '');
 const percentOfTen = (n: number): string => (n ? `${Math.round(n * 10)}%` : '');
-const availability: Record<string, string> = { announced: 'Announced', inCinemas: 'In Cinemas', released: 'Released' };
 
 const statusText = (type: ArrType, i: LibItem, ctx: CellContext): string => {
-  if (type === 'sonarr') return capital(i.status);
+  if (type === 'sonarr') return capital(stateText(i.status));
   const d = ctx.downloads?.get(i.id);
-  if (d) return d.status === 'queued' ? 'Queued' : 'Downloading';
-  return !i.files && i.status !== 'released' ? 'Unreleased' : i.info;
+  if (d) return d.status === 'queued' ? t('lib.queued') : t('calendar.status.downloading');
+  return !i.files && i.status !== 'released' ? t('lib.unreleased') : i.info;
 };
 
 const episodesText = (i: LibItem, ctx: CellContext): string => {
@@ -127,16 +87,16 @@ export function cellText(type: ArrType, key: string, i: LibItem, ctx: CellContex
     case 'status':
       return statusText(type, i, ctx);
     case 'release':
-      return capital(i.status);
+      return capital(stateText(i.status));
     case 'type':
-      return capital(i.seriesType);
+      return capital(stateText(i.seriesType));
     case 'network':
     case 'studio':
       return i.maker;
     case 'profile':
       return ctx.profiles.get(i.profileId) ?? '';
     case 'tags':
-      return i.tagIds.map((t) => ctx.tags.get(t) ?? t).join(', ');
+      return i.tagIds.map((id) => ctx.tags.get(id) ?? id).join(', ');
     case 'next':
       return dateText(i.next);
     case 'previous':
@@ -182,9 +142,9 @@ export function cellText(type: ArrType, key: string, i: LibItem, ctx: CellContex
     case 'runtime':
       return runtimeText(i.runtime);
     case 'monitorNew':
-      return i.monitorNew === 'all' || i.monitorNew === 'none' ? capital(i.monitorNew) : i.monitorNew;
+      return stateText(i.monitorNew);
     case 'minAvailability':
-      return availability[i.minAvailability] ?? i.minAvailability;
+      return stateText(i.minAvailability);
     case 'rating':
       return percentOfTen(i.rating);
     case 'tmdb':

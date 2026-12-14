@@ -4,6 +4,7 @@ import { poll, type Visibility } from './poll.ts';
 import { formatRows } from './releases.ts';
 import { downloadLabel, type Download } from './facts.ts';
 import { command, episodeCode, type ArrType } from './wanted.ts';
+import { has, t, type Key } from './i18n.ts';
 
 export type Target = { kind: 'series' } | { kind: 'season'; season: number } | { kind: 'episode'; id: number } | { kind: 'movie' };
 
@@ -55,7 +56,7 @@ export function detailUrls(type: ArrType, instance: string, id: number) {
 }
 
 export function coverUrl(instance: string, id: number, file: string, version = ''): string {
-  return `/api/i/${encodeURIComponent(instance)}/MediaCover/${id}/${file}${version ? `?${version}` : ''}`;
+  return `/api/i/${encodeURIComponent(instance)}/MediaCover/${id}/${file}` + (version ? '?' + version : '');
 }
 
 const versionPart = /^[^?#]*\?(lastWrite=[0-9]+|h=[0-9a-f]+)$/;
@@ -111,17 +112,18 @@ export function monitorEpisodes(instance: string, episodeIds: number[], monitore
 export type EpisodeState = { kind: 'downloaded' | 'downloading' | 'missing' | 'unaired' | 'unmonitored'; label: string; progress?: number };
 
 export function episodeState(e: Episode, now: Date, download?: Download): EpisodeState {
-  if (e.hasFile) return { kind: 'downloaded', label: e.episodeFile?.quality?.quality?.name ?? 'File' };
+  if (e.hasFile) return { kind: 'downloaded', label: e.episodeFile?.quality?.quality?.name ?? t('lib.file') };
   if (download) return { kind: 'downloading', label: downloadLabel(download), progress: download.progress };
-  if (!e.monitored) return { kind: 'unmonitored', label: 'Unmonitored' };
-  return e.airDateUtc && new Date(e.airDateUtc) <= now ? { kind: 'missing', label: 'Missing' } : { kind: 'unaired', label: 'Unaired' };
+  if (!e.monitored) return { kind: 'unmonitored', label: t('calendar.status.unmonitored') };
+  return e.airDateUtc && new Date(e.airDateUtc) <= now ? { kind: 'missing', label: t('calendar.status.missing') } : { kind: 'unaired', label: t('calendar.status.unaired') };
 }
 
-const markers: Record<string, string> = { midseason: 'Midseason Finale', season: 'Season Finale', series: 'Series Finale' };
+export function episodeMarker(e: { finaleType?: string }): string {
+  const own = `calendar.finale.${e.finaleType}`;
+  return has(own) ? t(own) : '';
+}
 
-export const episodeMarker = (e: { finaleType?: string }): string => markers[e.finaleType ?? ''] ?? '';
-
-export const seasonLabel = (n: number) => (n === 0 ? 'Specials' : `Season ${n}`);
+export const seasonLabel = (n: number) => (n === 0 ? t('lib.specials') : t('lib.seasonN', { n }));
 
 export const newestFirst = (a: { seasonNumber: number; episodeNumber: number }, b: { seasonNumber: number; episodeNumber: number }): number => b.seasonNumber - a.seasonNumber || b.episodeNumber - a.episodeNumber;
 
@@ -144,7 +146,7 @@ export function groupSeasons(seasons: Season[], episodes: Episode[], downloads: 
       const expected = s.statistics?.episodeCount ?? 0;
       const loading = mine.filter((e) => !e.hasFile && downloads.has(episodeCode(e.seasonNumber, e.episodeNumber))).length;
       const tone: SeasonTone = expected > 0 && have >= expected ? 'ok' : loading > 0 ? 'info' : s.monitored ? 'err' : 'warn';
-      return { number: s.seasonNumber, monitored: s.monitored, summary: `${have}${loading ? ` + ${loading}` : ''} / ${expected}`, size: s.statistics?.sizeOnDisk ?? 0, tone, episodes: mine };
+      return { number: s.seasonNumber, monitored: s.monitored, summary: `${have}${loading ? ' + ' + loading : ''} / ${expected}`, size: s.statistics?.sizeOnDisk ?? 0, tone, episodes: mine };
     });
 }
 
@@ -168,7 +170,7 @@ export function awaitCommand(get: () => Promise<CommandState>, wait: number, tri
       try {
         const c = await get();
         if (c.status === 'completed') end({ state: 'completed', message: '' });
-        else if (failedStatuses.includes(c.status)) end({ state: 'failed', message: c.message || 'The command failed' });
+        else if (failedStatuses.includes(c.status)) end({ state: 'failed', message: c.message || t('detail.commandFailed') });
         else if (--left <= 0) end({ state: 'running', message: '' });
       } catch (e) {
         end({ state: 'failed', message: messageOf(e) });
@@ -247,22 +249,14 @@ export type HistoryRecord = {
 };
 export type HistoryRow = { id: number; date: string; event: string; title: string; detail: string };
 
-const eventLabels: Record<string, string> = {
-  grabbed: 'Grabbed',
-  downloadFolderImported: 'Imported',
-  downloadFailed: 'Failed',
-  episodeFileDeleted: 'File deleted',
-  movieFileDeleted: 'File deleted',
-  episodeFileRenamed: 'Renamed',
-  seriesFolderImported: 'Folder imported',
-  movieFolderImported: 'Folder imported',
-  downloadIgnored: 'Ignored',
-  movieFileRenamed: 'Renamed',
-};
+function eventLabel(type: string): string {
+  const own = `detail.event.${type}`;
+  return has(own) ? t(own) : type;
+}
 
 export function historyUrl(type: ArrType, instance: string, id: number, season?: number): string {
   if (type === 'radarr') return `${base(instance)}/history/movie?movieId=${id}`;
-  return `${base(instance)}/history/series?seriesId=${id}${season === undefined ? '' : `&seasonNumber=${season}`}`;
+  return `${base(instance)}/history/series?seriesId=${id}` + (season === undefined ? '' : '&seasonNumber=' + season);
 }
 
 export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): HistoryRow[] {
@@ -273,7 +267,7 @@ export function historyRows(raw: HistoryRecord[], episodes: Episode[] = []): His
       return {
         id: r.id,
         date: r.date,
-        event: eventLabels[r.eventType] ?? r.eventType,
+        event: eventLabel(r.eventType),
         title: r.sourceTitle,
         detail: [episode && episodeCode(episode.seasonNumber, episode.episodeNumber), r.quality?.quality?.name].filter(Boolean).join(' · '),
       };
@@ -304,43 +298,38 @@ export const editDefaults = () => ({ moveFiles: false });
 export type DetailAction = { key: string; label: string; group: number };
 
 export function detailActions(type: ArrType): DetailAction[] {
-  const file = type === 'sonarr' ? 'Manage Episodes' : 'Manage Files';
+  const file = type === 'sonarr' ? t('detail.manageEpisodes') : t('detail.manageFiles');
   const head: DetailAction[] =
     type === 'sonarr'
       ? [
-          { key: 'refresh', label: 'Refresh & Scan', group: 0 },
-          { key: 'search', label: 'Search Monitored', group: 0 },
+          { key: 'refresh', label: t('detail.refresh'), group: 0 },
+          { key: 'search', label: t('detail.searchMonitored'), group: 0 },
         ]
       : [
-          { key: 'refresh', label: 'Refresh & Scan', group: 0 },
-          { key: 'search', label: 'Search Movie', group: 0 },
-          { key: 'interactive', label: 'Interactive Search', group: 0 },
+          { key: 'refresh', label: t('detail.refresh'), group: 0 },
+          { key: 'search', label: t('detail.searchMovie'), group: 0 },
+          { key: 'interactive', label: t('detail.interactive'), group: 0 },
         ];
   const tail: DetailAction[] = [
-    { key: 'rename', label: 'Preview Rename', group: 1 },
+    { key: 'rename', label: t('detail.previewRename'), group: 1 },
     { key: 'files', label: file, group: 1 },
-    { key: 'history', label: 'History', group: 1 },
-    ...(type === 'sonarr' ? [{ key: 'monitoring', label: 'Series Monitoring', group: 2 }] : []),
-    { key: 'edit', label: 'Edit', group: 2 },
-    { key: 'delete', label: 'Delete', group: 2 },
-    ...(type === 'sonarr' ? [{ key: 'expand', label: 'Expand All', group: 3 }] : []),
+    { key: 'history', label: t('detail.history'), group: 1 },
+    ...(type === 'sonarr' ? [{ key: 'monitoring', label: t('detail.seriesMonitoring'), group: 2 }] : []),
+    { key: 'edit', label: t('common.edit'), group: 2 },
+    { key: 'delete', label: t('common.delete'), group: 2 },
+    ...(type === 'sonarr' ? [{ key: 'expand', label: t('detail.expandAll'), group: 3 }] : []),
   ];
   return [...head, ...tail];
 }
 
-export const monitorOptions = [
-  { value: 'all', label: 'All Episodes' },
-  { value: 'future', label: 'Future Episodes' },
-  { value: 'missing', label: 'Missing Episodes' },
-  { value: 'existing', label: 'Existing Episodes' },
-  { value: 'recent', label: 'Recent Episodes' },
-  { value: 'pilot', label: 'Pilot Episode' },
-  { value: 'firstSeason', label: 'First Season' },
-  { value: 'lastSeason', label: 'Last Season' },
-  { value: 'monitorSpecials', label: 'Monitor Specials' },
-  { value: 'unmonitorSpecials', label: 'Unmonitor Specials' },
-  { value: 'none', label: 'None' },
-];
+const option = (value: string, key: Key) => ({
+  value,
+  get label() {
+    return t(key);
+  },
+});
+
+export const monitorOptions = ['all', 'future', 'missing', 'existing', 'recent', 'pilot', 'firstSeason', 'lastSeason', 'monitorSpecials', 'unmonitorSpecials', 'none'].map((value) => option(value, `lib.monitor.${value}` as Key));
 
 export const seasonPassCall = (instance: string, seriesId: number, monitor: string): Call => ({
   method: 'POST',
@@ -385,7 +374,7 @@ export function movieFileRow(f: MovieFileRecord, scores: Map<number, number> = n
     path: f.relativePath ?? f.path ?? '',
     media: mediaSummary(f.mediaInfo),
     languages: names(f.languages),
-    quality: f.quality?.quality?.name ?? 'Unknown',
+    quality: f.quality?.quality?.name ?? t('lib.unknown'),
     formats: names(f.customFormats),
     formatList: formatRows(f.customFormats, scores),
     score: f.customFormatScore ?? 0,
@@ -393,7 +382,10 @@ export function movieFileRow(f: MovieFileRecord, scores: Map<number, number> = n
   };
 }
 
-const extraTypes: Record<string, string> = { subtitle: 'Subtitle', audio: 'Audio', metadata: 'Metadata' };
-
 export const extraRows = (raw: { id: number; type?: string; relativePath?: string }[]): { id: number; name: string; type: string }[] =>
-  raw.map((x) => ({ id: x.id, name: x.relativePath ?? '', type: extraTypes[(x.type ?? '').toLowerCase()] ?? 'Other' }));
+  raw.map((x) => ({ id: x.id, name: x.relativePath ?? '', type: extraType((x.type ?? '').toLowerCase()) }));
+
+function extraType(type: string): string {
+  const own = `lib.extra.${type}`;
+  return has(own) ? t(own) : t('lib.extra.other');
+}
