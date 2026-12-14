@@ -1,5 +1,6 @@
 import type { Option } from './config.ts';
-import { numberText } from './format.ts';
+import { sizeText } from './format.ts';
+import { t } from './i18n.ts';
 
 export type RField = { key: string; label: string; kind: 'text' | 'number' | 'checkbox' | 'select' | 'list' | 'tags'; options?: Option[]; help?: string };
 
@@ -14,26 +15,29 @@ export type RecordDef = {
   usage?: string;
 };
 
-const protocols: Option[] = [
-  { value: 'usenet', name: 'Prefer Usenet' },
-  { value: 'torrent', name: 'Prefer Torrent' },
-];
-
 const text = (r: Record<string, unknown>, k: string) => String(r[k] ?? '');
 
-const delay: RecordDef = {
+const delay = (): RecordDef => ({
   path: 'delayprofile',
   editable: true,
   fields: [
-    { key: 'preferredProtocol', label: 'Preferred protocol', kind: 'select', options: protocols },
-    { key: 'enableUsenet', label: 'Enable Usenet', kind: 'checkbox' },
-    { key: 'usenetDelay', label: 'Usenet delay (minutes)', kind: 'number' },
-    { key: 'enableTorrent', label: 'Enable Torrent', kind: 'checkbox' },
-    { key: 'torrentDelay', label: 'Torrent delay (minutes)', kind: 'number' },
-    { key: 'bypassIfHighestQuality', label: 'Bypass if highest quality', kind: 'checkbox' },
-    { key: 'bypassIfAboveCustomFormatScore', label: 'Bypass if above custom format score', kind: 'checkbox' },
-    { key: 'minimumCustomFormatScore', label: 'Minimum custom format score', kind: 'number' },
-    { key: 'tags', label: 'Tags', kind: 'tags', help: 'Without tags the profile applies to nothing but the default.' },
+    {
+      key: 'preferredProtocol',
+      label: t('rec.preferredProtocol'),
+      kind: 'select',
+      options: [
+        { value: 'usenet', name: t('rec.preferUsenet') },
+        { value: 'torrent', name: t('rec.preferTorrent') },
+      ],
+    },
+    { key: 'enableUsenet', label: t('rec.enableUsenet'), kind: 'checkbox' },
+    { key: 'usenetDelay', label: t('rec.usenetDelay'), kind: 'number' },
+    { key: 'enableTorrent', label: t('rec.enableTorrent'), kind: 'checkbox' },
+    { key: 'torrentDelay', label: t('rec.torrentDelay'), kind: 'number' },
+    { key: 'bypassIfHighestQuality', label: t('rec.bypassIfHighestQuality'), kind: 'checkbox' },
+    { key: 'bypassIfAboveCustomFormatScore', label: t('rec.bypassIfAboveCustomFormatScore'), kind: 'checkbox' },
+    { key: 'minimumCustomFormatScore', label: t('rec.minimumCustomFormatScore'), kind: 'number' },
+    { key: 'tags', label: t('arr.tags'), kind: 'tags', help: t('rec.delayTags') },
   ],
   fresh: () => ({
     enableUsenet: true,
@@ -46,102 +50,97 @@ const delay: RecordDef = {
     minimumCustomFormatScore: 0,
     tags: [],
   }),
-  title: (r) => (r.id === 1 ? 'Default' : `Profile ${text(r, 'id')}`),
-  summary: (r) => `${r.preferredProtocol}, Usenet ${r.enableUsenet ? `${r.usenetDelay} min` : 'off'}, Torrent ${r.enableTorrent ? `${r.torrentDelay} min` : 'off'}`,
+  title: (r) => (r.id === 1 ? t('rec.default') : t('rec.profile', { id: text(r, 'id') })),
+  summary: (r) => t('rec.delaySummary', { protocol: text(r, 'preferredProtocol'), usenet: r.enableUsenet ? t('rec.minutes', { count: Number(r.usenetDelay) }) : t('rec.off'), torrent: r.enableTorrent ? t('rec.minutes', { count: Number(r.torrentDelay) }) : t('rec.off') }),
   protect: (r) => r.id === 1,
-};
+});
 
-const release: RecordDef = {
+const release = (): RecordDef => ({
   path: 'releaseprofile',
   editable: true,
   fields: [
-    { key: 'name', label: 'Name', kind: 'text' },
-    { key: 'enabled', label: 'Enabled', kind: 'checkbox' },
-    { key: 'required', label: 'Must contain', kind: 'list', help: 'One term or regular expression per line.' },
-    { key: 'ignored', label: 'Must not contain', kind: 'list', help: 'One term or regular expression per line.' },
-    { key: 'tags', label: 'Tags', kind: 'tags' },
+    { key: 'name', label: t('common.name'), kind: 'text' },
+    { key: 'enabled', label: t('arr.enabled'), kind: 'checkbox' },
+    { key: 'required', label: t('rec.required'), kind: 'list', help: t('rec.termHelp') },
+    { key: 'ignored', label: t('rec.ignored'), kind: 'list', help: t('rec.termHelp') },
+    { key: 'tags', label: t('arr.tags'), kind: 'tags' },
   ],
   fresh: () => ({ name: '', enabled: true, required: [], ignored: [], tags: [], indexerId: 0 }),
-  title: (r) => text(r, 'name') || `Profile ${text(r, 'id')}`,
-  summary: (r) => `${r.enabled ? 'Enabled' : 'Disabled'}, ${(r.required as unknown[]).length} required, ${(r.ignored as unknown[]).length} ignored`,
-};
+  title: (r) => text(r, 'name') || t('rec.profile', { id: text(r, 'id') }),
+  summary: (r) => t('rec.releaseSummary', { state: t(r.enabled ? 'arr.enabled' : 'arr.disabled'), required: (r.required as unknown[]).length, ignored: (r.ignored as unknown[]).length }),
+});
 
-const mapping: RecordDef = {
+const mapping = (): RecordDef => ({
   path: 'remotepathmapping',
   editable: true,
   fields: [
-    { key: 'host', label: 'Host', kind: 'text', help: 'The host name of the download client.' },
-    { key: 'remotePath', label: 'Remote path', kind: 'text' },
-    { key: 'localPath', label: 'Local path', kind: 'text' },
+    { key: 'host', label: t('rec.host'), kind: 'text', help: t('rec.hostHelp') },
+    { key: 'remotePath', label: t('rec.remotePath'), kind: 'text' },
+    { key: 'localPath', label: t('rec.localPath'), kind: 'text' },
   ],
   fresh: () => ({ host: '', remotePath: '', localPath: '' }),
   title: (r) => text(r, 'host'),
   summary: (r) => `${text(r, 'remotePath')} → ${text(r, 'localPath')}`,
-};
+});
 
-const sonarrExclusion: RecordDef = {
+const sonarrExclusion = (): RecordDef => ({
   path: 'importlistexclusion',
   editable: true,
   fields: [
-    { key: 'title', label: 'Title', kind: 'text' },
-    { key: 'tvdbId', label: 'TVDB ID', kind: 'number' },
+    { key: 'title', label: t('rec.title'), kind: 'text' },
+    { key: 'tvdbId', label: t('rec.tvdbId'), kind: 'number' },
   ],
   fresh: () => ({ title: '', tvdbId: '' }),
   title: (r) => text(r, 'title'),
-  summary: (r) => `TVDB ${text(r, 'tvdbId')}`,
-};
+  summary: (r) => t('rec.tvdbSummary', { id: text(r, 'tvdbId') }),
+});
 
-const radarrExclusion: RecordDef = {
+const radarrExclusion = (): RecordDef => ({
   path: 'exclusions',
   editable: true,
   fields: [
-    { key: 'movieTitle', label: 'Title', kind: 'text' },
-    { key: 'movieYear', label: 'Year', kind: 'number' },
-    { key: 'tmdbId', label: 'TMDB ID', kind: 'number' },
+    { key: 'movieTitle', label: t('rec.title'), kind: 'text' },
+    { key: 'movieYear', label: t('rec.year'), kind: 'number' },
+    { key: 'tmdbId', label: t('rec.tmdbId'), kind: 'number' },
   ],
   fresh: () => ({ movieTitle: '', movieYear: 0, tmdbId: '' }),
   title: (r) => text(r, 'movieTitle'),
-  summary: (r) => `TMDB ${text(r, 'tmdbId')}${r.movieYear ? `, ${r.movieYear}` : ''}`,
-};
+  summary: (r) => t('rec.tmdbSummary', { id: text(r, 'tmdbId') }) + (r.movieYear ? `, ${r.movieYear}` : ''),
+});
 
-const root: RecordDef = {
+const root = (): RecordDef => ({
   path: 'rootfolder',
   editable: false,
-  fields: [{ key: 'path', label: 'Path', kind: 'text' }],
+  fields: [{ key: 'path', label: t('rec.path'), kind: 'text' }],
   fresh: () => ({ path: '' }),
   title: (r) => text(r, 'path'),
-  summary: (r) => `${r.accessible === false ? 'Not accessible' : `${gigabytes(r.freeSpace)} free`}`,
-};
+  summary: (r) => (r.accessible === false ? t('rec.notAccessible') : t('rec.free', { size: sizeText(Number(r.freeSpace)) })),
+});
 
-const tag: RecordDef = {
+const tag = (): RecordDef => ({
   path: 'tag',
   editable: true,
-  fields: [{ key: 'label', label: 'Label', kind: 'text', help: 'The app stores tags in lower case.' }],
+  fields: [{ key: 'label', label: t('rec.label'), kind: 'text', help: t('rec.labelHelp') }],
   fresh: () => ({ label: '' }),
   title: (r) => text(r, 'label'),
   summary: () => '',
   usage: 'tag/detail',
-};
-
-function gigabytes(bytes: unknown): string {
-  const n = Number(bytes);
-  return Number.isFinite(n) ? `${numberText(n / 1024 ** 3)} GB` : '?';
-}
+});
 
 export function recordDef(section: string, type: string): RecordDef | undefined {
   switch (section) {
     case 'delayprofile':
-      return delay;
+      return delay();
     case 'releaseprofile':
-      return release;
+      return release();
     case 'remotepathmapping':
-      return mapping;
+      return mapping();
     case 'exclusions':
-      return type === 'sonarr' ? sonarrExclusion : radarrExclusion;
+      return type === 'sonarr' ? sonarrExclusion() : radarrExclusion();
     case 'rootfolder':
-      return root;
+      return root();
     case 'tag':
-      return tag;
+      return tag();
   }
 }
 

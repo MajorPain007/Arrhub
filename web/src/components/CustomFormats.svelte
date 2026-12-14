@@ -10,6 +10,7 @@
   import type { Instance } from '../lib/instances.ts';
   import { draftOf, fieldsFrom, type Draft, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
+  import { t } from '../lib/i18n.ts';
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(`/api/i/${instance.id}/api/v3/customformat`);
@@ -83,7 +84,7 @@
       if (cf.id) await request('PUT', `${base}/${cf.id}`, cf);
       else await request('POST', base, cf);
       open = false;
-      toast(`${cf.name} saved`);
+      toast(t('arr.saved', { name: cf.name }));
       await load();
     } catch (e) {
       failures = e instanceof ApiError ? (e.failures as Failure[]) : [];
@@ -102,7 +103,7 @@
   async function remove() {
     if (!removing?.id) return;
     await request('DELETE', `${base}/${removing.id}`);
-    toast(`${removing.name} deleted`);
+    toast(t('arr.deleted', { name: removing.name }));
     await load();
   }
 
@@ -130,9 +131,9 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(exported);
-      toast('Copied');
+      toast(t('common.copied'));
     } catch {
-      toast('The browser does not allow copying here, select the text instead');
+      toast(t('cf.copyBlocked'));
     }
   }
 
@@ -140,31 +141,31 @@
 </script>
 
 <div class="bar">
-  <h2>Custom Formats</h2>
+  <h2>{t('section.customformat')}</h2>
   <span class="group">
-    <button class="btn" onclick={startImport}>Import</button>
-    <button class="btn primary" onclick={() => edit(blank())}>Add</button>
+    <button class="btn" onclick={startImport}>{t('cf.import')}</button>
+    <button class="btn primary" onclick={() => edit(blank())}>{t('arr.add')}</button>
   </span>
 </div>
 
 {#if error}
-  <Notice>Custom formats could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('section.customformat'), error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label="Loading custom formats…" />
+  <Skeleton rows={3} label={t('arr.loading', { name: t('section.customformat') })} />
 {:else if items.length === 0}
-  <p class="dim">Nothing set up yet.</p>
+  <p class="dim">{t('arr.empty')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>Name</th><th>Conditions</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+    <thead><tr><th>{t('common.name')}</th><th>{t('arr.conditions')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as cf (cf.id)}
         <tr>
-          <td data-label="Name">{cf.name}</td>
-          <td data-label="Conditions">{cf.specifications.length}</td>
+          <td data-label={t('common.name')}>{cf.name}</td>
+          <td data-label={t('arr.conditions')}>{cf.specifications.length}</td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(cf)}>Edit</button>
-            <button class="btn small" onclick={() => showExport(cf)}>Export</button>
-            <button class="btn small danger" onclick={() => ((removing = cf), (removeOpen = true))}>Delete</button>
+            <button class="btn small" onclick={() => edit(cf)}>{t('common.edit')}</button>
+            <button class="btn small" onclick={() => showExport(cf)}>{t('cf.export')}</button>
+            <button class="btn small danger" onclick={() => ((removing = cf), (removeOpen = true))}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}
@@ -172,23 +173,23 @@
   </table>
 {/if}
 
-<Dialog bind:open title={editing?.id ? `Edit ${editing.name}` : 'Add custom format'} {busy} onrequestclose={cancel}>
+<Dialog bind:open title={editing?.id ? t('arr.editName', { name: editing.name }) : t('cf.add')} {busy} onrequestclose={cancel}>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
-      <label class="field"><span>Name</span><input class="input" bind:value={editing.name} /></label>
-      <label class="check"><input type="checkbox" bind:checked={editing.includeCustomFormatWhenRenaming} /> Include in the renamed file name</label>
+      <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={editing.name} /></label>
+      <label class="check"><input type="checkbox" bind:checked={editing.includeCustomFormatWhenRenaming} /> {t('cf.includeRename')}</label>
       {#each editing.specifications as s, i (i)}
         <fieldset>
           <legend>{s.implementationName ?? s.implementation}</legend>
-          <label class="field"><span>Name</span><input class="input" bind:value={s.name} /></label>
-          <label class="check"><input type="checkbox" bind:checked={s.negate} /> Negate</label>
-          <label class="check"><input type="checkbox" bind:checked={s.required} /> Required</label>
+          <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={s.name} /></label>
+          <label class="check"><input type="checkbox" bind:checked={s.negate} /> {t('cf.negate')}</label>
+          <label class="check"><input type="checkbox" bind:checked={s.required} /> {t('cf.required')}</label>
           <SchemaForm fields={s.fields} draft={drafts[i]} original={instance.url} loadOptions={async () => []} />
-          <button type="button" class="btn small danger" onclick={() => removeSpec(i)}>Remove condition</button>
+          <button type="button" class="btn small danger" onclick={() => removeSpec(i)}>{t('arr.removeCondition')}</button>
         </fieldset>
       {/each}
       <label class="field">
-        <span>Add condition</span>
+        <span>{t('arr.addCondition')}</span>
         <select class="input" onchange={(e) => ((e.currentTarget.value && addSpec(schema[Number(e.currentTarget.value) - 1])), (e.currentTarget.value = ''))}>
           <option value="">–</option>
           {#each schema as s, i (s.implementation)}<option value={i + 1}>{s.implementationName ?? s.implementation}</option>{/each}
@@ -197,36 +198,36 @@
       {#each failures as f, i (i)}<Notice kind="error">{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
-        <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
-        <button class="btn primary" disabled={busy}>Save</button>
+        <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
+        <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>
     </form>
   {/if}
 </Dialog>
 
-<Dialog bind:open={importOpen} title="Import custom format">
-  <label class="field"><span>JSON</span><textarea class="input" rows="10" bind:value={importText} spellcheck="false"></textarea></label>
+<Dialog bind:open={importOpen} title={t('cf.importTitle')}>
+  <label class="field"><span>{t('cf.json')}</span><textarea class="input" rows="10" bind:value={importText} spellcheck="false"></textarea></label>
   {#if importError}<Notice>{importError}</Notice>{/if}
   <div class="actions">
-    <button class="btn" onclick={() => (importOpen = false)}>Cancel</button>
-    <button class="btn primary" disabled={!importText.trim()} onclick={runImport}>Import</button>
+    <button class="btn" onclick={() => (importOpen = false)}>{t('common.cancel')}</button>
+    <button class="btn primary" disabled={!importText.trim()} onclick={runImport}>{t('cf.import')}</button>
   </div>
 </Dialog>
 
-<Dialog bind:open={exportOpen} title="Export custom format">
-  <textarea class="input" rows="12" readonly aria-label="Exported JSON" value={exported}></textarea>
+<Dialog bind:open={exportOpen} title={t('cf.exportTitle')}>
+  <textarea class="input" rows="12" readonly aria-label={t('cf.exported')} value={exported}></textarea>
   <div class="actions">
-    <button class="btn" onclick={() => (exportOpen = false)}>Close</button>
-    <button class="btn primary" onclick={copy}>Copy</button>
+    <button class="btn" onclick={() => (exportOpen = false)}>{t('common.close')}</button>
+    <button class="btn primary" onclick={copy}>{t('common.copy')}</button>
   </div>
 </Dialog>
 
-<ConfirmDialog bind:open={discardOpen} title="Discard changes?" label="Discard" danger onconfirm={async () => void (open = false)}>
-  <p>The changes to {editing?.name || 'the custom format'} are not saved.</p>
+<ConfirmDialog bind:open={discardOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => void (open = false)}>
+  <p>{editing?.name ? t('arr.discardNamed', { name: editing.name }) : t('arr.discardText')}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title="Delete {removing?.name}?" label="Delete" danger onconfirm={remove}>
-  <p>The custom format is removed from {instance.name || instance.id}, together with its scores in profiles.</p>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+  <p>{t('cf.removeText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>

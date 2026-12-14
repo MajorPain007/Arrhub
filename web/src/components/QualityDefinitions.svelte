@@ -4,6 +4,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
+  import { t } from '../lib/i18n.ts';
 
   type Def = { id: number; title: string; minSize: number | string | null; preferredSize: number | string | null; maxSize: number | string | null };
 
@@ -44,7 +45,7 @@
     busy = true;
     try {
       await request('PUT', `${base}/update`, changed);
-      toast('Quality sizes saved');
+      toast(t('qd.saved'));
       message = '';
       await load();
     } catch (e) {
@@ -55,29 +56,29 @@
   }
 </script>
 
-<div class="bar"><h2>Quality</h2></div>
-<p class="dim">Size limits in MB per minute of running time.</p>
+<div class="bar"><h2>{t('section.qualitydefinition')}</h2></div>
+<p class="dim">{t('qd.intro')}</p>
 
 {#if error}
-  <Notice>Quality sizes could not be loaded: {error}</Notice>
+  <Notice>{t('qd.failed', { error })}</Notice>
 {:else if !items}
-  <Skeleton rows={5} label="Loading quality sizes…" />
+  <Skeleton rows={5} label={t('qd.loading')} />
 {:else}
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
     <table class="list">
-      <thead><tr><th>Quality</th><th>Min</th><th>Preferred</th><th>Max</th></tr></thead>
+      <thead><tr><th>{t('qd.quality')}</th><th>{t('qd.min')}</th><th>{t('qd.preferred')}</th><th>{t('qd.max')}</th></tr></thead>
       <tbody>
         {#each items as d (d.id)}
           <tr>
-            <td data-label="Quality">{d.title}</td>
-            <td data-label="Min"><input class="input" type="number" step="any" aria-label="{d.title} minimum" bind:value={d.minSize} /></td>
-            <td data-label="Preferred"><input class="input" type="number" step="any" aria-label="{d.title} preferred" bind:value={d.preferredSize} /></td>
-            <td data-label="Max"><input class="input" type="number" step="any" aria-label="{d.title} maximum" placeholder="No limit" bind:value={d.maxSize} /></td>
+            <td data-label={t('qd.quality')}>{d.title}</td>
+            <td data-label={t('qd.min')}><input class="input" type="number" step="any" aria-label={t('qd.minOf', { name: d.title })} bind:value={d.minSize} /></td>
+            <td data-label={t('qd.preferred')}><input class="input" type="number" step="any" aria-label={t('qd.preferredOf', { name: d.title })} bind:value={d.preferredSize} /></td>
+            <td data-label={t('qd.max')}><input class="input" type="number" step="any" aria-label={t('qd.maxOf', { name: d.title })} placeholder={t('qd.noLimit')} bind:value={d.maxSize} /></td>
           </tr>
         {/each}
       </tbody>
     </table>
     {#if message}<Notice>{message}</Notice>{/if}
-    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button></div>
+    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
   </form>
 {/if}

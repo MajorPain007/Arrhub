@@ -14,6 +14,7 @@
   import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, priorityOf, saveCall, switches, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
+  import { t } from '../lib/i18n.ts';
 
   let { instance, area, label, dirty = $bindable(false) }: { instance: Instance; area: Area; label: string; dirty?: boolean } = $props();
   let tools = $derived(toolAreas.includes(area));
@@ -70,10 +71,10 @@
       const list = testAllResults(await request(c.method, c.path));
       results = Object.fromEntries(list.map((r) => [r.id, r]));
       const bad = list.filter((r) => !r.ok).length;
-      testNote = list.length === 0 ? 'Nothing to test.' : bad === 0 ? `All ${list.length} passed.` : `${bad} of ${list.length} failed.`;
+      testNote = list.length === 0 ? t('prov.nothingToTest') : bad === 0 ? t('prov.allPassed', { count: list.length }) : t('prov.someFailed', { bad, count: list.length });
       testFailed = bad > 0;
     } catch (e) {
-      testNote = `The test could not run: ${messageOf(e)}`;
+      testNote = t('prov.testFailedRun', { error: messageOf(e) });
       testFailed = true;
     } finally {
       testing = false;
@@ -91,7 +92,7 @@
     try {
       manageTags = await request<{ id: number; label: string }[]>('GET', `/api/i/${instance.id}/api/v3/tag`);
     } catch (e) {
-      manageError = `The tags could not be loaded: ${messageOf(e)}`;
+      manageError = t('arr.tagsFailed', { error: messageOf(e) });
     }
   }
 
@@ -108,7 +109,7 @@
       if (priorityGiven) change.priority = priorityOf(priority);
       const c = bulkEditCall(base, $state.snapshot(picked), change, tagMode ? { ids: $state.snapshot(tagIds), mode: tagMode } : undefined);
       await request(c.method, c.path, c.body);
-      toast(`${picked.length} ${label} changed`);
+      toast(t('prov.changedMany', { count: picked.length, name: label }));
       manageOpen = false;
       await load();
     } catch (e) {
@@ -121,7 +122,7 @@
   async function deleteMany() {
     const c = bulkDeleteCall(base, $state.snapshot(picked));
     await request(c.method, c.path, c.body);
-    toast(`${picked.length} ${label} deleted`);
+    toast(t('prov.deletedMany', { count: picked.length, name: label }));
     manageOpen = false;
     await load();
   }
@@ -163,7 +164,7 @@
         }
       }
     } catch (e) {
-      message = `The choices for tags, root folder and profile could not be loaded: ${messageOf(e)}`;
+      message = t('prov.choicesFailed', { error: messageOf(e) });
     }
   }
 
@@ -217,7 +218,7 @@
 
   async function save(force: boolean) {
     if (listed.length && missingExtras(instance.type, extras).length) {
-      message = 'Choose a root folder and a quality profile.';
+      message = t('prov.needRootProfile');
       return;
     }
     busy = true;
@@ -227,7 +228,7 @@
       const c = saveCall(base, p, force);
       await request(c.method, c.path, p);
       editOpen = false;
-      toast(`${p.name} saved`);
+      toast(t('arr.saved', { name: p.name }));
       await load();
     } catch (e) {
       show(e);
@@ -247,7 +248,7 @@
     if (!removing?.id) return;
     const c = deleteCall(base, removing.id);
     await request(c.method, c.path);
-    toast(`${removing.name} deleted`);
+    toast(t('arr.deleted', { name: removing.name }));
     await load();
   }
 
@@ -262,37 +263,37 @@
   <h2>{label}</h2>
   <AdvancedToggle />
   {#if tools}
-    <button class="btn small" disabled={testing || !items?.length} onclick={testAll}>{testing ? 'Testing…' : 'Test All'}</button>
-    <button class="btn small" disabled={!items?.length} onclick={openManage}>Manage</button>
+    <button class="btn small" disabled={testing || !items?.length} onclick={testAll}>{testing ? t('prov.testing') : t('prov.testAll')}</button>
+    <button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>
   {/if}
-  <button class="btn primary" onclick={openPicker}>Add</button>
+  <button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>
 </div>
 
 {#if testNote}<Notice kind={testFailed ? 'error' : 'info'}>{testNote}</Notice>{/if}
 
 {#if error}
-  <Notice>{label} could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: label, error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label="Loading {label}…" />
+  <Skeleton rows={3} label={t('arr.loading', { name: label })} />
 {:else if items.length === 0}
-  <p class="dim">Nothing set up yet.</p>
+  <p class="dim">{t('arr.empty')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>Name</th><th>Type</th>{#if area === 'indexer'}<th>Capabilities</th>{/if}{#if hasPriority && tools}<th>Priority</th>{/if}<th>Status</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th>{#if area === 'indexer'}<th>{t('prov.capabilities')}</th>{/if}{#if hasPriority && tools}<th>{t('prov.priority')}</th>{/if}<th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as p (p.id)}
         <tr>
-          <td data-label="Name">{p.name}</td>
-          <td data-label="Type">{p.implementationName}</td>
-          {#if area === 'indexer'}<td data-label="Capabilities">{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
-          {#if hasPriority && tools}<td data-label="Priority">{p.priority ?? '–'}</td>{/if}
-          <td data-label="Status">
-            {#if isDisabled(p)}<span class="badge">Disabled</span>{:else}<span class="badge ok">Enabled</span>{/if}
-            {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">Test passed</span>{:else}<span class="badge err" title={r.messages.join(' ')}>Test failed</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
+          <td data-label={t('common.name')}>{p.name}</td>
+          <td data-label={t('arr.type')}>{p.implementationName}</td>
+          {#if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
+          {#if hasPriority && tools}<td data-label={t('prov.priority')}>{p.priority ?? '–'}</td>{/if}
+          <td data-label={t('arr.status')}>
+            {#if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
+            {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">{t('prov.testPassed')}</span>{:else}<span class="badge err" title={r.messages.join(' ')}>{t('prov.testFailed')}</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
           </td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(p)}>Edit</button>
-            <button class="btn small danger" onclick={() => ((removing = p), (removeOpen = true))}>Delete</button>
+            <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
+            <button class="btn small danger" onclick={() => ((removing = p), (removeOpen = true))}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}
@@ -301,86 +302,86 @@
 {/if}
 
 {#if tools}
-  <ConfigArea {instance} path={area} label="Options" embedded bind:dirty />
+  <ConfigArea {instance} path={area} label={t('fi.group.options')} embedded bind:dirty />
 {/if}
 
-<Dialog bind:open={manageOpen} title="Manage {label}" wide busy={manageBusy}>
+<Dialog bind:open={manageOpen} title={t('prov.manageTitle', { name: label })} wide busy={manageBusy}>
   <table class="list">
-    <thead><tr><th class="check-col"><span class="sr">Select</span></th><th>Name</th><th>Type</th></tr></thead>
+    <thead><tr><th class="check-col"><span class="sr">{t('arr.select')}</span></th><th>{t('common.name')}</th><th>{t('arr.type')}</th></tr></thead>
     <tbody>
       {#each items ?? [] as p (p.id)}
         <tr>
-          <td class="check-col"><input type="checkbox" aria-label="Select {p.name}" checked={picked.includes(p.id!)} onchange={(e) => togglePicked(p.id!, e.currentTarget.checked)} /></td>
-          <td data-label="Name">{p.name}</td>
-          <td data-label="Type">{p.implementationName}</td>
+          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: p.name })} checked={picked.includes(p.id!)} onchange={(e) => togglePicked(p.id!, e.currentTarget.checked)} /></td>
+          <td data-label={t('common.name')}>{p.name}</td>
+          <td data-label={t('arr.type')}>{p.implementationName}</td>
         </tr>
       {/each}
     </tbody>
   </table>
-  <p class="dim">{picked.length} selected. Settings left on “No change” stay as they are.</p>
+  <p class="dim">{t('prov.selected', { count: picked.length })}</p>
   {#each manageFields as m (m.key)}
     <label class="field">
       <span>{m.label}</span>
       <select class="input" bind:value={flags[m.key]}>
-        <option value="">No change</option>
-        <option value="yes">Yes</option>
-        <option value="no">No</option>
+        <option value="">{t('prov.noChange')}</option>
+        <option value="yes">{t('arr.yes')}</option>
+        <option value="no">{t('arr.no')}</option>
       </select>
     </label>
   {/each}
   {#if hasPriority}
-    <label class="field"><span>Priority</span><input class="input" type="number" min="1" max="50" placeholder="No change" bind:value={priority} /><small class="dim">1 (highest) to 50</small></label>
+    <label class="field"><span>{t('prov.priority')}</span><input class="input" type="number" min="1" max="50" placeholder={t('prov.noChange')} bind:value={priority} /><small class="dim">{t('prov.priorityRange')}</small></label>
   {/if}
   <label class="field">
-    <span>Tags</span>
+    <span>{t('arr.tags')}</span>
     <select class="input" bind:value={tagMode}>
-      <option value="">No change</option>
-      {#each tagModes as m (m.value)}<option value={m.value}>{m.name}</option>{/each}
+      <option value="">{t('prov.noChange')}</option>
+      {#each tagModes() as m (m.value)}<option value={m.value}>{m.name}</option>{/each}
     </select>
   </label>
   {#if tagMode}
-    <div class="tags" role="group" aria-label="Tags to apply">
+    <div class="tags" role="group" aria-label={t('prov.tagsToApply')}>
       {#each manageTags as t (t.id)}
         <label class="check"><input type="checkbox" checked={tagIds.includes(t.id)} onchange={(e) => (tagIds = e.currentTarget.checked ? [...tagIds, t.id] : tagIds.filter((x) => x !== t.id))} /> {t.label}</label>
       {:else}
-        <small class="dim">No tags yet.</small>
+        <small class="dim">{t('arr.noTags')}</small>
       {/each}
     </div>
   {/if}
   {#if manageError}<Notice>{manageError}</Notice>{/if}
   <div class="actions">
-    <button type="button" class="btn" disabled={manageBusy} onclick={() => (manageOpen = false)}>Close</button>
-    <button type="button" class="btn danger" disabled={manageBusy || picked.length === 0} onclick={() => (deleteManyOpen = true)}>Delete</button>
-    <button type="button" class="btn primary" disabled={manageBusy || !canApply} onclick={applyMany}>{manageBusy ? 'Working…' : 'Apply'}</button>
+    <button type="button" class="btn" disabled={manageBusy} onclick={() => (manageOpen = false)}>{t('common.close')}</button>
+    <button type="button" class="btn danger" disabled={manageBusy || picked.length === 0} onclick={() => (deleteManyOpen = true)}>{t('common.delete')}</button>
+    <button type="button" class="btn primary" disabled={manageBusy || !canApply} onclick={applyMany}>{manageBusy ? t('common.working') : t('prov.apply')}</button>
   </div>
 </Dialog>
 
-<ConfirmDialog bind:open={deleteManyOpen} title="Delete {picked.length} {label}?" label="Delete" danger onconfirm={deleteMany}>
-  <p>The {picked.length} selected entries are removed from {instance.name || instance.id}.</p>
+<ConfirmDialog bind:open={deleteManyOpen} title={t('prov.deleteManyTitle', { count: picked.length, name: label })} label={t('common.delete')} danger onconfirm={deleteMany}>
+  <p>{t('prov.deleteManyText', { count: picked.length, instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
-<Dialog bind:open={pickOpen} title="Add to {label}">
+<Dialog bind:open={pickOpen} title={t('arr.addTo', { name: label })}>
   {#if pickError}
-    <Notice>The choices could not be loaded: {pickError}</Notice>
+    <Notice>{t('prov.pickFailed', { error: pickError })}</Notice>
   {:else if !schemas}
-    <Skeleton rows={4} label="Loading the choices…" />
+    <Skeleton rows={4} label={t('prov.pickLoading')} />
   {:else}
     <div class="choices">
       {#each schemas as s (s.implementation)}<button class="btn" onclick={() => edit(s)}>{s.implementationName}</button>{/each}
     </div>
   {/if}
-  <div class="actions"><button class="btn" onclick={() => (pickOpen = false)}>Cancel</button></div>
+  <div class="actions"><button class="btn" onclick={() => (pickOpen = false)}>{t('common.cancel')}</button></div>
 </Dialog>
 
-<Dialog bind:open={editOpen} title={editing?.id ? `Edit ${editing.name}` : `Add ${editing?.implementationName ?? ''}`} {busy} onrequestclose={cancel}>
+<Dialog bind:open={editOpen} title={editing?.id ? t('arr.editName', { name: editing.name }) : t('prov.addName', { name: editing?.implementationName ?? '' })} {busy} onrequestclose={cancel}>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save(false))} novalidate>
-      <label class="field"><span>Name</span><input class="input" bind:value={editing.name} /></label>
+      <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={editing.name} /></label>
       {#each switches(editing).filter((s) => !listed.some((x) => x.key === s.key)) as s (s.key)}
         <label class="check"><input type="checkbox" checked={editing[s.key] === true} onchange={(e) => editing && (editing[s.key] = e.currentTarget.checked)} /> {s.label}</label>
       {/each}
       {#if typeof editing.priority === 'number'}
-        <label class="field"><span>Priority</span><input class="input" type="number" min="1" max="50" bind:value={editing.priority} /></label>
+        <label class="field"><span>{t('prov.priority')}</span><input class="input" type="number" min="1" max="50" bind:value={editing.priority} /></label>
       {/if}
       {#if listed.length}
         {#each listed as x (x.key)}
@@ -405,12 +406,12 @@
       {/if}
       {#if hasTags(editing)}
         <div class="field">
-          <span>Tags</span>
-          <div class="tags" role="group" aria-label="Tags">
+          <span>{t('arr.tags')}</span>
+          <div class="tags" role="group" aria-label={t('arr.tags')}>
             {#each tags as t (t.id)}
               <label class="check"><input type="checkbox" checked={((editing.tags as number[]) ?? []).includes(t.id)} onchange={(e) => toggleTag(t.id, e.currentTarget.checked)} /> {t.label}</label>
             {:else}
-              <small class="dim">No tags yet.</small>
+              <small class="dim">{t('arr.noTags')}</small>
             {/each}
           </div>
         </div>
@@ -420,27 +421,27 @@
       {/key}
       {#each general as f, i (i)}<Notice kind={f.isWarning ? 'info' : 'error'}>{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
-      {#if passed}<Notice kind="ok">Test passed.</Notice>{/if}
-      {#if editing.infoLink}<p class="dim">{#if safeLink(editing.infoLink)}<a href={safeLink(editing.infoLink)} target="_blank" rel="noopener noreferrer">About {editing.implementationName}</a>{:else}About {editing.implementationName}{/if}</p>{/if}
+      {#if passed}<Notice kind="ok">{t('prov.testPassedLong')}</Notice>{/if}
+      {#if editing.infoLink}<p class="dim">{#if safeLink(editing.infoLink)}<a href={safeLink(editing.infoLink)} target="_blank" rel="noopener noreferrer">{t('prov.about', { name: editing.implementationName })}</a>{:else}{t('prov.about', { name: editing.implementationName })}{/if}</p>{/if}
       <div class="actions">
-        <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
-        <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? 'Working…' : 'Test'}</button>
-        <button class="btn primary" disabled={busy}>Save</button>
+        <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
+        <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? t('common.working') : t('prov.test')}</button>
+        <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>
     </form>
   {/if}
 </Dialog>
 
-<ConfirmDialog bind:open={discardOpen} title="Discard changes?" label="Discard" danger onconfirm={async () => void (editOpen = false)}>
-  <p>The changes to {editing?.name} are not saved.</p>
+<ConfirmDialog bind:open={discardOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => void (editOpen = false)}>
+  <p>{t('arr.discardNamed', { name: editing?.name ?? '' })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={forceOpen} title="Save with warnings?" label="Save anyway" onconfirm={() => save(true)}>
-  <p>The app warns about these settings. Save them anyway?</p>
+<ConfirmDialog bind:open={forceOpen} title={t('prov.forceTitle')} label={t('prov.forceLabel')} onconfirm={() => save(true)}>
+  <p>{t('prov.forceText')}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title="Delete {removing?.name}?" label="Delete" danger onconfirm={remove}>
-  <p>{removing?.name} ({removing?.implementationName}) is removed from {instance.name || instance.id}.</p>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+  <p>{t('prov.removeText', { name: removing?.name ?? '', type: removing?.implementationName ?? '', instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>

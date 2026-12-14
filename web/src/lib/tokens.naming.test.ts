@@ -1,15 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { insertToken, tokensFor } from './tokens.ts';
+import { t } from './i18n.ts';
 
-const find = (type: string, title: string) => tokensFor(type).find((g) => g.title === title);
+const find = (type: string, title: string) => tokensFor(type).find((g) => t(g.title) === title);
 
 test('Sonarr groups come in the order of the original', () => {
-  assert.deepEqual(tokensFor('sonarr').map((g) => g.title), ['Series', 'Series ID', 'Season', 'Episode', 'Air Date', 'Episode Title', 'Quality', 'Media Info', 'Other', 'Original']);
+  assert.deepEqual(tokensFor('sonarr').map((g) => t(g.title)), ['Series', 'Series ID', 'Season', 'Episode', 'Air Date', 'Episode Title', 'Quality', 'Media Info', 'Other', 'Original']);
 });
 
 test('Radarr groups come in the order of the original', () => {
-  assert.deepEqual(tokensFor('radarr').map((g) => g.title), ['Movie', 'Movie ID', 'Quality', 'Media Info', 'Release Group', 'Edition', 'Custom Formats', 'Original']);
+  assert.deepEqual(tokensFor('radarr').map((g) => t(g.title)), ['Movie', 'Movie ID', 'Quality', 'Media Info', 'Release Group', 'Edition', 'Custom Formats', 'Original']);
 });
 
 test('Sonarr tokens', () => {
@@ -38,7 +39,7 @@ test('Radarr tokens', () => {
 });
 
 test('the apps differ', () => {
-  const all = (t: string) => tokensFor(t).flatMap((g) => g.tokens);
+  const all = (type: string) => tokensFor(type).flatMap((g) => g.tokens);
   assert.ok(all('sonarr').includes('{Series Title}') && !all('radarr').includes('{Series Title}'));
   assert.ok(all('radarr').includes('{Edition Tags}') && !all('sonarr').includes('{Edition Tags}'));
 });

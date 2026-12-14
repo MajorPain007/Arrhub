@@ -1,5 +1,6 @@
 import type { Call } from './activity.ts';
 import type { Field } from './schema.ts';
+import { has, t, type Key } from './i18n.ts';
 
 export type Area = 'indexer' | 'downloadclient' | 'notification' | 'importlist' | 'metadata';
 
@@ -33,7 +34,7 @@ export function switches(provider: Provider): { key: string; label: string }[] {
   return Object.keys(provider)
     .filter((k) => typeof provider[k] === 'boolean' && !k.startsWith('supports'))
     .filter((k) => provider[`supports${k.charAt(0).toUpperCase()}${k.slice(1)}`] !== false)
-    .map((k) => ({ key: k, label: label(k) }));
+    .map((k) => ({ key: k, label: has(`prov.switch.${k}`) ? t(`prov.switch.${k}` as Key) : label(k) }));
 }
 
 export function isDisabled(provider: Provider): boolean {
@@ -66,11 +67,7 @@ export type BulkChange = Record<string, unknown>;
 
 export type TagMode = 'add' | 'remove' | 'replace';
 
-export const tagModes: { value: TagMode; name: string }[] = [
-  { value: 'add', name: 'Add' },
-  { value: 'remove', name: 'Remove' },
-  { value: 'replace', name: 'Replace' },
-];
+export const tagModes = (): { value: TagMode; name: string }[] => (['add', 'remove', 'replace'] as const).map((value) => ({ value, name: t(`prov.tags.${value}`) }));
 
 export function bulkEditCall(base: string, ids: number[], change: BulkChange, tags?: { ids: number[]; mode: TagMode }): Call {
   return { method: 'PUT', path: `${base}/bulk`, body: { ids, ...change, ...(tags ? { tags: tags.ids, applyTags: tags.mode } : {}) } };
@@ -80,34 +77,24 @@ export function bulkDeleteCall(base: string, ids: number[]): Call {
   return { method: 'DELETE', path: `${base}/bulk`, body: { ids } };
 }
 
-const capabilities: [string, string][] = [
-  ['enableRss', 'RSS'],
-  ['enableAutomaticSearch', 'Automatic Search'],
-  ['enableInteractiveSearch', 'Interactive Search'],
-];
+const capabilities = ['enableRss', 'enableAutomaticSearch', 'enableInteractiveSearch'] as const;
 
 export function capabilitiesOf(provider: Provider): string[] {
-  return capabilities.filter(([k]) => provider[k] === true && provider[`supports${k.slice(6)}`] !== false).map(([, name]) => name);
+  return capabilities.filter((k) => provider[k] === true && provider[`supports${k.slice(6)}`] !== false).map((k) => t(`prov.can.${k}`));
 }
 
 export type ManageField = { key: string; label: string };
 
-const manageFlags: Record<string, ManageField[]> = {
-  indexer: [
-    { key: 'enableRss', label: 'Enable RSS' },
-    { key: 'enableAutomaticSearch', label: 'Enable Automatic Search' },
-    { key: 'enableInteractiveSearch', label: 'Enable Interactive Search' },
-  ],
-  downloadclient: [
-    { key: 'enable', label: 'Enable' },
-    { key: 'removeCompletedDownloads', label: 'Remove Completed' },
-    { key: 'removeFailedDownloads', label: 'Remove Failed' },
-  ],
+const manageFlags: Record<string, string[]> = {
+  indexer: ['enableRss', 'enableAutomaticSearch', 'enableInteractiveSearch'],
+  downloadclient: ['enable', 'removeCompletedDownloads', 'removeFailedDownloads'],
+  importlist: ['enableAutomaticAdd'],
+  importlistradarr: ['enabled', 'enableAuto'],
 };
 
 export function manageFlagsOf(area: Area, type: string): ManageField[] {
-  if (area === 'importlist') return type === 'radarr' ? [{ key: 'enabled', label: 'Enable' }, { key: 'enableAuto', label: 'Enable Automatic Add' }] : [{ key: 'enableAutomaticAdd', label: 'Enable Automatic Add' }];
-  return manageFlags[area] ?? [];
+  const keys = manageFlags[area === 'importlist' && type === 'radarr' ? 'importlistradarr' : area] ?? [];
+  return keys.map((key) => ({ key, label: t(`prov.flag.${key}` as Key) }));
 }
 
 export function priorityOf(value: unknown): number | null {

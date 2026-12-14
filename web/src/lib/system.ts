@@ -1,5 +1,6 @@
 import type { Call } from './activity.ts';
 import { dateTimeText, numberText, sizeText } from './format.ts';
+import { t } from './i18n.ts';
 
 export function apiBase(id: string, type: string): string {
   return `/api/i/${id}/api/${type === 'prowlarr' ? 'v1' : 'v3'}`;
@@ -17,17 +18,16 @@ export function durationText(s: string | undefined): string {
   const days = Number(m[1] ?? 0);
   if (days > 3650) return dash;
   const total = ((days * 24 + Number(m[2])) * 60 + Number(m[3])) * 60 + Number(m[4]);
-  if (total < 60) return `${numberText(total)} s`;
-  if (total < 3600) return `${Math.floor(total / 60)} min ${Math.floor(total % 60)} s`;
-  return `${Math.floor(total / 3600)} h ${Math.floor((total % 3600) / 60)} min`;
+  if (total < 60) return t('sys.seconds', { s: numberText(total) });
+  if (total < 3600) return t('sys.minutes', { m: Math.floor(total / 60), s: Math.floor(total % 60) });
+  return t('sys.hours', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) });
 }
 
 export function intervalText(minutes: number): string {
-  if (!minutes) return 'manual';
-  const unit = (n: number, word: string) => (n === 1 ? `every ${word}` : `every ${n} ${word}s`);
-  if (minutes % 1440 === 0) return unit(minutes / 1440, 'day');
-  if (minutes % 60 === 0) return unit(minutes / 60, 'hour');
-  return unit(minutes, 'minute');
+  if (!minutes) return t('sys.manual');
+  if (minutes % 1440 === 0) return t('sys.everyDay', { count: minutes / 1440 });
+  if (minutes % 60 === 0) return t('sys.everyHour', { count: minutes / 60 });
+  return t('sys.everyMinute', { count: minutes });
 }
 
 export type Tone = 'ok' | 'err' | 'busy' | 'dim';
@@ -35,25 +35,25 @@ export type Tone = 'ok' | 'err' | 'busy' | 'dim';
 export function commandState(c: { status: string; result?: string }): { label: string; tone: Tone } {
   switch (c.status) {
     case 'queued':
-      return { label: 'Queued', tone: 'busy' };
+      return { label: t('sys.queued'), tone: 'busy' };
     case 'started':
-      return { label: 'Running', tone: 'busy' };
+      return { label: t('sys.running'), tone: 'busy' };
     case 'completed':
-      return c.result === 'successful' ? { label: 'Done', tone: 'ok' } : { label: 'Failed', tone: 'err' };
+      return c.result === 'successful' ? { label: t('sys.done'), tone: 'ok' } : { label: t('sys.failed'), tone: 'err' };
     case 'failed':
-      return { label: 'Failed', tone: 'err' };
+      return { label: t('sys.failed'), tone: 'err' };
     case 'aborted':
     case 'cancelled':
-      return { label: 'Cancelled', tone: 'dim' };
+      return { label: t('sys.cancelled'), tone: 'dim' };
     default:
-      return { label: 'Unknown', tone: 'dim' };
+      return { label: t('sys.unknown'), tone: 'dim' };
   }
 }
 
 export const validFileName = (name: string): boolean => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(name);
 
 function checked(name: string): string {
-  if (!validFileName(name)) throw new Error(`"${name}" is not a plain file name`);
+  if (!validFileName(name)) throw new Error(t('sys.badName', { name }));
   return name;
 }
 
@@ -70,7 +70,7 @@ const clearNames: Record<LogClear, string> = { events: 'ClearLog', files: 'Delet
 export const clearCall = (base: string, what: LogClear): Call => commandCall(base, clearNames[what]);
 
 export function logPagePath(base: string, page: number, level?: string): string {
-  return `${base}/log?page=${page}&pageSize=50&sortKey=time&sortDirection=descending${level ? `&level=${level}` : ''}`;
+  return `${base}/log?page=${page}&pageSize=50&sortKey=time&sortDirection=descending` + (level ? `&level=${level}` : '');
 }
 
 export function tailLines(text: string, max: number): { text: string; dropped: number } {
@@ -120,8 +120,8 @@ export const restoreUploadPath = (base: string): string => `${base}/system/backu
 export const maxUpload = 10 << 20;
 
 export function uploadProblem(file: { name: string; size: number }): string {
-  if (!/\.zip$/i.test(file.name)) return 'Choose the .zip file of a backup.';
-  if (file.size > maxUpload) return `The file is ${sizeText(file.size)}. arrhub passes uploads up to ${sizeText(maxUpload)}; restore larger backups in the app itself.`;
+  if (!/\.zip$/i.test(file.name)) return t('backup.notZip');
+  if (file.size > maxUpload) return t('backup.tooLarge', { size: sizeText(file.size), max: sizeText(maxUpload) });
   return '';
 }
 

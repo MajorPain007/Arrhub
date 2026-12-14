@@ -1,82 +1,34 @@
+import { t, type Key } from './i18n.ts';
+
 export type Option = { value: string; name: string };
 
 export type Extra = { key: string; label: string; kind: 'root' | 'profile' | 'select' | 'checkbox'; options?: Option[] };
 
-const root: Extra = { key: 'rootFolderPath', label: 'Root folder', kind: 'root' };
-const profile: Extra = { key: 'qualityProfileId', label: 'Quality profile', kind: 'profile' };
+type Spec = [key: string, kind: Extra['kind'], values?: string[]];
 
-const extras: Record<string, Extra[]> = {
+const specs: Record<string, Spec[]> = {
   sonarr: [
-    root,
-    profile,
-    {
-      key: 'shouldMonitor',
-      label: 'Monitor',
-      kind: 'select',
-      options: [
-        { value: 'all', name: 'All episodes' },
-        { value: 'future', name: 'Future episodes' },
-        { value: 'missing', name: 'Missing episodes' },
-        { value: 'existing', name: 'Existing episodes' },
-        { value: 'recent', name: 'Recent episodes' },
-        { value: 'pilot', name: 'Pilot episode' },
-        { value: 'firstSeason', name: 'First season' },
-        { value: 'lastSeason', name: 'Last season' },
-        { value: 'none', name: 'None' },
-      ],
-    },
-    {
-      key: 'monitorNewItems',
-      label: 'Monitor new seasons',
-      kind: 'select',
-      options: [
-        { value: 'all', name: 'All seasons' },
-        { value: 'none', name: 'None' },
-      ],
-    },
-    {
-      key: 'seriesType',
-      label: 'Series type',
-      kind: 'select',
-      options: [
-        { value: 'standard', name: 'Standard' },
-        { value: 'daily', name: 'Daily' },
-        { value: 'anime', name: 'Anime' },
-      ],
-    },
-    { key: 'seasonFolder', label: 'Season folders', kind: 'checkbox' },
-    { key: 'searchForMissingEpisodes', label: 'Search for missing episodes', kind: 'checkbox' },
+    ['rootFolderPath', 'root'],
+    ['qualityProfileId', 'profile'],
+    ['shouldMonitor', 'select', ['all', 'future', 'missing', 'existing', 'recent', 'pilot', 'firstSeason', 'lastSeason', 'none']],
+    ['monitorNewItems', 'select', ['all', 'none']],
+    ['seriesType', 'select', ['standard', 'daily', 'anime']],
+    ['seasonFolder', 'checkbox'],
+    ['searchForMissingEpisodes', 'checkbox'],
   ],
   radarr: [
-    root,
-    profile,
-    {
-      key: 'monitor',
-      label: 'Monitor',
-      kind: 'select',
-      options: [
-        { value: 'movieOnly', name: 'Movie only' },
-        { value: 'movieAndCollection', name: 'Movie and collection' },
-        { value: 'none', name: 'None' },
-      ],
-    },
-    {
-      key: 'minimumAvailability',
-      label: 'Minimum availability',
-      kind: 'select',
-      options: [
-        { value: 'announced', name: 'Announced' },
-        { value: 'inCinemas', name: 'In cinemas' },
-        { value: 'released', name: 'Released' },
-      ],
-    },
-    { key: 'searchOnAdd', label: 'Search on add', kind: 'checkbox' },
+    ['rootFolderPath', 'root'],
+    ['qualityProfileId', 'profile'],
+    ['monitor', 'select', ['movieOnly', 'movieAndCollection', 'none']],
+    ['minimumAvailability', 'select', ['announced', 'inCinemas', 'released']],
+    ['searchOnAdd', 'checkbox'],
   ],
 };
 
 type Values = Record<string, unknown>;
 
-export const extraFields = (type: string): Extra[] => extras[type] ?? [];
+export const extraFields = (type: string): Extra[] =>
+  (specs[type] ?? []).map(([key, kind, values]) => ({ key, kind, label: t(`list.${key}` as Key), options: values?.map((value) => ({ value, name: t(`list.${key}.${value}` as Key) })) }));
 
 function fallback(e: Extra): unknown {
   switch (e.kind) {

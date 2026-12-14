@@ -6,6 +6,7 @@
   import type { Instance } from '../lib/instances.ts';
   import { saveFile } from '../lib/save.ts';
   import { toast } from '../lib/toast.svelte.ts';
+  import { t } from '../lib/i18n.ts';
   import { sizeText } from '../lib/format.ts';
   import { apiBase, backupPath, commandCall, deleteBackupCall, restartCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
 
@@ -42,9 +43,9 @@
   async function create() {
     busy = true;
     try {
-      const c = commandCall(base, 'Backup');
+      const c = commandCall(base, 'backup');
       await request(c.method, c.path, c.body);
-      toast('Backup started');
+      toast(t('backup.started'));
       for (let i = 0; i < 30 && busy; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         const before = items?.length ?? 0;
@@ -52,7 +53,7 @@
         if ((items?.length ?? 0) > before) break;
       }
     } catch (e) {
-      toast(`The backup could not be started: ${messageOf(e)}`);
+      toast(t('backup.startFailed', { error: messageOf(e) }));
     } finally {
       busy = false;
     }
@@ -62,7 +63,7 @@
     try {
       await saveFile(backupPath(instance.id, b), b.name);
     } catch (e) {
-      toast(`${b.name} could not be downloaded: ${messageOf(e)}`);
+      toast(t('backup.downloadFailed', { name: b.name, error: messageOf(e) }));
     }
   }
 
@@ -82,18 +83,18 @@
     try {
       await request('POST', restoreUploadPath(base), form);
     } catch (e) {
-      throw e instanceof ApiError && e.status === 413 ? new ApiError(413, 'The file is too large for arrhub, restore it in the app itself.') : e;
+      throw e instanceof ApiError && e.status === 413 ? new ApiError(413, t('backup.uploadTooLarge')) : e;
     }
     void restart(before);
   }
 
   async function restart(before: string) {
-    after = { kind: 'wait', text: 'The backup is restored. The app restarts to load it, arrhub waits for it…' };
+    after = { kind: 'wait', text: t('backup.wait') };
     try {
       const c = restartCall(base);
       await request(c.method, c.path);
     } catch (e) {
-      after = { kind: 'lost', text: `The backup is stored but the app could not be restarted: ${messageOf(e)}. Restart it in the app, otherwise the backup is loaded at its next start.` };
+      after = { kind: 'lost', text: t('backup.noRestart', { error: messageOf(e) }) };
       return;
     }
     for (let i = 0; i < 30 && !gone; i++) {
@@ -108,22 +109,22 @@
       if (gone) return;
       const verdict = restoreVerdict(status);
       if (verdict === 'ok' && started !== before) {
-        after = { kind: 'ok', text: 'The backup is restored and the app is running again.' };
+        after = { kind: 'ok', text: t('backup.ok') };
         await load();
         return;
       }
       if (verdict === 'key') {
-        after = { kind: 'key', text: "The app no longer accepts the API key arrhub has. Open the app, copy its new API key and enter it for this instance in arrhub. arrhub does not change keys itself." };
+        after = { kind: 'key', text: t('backup.key') };
         return;
       }
     }
-    if (!gone) after = { kind: 'lost', text: 'The app did not come back within 90 seconds. Check whether it is running.' };
+    if (!gone) after = { kind: 'lost', text: t('backup.lost') };
   }
 
   async function remove() {
     const c = deleteBackupCall(base, removing!.id);
     await request(c.method, c.path);
-    toast(`${removing!.name} deleted`);
+    toast(t('arr.deleted', { name: removing!.name }));
     await load();
   }
 
@@ -141,35 +142,35 @@
 </script>
 
 <div class="bar">
-  <h2>Backups</h2>
-  <button class="btn" disabled={busy || waiting} onclick={() => picker.click()}>Restore backup</button>
-  <button class="btn primary" disabled={busy || waiting} onclick={create}>{busy ? 'Working…' : 'Create backup'}</button>
-  <input bind:this={picker} class="file" type="file" accept=".zip,application/zip" aria-label="Backup file to restore" onchange={picked} />
+  <h2>{t('backup.title')}</h2>
+  <button class="btn" disabled={busy || waiting} onclick={() => picker.click()}>{t('backup.restoreFile')}</button>
+  <button class="btn primary" disabled={busy || waiting} onclick={create}>{busy ? t('common.working') : t('backup.create')}</button>
+  <input bind:this={picker} class="file" type="file" accept=".zip,application/zip" aria-label={t('backup.file')} onchange={picked} />
 </div>
-<p class="dim">A backup contains the settings of the app, including its API key. Keep the file safe. arrhub passes uploads up to 10 MB; restore larger backups in the app itself.</p>
+<p class="dim">{t('backup.intro')}</p>
 
 {#if after}<Notice kind={after.kind === 'ok' ? 'ok' : after.kind === 'wait' ? 'info' : 'error'}>{after.text}</Notice>{/if}
 
 {#if error}
-  <Notice>The backups could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('backup.title'), error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label="Loading the backups…" />
+  <Skeleton rows={3} label={t('arr.loading', { name: t('backup.title') })} />
 {:else if items.length === 0}
-  <p class="dim">No backups yet.</p>
+  <p class="dim">{t('backup.none')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Created</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th><th>{t('backup.size')}</th><th>{t('backup.created')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as b (b.id)}
         <tr>
-          <td data-label="Name">{b.name}</td>
-          <td data-label="Type">{b.type}</td>
-          <td data-label="Size">{sizeText(b.size)}</td>
-          <td data-label="Created">{whenText(b.time)}</td>
+          <td data-label={t('common.name')}>{b.name}</td>
+          <td data-label={t('arr.type')}>{b.type}</td>
+          <td data-label={t('backup.size')}>{sizeText(b.size)}</td>
+          <td data-label={t('backup.created')}>{whenText(b.time)}</td>
           <td class="end">
-            <button class="btn small" onclick={() => download(b)}>Download</button>
-            <button class="btn small" disabled={waiting} onclick={() => ((restoring = b), (restoreOpen = true))}>Restore</button>
-            <button class="btn small danger" disabled={waiting} onclick={() => ((removing = b), (removeOpen = true))}>Delete</button>
+            <button class="btn small" onclick={() => download(b)}>{t('backup.download')}</button>
+            <button class="btn small" disabled={waiting} onclick={() => ((restoring = b), (restoreOpen = true))}>{t('backup.restore')}</button>
+            <button class="btn small danger" disabled={waiting} onclick={() => ((removing = b), (removeOpen = true))}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}
@@ -177,16 +178,16 @@
   </table>
 {/if}
 
-<ConfirmDialog bind:open={restoreOpen} title="Restore {restoring?.name}?" label="Restore" danger onconfirm={restore}>
-  <p>The settings and the database of {instance.name || instance.id} are replaced by this backup, including its API key. The app restarts. If the key in the backup differs, arrhub cannot reach the app until you enter the new key.</p>
+<ConfirmDialog bind:open={restoreOpen} title={t('backup.restoreTitle', { name: restoring?.name ?? '' })} label={t('backup.restore')} danger onconfirm={restore}>
+  <p>{t('backup.restoreText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={uploadOpen} title="Restore {upload?.name}?" label="Restore" danger onconfirm={restoreUpload}>
-  <p>The settings and the database of {instance.name || instance.id} are replaced by the uploaded file, including its API key. The app restarts. If the key in the file differs, arrhub cannot reach the app until you enter the new key.</p>
+<ConfirmDialog bind:open={uploadOpen} title={t('backup.restoreTitle', { name: upload?.name ?? '' })} label={t('backup.restore')} danger onconfirm={restoreUpload}>
+  <p>{t('backup.uploadText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title="Delete {removing?.name}?" label="Delete" danger onconfirm={remove}>
-  <p>The backup file is removed from {instance.name || instance.id}.</p>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+  <p>{t('backup.removeText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>

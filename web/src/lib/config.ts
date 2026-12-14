@@ -1,4 +1,5 @@
 import { infoFor, rankOf } from './fieldinfo.ts';
+import { t, type Key } from './i18n.ts';
 import { hostLocked } from './host.ts';
 
 export type Config = Record<string, unknown>;
@@ -16,49 +17,43 @@ export type CfgField = {
   group: string;
 };
 
-const pairs = (...items: [string | number, string][]): Option[] => items.map(([value, name]) => ({ value, name }));
+const opts = (name: string, values: (string | number)[]): Option[] => values.map((value) => ({ value, name: t(`cfg.${name}.${value}` as Key) }));
 
-const choices: Record<string, Option[]> = {
-  downloadPropersAndRepacks: pairs(['preferAndUpgrade', 'Prefer and Upgrade'], ['doNotUpgrade', 'Do not Upgrade Automatically'], ['doNotPrefer', 'Do not Prefer']),
-  rescanAfterRefresh: pairs(['always', 'Always'], ['afterManual', 'After Manual Refresh'], ['never', 'Never']),
-  episodeTitleRequired: pairs(['always', 'Always'], ['bulkSeasonReleases', 'Only for Bulk Season Releases'], ['never', 'Never']),
-  authenticationMethod: pairs(['none', 'None'], ['basic', 'Basic (Browser Popup)'], ['forms', 'Forms (Login Page)'], ['external', 'External']),
-  authenticationRequired: pairs(['enabled', 'Enabled'], ['disabledForLocalAddresses', 'Disabled for Local Addresses']),
-  logLevel: pairs(['info', 'Info'], ['debug', 'Debug'], ['trace', 'Trace']),
-  certificateValidation: pairs(['enabled', 'Enabled'], ['disabledForLocalAddresses', 'Disabled for Local Addresses'], ['disabled', 'Disabled']),
-  proxyType: pairs(['http', 'HTTP(S)'], ['socks4', 'SOCKS4'], ['socks5', 'SOCKS5']),
-  updateMechanism: pairs(['builtIn', 'Built-in'], ['script', 'Script'], ['external', 'External'], ['apt', 'Apt'], ['docker', 'Docker']),
-  theme: pairs(['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']),
-  movieRuntimeFormat: pairs(['hoursMinutes', '1h 15m'], ['minutes', '75 mins']),
-  timeFormat: pairs(['h(:mm)a', '5pm/5:30pm'], ['HH:mm', '17:00/17:30']),
-  shortDateFormat: pairs(['MMM D YYYY', 'Mar 25 2014'], ['DD MMM YYYY', '25 Mar 2014'], ['MM/D/YYYY', '03/25/2014'], ['MM/DD/YYYY', '03/25/2014'], ['DD/MM/YYYY', '25/03/2014'], ['YYYY-MM-DD', '2014-03-25']),
-  longDateFormat: pairs(['dddd, MMMM D YYYY', 'Tuesday, March 25, 2014'], ['dddd, D MMMM YYYY', 'Tuesday, 25 March, 2014']),
-  calendarWeekColumnHeader: pairs(['ddd M/D', 'Tue 3/25'], ['ddd MM/DD', 'Tue 03/25'], ['ddd D/M', 'Tue 25/3'], ['ddd DD/MM', 'Tue 25/03']),
-  firstDayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((name, value) => ({ value, name })),
-  multiEpisodeStyle: ['Extend', 'Duplicate', 'Repeat', 'Scene', 'Range', 'Prefixed Range'].map((name, value) => ({ value, name })),
+const choices: Record<string, (string | number)[]> = {
+  downloadPropersAndRepacks: ['preferAndUpgrade', 'doNotUpgrade', 'doNotPrefer'],
+  rescanAfterRefresh: ['always', 'afterManual', 'never'],
+  episodeTitleRequired: ['always', 'bulkSeasonReleases', 'never'],
+  authenticationMethod: ['none', 'basic', 'forms', 'external'],
+  authenticationRequired: ['enabled', 'disabledForLocalAddresses'],
+  logLevel: ['info', 'debug', 'trace'],
+  certificateValidation: ['enabled', 'disabledForLocalAddresses', 'disabled'],
+  proxyType: ['http', 'socks4', 'socks5'],
+  updateMechanism: ['builtIn', 'script', 'external', 'apt', 'docker'],
+  theme: ['auto', 'light', 'dark'],
+  movieRuntimeFormat: ['hoursMinutes', 'minutes'],
+  timeFormat: ['h(:mm)a', 'HH:mm'],
+  shortDateFormat: ['MMM D YYYY', 'DD MMM YYYY', 'MM/D/YYYY', 'MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'],
+  longDateFormat: ['dddd, MMMM D YYYY', 'dddd, D MMMM YYYY'],
+  calendarWeekColumnHeader: ['ddd M/D', 'ddd MM/DD', 'ddd D/M', 'ddd DD/MM'],
+  firstDayOfWeek: [0, 1, 2, 3, 4, 5, 6],
+  multiEpisodeStyle: [0, 1, 2, 3, 4, 5],
 };
 
-const colons: [string, string][] = [
-  ['delete', 'Delete'],
-  ['dash', 'Replace with Dash'],
-  ['spaceDash', 'Replace with Space Dash'],
-  ['spaceDashSpace', 'Replace with Space Dash Space'],
-  ['smart', 'Smart Replace'],
-];
+const colons = ['delete', 'dash', 'spaceDash', 'spaceDashSpace', 'smart'];
 
-const syncLevels: Record<string, Option[]> = {
-  sonarr: pairs(['disabled', 'Disabled'], ['logOnly', 'Log Only'], ['keepAndUnmonitor', 'Keep and Unmonitor Series'], ['keepAndTag', 'Keep and Tag Series']),
-  radarr: pairs(['disabled', 'Disabled'], ['logOnly', 'Log Only'], ['keepAndUnmonitor', 'Keep and Unmonitor Movie'], ['removeAndKeep', 'Remove Movie and Keep Files'], ['removeAndDelete', 'Remove Movie and Delete Files']),
+const syncLevels: Record<string, string[]> = {
+  sonarr: ['disabled', 'logOnly', 'keepAndUnmonitor', 'keepAndTag'],
+  radarr: ['disabled', 'logOnly', 'keepAndUnmonitor', 'removeAndKeep', 'removeAndDelete'],
 };
 
 function optionsFor(key: string, type: string, value: unknown): Option[] | undefined {
   if (key === 'colonReplacementFormat') {
-    if (type === 'sonarr') return [...colons.map(([, name], i) => ({ value: i, name })), { value: 5, name: 'Custom' }];
-    return pairs(...colons);
+    if (type === 'sonarr') return opts(key, [...colons, 'custom']).map((o, i) => ({ ...o, value: i }));
+    return opts(key, colons);
   }
-  if (key === 'fileDate') return type === 'sonarr' ? pairs(['none', 'None'], ['localAirDate', 'Local Air Date'], ['utcAirDate', 'UTC Air Date']) : pairs(['none', 'None'], ['cinemas', 'In Cinemas Date'], ['release', 'Physical Release Date']);
+  if (key === 'fileDate') return opts(key, type === 'sonarr' ? ['none', 'localAirDate', 'utcAirDate'] : ['none', 'cinemas', 'release']);
   const list = key === 'listSyncLevel' ? syncLevels[type] : choices[key];
-  return list && typeof value === typeof list[0].value ? list : undefined;
+  return list && typeof value === typeof list[0] ? opts(key === 'listSyncLevel' ? `${key}.${type}` : key, list) : undefined;
 }
 
 const secrets = new Set(['apiKey', 'password', 'passwordConfirmation', 'sslCertPassword', 'proxyPassword', 'oidcClientSecret']);
@@ -76,7 +71,7 @@ export function fieldsOf(config: Config, type: string, lock: (key: string) => bo
       const options = optionsFor(key, type, v);
       const kind = secrets.has(key) ? 'secret' : options ? 'select' : typeof v === 'boolean' ? 'checkbox' : typeof v === 'number' ? 'number' : 'text';
       const info = infoFor(path, key, type);
-      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, locked: lock(key), help: info?.help, warn: info?.warn, unit: info?.unit, advanced: info?.advanced ?? true, group: info?.group ?? 'Other' } as CfgField };
+      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, locked: lock(key), help: info?.help, warn: info?.warn, unit: info?.unit, advanced: info?.advanced ?? true, group: info?.group ?? t('fi.group.other') } as CfgField };
     })
     .sort((a, b) => a.rank - b.rank || a.order - b.order)
     .map((x) => x.field);
@@ -109,12 +104,12 @@ export function groupsOf(fields: CfgField[]): { title: string; fields: CfgField[
     if (g) g.fields.push(f);
     else out.push({ title: f.group, fields: [f] });
   }
-  return out.sort((a, b) => Number(a.title === 'Other') - Number(b.title === 'Other'));
+  return out.sort((a, b) => Number(a.title === t('fi.group.other')) - Number(b.title === t('fi.group.other')));
 }
 
 export const hostFieldsOf = (config: Config, type: string): CfgField[] => fieldsOf(config, type, hostLocked, 'host');
 
-export const shownValue = (v: unknown): string => (v === '' || v === null || v === undefined ? '–' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v));
+export const shownValue = (v: unknown): string => (v === '' || v === null || v === undefined ? '–' : typeof v === 'boolean' ? t(v ? 'arr.yes' : 'arr.no') : String(v));
 
 export const shownChoice = (f: CfgField, v: unknown): string => f.options?.find((o) => o.value === v)?.name ?? shownValue(v);
 
