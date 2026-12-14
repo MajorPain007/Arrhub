@@ -265,7 +265,7 @@ var (
 	}
 )
 
-var errTooLarge = errors.New("the answer of the app is larger than 10 MB and cannot be checked for secrets, ask for less (paging, filters)")
+var errTooLarge = errors.New("cannot be checked for secrets, ask for less (paging, filters)")
 
 const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_"
 
@@ -684,15 +684,19 @@ func (p *Proxy) hideSecrets(resp *http.Response, params, host, urls, grab bool, 
 	if resp.Request.Method == http.MethodHead {
 		return nil
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	limit := maxBody
+	if grab {
+		limit = maxList
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit)+1))
 	if cerr := resp.Body.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		return err
 	}
-	if len(body) > maxBody {
-		return errTooLarge
+	if len(body) > limit {
+		return fmt.Errorf("the answer of the app is larger than %d MB and %w", limit>>20, errTooLarge)
 	}
 	if grab {
 		p.remember(id, body)

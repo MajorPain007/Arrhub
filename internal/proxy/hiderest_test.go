@@ -57,15 +57,20 @@ func TestLocationOfHiddenAnswersIsHidden(t *testing.T) {
 	}
 }
 
-func TestHiddenAnswerOver10MBIs502(t *testing.T) {
+func TestHiddenAnswerOverItsLimitIs502(t *testing.T) {
 	for _, c := range []struct {
 		name, typ, key, method, path string
 		size, status                 int
+		limit                        string
 	}{
-		{"prowlarr exactly 10 MB", "prowlarr", prowlarrKey, http.MethodGet, "api/v1/indexer", bodyLimit, http.StatusOK},
-		{"prowlarr over 10 MB", "prowlarr", prowlarrKey, http.MethodGet, "api/v1/indexer", bodyLimit + 1, http.StatusBadGateway},
-		{"sabnzbd over 10 MB", "sabnzbd", sabKey, http.MethodGet, "api?mode=queue", bodyLimit + 1, http.StatusBadGateway},
-		{"failed test over 10 MB", "sonarr", sonarrKey, http.MethodPost, "api/v3/downloadclient/test", bodyLimit + 1, http.StatusBadGateway},
+		{"prowlarr exactly 10 MB", "prowlarr", prowlarrKey, http.MethodGet, "api/v1/indexer", bodyLimit, http.StatusOK, ""},
+		{"prowlarr over 10 MB", "prowlarr", prowlarrKey, http.MethodGet, "api/v1/indexer", bodyLimit + 1, http.StatusBadGateway, "10 MB"},
+		{"sabnzbd over 10 MB", "sabnzbd", sabKey, http.MethodGet, "api?mode=queue", bodyLimit + 1, http.StatusBadGateway, "10 MB"},
+		{"failed test over 10 MB", "sonarr", sonarrKey, http.MethodPost, "api/v3/downloadclient/test", bodyLimit + 1, http.StatusBadGateway, "10 MB"},
+		{"sonarr season search over 10 MB", "sonarr", sonarrKey, http.MethodGet, "api/v3/release?seriesId=1&seasonNumber=1", bodyLimit + 1, http.StatusOK, ""},
+		{"radarr release search over 10 MB", "radarr", radarrKey, http.MethodGet, "api/v3/release?movieId=1", bodyLimit + 1, http.StatusOK, ""},
+		{"prowlarr search over 10 MB", "prowlarr", prowlarrKey, http.MethodGet, "api/v1/search?query=x", bodyLimit + 1, http.StatusOK, ""},
+		{"sonarr season search over 64 MB", "sonarr", sonarrKey, http.MethodGet, "api/v3/release?seriesId=1&seasonNumber=1", 64<<20 + 1, http.StatusBadGateway, "64 MB"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			u := newUpstream(t, func(w http.ResponseWriter, _ *http.Request) {
@@ -83,8 +88,8 @@ func TestHiddenAnswerOver10MBIs502(t *testing.T) {
 			if rec.Code != c.status {
 				t.Fatalf("status = %d with %d bytes, want %d", rec.Code, rec.Body.Len(), c.status)
 			}
-			if msg := jsonError(t, rec, c.status); !strings.Contains(msg, "10 MB") {
-				t.Errorf("error = %q, want a hint at the 10 MB limit", msg)
+			if msg := jsonError(t, rec, c.status); !strings.Contains(msg, c.limit) || !strings.Contains(msg, "secrets") {
+				t.Errorf("error = %q, want a hint at the %s limit", msg, c.limit)
 			}
 		})
 	}
