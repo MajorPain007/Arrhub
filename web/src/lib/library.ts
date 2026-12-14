@@ -231,7 +231,7 @@ export const quickFilters = (type: ArrType): QuickFilter[] => [
     : [quick('missing', 'calendar.status.missing', { missing: true }), quick('wanted', 'lib.quick.wanted', { extra: 'wanted' }), quick('cutoff', 'lib.quick.cutoff', { extra: 'cutoff' }), quick('downloaded', 'calendar.status.downloaded', { extra: 'downloaded' })]),
 ];
 
-const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+const text = new Intl.Collator(undefined, { sensitivity: 'base' }).compare;
 const dateKeys = ['added', 'next', 'previous', 'inCinemas', 'digital', 'physical'];
 const itemDate = (i: LibItem, key: string): string => (key === 'added' ? i.added : key === 'next' ? i.next : key === 'previous' ? i.previous : key === 'inCinemas' ? i.inCinemas : key === 'digital' ? i.digital : i.physical);
 const textKeys: Record<string, (i: LibItem) => string> = {
@@ -295,7 +295,17 @@ export function sortItems(items: LibItem[], key: SortKey, direction: 'asc' | 'de
 
 const tagText = (i: LibItem, ctx: SortContext): string => i.tagIds.map((t) => ctx.tags.get(t) ?? '').join(', ');
 
-export const libraryOrder = (raw: { id: number; title: string }[]): number[] => [...raw].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) || a.id - b.id).map((r) => r.id);
+export const libraryOrder = (raw: { id: number; title: string }[]): number[] => [...raw].sort((a, b) => text(a.title, b.title) || a.id - b.id).map((r) => r.id);
+
+export const orders = new Map<string, number[]>();
+
+export async function orderFor(instance: string, id: number, list: () => Promise<{ id: number; title: string }[]>): Promise<number[]> {
+  const kept = orders.get(instance);
+  if (kept?.includes(id)) return kept;
+  const order = libraryOrder(await list());
+  orders.set(instance, order);
+  return order;
+}
 
 const total = (items: LibItem[], pick: (i: LibItem) => number) => items.reduce((n, i) => n + pick(i), 0);
 

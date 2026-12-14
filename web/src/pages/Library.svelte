@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import BulkRenameDialog from '../components/BulkRenameDialog.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
@@ -29,7 +29,7 @@
   import { cellText, columnsKey, columnsOf, infoKey, infoLines, infoOptions, moveColumn, storedColumns, storedInfo, toggleColumn } from '../lib/columns.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
-  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
+  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryOrder, orders, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { coverSet, monitorOptions } from '../lib/detail.ts';
   import { stateText } from '../lib/facts.ts';
   import { zoom } from '../lib/zoom.ts';
@@ -39,6 +39,7 @@
   import { statusBar } from '../lib/status.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { searchAll, type ArrType } from '../lib/wanted.ts';
+  import { rowStep } from '../lib/releases.ts';
 
   const viewKey = 'arrhub.library.view';
   const tileKey = 'arrhub.library.tile';
@@ -95,6 +96,8 @@
   let sortCtx = $derived({ profiles: profileName, tags: tagName });
   let cellCtx = $derived({ profiles: profileName, tags: tagName, downloads });
   let shown = $derived(sortItems(filterItems(items ?? [], filter), sortKey, direction, sortCtx));
+  let limit = $state(rowStep);
+  let visible = $derived(shown.slice(0, limit));
   let jumps = $derived(sortKey === 'title' ? jumpTargets(shown) : []);
   const overviewHas = ['year', 'network', 'studio', 'seasons', 'profile', 'size'];
   let shownColumns = $derived(columnsOf(type).filter((c) => cols.includes(c.key)).sort((a, b) => cols.indexOf(a.key) - cols.indexOf(b.key)));
@@ -234,9 +237,25 @@
     return () => watch.disconnect();
   });
 
-  function jump(id: number | null) {
-    if (id) document.getElementById(`item-${id}`)?.scrollIntoView({ block: 'start' });
+  async function jump(id: number | null) {
+    if (!id) return;
+    limit = Math.max(limit, shown.findIndex((i) => i.id === id) + rowStep);
+    await tick();
+    document.getElementById(`item-${id}`)?.scrollIntoView({ block: 'start' });
   }
+
+  function more(node: HTMLElement) {
+    const watch = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) limit += rowStep;
+    }, { rootMargin: '1500px' });
+    watch.observe(node);
+    return { destroy: () => watch.disconnect() };
+  }
+
+  $effect(() => {
+    void [JSON.stringify(filter), sortKey, direction, view];
+    limit = rowStep;
+  });
 
   function toggleSelecting() {
     selecting = !selecting;
@@ -418,6 +437,7 @@
     try {
       await keptThenFresh(kept, instance.id, fetch, (d) => {
         items = d.items;
+        orders.set(instance.id, libraryOrder(d.items));
         selected = selected.filter((id) => d.items.some((i) => i.id === id));
         profiles = d.profiles;
         tags = d.tags;
@@ -564,7 +584,7 @@
       <p class="dim">{t('library.noMatch', { noun })}</p>
     {:else if view === 'grid'}
       <div class="grid" use:zoom={sizer}>
-        {#each shown as i (i.id)}
+        {#each visible as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card" id="item-{i.id}">
             <div class="cover">
@@ -582,7 +602,7 @@
       </div>
     {:else if view === 'overview'}
       <div class="rows">
-        {#each shown as i (i.id)}
+        {#each visible as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="row scrim" id="item-{i.id}">
             <div class="cover">
@@ -601,7 +621,7 @@
       </div>
     {:else if view === 'fanart'}
       <div class="grid fan" use:zoom={sizer}>
-        {#each shown as i (i.id)}
+        {#each visible as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="card fcard" id="item-{i.id}">
             <a href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={fanartUrl(instance.id, i.id, i.versions.fanart)} srcset={coverSet(instance.id, i.id, 'fanart', i.versions.fanart)} sizes="{settled * 2}px" title={i.title} ratio="16 / 9" lift /></a>
@@ -615,7 +635,7 @@
       </div>
     {:else if view === 'banner'}
       <div class="brows">
-        {#each shown as i (i.id)}
+        {#each visible as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="bcard scrim" id="item-{i.id}">
             <div class="cover">
@@ -634,7 +654,7 @@
       </div>
     {:else if view === 'glass'}
       <div class="grid gl" use:zoom={sizer}>
-        {#each shown as i (i.id)}
+        {#each visible as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <article class="gcard scrim" id="item-{i.id}">
             <img class="gsrc" src={blurUrl(instance.id, i.id, i.versions.fanart)} alt="" loading="lazy" onload={paint} /><canvas class="gbg" aria-hidden="true"></canvas>
@@ -654,7 +674,7 @@
       </div>
     {:else if view === 'flip'}
       <div class="grid" use:zoom={sizer}>
-        {#each shown as i (i.id)}
+        {#each visible as i (i.id)}
           {@const st = statusBar(type, i, downloads.has(i.id))}
           <div class="turn" class:held={held === i.id} id="item-{i.id}" role="presentation" onpointerdown={(e) => press(e, i.id)} onpointerup={release} onpointercancel={release} onpointerleave={release} oncontextmenu={(e) => touch && e.preventDefault()} onclick={click}>
             <div class="inner">
@@ -675,7 +695,7 @@
       </div>
     {:else if view === 'shelf'}
       <div class="shelf" use:zoom={sizer} onloadcapture={tint}>
-        {#each shown as i (i.id)}
+        {#each visible as i (i.id)}
           <div class="book" id="item-{i.id}">
             <a class="spine" href={href(i)}><span class="stitle">{i.title}</span></a>
             <a class="open" href={href(i)} tabindex="-1" aria-hidden="true"><Poster src={cover(i)} title={i.title} /></a>
@@ -697,7 +717,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each shown as i (i.id)}
+            {#each visible as i (i.id)}
               <tr id="item-{i.id}">
                 {#if selecting}<td class="sel"><label class="hit"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></label></td>{/if}
                 <td class="thumb"><Poster src={cover(i)} title={i.title} width="36px" /></td>
@@ -715,6 +735,9 @@
           </tbody>
         </table>
       </div>
+    {/if}
+    {#if shown.length > limit}
+      {#key limit}<div class="more" use:more></div>{/key}
     {/if}
     <ul class="legend scrim" aria-label={t('library.legend')}>
       {#each legendOf(type) as l (l.label)}<li><span class="swatch {l.kind}"></span>{l.label}</li>{/each}

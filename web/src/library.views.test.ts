@@ -30,7 +30,7 @@ for (const v of views) {
     const b = branch(v);
     assert.match(b, /href=\{href\(i\)\}/);
     assert.match(b, /id="item-\{i\.id\}"/);
-    assert.match(b, /\{#each shown as i \(i\.id\)\}/);
+    assert.match(b, /\{#each visible as i \(i\.id\)\}/);
   });
 
   test(`${v}: has the bulk edit checkbox with its label`, () => {

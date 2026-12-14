@@ -62,7 +62,7 @@
   import { formatRows, scoresOf, type ReleaseTarget } from '../lib/releases.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
   import { availabilities, seriesTypes } from '../lib/add.ts';
-  import { fanartUrl, libraryOrder, libraryUrls, type Named, type Tag } from '../lib/library.ts';
+  import { fanartUrl, libraryUrls, orderFor, type Named, type Tag } from '../lib/library.ts';
   import { when } from '../lib/tokens.ts';
   import { episodeCode } from '../lib/wanted.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -152,8 +152,8 @@
   });
 
   $effect(() => {
-    request<{ id: number; title: string }[]>('GET', libraryUrls(type, instance.id).items, undefined, leave.signal).then(
-      (list) => !leave.signal.aborted && (order = libraryOrder(list)),
+    orderFor(instance.id, id, () => request<{ id: number; title: string }[]>('GET', libraryUrls(type, instance.id).items, undefined, leave.signal)).then(
+      (list) => !leave.signal.aborted && (order = list),
       () => {},
     );
   });

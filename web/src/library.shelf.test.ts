@@ -36,7 +36,7 @@ test('shelf: own branch with the title as a link and the id for the jump bar', (
   const b = branch('shelf');
   assert.match(b, /href=\{href\(i\)\}/);
   assert.match(b, /id="item-\{i\.id\}"/);
-  assert.match(b, /\{#each shown as i \(i\.id\)\}/);
+  assert.match(b, /\{#each visible as i \(i\.id\)\}/);
   assert.match(b, /\{i\.title\}/);
 });
 

@@ -18,3 +18,21 @@ test('a new search, filter or sort starts again with the first step', () => {
   assert.match(read('components/SearchDialog.svelte'), /\$effect\(\(\) => \{\s*void \[JSON\.stringify\(filter\), sort, direction\];\s*limit = rowStep;\s*\}\);/);
   assert.match(read('pages/ProwlarrSearch.svelte'), /\$effect\(\(\) => \{\s*void \[rows, filter, sortKey, direction\];\s*limit = rowStep;\s*\}\);/);
 });
+
+test('the library builds its entries in steps while scrolling, in every view', () => {
+  const src = read('pages/Library.svelte');
+  assert.match(src, /let limit = \$state\(rowStep\)/);
+  assert.match(src, /let visible = \$derived\(shown\.slice\(0, limit\)\)/);
+  assert.doesNotMatch(src, /\{#each shown as/);
+  assert.equal(src.match(/\{#each visible as i \(i\.id\)\}/g)?.length, 8);
+  assert.match(src, /\{#if shown\.length > limit\}\s*\{#key limit\}<div class="more" use:more><\/div>\{\/key\}\s*\{\/if\}/);
+  assert.match(src, /new IntersectionObserver\(\(\[e\]\) => \{\s*if \(e\.isIntersecting\) limit \+= rowStep;\s*\}/);
+  assert.match(src, /\$effect\(\(\) => \{\s*void \[JSON\.stringify\(filter\), sortKey, direction, view\];\s*limit = rowStep;\s*\}\);/);
+});
+
+test('the letter bar renders up to the target before it jumps, select all still takes every match', () => {
+  const src = read('pages/Library.svelte');
+  assert.match(src, /async function jump\(id: number \| null\) \{\s*if \(!id\) return;\s*limit = Math\.max\(limit, shown\.findIndex\(\(i\) => i\.id === id\) \+ rowStep\);\s*await tick\(\);/);
+  assert.match(src, /function toggleAll\(\) \{\s*const ids = shown\.map/);
+  assert.match(src, /let allShown = \$derived\(shown\.length > 0 && shown\.every/);
+});

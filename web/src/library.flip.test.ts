@@ -43,7 +43,7 @@ test('flip: own branch with the link to the detail page and the id for the jump 
   const b = branch('flip');
   assert.match(b, /href=\{href\(i\)\}/);
   assert.match(b, /id="item-\{i\.id\}"/);
-  assert.match(b, /\{#each shown as i \(i\.id\)\}/);
+  assert.match(b, /\{#each visible as i \(i\.id\)\}/);
 });
 
 test('flip: bulk edit checkbox with its label', () => {
