@@ -1,9 +1,9 @@
 import type { Call } from './activity.ts';
 import type { Field } from './schema.ts';
 import { has, t, type Key } from './i18n.ts';
-import { apiBase } from './system.ts';
+import { apiBase, commandCall } from './system.ts';
 
-export type Area = 'indexer' | 'downloadclient' | 'notification' | 'importlist' | 'metadata';
+export type Area = 'indexer' | 'downloadclient' | 'notification' | 'importlist' | 'metadata' | 'applications' | 'indexerproxy';
 
 export const areas: Area[] = ['indexer', 'downloadclient', 'notification', 'importlist', 'metadata'];
 
@@ -35,6 +35,7 @@ export function switches(provider: Provider): { key: string; label: string }[] {
   return Object.keys(provider)
     .filter((k) => typeof provider[k] === 'boolean' && !k.startsWith('supports'))
     .filter((k) => provider[`supports${k.charAt(0).toUpperCase()}${k.slice(1)}`] !== false)
+    .filter((k) => k !== 'includeHealthWarnings' || provider.supportsOnHealthIssue !== false)
     .map((k) => ({ key: k, label: has(`prov.switch.${k}`) ? t(`prov.switch.${k}` as Key) : label(k) }));
 }
 
@@ -47,7 +48,13 @@ export function hasTags(provider: Provider): boolean {
   return Array.isArray(provider.tags);
 }
 
-export const toolAreas: Area[] = ['indexer', 'downloadclient', 'importlist'];
+export const toolAreas: Area[] = ['indexer', 'downloadclient', 'importlist', 'applications'];
+
+export const optionAreas: Area[] = ['indexer', 'downloadclient', 'importlist'];
+
+export const syncAppsCall = (api: string): Call => commandCall(api, 'ApplicationIndexerSync');
+
+export const syncLevels = (): { value: string; name: string }[] => ['disabled', 'addOnly', 'fullSync'].map((value) => ({ value, name: t(`prov.sync.${value}` as Key) }));
 
 export function testAllCall(base: string): Call {
   return { method: 'POST', path: `${base}/testall` };

@@ -11,9 +11,9 @@
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { draftExtras, extraFields, missingExtras, withExtras } from '../lib/importlist.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, priorityOf, saveCall, switches, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
+  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, optionAreas, priorityOf, saveCall, switches, syncAppsCall, syncLevels, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
-  import { apiBase } from '../lib/system.ts';
+  import { apiBase, commandState } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
 
@@ -60,7 +60,8 @@
   let manageBusy = $state(false);
   let deleteManyOpen = $state(false);
   let manageFields = $derived(manageFlagsOf(area, instance.type));
-  let hasPriority = $derived(area !== 'importlist');
+  let hasPriority = $derived(area === 'indexer' || area === 'downloadclient');
+  let syncing = $state(false);
   let priorityGiven = $derived(priority !== null && priority !== '');
   let canApply = $derived(picked.length > 0 && (!priorityGiven || priorityOf(priority) !== null) && (Object.values(flags).some((v) => v) || priorityGiven || tagMode !== ''));
 
@@ -80,6 +81,18 @@
       testFailed = true;
     } finally {
       testing = false;
+    }
+  }
+
+  async function syncApps() {
+    syncing = true;
+    try {
+      const c = syncAppsCall(api);
+      toast(t('prov.synced', { state: commandState(await request<{ status: string; result?: string }>(c.method, c.path, c.body)).label }));
+    } catch (e) {
+      toast(t('prov.syncFailed', { error: messageOf(e) }));
+    } finally {
+      syncing = false;
     }
   }
 
@@ -268,6 +281,9 @@
     <button class="btn small" disabled={testing || !items?.length} onclick={testAll}>{testing ? t('prov.testing') : t('prov.testAll')}</button>
     <button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>
   {/if}
+  {#if area === 'applications'}
+    <button class="btn small" disabled={syncing || !items?.length} onclick={syncApps}>{t('prov.syncApps')}</button>
+  {/if}
   <button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>
 </div>
 
@@ -303,7 +319,7 @@
   </table>
 {/if}
 
-{#if tools}
+{#if optionAreas.includes(area)}
   <ConfigArea {instance} path={area} label={t('fi.group.options')} embedded bind:dirty />
 {/if}
 
@@ -382,6 +398,14 @@
       {#each switches(editing).filter((s) => !listed.some((x) => x.key === s.key)) as s (s.key)}
         <label class="check"><input type="checkbox" checked={editing[s.key] === true} onchange={(e) => editing && (editing[s.key] = e.currentTarget.checked)} /> {s.label}</label>
       {/each}
+      {#if typeof editing.syncLevel === 'string'}
+        <label class="field">
+          <span>{t('prov.syncLevel')}</span>
+          <select class="input" bind:value={editing.syncLevel}>
+            {#each syncLevels() as l (l.value)}<option value={l.value}>{l.name}</option>{/each}
+          </select>
+        </label>
+      {/if}
       {#if typeof editing.priority === 'number'}
         <label class="field"><span>{t('prov.priority')}</span><input class="input" type="number" min="1" max="50" bind:value={editing.priority} /></label>
       {/if}

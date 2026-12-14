@@ -3,7 +3,7 @@ import { areas } from './providers.ts';
 
 export type Kind = 'sab' | 'provider' | 'qualityprofile' | 'qualitydefinition' | 'customformat' | 'config' | 'records' | 'system' | 'tasks' | 'logs' | 'backups' | 'updates' | 'info';
 
-export type SettingsSection = { key: string; kind: Kind; only?: string };
+export type SettingsSection = { key: string; kind: Kind; only?: string; name?: string };
 
 export const sections: SettingsSection[] = [
   { key: 'mediamanagement', kind: 'config' },
@@ -31,9 +31,20 @@ export const systemSections: SettingsSection[] = [
   { key: 'logs', kind: 'logs' },
 ];
 
-export const sectionLabel = (s: SettingsSection): string => t(`section.${s.key}` as Key);
+export const sectionLabel = (s: SettingsSection): string => t(`section.${s.name ?? s.key}` as Key);
 
-export const sectionsFor = (type: string): SettingsSection[] => sections.filter((s) => !s.only || s.only === type);
+export const prowlarrSections: SettingsSection[] = [
+  { key: 'indexerproxy', kind: 'provider' },
+  { key: 'applications', kind: 'provider' },
+  { key: 'appprofile', kind: 'records' },
+  { key: 'downloadclient', kind: 'provider' },
+  { key: 'notification', kind: 'provider', name: 'notifications' },
+  { key: 'tag', kind: 'records' },
+  { key: 'host', kind: 'config' },
+  { key: 'ui', kind: 'config' },
+];
+
+export const sectionsFor = (type: string): SettingsSection[] => (type === 'prowlarr' ? prowlarrSections : sections.filter((s) => !s.only || s.only === type));
 
 export const sabSections: SettingsSection[] = [
   { key: 'general', kind: 'sab' },

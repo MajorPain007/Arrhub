@@ -51,7 +51,7 @@
     <ConfigArea {instance} path={section.key} label={sectionLabel(section)} bind:dirty />
   {:else if section.kind === 'records'}
     <RecordArea {instance} section={section.key} label={sectionLabel(section)} />
-    {#if section.key === 'tag'}<AutoTagging {instance} />{/if}
+    {#if section.key === 'tag' && instance.type !== 'prowlarr'}<AutoTagging {instance} />{/if}
   {:else if section.kind === 'qualityprofile'}
     <QualityProfiles {instance} />
   {:else if section.kind === 'qualitydefinition'}

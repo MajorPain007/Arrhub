@@ -71,6 +71,7 @@ const host: Entry[] = [
   e('host', 'allowedHosts'),
   e('host', 'instanceName', adv),
   e('host', 'applicationUrl', adv),
+  e('host', 'launchBrowser', adv),
   e('host', 'enableSsl', adv),
   e('host', 'sslPort', adv),
   e('host', 'sslCertPath', adv),
@@ -95,6 +96,7 @@ const host: Entry[] = [
   e('proxy', 'proxyBypassLocalAddresses'),
   e('logging', 'logLevel'),
   e('logging', 'logSizeLimit', { ...adv, unit: 'mb' }),
+  e('logging', 'consoleLogLevel', adv),
   e('analytics', 'analyticsEnabled'),
   e('updates', 'branch', adv),
   e('updates', 'updateAutomatically', adv),
@@ -103,6 +105,7 @@ const host: Entry[] = [
   e('backups', 'backupFolder', adv),
   e('backups', 'backupInterval', { ...adv, unit: 'days' }),
   e('backups', 'backupRetention', { ...adv, unit: 'days' }),
+  e('history', 'historyCleanupDays', { ...adv, unit: 'days' }),
 ];
 
 const indexer: Entry[] = [

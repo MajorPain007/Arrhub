@@ -40,7 +40,7 @@ test('the naming token help exists and uses the token helpers', () => {
 test('unsaved changes of the options and the page wiring stay connected', () => {
   assert.match(code('components/ProviderArea.svelte'), /<ConfigArea [^>]*embedded bind:dirty/);
   assert.match(code('pages/ArrSettings.svelte'), /<ProviderArea [^>]*bind:dirty/);
-  assert.match(code('pages/ArrSettings.svelte'), /section\.key === 'tag'\}<AutoTagging/);
+  assert.match(code('pages/ArrSettings.svelte'), /section\.key === 'tag' && instance\.type !== 'prowlarr'\}<AutoTagging/);
   assert.match(code('components/ConfigArea.svelte'), /<AdvancedToggle/);
   assert.match(code('components/ProviderArea.svelte'), /<AdvancedToggle/);
 });

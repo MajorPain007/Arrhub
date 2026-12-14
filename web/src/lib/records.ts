@@ -127,6 +127,21 @@ const tag = (): RecordDef => ({
   usage: 'tag/detail',
 });
 
+const appProfile = (): RecordDef => ({
+  path: 'appprofile',
+  editable: true,
+  fields: [
+    { key: 'name', label: t('common.name'), kind: 'text' },
+    { key: 'enableRss', label: t('prov.flag.enableRss'), kind: 'checkbox' },
+    { key: 'enableInteractiveSearch', label: t('prov.flag.enableInteractiveSearch'), kind: 'checkbox' },
+    { key: 'enableAutomaticSearch', label: t('prov.flag.enableAutomaticSearch'), kind: 'checkbox' },
+    { key: 'minimumSeeders', label: t('rec.minimumSeeders'), kind: 'number', help: t('rec.minimumSeedersHelp') },
+  ],
+  fresh: () => ({ name: '', enableRss: true, enableInteractiveSearch: true, enableAutomaticSearch: true, minimumSeeders: 1 }),
+  title: (r) => text(r, 'name'),
+  summary: (r) => [r.enableRss && t('prov.can.enableRss'), r.enableInteractiveSearch && t('prov.can.enableInteractiveSearch'), r.enableAutomaticSearch && t('prov.can.enableAutomaticSearch')].filter(Boolean).join(', ') || t('rec.off'),
+});
+
 export function recordDef(section: string, type: string): RecordDef | undefined {
   switch (section) {
     case 'delayprofile':
@@ -141,6 +156,8 @@ export function recordDef(section: string, type: string): RecordDef | undefined 
       return root();
     case 'tag':
       return tag();
+    case 'appprofile':
+      return appProfile();
   }
 }
 

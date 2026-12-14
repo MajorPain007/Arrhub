@@ -1,4 +1,4 @@
-import { sabSections, sections as settingsSections, systemSections } from './settings.ts';
+import { prowlarrSections, sabSections, sections as settingsSections, systemSections } from './settings.ts';
 
 export type Section = 'activity' | 'calendar' | 'instances' | 'logs' | 'settings' | 'diagnostics' | 'api';
 
@@ -17,7 +17,7 @@ export const subAreas: Record<Area, readonly string[]> = {
   calendar: [],
   activity: ['history', 'blocklist', 'import'],
   wanted: ['cutoff'],
-  settings: [...new Set([...settingsSections, ...sabSections].map((s) => s.key))],
+  settings: [...new Set([...settingsSections, ...sabSections, ...prowlarrSections].map((s) => s.key))],
   system: systemSections.map((s) => s.key),
 };
 

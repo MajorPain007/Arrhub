@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bulkDeleteCall, bulkEditCall, capabilitiesOf, testAllCall, testAllResults, toolAreas, type Provider } from './providers.ts';
+import { bulkDeleteCall, bulkEditCall, capabilitiesOf, testAllCall, testAllResults, optionAreas, toolAreas, type Provider } from './providers.ts';
 
 const base = '/api/i/sonarr/api/v3/indexer';
 const provider = (extra: Record<string, unknown>): Provider => ({ name: 'n', implementation: 'i', implementationName: 'I', fields: [], ...extra });
 
-test('only indexers, download clients and import lists have the tools', () => {
-  assert.deepEqual([...toolAreas], ['indexer', 'downloadclient', 'importlist']);
+test('indexers, download clients, import lists and Prowlarr apps have the tools, only the first three have options', () => {
+  assert.deepEqual([...toolAreas], ['indexer', 'downloadclient', 'importlist', 'applications']);
+  assert.deepEqual([...optionAreas], ['indexer', 'downloadclient', 'importlist']);
 });
 
 test('test all posts to testall', () => {
