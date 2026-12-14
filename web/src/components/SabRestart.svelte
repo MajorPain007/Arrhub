@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { restartCall, sabRun } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -7,11 +8,11 @@
   let open = $state(false);
 </script>
 
-<button class="btn small" class:primary onclick={() => (open = true)}>Restart</button>
+<button class="btn small" class:primary onclick={() => (open = true)}>{t('sab.restart')}</button>
 
-<ConfirmDialog bind:open title="Restart SABnzbd?" label="Restart" onconfirm={async () => {
+<ConfirmDialog bind:open title={t('sab.restartTitle')} label={t('sab.restart')} onconfirm={async () => {
     await sabRun(restartCall(instance));
-    toast('SABnzbd is restarting, this takes a few seconds');
+    toast(t('sab.restarting'));
   }}>
-  <p>SABnzbd stops downloading and starts again. Running downloads continue afterwards.</p>
+  <p>{t('sab.restartText')}</p>
 </ConfirmDialog>

@@ -2,13 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sabAreas, fieldsOf, notifyTestCall, defaultsCall, backupCall, sabLockedKeys, isLocked, valueOf, draftOf, savedSecret, changesOf, setConfigCall, restartNeeded,
-  configCall, unwrapConfig, retypeHint, type SabField,
+  configCall, unwrapConfig, retypeHint, type SabField, nzbPriorities, processing, serverVerify, sortTypes, dayNames, daysText, scheduleProblem, newSchedule, sortPatternKey, choiceName,
 } from './sab.ts';
+import { filterTypes } from './sabrss.ts';
 import { ApiError } from './api.ts';
+import { useLang } from './i18n.ts';
 
 const base = '/api/i/sab/api?output=json&';
-const all = sabAreas.flatMap((a) => fieldsOf(a.groups));
-const area = (key: string) => sabAreas.find((a) => a.key === key)!;
+const all = sabAreas().flatMap((a) => fieldsOf(a.groups));
+const area = (key: string) => sabAreas().find((a) => a.key === key)!;
 const field = (key: string, section: string, k: string) => fieldsOf(area(key).groups).find((f) => f.section === section && f.key === k);
 
 const sw: SabField = { section: 'misc', key: 'a', label: 'A', kind: 'switch' };
@@ -21,7 +23,7 @@ const locked: SabField = { section: 'misc', key: 'api_key', label: 'K', kind: 't
 const fields = [sw, num, txt, sel, lst, sec, locked];
 
 test('areas in order', () => {
-  assert.deepEqual(sabAreas.map((a) => a.key), ['general', 'folders', 'switches', 'notifications', 'special']);
+  assert.deepEqual(sabAreas().map((a) => a.key), ['general', 'folders', 'switches', 'notifications', 'special']);
 });
 
 test('locked keys', () => {
@@ -46,7 +48,7 @@ test('no catalogue field is locked', () => {
 });
 
 test('keys are unique per area', () => {
-  for (const a of sabAreas) {
+  for (const a of sabAreas()) {
     const ids = fieldsOf(a.groups).map((f) => `${f.section}.${f.key}`);
     assert.equal(new Set(ids).size, ids.length, a.key);
   }
@@ -247,7 +249,7 @@ test('restore defaults resets every key of the group at once, the backup is crea
 });
 
 test('a new mail server or account with a typed password clears the saved password first', () => {
-  const mail = sabAreas.find((a) => a.key === 'notifications')!.groups.find((g) => g.label === 'Email')!.fields;
+  const mail = sabAreas().find((a) => a.key === 'notifications')!.groups.find((g) => g.label === 'Email')!.fields;
   const config = { misc: { email_server: 'smtp.old', email_account: 'me', email_pwd: '**********' } };
   const draft = { ...draftOf(mail, config), 'misc.email_server': 'smtp.new', 'misc.email_pwd': 'typed' };
   assert.deepEqual(changesOf(mail, config, draft).filter((c) => c.key.startsWith('email_') && c.key !== 'email_cats'), [
@@ -268,4 +270,34 @@ test('a refusal of the proxy is shown at the password field', () => {
   assert.equal(retypeHint(new ApiError(502, 'unreachable')), '');
   assert.equal(retypeHint(new ApiError(400, 'section, keyword and name may be given once')), '');
   assert.equal(retypeHint(new Error('SABnzbd refused the request')), '');
+});
+
+test('the settings of SABnzbd carry the terms of its German translation', () => {
+  useLang('de');
+  try {
+    const de = (key: string) => sabAreas().find((a) => a.key === key)!;
+    assert.deepEqual(de('switches').groups.map((g) => g.label), ['Server', 'Warteschlange', 'Nachbearbeitung', 'Benennung', 'Kontingent']);
+    assert.deepEqual(de('folders').groups.map((g) => g.label), ['Benutzer-Ordner', 'System-Ordner']);
+    const label = (k: string) => sabAreas().flatMap((a) => fieldsOf(a.groups)).find((f) => f.key === k)!.label;
+    assert.equal(label('download_dir'), 'Temporärer Download-Ordner');
+    assert.equal(label('direct_unpack'), 'Direkt entpacken');
+    assert.equal(label('no_dupes'), 'Erkennung identischer Downloads');
+    assert.equal(label('start_paused'), 'start_paused');
+    assert.deepEqual(nzbPriorities().map((o) => o.name), ['Standard', 'Angehalten', 'Gering', 'Normal', 'Hoch', 'Erzwingen']);
+    assert.deepEqual(processing().map((o) => o.name), ['Standard', 'Herunterladen', '+Reparieren', '+Entpacken', '+Löschen']);
+    assert.deepEqual(serverVerify().map((o) => o.name), ['Deaktiviert', 'Minimal', 'Mittel', 'Strikt']);
+    assert.deepEqual(sortTypes().map((o) => o.name), ['Alle', 'TV', 'Datum', 'Film', 'Unbekannt']);
+    assert.deepEqual(filterTypes().map((o) => o.name).slice(0, 3), ['Akzeptieren', 'Benötigt', 'Verwerfen']);
+    assert.deepEqual(dayNames(), ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
+    assert.equal(daysText('67'), 'Am Wochenende');
+    assert.equal(scheduleProblem({ ...newSchedule(), action: 'pause_cat' }), 'Kategorie anhalten braucht eine Kategorie.');
+    assert.ok(sortPatternKey().every((g) => g.label && g.rows.every((r) => r.result)));
+    assert.equal(choiceName('Default'), 'Standard');
+    const german = new Set(sabAreas().flatMap((a) => fieldsOf(a.groups)).map((f) => f.label));
+    useLang('en');
+    const fields = sabAreas().filter((a) => a.key !== 'special').flatMap((a) => fieldsOf(a.groups));
+    assert.ok(fields.filter((f) => german.has(f.label)).length < 10, 'nearly every label differs in German');
+  } finally {
+    useLang('en');
+  }
 });

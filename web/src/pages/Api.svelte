@@ -2,6 +2,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { t } from '../lib/i18n.ts';
   import { accessHints, groups, types, type Field, type Spec } from '../lib/openapi.ts';
 
   let spec = $state<Spec | null>(null);
@@ -22,13 +23,13 @@
 
 {#snippet fieldTable(rows: Field[])}
   <table class="list">
-    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+    <thead><tr><th>{t('api.field')}</th><th>{t('arr.type')}</th><th>{t('api.description')}</th></tr></thead>
     <tbody>
       {#each rows as f (f.name)}
         <tr>
-          <td data-label="Field"><code>{f.name}</code>{#if f.required}<span class="req" title="required">*</span>{/if}</td>
-          <td data-label="Type" class="dim">{f.type}</td>
-          <td data-label="Description">{f.description || '–'}</td>
+          <td data-label={t('api.field')}><code>{f.name}</code>{#if f.required}<span class="req" title={t('api.required')}>*</span>{/if}</td>
+          <td data-label={t('arr.type')} class="dim">{f.type}</td>
+          <td data-label={t('api.description')}>{f.description || '–'}</td>
         </tr>
       {/each}
     </tbody>
@@ -36,19 +37,19 @@
 {/snippet}
 
 {#if error}
-  <Notice>The API description could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('api.spec'), error })}</Notice>
 {:else if !spec}
-  <Skeleton rows={4} label="Loading the API description…" />
+  <Skeleton rows={4} label={t('arr.loading', { name: t('api.spec') })} />
 {:else}
   <section>
     <div class="bar"><h2>{spec.info.title} {spec.info.version}</h2><a class="btn small" href="/api/openapi.json" download="arrhub-openapi.json">openapi.json</a></div>
     <p>{spec.info.description}</p>
     <ul class="access">
-      {#each Object.entries(accessHints) as [level, hint] (level)}
+      {#each Object.entries(accessHints()) as [level, hint] (level)}
         <li><span class="badge">{level}</span> {hint}</li>
       {/each}
     </ul>
-    <p class="dim">Create tokens under Settings → API tokens. In the examples, <code>$ARRHUB_TOKEN</code> is the token.</p>
+    <p class="dim">{t('api.tokensBefore')} <code>$ARRHUB_TOKEN</code> {t('api.tokensAfter')}</p>
   </section>
 
   {#each list as g (g.name)}
@@ -64,48 +65,48 @@
           </summary>
           <div class="detail">
             {#if op.description}<p>{op.description}</p>{/if}
-            <p><span class="badge">{op.access}</span> {accessHints[op.access]}</p>
+            <p><span class="badge">{op.access}</span> {accessHints()[op.access]}</p>
             {#if op.params.length}
-              <h3>Parameters</h3>
+              <h3>{t('api.params')}</h3>
               <table class="list">
-                <thead><tr><th>Name</th><th>In</th><th>Type</th><th>Description</th></tr></thead>
+                <thead><tr><th>{t('common.name')}</th><th>{t('api.in')}</th><th>{t('arr.type')}</th><th>{t('api.description')}</th></tr></thead>
                 <tbody>
                   {#each op.params as p (p.name)}
                     <tr>
-                      <td data-label="Name"><code>{p.name}</code></td>
-                      <td data-label="In" class="dim">{p.in}</td>
-                      <td data-label="Type" class="dim">{p.type}</td>
-                      <td data-label="Description">{p.description || '–'}</td>
+                      <td data-label={t('common.name')}><code>{p.name}</code></td>
+                      <td data-label={t('api.in')} class="dim">{p.in}</td>
+                      <td data-label={t('arr.type')} class="dim">{p.type}</td>
+                      <td data-label={t('api.description')}>{p.description || '–'}</td>
                     </tr>
                   {/each}
                 </tbody>
               </table>
             {/if}
             {#if op.body?.length}
-              <h3>Request body</h3>
+              <h3>{t('api.body')}</h3>
               {@render fieldTable(op.body)}
             {:else if op.body}
-              <h3>Request body</h3>
-              <p class="dim">Passed on to the instance unchanged.</p>
+              <h3>{t('api.body')}</h3>
+              <p class="dim">{t('api.passed')}</p>
             {/if}
-            <h3>Answers</h3>
+            <h3>{t('api.answers')}</h3>
             <table class="list">
-              <thead><tr><th>Status</th><th>Meaning</th><th>Body</th></tr></thead>
+              <thead><tr><th>{t('arr.status')}</th><th>{t('sab.sort.meaning')}</th><th>{t('api.answerBody')}</th></tr></thead>
               <tbody>
                 {#each op.answers as a (a.status)}
                   <tr>
-                    <td data-label="Status"><code>{a.status}</code></td>
-                    <td data-label="Meaning">{a.description}</td>
-                    <td data-label="Body" class="dim">{a.type || '–'}</td>
+                    <td data-label={t('arr.status')}><code>{a.status}</code></td>
+                    <td data-label={t('sab.sort.meaning')}>{a.description}</td>
+                    <td data-label={t('api.answerBody')} class="dim">{a.type || '–'}</td>
                   </tr>
                 {/each}
               </tbody>
             </table>
             {#if op.result.length}
-              <h3>Answer fields</h3>
+              <h3>{t('api.result')}</h3>
               {@render fieldTable(op.result)}
             {/if}
-            <h3>Example</h3>
+            <h3>{t('sab.key.example')}</h3>
             <pre>{op.curl}</pre>
           </div>
         </details>
@@ -114,7 +115,7 @@
   {/each}
 
   <section>
-    <div class="bar"><h2>Types</h2></div>
+    <div class="bar"><h2>{t('api.types')}</h2></div>
     {#each schemas as s (s.name)}
       <details class="op lift">
         <summary><code class="path">{s.name}</code></summary>

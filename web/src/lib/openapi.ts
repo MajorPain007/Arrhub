@@ -1,3 +1,5 @@
+import { t } from './i18n.ts';
+
 export type Access = 'public' | 'session' | 'read' | 'full';
 
 type Ref = { $ref?: string };
@@ -51,12 +53,12 @@ export type Operation = {
 
 export type Group = { name: string; description: string; operations: Operation[] };
 
-export const accessHints: Record<Access, string> = {
-  public: 'No login needed.',
-  session: 'Web interface only (session cookie); API tokens get 403.',
-  read: 'Session, read token or full token.',
-  full: 'Session or full token; read tokens get 403.',
-};
+export const accessHints = (): Record<Access, string> => ({
+  public: t('api.access.public'),
+  session: t('api.access.session'),
+  read: t('api.access.read'),
+  full: t('api.access.full'),
+});
 
 function deref<T extends Ref>(spec: Spec, x: T): T {
   const [, kind, name] = x.$ref?.match(/^#\/components\/(\w+)\/(.+)$/) ?? [];

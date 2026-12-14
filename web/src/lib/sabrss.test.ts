@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addFeed, deleteFeed, downloadItem, feedsOf, moveOf, filterCall, deleteFilterCall, feedCall, feedDefaults, newFilter, nextScanOf, resultsOf } from './sabrss.ts';
-import { sabLoginNeeded } from './sab.ts';
+import { SabLoginNeeded } from './sab.ts';
 
 const params = (path: string) => [...new URLSearchParams(path.split('?')[1])];
 
@@ -119,7 +119,7 @@ test('a result is downloaded with its feed, link and name', async () => {
 
 test('a download with a login of SABnzbd is reported', async () => {
   fake({ 'config/?': { type: 'opaqueredirect', status: 0 } });
-  await assert.rejects(downloadItem('sab', 'F', { url: 'u', nzbname: 'n' }), { message: sabLoginNeeded });
+  await assert.rejects(downloadItem('sab', 'F', { url: 'u', nzbname: 'n' }), SabLoginNeeded);
 });
 
 test('the next scan is read from the interval form of the RSS page in any language and clock format, without it there is none', () => {

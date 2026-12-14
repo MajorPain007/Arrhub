@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearServerCounters, sabLoginNeeded, sabWeb } from './sab.ts';
+import { clearServerCounters, SabLoginNeeded, sabWeb } from './sab.ts';
 
 type Answer = { type?: string; status?: number; body?: string };
 
@@ -23,7 +23,7 @@ test('a SABnzbd web page is read through the proxy without following redirects',
 
 test('a redirect of a web page means SABnzbd asks for its own login', async () => {
   fake({ 'config/rss/': { type: 'opaqueredirect', status: 0 } });
-  await assert.rejects(sabWeb('sab', 'config/rss/'), { message: sabLoginNeeded });
+  await assert.rejects(sabWeb('sab', 'config/rss/'), SabLoginNeeded);
 });
 
 test('reset counters checks the access first and takes the redirect after the action as done', async () => {
@@ -34,6 +34,6 @@ test('reset counters checks the access first and takes the redirect after the ac
 
 test('reset counters reports the login of SABnzbd and does not send the action', async () => {
   const seen = fake({ 'config/?': { type: 'opaqueredirect', status: 0 } });
-  await assert.rejects(clearServerCounters('sab', 'News'), { message: sabLoginNeeded });
+  await assert.rejects(clearServerCounters('sab', 'News'), SabLoginNeeded);
   assert.equal(seen.length, 1);
 });

@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
-  import { sizeText } from '../lib/format.ts';
+  import { dateText, sizeText } from '../lib/format.ts';
   import { clearServerCounters, dailySeries, deleteCall, lastDays, listOf, retypeHint, statsCall, sabRun, sectionCall, serverCall, serverDraftOf, serverTestCall, serverVerify, testResult, type ServerDraft } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -59,7 +60,7 @@
     try {
       await sabRun(serverCall(instance, $state.snapshot(draft), name));
       open = false;
-      toast('Server saved');
+      toast(t('arr.saved', { name: String(draft.displayname || name) }));
       await load();
     } catch (e) {
       retype = retypeHint(e);
@@ -86,43 +87,43 @@
 
   async function clearCounters() {
     await clearServerCounters(instance, String(clearing!.name));
-    toast(`Counters of ${clearing!.displayname || clearing!.name} reset`);
+    toast(t('sab.srv.countersReset', { name: String(clearing!.displayname || clearing!.name) }));
     await load();
   }
 
   async function remove() {
     await sabRun(deleteCall(instance, 'servers', String(removing!.name)));
-    toast(`${removing!.displayname || removing!.name} deleted`);
+    toast(t('arr.deleted', { name: String(removing!.displayname || removing!.name) }));
     await load();
   }
 </script>
 
 <div class="bar">
-  <h2>Servers</h2>
-  <button class="btn primary" onclick={() => edit()}>Add Server</button>
+  <h2>{t('section.servers')}</h2>
+  <button class="btn primary" onclick={() => edit()}>{t('sab.srv.add')}</button>
 </div>
 
 {#if error}
-  <Notice>Servers could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('section.servers'), error })}</Notice>
 {:else if !servers}
-  <Skeleton rows={3} label="Loading Servers…" />
+  <Skeleton rows={3} label={t('arr.loading', { name: t('section.servers') })} />
 {:else if servers.length === 0}
-  <p class="dim">No servers yet. SABnzbd cannot download without one.</p>
+  <p class="dim">{t('sab.srv.none')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>Server</th><th>Address</th><th>Connections</th><th>Downloaded</th><th>Status</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+    <thead><tr><th>{t('sab.g.server')}</th><th>{t('sab.srv.address')}</th><th>{t('sab.srv.connections')}</th><th>{t('sab.status.downloaded')}</th><th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each servers as s (s.name)}
         <tr>
-          <td data-label="Server">{s.displayname || s.name}</td>
-          <td data-label="Address">{s.host}:{s.port}{s.ssl ? ' (SSL)' : ''}</td>
-          <td data-label="Connections">{s.connections}</td>
-          <td data-label="Downloaded">{sizeText(stats[String(s.name)]?.day ?? 0)} today, {sizeText(stats[String(s.name)]?.total ?? 0)} total</td>
-          <td data-label="Status"><span class="badge" class:err={!s.enable}>{s.enable ? 'Enabled' : 'Disabled'}</span></td>
+          <td data-label={t('sab.g.server')}>{s.displayname || s.name}</td>
+          <td data-label={t('sab.srv.address')}>{s.host}:{s.port}{s.ssl ? ' (SSL)' : ''}</td>
+          <td data-label={t('sab.srv.connections')}>{s.connections}</td>
+          <td data-label={t('sab.status.downloaded')}>{t('sab.srv.amount', { today: sizeText(stats[String(s.name)]?.day ?? 0), total: sizeText(stats[String(s.name)]?.total ?? 0) })}</td>
+          <td data-label={t('arr.status')}><span class="badge" class:err={!s.enable}>{t(s.enable ? 'arr.enabled' : 'arr.disabled')}</span></td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(s)}>Edit</button>
-            <button class="btn small" onclick={() => ((clearing = s), (clearOpen = true))}>Reset counters</button>
-            <button class="btn small danger" onclick={() => ((removing = s), (removeOpen = true))}>Delete</button>
+            <button class="btn small" onclick={() => edit(s)}>{t('common.edit')}</button>
+            <button class="btn small" onclick={() => ((clearing = s), (clearOpen = true))}>{t('sab.srv.resetCounters')}</button>
+            <button class="btn small danger" onclick={() => ((removing = s), (removeOpen = true))}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}
@@ -130,18 +131,18 @@
   </table>
 
   <div class="bar">
-    <h3>Daily downloads</h3>
-    <label class="field"><span>From</span><input class="input" type="date" bind:value={range.start} /></label>
-    <label class="field"><span>To</span><input class="input" type="date" bind:value={range.end} /></label>
+    <h3>{t('sab.srv.daily')}</h3>
+    <label class="field"><span>{t('sab.srv.from')}</span><input class="input" type="date" bind:value={range.start} /></label>
+    <label class="field"><span>{t('sab.srv.to')}</span><input class="input" type="date" bind:value={range.end} /></label>
   </div>
   {#each charts as c (c.name)}
     <figure class="chart">
-      <figcaption>{c.name} <span class="dim">· {sizeText(c.days.reduce((n, d) => n + d.bytes, 0))}, most on one day {sizeText(Math.max(0, ...c.days.map((d) => d.bytes)))}</span></figcaption>
-      <svg viewBox="0 0 {Math.max(1, c.days.length) * 10} 60" preserveAspectRatio="none" role="img" aria-label="{c.name}: downloaded per day from {range.start} to {range.end}">
+      <figcaption>{c.name} <span class="dim">· {t('sab.srv.sum', { total: sizeText(c.days.reduce((n, d) => n + d.bytes, 0)), most: sizeText(Math.max(0, ...c.days.map((d) => d.bytes))) })}</span></figcaption>
+      <svg viewBox="0 0 {Math.max(1, c.days.length) * 10} 60" preserveAspectRatio="none" role="img" aria-label={t('sab.srv.chart', { name: c.name, from: dateText(`${range.start}T00:00:00`), to: dateText(`${range.end}T00:00:00`) })}>
         <line class="base" x1="0" y1="60" x2={c.days.length * 10} y2="60" />
         {#each c.days as d, i (d.date)}
           <g>
-            <title>{d.date}: {sizeText(d.bytes)}</title>
+            <title>{dateText(`${d.date}T00:00:00`)}: {sizeText(d.bytes)}</title>
             <rect class="hit" x={i * 10} y="0" width="10" height="60" />
             {#if d.bytes > 0}<rect class="day" x={i * 10 + 1} y={60 - Math.max(1, (d.bytes / peak) * 60)} width="8" height={Math.max(1, (d.bytes / peak) * 60)} rx="1" />{/if}
           </g>
@@ -151,52 +152,52 @@
   {/each}
 {/if}
 
-<Dialog bind:open title={name ? `Edit ${draft.displayname || name}` : 'Add Server'} {busy}>
+<Dialog bind:open title={name ? t('arr.editName', { name: String(draft.displayname || name) }) : t('sab.srv.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
-    <div class="field"><label for="srv-displayname">Server name</label><input id="srv-displayname" class="input" bind:value={draft.displayname as string} autocomplete="off" /></div>
-    <div class="field"><label for="srv-host">Host</label><input id="srv-host" class="input" bind:value={draft.host as string} autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
-    <div class="field"><label for="srv-port">Port</label><input id="srv-port" class="input" type="number" bind:value={draft.port as string} /></div>
-    <div class="field"><label for="srv-username">Username</label><input id="srv-username" class="input" bind:value={draft.username as string} autocomplete="off" autocapitalize="none" /></div>
+    <div class="field"><label for="srv-displayname">{t('sab.srv.name')}</label><input id="srv-displayname" class="input" bind:value={draft.displayname as string} autocomplete="off" /></div>
+    <div class="field"><label for="srv-host">{t('sab.srv.host')}</label><input id="srv-host" class="input" bind:value={draft.host as string} autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
+    <div class="field"><label for="srv-port">{t('sab.srv.port')}</label><input id="srv-port" class="input" type="number" bind:value={draft.port as string} /></div>
+    <div class="field"><label for="srv-username">{t('sab.srv.username')}</label><input id="srv-username" class="input" bind:value={draft.username as string} autocomplete="off" autocapitalize="none" /></div>
     <div class="field">
-      <label for="srv-password">Password</label>
-      <input id="srv-password" class="input" type="password" autocomplete="new-password" placeholder={hasPassword ? 'Saved, empty keeps it' : ''} aria-invalid={retype ? 'true' : undefined} aria-describedby={retype ? 'srv-password-hint' : undefined} bind:value={draft.password as string} />
+      <label for="srv-password">{t('sab.srv.password')}</label>
+      <input id="srv-password" class="input" type="password" autocomplete="new-password" placeholder={hasPassword ? t('sab.srv.keep') : ''} aria-invalid={retype ? 'true' : undefined} aria-describedby={retype ? 'srv-password-hint' : undefined} bind:value={draft.password as string} />
       {#if retype}<small id="srv-password-hint" class="error">{retype}</small>{/if}
     </div>
-    <div class="field"><label for="srv-connections">Connections</label><input id="srv-connections" class="input" type="number" bind:value={draft.connections as string} /></div>
+    <div class="field"><label for="srv-connections">{t('sab.srv.connections')}</label><input id="srv-connections" class="input" type="number" bind:value={draft.connections as string} /></div>
     <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.ssl as boolean} /> SSL</label></div>
     <div class="field">
-      <label for="srv-verify">Certificate verification</label>
+      <label for="srv-verify">{t('sab.srv.verify')}</label>
       <select id="srv-verify" class="input" bind:value={draft.ssl_verify}>
-        {#each serverVerify as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
+        {#each serverVerify() as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
       </select>
     </div>
-    <div class="field"><label for="srv-timeout">Timeout in seconds</label><input id="srv-timeout" class="input" type="number" bind:value={draft.timeout as string} /></div>
-    <div class="field"><label for="srv-retention">Retention in days</label><input id="srv-retention" class="input" type="number" bind:value={draft.retention as string} /></div>
-    <div class="field"><label for="srv-priority">Priority</label><input id="srv-priority" class="input" type="number" bind:value={draft.priority as string} /><small class="dim">0 is the highest priority.</small></div>
-    <div class="field"><label for="srv-pipelining">Article requests per connection</label><input id="srv-pipelining" class="input" type="number" bind:value={draft.pipelining_requests as string} /></div>
-    <div class="field"><label for="srv-quota">Quota</label><input id="srv-quota" class="input" bind:value={draft.quota as string} placeholder="For example 100G" /></div>
-    <div class="field"><label for="srv-ciphers">Cipher string</label><input id="srv-ciphers" class="input" bind:value={draft.ssl_ciphers as string} autocapitalize="none" spellcheck="false" /></div>
-    <div class="field"><label for="srv-expire">Account expiration date</label><input id="srv-expire" class="input" type="date" bind:value={draft.expire_date as string} /><small class="dim">SABnzbd warns 5 days before the account expires.</small></div>
-    <div class="field"><label for="srv-notes">Notes</label><input id="srv-notes" class="input" bind:value={draft.notes as string} /></div>
-    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.enable as boolean} /> Enable</label></div>
-    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.required as boolean} /> Required</label><small class="dim">Downloading pauses when this server cannot be reached.</small></div>
-    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.optional as boolean} /> Optional</label><small class="dim">Temporary disabled for 10 minutes when the connection fails.</small></div>
+    <div class="field"><label for="srv-timeout">{t('sab.srv.timeout')}</label><input id="srv-timeout" class="input" type="number" bind:value={draft.timeout as string} /></div>
+    <div class="field"><label for="srv-retention">{t('sab.srv.retention')}</label><input id="srv-retention" class="input" type="number" bind:value={draft.retention as string} /></div>
+    <div class="field"><label for="srv-priority">{t('prov.priority')}</label><input id="srv-priority" class="input" type="number" bind:value={draft.priority as string} /><small class="dim">{t('sab.srv.priorityHint')}</small></div>
+    <div class="field"><label for="srv-pipelining">{t('sab.srv.pipelining')}</label><input id="srv-pipelining" class="input" type="number" bind:value={draft.pipelining_requests as string} /></div>
+    <div class="field"><label for="srv-quota">{t('sab.g.quota')}</label><input id="srv-quota" class="input" bind:value={draft.quota as string} placeholder={t('sab.srv.quotaHint')} /></div>
+    <div class="field"><label for="srv-ciphers">{t('sab.srv.ciphers')}</label><input id="srv-ciphers" class="input" bind:value={draft.ssl_ciphers as string} autocapitalize="none" spellcheck="false" /></div>
+    <div class="field"><label for="srv-expire">{t('sab.srv.expire')}</label><input id="srv-expire" class="input" type="date" bind:value={draft.expire_date as string} /><small class="dim">{t('sab.srv.expireHint')}</small></div>
+    <div class="field"><label for="srv-notes">{t('sab.srv.notes')}</label><input id="srv-notes" class="input" bind:value={draft.notes as string} /></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.enable as boolean} /> {t('sab.srv.enable')}</label></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.required as boolean} /> {t('sab.srv.required')}</label><small class="dim">{t('sab.srv.requiredHint')}</small></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.optional as boolean} /> {t('sab.srv.optional')}</label><small class="dim">{t('sab.srv.optionalHint')}</small></div>
     {#if tested}<Notice kind={tested.ok ? 'ok' : 'error'}>{tested.message}</Notice>{/if}
     {#if message}<Notice>{message}</Notice>{/if}
     <div class="actions">
-      <button type="button" class="btn" disabled={busy} onclick={test}>Test Server</button>
-      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
-      <button class="btn primary" disabled={busy || !String(draft.displayname).trim() || !String(draft.host).trim()}>Save</button>
+      <button type="button" class="btn" disabled={busy} onclick={test}>{t('sab.srv.test')}</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
+      <button class="btn primary" disabled={busy || !String(draft.displayname).trim() || !String(draft.host).trim()}>{t('arr.save')}</button>
     </div>
   </form>
 </Dialog>
 
-<ConfirmDialog bind:open={removeOpen} title="Delete {removing?.displayname || removing?.name}?" label="Delete" danger onconfirm={remove}>
-  <p>The server is removed from SABnzbd. Downloads that use only this server cannot finish.</p>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: String(removing?.displayname || removing?.name || '') })} label={t('common.delete')} danger onconfirm={remove}>
+  <p>{t('sab.srv.deleteText')}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={clearOpen} title="Reset the counters of {clearing?.displayname || clearing?.name}?" label="Reset counters" danger onconfirm={clearCounters}>
-  <p>SABnzbd sets the downloaded amounts of this server back to zero. If SABnzbd has its own login, this works only in SABnzbd itself.</p>
+<ConfirmDialog bind:open={clearOpen} title={t('sab.srv.resetTitle', { name: String(clearing?.displayname || clearing?.name || '') })} label={t('sab.srv.resetCounters')} danger onconfirm={clearCounters}>
+  <p>{t('sab.srv.resetText')}</p>
 </ConfirmDialog>
 
 <style>

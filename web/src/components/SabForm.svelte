@@ -4,11 +4,12 @@
   import SabRestart from './SabRestart.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { t } from '../lib/i18n.ts';
   import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, notifyTestCall, restartNeeded, retypeHint, sabAreas, sabRun, savedSecret, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance, area, dirty = $bindable(false) }: { instance: string; area: string; dirty?: boolean } = $props();
-  let def = $derived(sabAreas.find((a) => a.key === area)!);
+  let def = $derived(sabAreas().find((a) => a.key === area)!);
   let fields = $derived(fieldsOf(def.groups));
   let config = $state<SabConfig | null>(null);
   let draft = $state<Draft>({});
@@ -52,7 +53,7 @@
     } catch (e) {
       const hint = retypeHint(e);
       if (hint && secret) hints[`${secret.section}.${secret.key}`] = hint;
-      results[g.label] = { ok: false, message: hint && secret ? `Test not sent, see ${secret.label}.` : messageOf(e) };
+      results[g.label] = { ok: false, message: hint && secret ? t('sab.form.testNotSent', { field: secret.label }) : messageOf(e) };
     } finally {
       busy = false;
     }
@@ -60,19 +61,19 @@
 
   const testGroup = (g: SabGroup) => run(g, async () => {
     const a = await request<{ status?: unknown; error?: unknown }>('GET', notifyTestCall(instance, g, config!, $state.snapshot(draft)).path);
-    return a?.status === false ? { ok: false, message: typeof a.error === 'string' && a.error ? a.error : 'The test failed' } : { ok: true, message: 'Test sent' };
+    return a?.status === false ? { ok: false, message: typeof a.error === 'string' && a.error ? a.error : t('sab.form.testFailed') } : { ok: true, message: t('sab.form.testSent') };
   });
 
   const createBackup = (g: SabGroup) => run(g, async () => {
     const a = await sabRun<{ value?: unknown }>(backupCall(instance));
     const r = testResult(a.value);
-    return r.ok ? { ok: true, message: `Backup created on the server: ${r.message}` } : { ok: false, message: 'SABnzbd could not create the backup' };
+    return r.ok ? { ok: true, message: t('sab.form.backupDone', { file: r.message }) } : { ok: false, message: t('sab.form.backupFailed') };
   });
 
   async function resetGroup() {
     const g = resetting!;
     await sabRun(defaultsCall(instance, g));
-    toast(`${g.label} reset to the defaults`);
+    toast(t('sab.form.reset', { name: g.label }));
     await load();
   }
 
@@ -97,11 +98,11 @@
         await sabRun(setConfigCall(instance, c));
         done.push(c);
       }
-      toast(`${def.label} saved`);
+      toast(t('arr.saved', { name: def.label }));
     } catch (e) {
       if (retypeHint(e) && fields.some((x) => x.key === 'email_pwd')) hints['misc.email_pwd'] = retypeHint(e);
       failed = true;
-      message = `${done.length ? 'Saved up to the failing setting, the rest is still in the form. ' : ''}${messageOf(e)}`;
+      message = done.length ? t('sab.form.partly', { error: messageOf(e) }) : messageOf(e);
     }
     if (restartNeeded(fields, done)) restart = true;
     busy = false;
@@ -110,12 +111,12 @@
 </script>
 
 <div class="bar"><h2>{def.label}</h2></div>
-{#if def.note}<Notice kind="info">{def.note} <a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/{def.key}" target="_blank" rel="noreferrer noopener">SABnzbd wiki</a></Notice>{/if}
+{#if def.note}<Notice kind="info">{def.note} <a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/{def.key}" target="_blank" rel="noreferrer noopener">{t('sab.wiki')}</a></Notice>{/if}
 
 {#if error}
-  <Notice>{def.label} could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: def.label, error })}</Notice>
 {:else if !config}
-  <Skeleton rows={4} label="Loading {def.label}…" />
+  <Skeleton rows={4} label={t('arr.loading', { name: def.label })} />
 {:else}
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
     {#each def.groups as g (g.label)}
@@ -123,13 +124,13 @@
         <h3>{g.label}</h3>
         {#if g.test || g.defaults || g.backup}
           <div class="tools">
-            {#if g.test}<button type="button" class="btn small" disabled={busy} onclick={() => testGroup(g)}>Test {g.label}</button>{/if}
-            {#if g.defaults}<button type="button" class="btn small" disabled={busy} onclick={() => ((resetting = g), (resetOpen = true))}>Restore defaults</button>{/if}
-            {#if g.backup}<button type="button" class="btn small" disabled={busy} onclick={() => createBackup(g)}>Create backup</button>{/if}
+            {#if g.test}<button type="button" class="btn small" disabled={busy} onclick={() => testGroup(g)}>{t('sab.form.test', { name: g.label })}</button>{/if}
+            {#if g.defaults}<button type="button" class="btn small" disabled={busy} onclick={() => ((resetting = g), (resetOpen = true))}>{t('sab.form.defaults')}</button>{/if}
+            {#if g.backup}<button type="button" class="btn small" disabled={busy} onclick={() => createBackup(g)}>{t('sab.action.create_backup')}</button>{/if}
           </div>
         {/if}
       </div>
-      {#if g.backup}<p class="dim">Restoring a backup is locked in arrhub, it can replace the API key and lock arrhub out. Restore it in SABnzbd itself.</p>{/if}
+      {#if g.backup}<p class="dim">{t('sab.form.restoreLocked')}</p>{/if}
       {#if results[g.label]}<Notice kind={results[g.label].ok ? 'ok' : 'error'}>{results[g.label].message}</Notice>{/if}
       {#each g.fields as f (`${f.section}.${f.key}`)}
         {@const id = `${f.section}.${f.key}`}
@@ -140,7 +141,7 @@
             <fieldset class="cats">
               <legend>{f.label}</legend>
               {#each categories as c (c)}
-                <label class="check"><input type="checkbox" checked={String(draft[id]).split(',').includes(c)} onchange={(e) => toggleCat(id, c, e.currentTarget.checked)} /> {c === '*' ? 'Default' : c}</label>
+                <label class="check"><input type="checkbox" checked={String(draft[id]).split(',').includes(c)} onchange={(e) => toggleCat(id, c, e.currentTarget.checked)} /> {c === '*' ? t('sab.default') : c}</label>
               {/each}
             </fieldset>
           {:else}
@@ -152,21 +153,21 @@
                 {#each choices as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
               </select>
             {:else if f.kind === 'secret'}
-              <input id="sab-{id}" class="input" type="password" autocomplete="new-password" placeholder={savedSecret(config, f) ? 'Saved, type to replace' : ''} aria-invalid={hints[id] ? 'true' : undefined} aria-describedby={hints[id] ? `sab-${id}-hint` : undefined} bind:value={draft[id] as string} />
+              <input id="sab-{id}" class="input" type="password" autocomplete="new-password" placeholder={savedSecret(config, f) ? t('sab.savedReplace') : ''} aria-invalid={hints[id] ? 'true' : undefined} aria-describedby={hints[id] ? `sab-${id}-hint` : undefined} bind:value={draft[id] as string} />
               {#if hints[id]}<small id="sab-{id}-hint" class="error">{hints[id]}</small>{/if}
             {:else}
               <input id="sab-{id}" class="input" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" autocapitalize="none" spellcheck="false" bind:value={draft[id] as string} />
             {/if}
           {/if}
           {#if f.help}<small class="dim">{f.help}</small>{/if}
-          {#if f.restart}<small class="dim">Needs a restart of SABnzbd.</small>{/if}
+          {#if f.restart}<small class="dim">{t('sab.form.needsRestart')}</small>{/if}
         </div>
       {/each}
     {/each}
 
     {#if def.locked}
-      <h3>Locked in arrhub</h3>
-      <p class="dim">Changing these could lock arrhub out of SABnzbd. Change them in SABnzbd itself.</p>
+      <h3>{t('sab.form.locked')}</h3>
+      <p class="dim">{t('sab.form.lockedText')}</p>
       <dl class="locked">
         {#each def.locked as k (k)}
           <dt>{k}</dt>
@@ -177,14 +178,14 @@
 
     {#if message}<Notice>{message}</Notice>{/if}
     {#if restart}
-      <Notice kind="info">SABnzbd needs a restart for some of these settings. <SabRestart {instance} primary /></Notice>
+      <Notice kind="info">{t('sab.form.restart')} <SabRestart {instance} primary /></Notice>
     {/if}
-    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button></div>
+    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
   </form>
 {/if}
 
-<ConfirmDialog bind:open={resetOpen} title="Reset {resetting?.label ?? ''}?" label="Restore defaults" danger onconfirm={resetGroup}>
-  <p>SABnzbd sets every setting of {resetting?.label ?? 'this group'} back to its default. Unsaved changes on this page are discarded.</p>
+<ConfirmDialog bind:open={resetOpen} title={t('sab.form.resetTitle', { name: resetting?.label ?? '' })} label={t('sab.form.defaults')} danger onconfirm={resetGroup}>
+  <p>{t('sab.form.resetText', { name: resetting?.label ?? '' })}</p>
 </ConfirmDialog>
 
 <style>

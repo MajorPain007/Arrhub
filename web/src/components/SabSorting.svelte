@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
@@ -54,7 +55,7 @@
     try {
       await sabRun(sorterCall(instance, d, keep));
       open = false;
-      toast('Sorter saved');
+      toast(t('arr.saved', { name: d.name }));
       await load();
     } catch (e) {
       message = messageOf(e);
@@ -65,16 +66,16 @@
 
   async function remove() {
     await sabRun(deleteCall(instance, 'sorters', String(removing!.name)));
-    toast(`${removing!.name} deleted`);
+    toast(t('arr.deleted', { name: String(removing!.name) }));
     await load();
   }
 
-  const typeNames = (s: Sorter) => ((s.sort_type as number[] | undefined) ?? []).map((t) => sortTypes.find((o) => o.value === String(t))?.name ?? t).join(', ');
+  const typeNames = (s: Sorter) => ((s.sort_type as number[] | undefined) ?? []).map((n) => sortTypes().find((o) => o.value === String(n))?.name ?? n).join(', ');
 
   async function showPreview() {
     try {
       const a = await request<{ result?: unknown; status?: unknown }>('GET', previewCall(instance, $state.snapshot(draft), sample).path);
-      preview = typeof a.result === 'string' ? a.result : 'SABnzbd could not evaluate the sort string';
+      preview = typeof a.result === 'string' ? a.result : t('sab.sort.evalFailed');
     } catch (e) {
       preview = messageOf(e);
     }
@@ -82,32 +83,32 @@
 </script>
 
 <div class="bar">
-  <h2>Sorting</h2>
-  <button class="btn primary" onclick={() => edit()}>Add Sorter</button>
+  <h2>{t('section.sorting')}</h2>
+  <button class="btn primary" onclick={() => edit()}>{t('sab.sort.add')}</button>
 </div>
 
 {#if message && !open}<Notice>{message}</Notice>{/if}
 
 {#if error}
-  <Notice>Sorters could not be loaded: {error}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('section.sorting'), error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label="Loading Sorters…" />
+  <Skeleton rows={3} label={t('arr.loading', { name: t('section.sorting') })} />
 {:else if items.length === 0}
-  <p class="dim">No sorters yet.</p>
+  <p class="dim">{t('sab.sort.none')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>Sorter</th><th>Pattern</th><th>Categories</th><th>Types</th><th>Active</th><th class="end"><span class="sr">Actions</span></th></tr></thead>
+    <thead><tr><th>{t('sab.sort.sorter')}</th><th>{t('sab.sort.pattern')}</th><th>{t('section.categories')}</th><th>{t('sab.sort.types')}</th><th>{t('sab.sort.active')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as s (s.name)}
         <tr>
-          <td data-label="Sorter">{s.name}</td>
-          <td data-label="Pattern" class="wrap">{s.sort_string}</td>
-          <td data-label="Categories">{((s.sort_cats as string[] | undefined) ?? []).join(', ')}</td>
-          <td data-label="Types">{typeNames(s)}</td>
-          <td data-label="Active"><button class="btn small" disabled={busy} aria-label="{s.is_active ? 'Disable' : 'Enable'} {s.name}" onclick={() => save({ ...sorterDraftOf(s), is_active: !s.is_active }, String(s.name))}>{s.is_active ? 'On' : 'Off'}</button></td>
+          <td data-label={t('sab.sort.sorter')}>{s.name}</td>
+          <td data-label={t('sab.sort.pattern')} class="wrap">{s.sort_string}</td>
+          <td data-label={t('section.categories')}>{((s.sort_cats as string[] | undefined) ?? []).join(', ')}</td>
+          <td data-label={t('sab.sort.types')}>{typeNames(s)}</td>
+          <td data-label={t('sab.sort.active')}><button class="btn small" disabled={busy} aria-label={t(s.is_active ? 'sab.sort.disable' : 'sab.sort.enable', { name: String(s.name) })} onclick={() => save({ ...sorterDraftOf(s), is_active: !s.is_active }, String(s.name))}>{t(s.is_active ? 'sab.newRel.1' : 'sab.newRel.0')}</button></td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(s)}>Edit</button>
-            <button class="btn small danger" onclick={() => ((removing = s), (removeOpen = true))}>Delete</button>
+            <button class="btn small" onclick={() => edit(s)}>{t('common.edit')}</button>
+            <button class="btn small danger" onclick={() => ((removing = s), (removeOpen = true))}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}
@@ -115,53 +116,53 @@
   </table>
 {/if}
 
-<Dialog bind:open title={name ? `Edit ${name}` : 'Add Sorter'} {busy}>
+<Dialog bind:open title={name ? t('arr.editName', { name }) : t('sab.sort.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
-    <div class="field"><label for="sort-name">Name</label><input id="sort-name" class="input" bind:value={draft.name} disabled={!!name} autocomplete="off" /></div>
-    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.is_active} /> Active</label></div>
-    <div class="field"><label for="sort-string">Sort string</label><input id="sort-string" class="input" bind:value={draft.sort_string} autocapitalize="none" spellcheck="false" /><small class="dim">For example %sn/Season %s/%sn - S%0sE%0e - %en.%ext</small></div>
+    <div class="field"><label for="sort-name">{t('common.name')}</label><input id="sort-name" class="input" bind:value={draft.name} disabled={!!name} autocomplete="off" /></div>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.is_active} /> {t('sab.sort.active')}</label></div>
+    <div class="field"><label for="sort-string">{t('sab.sort.string')}</label><input id="sort-string" class="input" bind:value={draft.sort_string} autocapitalize="none" spellcheck="false" /><small class="dim">{t('sab.sort.stringHint')}</small></div>
     <div class="field">
-      <span>Types</span>
-      <div class="choices" role="group" aria-label="Types">
-        {#each sortTypes as t (t.value)}<label class="check"><input type="checkbox" checked={draft.sort_type.includes(t.value)} onchange={(e) => (draft.sort_type = toggle(draft.sort_type, t.value, e.currentTarget.checked))} /> {t.name}</label>{/each}
+      <span>{t('sab.sort.types')}</span>
+      <div class="choices" role="group" aria-label={t('sab.sort.types')}>
+        {#each sortTypes() as o (o.value)}<label class="check"><input type="checkbox" checked={draft.sort_type.includes(o.value)} onchange={(e) => (draft.sort_type = toggle(draft.sort_type, o.value, e.currentTarget.checked))} /> {o.name}</label>{/each}
       </div>
     </div>
     <div class="field">
-      <span>Categories</span>
-      <div class="choices" role="group" aria-label="Categories">
-        {#each categories as c (c)}<label class="check"><input type="checkbox" checked={draft.sort_cats.includes(c.toLowerCase())} onchange={(e) => (draft.sort_cats = toggle(draft.sort_cats, c.toLowerCase(), e.currentTarget.checked))} /> {c === '*' ? 'Default (*)' : c}</label>{/each}
+      <span>{t('section.categories')}</span>
+      <div class="choices" role="group" aria-label={t('section.categories')}>
+        {#each categories as c (c)}<label class="check"><input type="checkbox" checked={draft.sort_cats.includes(c.toLowerCase())} onchange={(e) => (draft.sort_cats = toggle(draft.sort_cats, c.toLowerCase(), e.currentTarget.checked))} /> {c === '*' ? t('sab.defaultCat') : c}</label>{/each}
       </div>
     </div>
-    <div class="field"><label for="sort-min">Minimum file size</label><input id="sort-min" class="input" bind:value={draft.min_size} /></div>
-    <div class="field"><label for="sort-multi">Multipart label</label><input id="sort-multi" class="input" bind:value={draft.multipart_label} /></div>
+    <div class="field"><label for="sort-min">{t('sab.sort.min')}</label><input id="sort-min" class="input" bind:value={draft.min_size} /></div>
+    <div class="field"><label for="sort-multi">{t('sab.sort.multi')}</label><input id="sort-multi" class="input" bind:value={draft.multipart_label} /></div>
     <div class="field">
-      <label for="sort-sample">Preview with this job name</label>
+      <label for="sort-sample">{t('sab.sort.sample')}</label>
       <input id="sort-sample" class="input" bind:value={sample} autocapitalize="none" spellcheck="false" />
-      <button type="button" class="btn small" disabled={!draft.sort_string.trim()} onclick={showPreview}>Preview</button>
+      <button type="button" class="btn small" disabled={!draft.sort_string.trim()} onclick={showPreview}>{t('sab.sort.preview')}</button>
       {#if preview}<small class="dim preview">{preview}</small>{/if}
     </div>
     <details class="key">
-      <summary>Pattern key</summary>
-      {#each sortPatternKey as g (g.label)}
+      <summary>{t('sab.key.label')}</summary>
+      {#each sortPatternKey() as g (g.label)}
         <table class="list">
-          <thead><tr><th>{g.label}</th><th>Pattern</th><th>Result</th></tr></thead>
+          <thead><tr><th>{g.label}</th><th>{t('sab.sort.pattern')}</th><th>{t('sab.sort.result')}</th></tr></thead>
           <tbody>
-            {#each g.rows as r (r.patterns[0])}<tr><td data-label="Meaning">{r.meaning}</td><td data-label="Pattern"><code>{r.patterns.join('  ')}</code></td><td data-label="Result">{r.result}</td></tr>{/each}
+            {#each g.rows as r (r.patterns[0])}<tr><td data-label={t('sab.sort.meaning')}>{r.meaning}</td><td data-label={t('sab.sort.pattern')}><code>{r.patterns.join('  ')}</code></td><td data-label={t('sab.sort.result')}>{r.result}</td></tr>{/each}
           </tbody>
         </table>
       {/each}
-      <small class="dim">More about sorting and the GuessIt properties in the <a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/sorting" target="_blank" rel="noreferrer noopener">SABnzbd wiki</a>.</small>
+      <small class="dim">{t('sab.sort.moreBefore')} <a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/sorting" target="_blank" rel="noreferrer noopener">{t('sab.wiki')}</a>.</small>
     </details>
     {#if message}<Notice>{message}</Notice>{/if}
     <div class="actions">
-      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>Cancel</button>
-      <button class="btn primary" disabled={busy || !draft.name.trim() || !draft.sort_string.trim()}>Save</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
+      <button class="btn primary" disabled={busy || !draft.name.trim() || !draft.sort_string.trim()}>{t('arr.save')}</button>
     </div>
   </form>
 </Dialog>
 
-<ConfirmDialog bind:open={removeOpen} title="Delete {removing?.name}?" label="Delete" danger onconfirm={remove}>
-  <p>The sorter is removed from SABnzbd.</p>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: String(removing?.name ?? '') })} label={t('common.delete')} danger onconfirm={remove}>
+  <p>{t('sab.sort.deleteText')}</p>
 </ConfirmDialog>
 
 <style>

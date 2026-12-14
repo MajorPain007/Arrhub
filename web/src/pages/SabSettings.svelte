@@ -10,6 +10,7 @@
   import SabSorting from '../components/SabSorting.svelte';
   import SabStatus from '../components/SabStatus.svelte';
   import type { Instance } from '../lib/instances.ts';
+  import { t } from '../lib/i18n.ts';
   import { hrefFor } from '../lib/router.ts';
   import { sabSections, sabSystem, sectionLabel } from '../lib/settings.ts';
 
@@ -28,7 +29,7 @@
   }
 </script>
 
-<nav class="sections" aria-label="{group === 'system' ? 'System' : 'Settings'} sections">
+<nav class="sections" aria-label={t('nav.sections', { name: t(group === 'system' ? 'menu.system' : 'menu.settings') })}>
   {#each list as a (a.key)}
     {@const href = hrefFor({ page: 'app', id: instance.id, area: group, sub: a.key })}
     <a class="chip" {href} aria-current={a.key === section.key ? 'page' : undefined} onclick={(e) => leave(e, href)}>{sectionLabel(a)}</a>
@@ -61,11 +62,11 @@
   {/if}
 {/key}
 
-<ConfirmDialog bind:open={leaveOpen} title="Discard changes?" label="Discard" danger onconfirm={async () => {
+<ConfirmDialog bind:open={leaveOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => {
     dirty = false;
     location.hash = leaving;
   }}>
-  <p>The changes on this page are not saved.</p>
+  <p>{t('arr.leaveText')}</p>
 </ConfirmDialog>
 
 <style>

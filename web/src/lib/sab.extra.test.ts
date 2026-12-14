@@ -83,7 +83,7 @@ test('sabRun throws the message of SABnzbd when it refuses', async () => {
 });
 
 test('scheduling offers every action of the original', () => {
-  assert.deepEqual(scheduleActions.map((a) => a.value), [
+  assert.deepEqual(scheduleActions().map((a) => a.value), [
     'resume', 'pause', 'pause_all', 'shutdown', 'restart', 'speedlimit', 'pause_post', 'resume_post', 'scan_folder', 'rss_scan', 'create_backup', 'remove_failed', 'remove_completed',
     'pause_all_low', 'pause_all_normal', 'pause_all_high', 'resume_all_low', 'resume_all_normal', 'resume_all_high', 'enable_quota', 'disable_quota', 'pause_cat', 'resume_cat', 'enable_server', 'disable_server',
   ]);

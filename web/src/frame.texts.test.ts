@@ -1,134 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { sep } from 'node:path';
 
-const files = [
-  'pages/ArrSettings.svelte',
-  'components/ProviderArea.svelte',
-  'components/ConfigArea.svelte',
-  'components/RecordArea.svelte',
-  'components/QualityProfiles.svelte',
-  'components/QualityDefinitions.svelte',
-  'components/CustomFormats.svelte',
-  'components/AutoTagging.svelte',
-  'components/NamingTokens.svelte',
-  'components/SchemaForm.svelte',
-  'components/AdvancedToggle.svelte',
-  'components/SystemInfo.svelte',
-  'components/Tasks.svelte',
-  'components/Backups.svelte',
-  'components/Updates.svelte',
-  'lib/records.ts',
-  'lib/config.ts',
-  'lib/fieldinfo.ts',
-  'lib/providers.ts',
-  'lib/importlist.ts',
-  'lib/qualityprofile.ts',
-  'lib/customformat.ts',
-  'lib/naming.ts',
-  'lib/system.ts',
-  'lib/autotag.ts',
-  'Shell.svelte',
-  'components/Header.svelte',
-  'components/Sidebar.svelte',
-  'components/BottomNav.svelte',
-  'components/AppStrip.svelte',
-  'components/Toolbar.svelte',
-  'components/PageTabs.svelte',
-  'components/Dialog.svelte',
-  'components/ConfirmDialog.svelte',
-  'components/Toasts.svelte',
-  'components/Empty.svelte',
-  'components/Notice.svelte',
-  'components/Loading.svelte',
-  'components/TokenDialog.svelte',
-  'components/PasswordDialog.svelte',
-  'components/CreateLogin.svelte',
-  'components/OidcForm.svelte',
-  'components/Guard.svelte',
-  'pages/Login.svelte',
-  'lib/menu.ts',
-  'lib/settings.ts',
-  'lib/auth.ts',
-  'pages/Dashboard.svelte',
-  'pages/Activity.svelte',
-  'pages/ActivityHistory.svelte',
-  'pages/Calendar.svelte',
-  'pages/Logs.svelte',
-  'pages/Diagnostics.svelte',
-  'pages/Instances.svelte',
-  'pages/Settings.svelte',
-  'pages/Setup.svelte',
-  'components/ActivityBadge.svelte',
-  'components/QueueCount.svelte',
-  'components/Progress.svelte',
-  'components/Skeleton.svelte',
-  'components/Poster.svelte',
-  'components/LogView.svelte',
-  'components/Blocklist.svelte',
-  'components/InstanceDialog.svelte',
-  'components/SearchBox.svelte',
-  'components/FieldPicker.svelte',
-  'lib/activity.ts',
-  'lib/blocklist.ts',
-  'lib/calendar.ts',
-  'lib/ics.ts',
-  'lib/health.ts',
-  'lib/overview.ts',
-  'lib/queue.svelte.ts',
-  'lib/search.ts',
-  'lib/api.ts',
-  'pages/Library.svelte',
-  'pages/Detail.svelte',
-  'pages/Add.svelte',
-  'pages/Collections.svelte',
-  'pages/Discover.svelte',
-  'pages/Wanted.svelte',
-  'pages/ManualImport.svelte',
-  'pages/LibraryImport.svelte',
-  'components/AddDialog.svelte',
-  'components/BulkRenameDialog.svelte',
-  'components/EpisodeDialog.svelte',
-  'components/FilesDialog.svelte',
-  'components/HistoryDialog.svelte',
-  'components/ImportDialog.svelte',
-  'components/MonitoringDialog.svelte',
-  'components/ParseDialog.svelte',
-  'components/RenameDialog.svelte',
-  'components/ResultList.svelte',
-  'components/ScoreCell.svelte',
-  'components/SearchDialog.svelte',
-  'components/SearchPills.svelte',
-  'components/StatusBar.svelte',
-  'lib/add.ts',
-  'lib/collections.ts',
-  'lib/columns.ts',
-  'lib/detail.ts',
-  'lib/discover.ts',
-  'lib/epcolumns.ts',
-  'lib/facts.ts',
-  'lib/files.ts',
-  'lib/filters.ts',
-  'lib/libimport.ts',
-  'lib/library.ts',
-  'lib/manualimport.ts',
-  'lib/parse.ts',
-  'lib/releases.ts',
-  'lib/searches.ts',
-  'lib/searches.svelte.ts',
-  'lib/wanted.ts',
-  'lib/status.ts',
-];
+const root = new URL('./', import.meta.url);
 
-const names = /\b(?:arrhub|OIDC|API|URL|HTTPS?|ID|Escape|Enter|GET|POST|PUT|DELETE|KB|MB|GB|TB|ms|min|NFD|RT|Trakt|Freeleech|Halfleech|Internal|Scene|Nuked|px)\b/g;
+const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+  .map((f) => f.split(sep).join('/'))
+  .filter((f) => /\.(?:svelte|ts)$/.test(f) && !f.endsWith('.test.ts') && !f.startsWith('lang/'))
+  .sort();
+
+const kept: Record<string, string[]> = {
+  'components/AuthCard.svelte': ['arr', 'hub'],
+  'components/SabRSS.svelte': ['Feed'],
+  'components/SabServers.svelte': [' (SSL)', 'SSL'],
+  'lib/contrast.ts': ['unknown color '],
+  'lib/epcolumns.ts': ['Freeleech', 'Halfleech', 'Internal', 'Scene', 'Nuked'],
+  'lib/facts.ts': ['RT', 'Trakt'],
+  'lib/glass.ts': ['Chromium'],
+  'lib/library.ts': ['NFD'],
+  'lib/sab.ts': ['Default', 'None', 'Glitter', 'Auto', 'Light', 'Night', 'remaining asc', 'remaining_bytes asc', 'avg_age desc', 'avg_age asc', 'name asc', 'name desc', 'size asc', 'size desc', 'Apprise', 'Prowl', 'Pushover', 'Pushbullet', 'GuessIt ', 'DTS'],
+  'lib/sabrss.ts': ['<tr class="infoTableSeperator">', 'config narrow'],
+  'lib/tokens.ts': ['Title', 'Year', 'Simple', 'Full'],
+  'pages/Api.svelte': ['openapi.json'],
+};
+
+const names = /\b(?:arrhub|OIDC|URL|HTTPS?|ID|Escape|Enter|GET|POST|PUT|DELETE|KB|MB|GB|TB|ms|min|px|Sonarr|Radarr|Prowlarr|Seerr)\b/g;
 
 const technical = new Set(['class', 'style', 'href', 'src', 'type', 'id', 'name', 'for', 'role', 'rel', 'target', 'autocomplete', 'autocapitalize', 'inputmode', 'enterkeyhint', 'lang', 'method', 'popover']);
 
 const letters = (v: string) => /[A-Za-z]{2}/.test(v.replace(names, '')) && !v.includes('://');
 
+const tokens = (v: string) => /^\{[^{}]+\}(?: \| \{[^{}]+\})*$/.test(v);
+
 const pattern = (v: string) => /YYYY|MMM|ddd|HH:mm|[MD]\/[MD]/.test(v) && /^[DMYdHhma/:,.\s()-]+$/.test(v);
 
-const wording = (v: string) => letters(v) && !v.startsWith('(') && !pattern(v) && (/[A-Za-z]\s+[A-Za-z0-9]|[A-Za-z0-9]\s+[A-Za-z]|^\s|\s$/.test(v) || /^[A-Z][a-z]+[.…!?:]?$/.test(v.trim()) || /^[A-Z]{2,}$/.test(v.trim()));
+const wording = (v: string) => letters(v) && !v.startsWith('(') && !pattern(v) && !tokens(v) && (/[A-Za-z]\s+[A-Za-z0-9]|[A-Za-z0-9]\s+[A-Za-z]|^\s|\s$/.test(v) || /^[A-Z][a-z]+[.…!?:]?$/.test(v.trim()) || /^[A-Z]{2,}$/.test(v.trim()));
 
 function bare(text: string, inner: string[] = []): string {
   let out = text;
@@ -146,25 +53,33 @@ export function hardTexts(source: string, ts: boolean): string[] {
     .replace(/^\s*import\b[^\n]*$/gm, '')
     .replace(/console\.\w+\([^)]*\)/g, '')
     .replace(/\bt\(\s*'[^'\n]*'/g, 't(')
-    .replace(/\bt\(\s*`(?:[^`$]|\$\{[^}]*\})*`/g, 't(');
-  for (const m of code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`((?:[^`$]|\$\{[^}]*\})*)`/g)) {
-    const v = (m[1] ?? m[2] ?? m[3]).replace(/\$\{[^}]*\}/g, '');
+    .replace(/\bt\(\s*`(?:[^`$]|\$\{(?:[^{}]|\{[^{}]*\})*\})*`/g, 't(');
+  for (const m of code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`((?:[^`$]|\$\{(?:[^{}]|\{[^{}]*\})*\})*)`/g)) {
+    const v = (m[1] ?? m[2] ?? m[3]).replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
     if (wording(v)) found.push(v);
   }
   if (ts) return found;
   for (const m of plain.matchAll(/>([^<>]+)</g)) if (letters(m[1])) found.push(m[1].trim());
   for (const m of markup.matchAll(/\s([\w:-]+)=(["'])(.*?)\2/g)) {
     const [, attr, , value] = m;
-    if (!technical.has(attr) && !/^(?:on|bind:|class:|style:|use:|data-)/.test(attr) && (letters(bare(value)) && (wording(bare(value)) || /^(?:title|aria-label|placeholder|label|alt|text)$/.test(attr)))) found.push(value);
+    if (!technical.has(attr) && !/^(?:on|bind:|class:|style:|use:|data-(?!label$))/.test(attr) && (letters(bare(value)) && (wording(bare(value)) || /^(?:title|aria-label|placeholder|label|alt|text|data-label)$/.test(attr)))) found.push(value);
   }
   return found;
 }
 
 for (const f of files) {
   test(`${f} has no fixed English texts`, () => {
-    assert.deepEqual(hardTexts(readFileSync(new URL(f, import.meta.url), 'utf8'), f.endsWith('.ts')), []);
+    const found = hardTexts(readFileSync(new URL(f, root), 'utf8'), f.endsWith('.ts'));
+    assert.deepEqual(found.filter((v) => !kept[f]?.includes(v)), []);
   });
 }
+
+test('the kept texts are still in their files', () => {
+  for (const [f, list] of Object.entries(kept)) {
+    const found = hardTexts(readFileSync(new URL(f, root), 'utf8'), f.endsWith('.ts'));
+    for (const v of list) assert.ok(found.includes(v), `${f}: ${v}`);
+  }
+});
 
 test('the check finds fixed texts in markup, attributes and code', () => {
   const svelte = (src: string) => hardTexts(src, false);

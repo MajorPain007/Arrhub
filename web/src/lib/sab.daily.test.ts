@@ -27,7 +27,7 @@ test('the default range is the last 30 days up to today like SABnzbd', () => {
 });
 
 test('the pattern key lists the placeholders of SABnzbd with what they give', () => {
-  const patterns = sortPatternKey.flatMap((g) => g.rows.flatMap((r) => r.patterns));
+  const patterns = sortPatternKey().flatMap((g) => g.rows.flatMap((r) => r.patterns));
   for (const p of ['%sn', '%s.n', '%title', '%r', '%y', '%decade', '%0m', '%0d', '%0s', '%0e', '%en', '%ext', '%fn', '%dn', '{TEXT}', '%1', '%GI<property>']) assert.ok(patterns.includes(p), p);
   assert.equal(new Set(patterns).size, patterns.length);
 });

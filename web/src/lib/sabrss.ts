@@ -1,5 +1,6 @@
 import { sabCall, type Call } from './activity.ts';
-import { listOf, sabLoginNeeded, sabRun, sabWeb, sabWebAction } from './sab.ts';
+import { t, type Key } from './i18n.ts';
+import { listOf, sabDefault, SabLoginNeeded, sabRun, sabWeb, sabWebAction } from './sab.ts';
 
 export type RssFilter = { enabled: boolean; type: string; text: string; cat: string; pp: string; script: string; priority: string };
 
@@ -7,14 +8,14 @@ export type RssFeed = { name: string; uris: string[]; enable: boolean; cat: stri
 
 export type RssItem = { url: string; nzbname: string; added: string; rule: string; size: string; title: string; cat: string; age: string; source: string };
 
-export const filterTypes = [
-  ['A', 'Accept'], ['M', 'Requires'], ['R', 'Reject'], ['C', 'RequiresCat'], ['>', 'At least'], ['<', 'At most'], ['F', 'From SxxEyy'], ['S', 'From Show SxxEyy (Accept)'], ['G', 'Age'],
-].map(([value, name]) => ({ value, name }));
+const typeKeys: [string, string][] = [['A', 'accept'], ['M', 'requires'], ['R', 'reject'], ['C', 'requiresCat'], ['>', 'atLeast'], ['<', 'atMost'], ['F', 'from'], ['S', 'fromShow'], ['G', 'age']];
+
+export const filterTypes = () => typeKeys.map(([value, key]) => ({ value, name: t(`sab.rss.type.${key}` as Key) }));
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
-const orDefault = (v: unknown) => str(v) || 'Default';
+const orDefault = (v: unknown) => str(v) || sabDefault;
 
-export const newFilter = (): RssFilter => ({ enabled: true, type: 'A', text: '', cat: 'Default', pp: '', script: 'Default', priority: '-100' });
+export const newFilter = (): RssFilter => ({ enabled: true, type: 'A', text: '', cat: sabDefault, pp: '', script: sabDefault, priority: '-100' });
 
 export function feedsOf(answer: unknown): RssFeed[] {
   return listOf(answer, 'rss').map((f) => ({
@@ -60,7 +61,7 @@ async function webOrApi(instance: string, path: string, params: [string, string]
   try {
     await sabWebAction(instance, path, params);
   } catch (e) {
-    if (!(e instanceof Error) || e.message !== sabLoginNeeded) throw e;
+    if (!(e instanceof SabLoginNeeded)) throw e;
     await sabRun(fallback);
   }
 }

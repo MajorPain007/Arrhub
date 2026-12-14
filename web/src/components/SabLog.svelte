@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.ts';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -32,7 +33,7 @@
 
   async function clear() {
     await sabRun(clearWarningsCall(id));
-    toast('Warnings cleared');
+    toast(t('sab.log.cleared'));
     await load();
   }
 
@@ -43,40 +44,40 @@
 </script>
 
 <div class="bar">
-  <h2>Warnings</h2>
+  <h2>{t('sab.log.title')}</h2>
   <div class="actions">
-    <input class="input" type="search" placeholder="Search" aria-label="Search the warnings" bind:value={term} />
-    <label class="check"><input type="checkbox" bind:checked={auto} /> Auto reload</label>
-    <button class="btn small" disabled={busy} onclick={load}>Reload</button>
-    <button class="btn small danger" disabled={busy || !rows?.length} onclick={() => (clearOpen = true)}>Clear</button>
+    <input class="input" type="search" placeholder={t('sab.search')} aria-label={t('sab.log.search')} bind:value={term} />
+    <label class="check"><input type="checkbox" bind:checked={auto} /> {t('log.auto')}</label>
+    <button class="btn small" disabled={busy} onclick={load}>{t('log.reload')}</button>
+    <button class="btn small danger" disabled={busy || !rows?.length} onclick={() => (clearOpen = true)}>{t('sab.log.clear')}</button>
   </div>
 </div>
-<p class="dim">SABnzbd gives out its warnings and errors only. The full log is not shown because SABnzbd puts parts of its API keys into it.</p>
+<p class="dim">{t('sab.log.hint')}</p>
 
-{#if error}<Notice>Warnings could not be loaded: {error}</Notice>{/if}
+{#if error}<Notice>{t('arr.loadFailed', { name: t('sab.log.title'), error })}</Notice>{/if}
 
 {#if !rows}
-  {#if !error}<Skeleton rows={4} label="Loading the warnings…" />{/if}
+  {#if !error}<Skeleton rows={4} label={t('arr.loading', { name: t('sab.log.title') })} />{/if}
 {:else if shown.length === 0}
-  <p class="dim">No entries.</p>
+  <p class="dim">{t('log.noEntries')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
+    <thead><tr><th>{t('log.time')}</th><th>{t('log.level')}</th><th>{t('act.col.source')}</th><th>{t('act.col.message')}</th></tr></thead>
     <tbody>
       {#each shown as r, n (n)}
         <tr>
-          <td data-label="Time">{whenText(r.time)}</td>
-          <td data-label="Level"><span class="badge" class:err={r.level === 'error'}>{r.level}</span></td>
-          <td data-label="Source">{r.origin}</td>
-          <td data-label="Message" class="msg">{r.message}</td>
+          <td data-label={t('log.time')}>{whenText(r.time)}</td>
+          <td data-label={t('log.level')}><span class="badge" class:err={r.level === 'error'}>{r.level}</span></td>
+          <td data-label={t('act.col.source')}>{r.origin}</td>
+          <td data-label={t('act.col.message')} class="msg">{r.message}</td>
         </tr>
       {/each}
     </tbody>
   </table>
 {/if}
 
-<ConfirmDialog bind:open={clearOpen} title="Clear all warnings?" label="Clear" danger onconfirm={clear}>
-  <p>SABnzbd forgets the warnings and errors shown here. Its log files stay.</p>
+<ConfirmDialog bind:open={clearOpen} title={t('sab.log.clearTitle')} label={t('sab.log.clear')} danger onconfirm={clear}>
+  <p>{t('sab.log.clearText')}</p>
 </ConfirmDialog>
 
 <style>

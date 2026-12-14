@@ -9,6 +9,7 @@
   import Setup from './pages/Setup.svelte';
   import { messageOf, onUnauthorized, request } from './lib/api.ts';
   import { afterLogin, screenFor, type AuthStatus } from './lib/auth.ts';
+  import { t } from './lib/i18n.ts';
 
   let status = $state<AuthStatus | null>(null);
   let error = $state('');
@@ -40,8 +41,8 @@
 
 {#if error}
   <div class="center">
-    <Notice>arrhub could not be loaded: {error}</Notice>
-    <button class="btn" onclick={refresh}>Try again</button>
+    <Notice>{t('arr.loadFailed', { name: 'arrhub', error })}</Notice>
+    <button class="btn" onclick={refresh}>{t('login.tryAgain')}</button>
   </div>
 {:else if !status}
   <div class="center"><Loading /></div>

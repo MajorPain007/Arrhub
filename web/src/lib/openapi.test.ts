@@ -25,7 +25,7 @@ test('every operation has a known tag, a summary and a known access level', () =
     for (const [method, op] of Object.entries(item)) {
       assert.ok(tags.includes(op.tags[0]), `${method} ${path}: tag ${op.tags[0]}`);
       assert.ok(op.summary, `${method} ${path}: summary`);
-      assert.ok(op['x-arrhub-access'] in accessHints, `${method} ${path}: access ${op['x-arrhub-access']}`);
+      assert.ok(op['x-arrhub-access'] in accessHints(), `${method} ${path}: access ${op['x-arrhub-access']}`);
     }
   }
 });
