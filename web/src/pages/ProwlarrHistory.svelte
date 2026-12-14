@@ -5,7 +5,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { categoriesText, categoryNames, detailsOf, eventLabel, eventTypes, historyPath, pagesOf, parametersOf, queryOf, type Category, type EventType, type HistoryPage, type HistoryRecord } from '../lib/indexerhistory.ts';
+  import { categoriesText, categoryNames, detailsOf, eventLabel, eventTypes, historyPage, historyPath, pagesOf, parametersOf, queryOf, type Category, type EventType, type HistoryPage, type HistoryRecord } from '../lib/indexerhistory.ts';
   import type { Instance } from '../lib/instances.ts';
   import { apiBase, whenText } from '../lib/system.ts';
 
@@ -29,7 +29,7 @@
     const n = ++asked;
     busy = true;
     try {
-      const answer = await request<HistoryPage>('GET', historyPath(api, page, event, indexer));
+      const answer = historyPage(await request<Partial<HistoryPage>>('GET', historyPath(api, page, event, indexer)));
       if (n !== asked) return;
       data = answer;
       error = '';

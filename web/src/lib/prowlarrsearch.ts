@@ -40,7 +40,7 @@ export function searchPath(api: string, q: SearchQuery): string {
   return `${api}/search?${p}`;
 }
 
-export const categoryNames = (list: Category[] = []): string[] => list.filter((c) => c.id < 100000 && c.name).map((c) => c.name!);
+export const categoryNames = (list: Category[]): string[] => list.filter((c) => c.id < 100000 && c.name).map((c) => c.name!);
 
 export function hitRows(raw: HitRecord[]): Hit[] {
   const seen = new Set<string>();
@@ -48,17 +48,17 @@ export function hitRows(raw: HitRecord[]): Hit[] {
     guid: r.guid,
     indexerId: r.indexerId,
     indexer: r.indexer ?? '',
-    title: r.title,
-    size: r.size,
-    ageMinutes: r.ageMinutes,
-    age: ageLabel(r.ageMinutes),
-    category: categoryNames(r.categories).join(', '),
+    title: r.title ?? '',
+    size: r.size ?? 0,
+    ageMinutes: r.ageMinutes ?? 0,
+    age: ageLabel(r.ageMinutes ?? 0),
+    category: categoryNames(r.categories ?? []).join(', '),
     seeders: r.protocol === 'torrent' ? (r.seeders ?? 0) : null,
     peers: r.protocol === 'torrent' ? `${r.seeders ?? 0} / ${r.leechers ?? 0}` : '',
     grabs: r.grabs ?? 0,
     protocol: r.protocol ?? '',
     downloadUrl: r.downloadUrl ?? '',
-    fileName: r.fileName ?? r.title,
+    fileName: r.fileName ?? r.title ?? '',
   }));
 }
 

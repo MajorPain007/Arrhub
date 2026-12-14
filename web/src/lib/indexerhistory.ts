@@ -10,6 +10,8 @@ export type HistoryPage = { totalRecords: number; records: HistoryRecord[] };
 
 const pageSize = 50;
 
+export const historyPage = (raw: Partial<HistoryPage>): HistoryPage => ({ totalRecords: raw.totalRecords ?? 0, records: (raw.records ?? []).map((r) => ({ ...r, data: r.data ?? {} })) });
+
 export function historyPath(api: string, page: number, event: EventType | '', indexer: number): string {
   let path = `${api}/history?page=${page}&pageSize=${pageSize}&sortKey=date&sortDirection=descending`;
   if (event) path += `&eventType=${eventTypes.indexOf(event) + 1}`;

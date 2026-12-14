@@ -30,7 +30,7 @@ export type DefinitionFilter = { term: string; protocol: string; language: strin
 
 export function pickDefinitions(list: Provider[], f: DefinitionFilter): Provider[] {
   const term = f.term.trim().toLowerCase();
-  return list.filter((d) => d.name.toLowerCase().includes(term) && (!f.protocol || d.protocol === f.protocol) && (!f.language || d.language === f.language) && (!f.privacy || d.privacy === f.privacy));
+  return list.filter((d) => String(d.name ?? '').toLowerCase().includes(term) && (!f.protocol || d.protocol === f.protocol) && (!f.language || d.language === f.language) && (!f.privacy || d.privacy === f.privacy));
 }
 
 export const languagesOf = (list: Provider[]): string[] => [...new Set(list.map((d) => String(d.language ?? '')).filter(Boolean))].sort();
