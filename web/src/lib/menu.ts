@@ -27,7 +27,7 @@ export function appMenu(type: string): MenuItem[] {
       group(t('menu.system'), 'system', sabSystem.map((s) => item(sectionLabel(s), 'system', s.key))),
     ];
   }
-  if (type === 'prowlarr') return [item(t('menu.indexers'), 'indexers'), group(t('menu.system'), 'system', systemSections.map((s) => item(sectionLabel(s), 'system', s.key)))];
+  if (type === 'prowlarr') return [item(t('menu.indexers'), 'indexers'), item(t('menu.search'), 'search'), group(t('menu.system'), 'system', systemSections.map((s) => item(sectionLabel(s), 'system', s.key)))];
   return [];
 }
 
@@ -52,7 +52,7 @@ export type BarEntry = { label: string; icon: BarIcon; href: string; active: boo
 
 export type Bar = { items: BarEntry[]; more: BarEntry[]; moreActive: boolean };
 
-const areaIcons: Record<Area, BarIcon> = { library: 'tv', calendar: 'calendar', activity: 'activity', wanted: 'search', settings: 'settings', system: 'server', indexers: 'rss' };
+const areaIcons: Record<Area, BarIcon> = { library: 'tv', calendar: 'calendar', activity: 'activity', wanted: 'search', settings: 'settings', system: 'server', indexers: 'rss', search: 'search' };
 
 const barSize = 5;
 

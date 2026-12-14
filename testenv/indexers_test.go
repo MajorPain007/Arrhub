@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -144,5 +146,40 @@ func TestIndexerIsAddedFromItsDefinitionThroughArrhub(t *testing.T) {
 	}
 	if !slices.ContainsFunc(prowlarrList(t, c, "indexer"), func(m map[string]any) bool { return m["name"] == name && m["enable"] == true }) {
 		t.Errorf("the saved indexer %s is not in the list", name)
+	}
+}
+
+func TestSearchGrabAndDownloadGoThroughArrhub(t *testing.T) {
+	indexer := mockIndexer(t)
+	ours := prowlarrClient(t)
+	c := session(t)
+	hits := prowlarrList(t, c, fmt.Sprintf("search?query=%s&type=search&indexerIds=%d&categories=5000&limit=100&offset=0", "Arrhub+Test+Show", numberID(indexer)))
+	if len(hits) == 0 || len(hits) == mockReleaseCount {
+		t.Fatalf("searching the show in TV through arrhub returned %d of %d releases", len(hits), mockReleaseCount)
+	}
+	hit := hits[0]
+	cats, _ := hit["categories"].([]any)
+	if hit["indexer"] != mockIndexerName || hit["title"] == "" || hit["size"].(float64) <= 0 || hit["ageMinutes"] == nil || hit["grabs"] == nil || len(cats) == 0 || hit["protocol"] != "usenet" {
+		t.Errorf("the hit lacks indexer, title, size, age, grabs, category or protocol: %v", hit)
+	}
+	link, err := url.Parse(fmt.Sprint(hit["downloadUrl"]))
+	if err != nil || link.Query().Get("apikey") != "(hidden)" || link.Query().Get("link") == "" {
+		t.Fatalf("the download link through arrhub does not hide the key or lacks the link: %v", hit["downloadUrl"])
+	}
+	q := link.Query()
+	q.Del("apikey")
+	noFollow := &http.Client{Jar: c.Jar, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	download := fetch(t, noFollow, http.MethodGet, fmt.Sprintf("%s/api/i/prowlarr/%d/download?%s", arrhub, numberID(indexer), q.Encode()), nil, nil)
+	if download.status/100 != 3 {
+		t.Errorf("the download of a usenet hit through arrhub answered %d %s, want the redirect of prowlarr to the indexer", download.status, download.body)
+	}
+	if a := viaArrhub(t, c, http.MethodPost, "search", map[string]any{"guid": hit["guid"], "indexerId": numberID(indexer)}); a.status != http.StatusOK {
+		t.Fatalf("grab of %s through arrhub answered %d %s", hit["title"], a.status, a.body)
+	}
+	if ours {
+		waitForMockJob(t, hit["title"].(string))
+	}
+	if a := viaArrhub(t, c, http.MethodPost, "search", map[string]any{"guid": "arrhub-test-unknown", "indexerId": numberID(indexer)}); a.status/100 == 2 || !strings.Contains(string(a.body), "search") {
+		t.Errorf("grab of an unknown hit through arrhub answered %d %s, want an error that asks to search again", a.status, a.body)
 	}
 }

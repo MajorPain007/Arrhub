@@ -8,6 +8,7 @@
   import Header from './components/Header.svelte';
   import PageTabs from './components/PageTabs.svelte';
   import ProviderArea from './components/ProviderArea.svelte';
+  import ProwlarrSearch from './pages/ProwlarrSearch.svelte';
   import Notice from './components/Notice.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Activity from './pages/Activity.svelte';
@@ -153,6 +154,8 @@
             <Wanted {instance} kind={route.sub === 'cutoff' ? 'cutoff' : 'missing'} />
           {:else if page === 'indexers'}
             <ProviderArea {instance} area="indexer" label={t('menu.indexers')} />
+          {:else if page === 'search'}
+            <ProwlarrSearch {instance} />
           {:else if page === 'library'}
             <Library {instance} />
           {:else if page === 'calendar'}

@@ -43,6 +43,7 @@ var (
 	imagePaths    = map[string][]string{"sonarr": {"MediaCover/", "MediaCoverProxy/"}, "radarr": {"MediaCover/", "MediaCoverProxy/"}}
 	sabReadModes  = []string{"queue", "history", "version", "warnings", "server_stats"}
 	readPathChars = regexp.MustCompile(`^[A-Za-z0-9/._-]*$`)
+	indexerFeed   = regexp.MustCompile(`^api/v1/indexer/[^/]*/`)
 )
 
 type readKey struct{}
@@ -186,6 +187,9 @@ func (a *Auth) readAllowed(r *http.Request, p string) bool {
 	if in.Type == "sabnzbd" {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		return err == nil && rest == "api" && len(q["mode"]) == 1 && slices.Contains(sabReadModes, q.Get("mode")) && !q.Has("name")
+	}
+	if in.Type == "prowlarr" && indexerFeed.MatchString(rest) {
+		return false
 	}
 	return slices.ContainsFunc(readPaths[in.Type], func(allowed string) bool {
 		return rest == allowed || strings.HasPrefix(rest, allowed+"/")
