@@ -1,8 +1,10 @@
 import { ApiError, errorMessage } from './api.ts';
+import { t } from './i18n.ts';
 import { downloadName } from './system.ts';
 
 export async function saveFile(path: string, fallback: string): Promise<void> {
-  const res = await fetch(path, { headers: { 'X-Arrhub': '1' }, credentials: 'same-origin' });
+  const res = await fetch(path, { headers: { 'X-Arrhub': '1' }, credentials: 'same-origin', redirect: 'manual' });
+  if (res.type === 'opaqueredirect') throw new ApiError(0, t('save.redirected'));
   if (!res.ok) {
     const type = res.headers.get('Content-Type');
     throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, await res.text()));

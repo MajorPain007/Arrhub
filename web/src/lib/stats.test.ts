@@ -53,13 +53,13 @@ test('statistics without indexers, user agents and hosts are empty', () => {
   assert.equal(isEmpty({ ...none, userAgents: [{ userAgent: 'Sonarr', numberOfQueries: 1, numberOfGrabs: 0 }] }), false);
 });
 
-test('the Prowlarr menu has Stats before Settings and it opens the statistics page', () => {
+test('the Prowlarr menu has Stats after Indexers and it opens the statistics page', () => {
   useLang('en');
-  assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Stats', 'History', 'Settings', 'System']);
+  assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Indexers', 'Stats', 'Search', 'History', 'Settings', 'System']);
   useLang('de');
-  assert.equal(appMenu('prowlarr')[0].label, 'Statistiken');
+  assert.equal(appMenu('prowlarr')[1].label, 'Statistiken');
   useLang('en');
-  const r = routeOf('p', appMenu('prowlarr')[0]);
+  const r = routeOf('p', appMenu('prowlarr')[1]);
   assert.deepEqual(parseHash(hrefFor(r)), r);
   assert.equal(pageOf('prowlarr', r), 'stats');
   assert.equal(pageOf('sonarr', r), null);

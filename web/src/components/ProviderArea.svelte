@@ -11,14 +11,19 @@
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { draftExtras, extraFields, missingExtras, withExtras } from '../lib/importlist.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, optionAreas, priorityOf, saveCall, switches, syncAppsCall, syncLevels, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
+  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageChange, manageFlagsOf, optionAreas, priorityOf, saveCall, switches, syncAppsCall, syncLevels, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
   import { apiBase, commandState } from '../lib/system.ts';
+  import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacies, privacyText, protocols, protocolText, type DefinitionFilter, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
 
   let { instance, area, label, dirty = $bindable(false) }: { instance: Instance; area: Area; label: string; dirty?: boolean } = $props();
   let tools = $derived(toolAreas.includes(area));
+  let hub = $derived(instance.type === 'prowlarr' && area === 'indexer');
+  let lists = $state<IndexerLists>({ statuses: [], profiles: [], tags: [] });
+  let clients = $state<{ id: number; name: string }[]>([]);
+  let filter = $state<DefinitionFilter>({ term: '', protocol: '', language: '', privacy: '' });
   let base = $derived(areaBase(instance.id, instance.type, area));
   let api = $derived(apiBase(instance.id, instance.type));
 
@@ -27,6 +32,8 @@
   let schemas = $state<Provider[] | null>(null);
   let pickOpen = $state(false);
   let pickError = $state('');
+  let shown = $derived(hub && schemas ? pickDefinitions(schemas, filter) : []);
+  let languages = $derived(hub && schemas ? languagesOf(schemas) : []);
 
   let editOpen = $state(false);
   let editing = $state<Provider | null>(null);
@@ -53,6 +60,7 @@
   let picked = $state<number[]>([]);
   let flags = $state<Record<string, string>>({});
   let priority = $state<string | number | null>('');
+  let manageProfile = $state<string | number>('');
   let tagMode = $state<'' | TagMode>('');
   let tagIds = $state<number[]>([]);
   let manageTags = $state<{ id: number; label: string }[]>([]);
@@ -63,7 +71,7 @@
   let hasPriority = $derived(area === 'indexer' || area === 'downloadclient');
   let syncing = $state(false);
   let priorityGiven = $derived(priority !== null && priority !== '');
-  let canApply = $derived(picked.length > 0 && (!priorityGiven || priorityOf(priority) !== null) && (Object.values(flags).some((v) => v) || priorityGiven || tagMode !== ''));
+  let canApply = $derived(picked.length > 0 && (!priorityGiven || priorityOf(priority) !== null) && (Object.values(flags).some((v) => v) || priorityGiven || manageProfile !== '' || tagMode !== ''));
 
   async function testAll() {
     testing = true;
@@ -76,6 +84,7 @@
       const bad = list.filter((r) => !r.ok).length;
       testNote = list.length === 0 ? t('prov.nothingToTest') : bad === 0 ? t('prov.allPassed', { count: list.length }) : t('prov.someFailed', { bad, count: list.length });
       testFailed = bad > 0;
+      if (hub) await load();
     } catch (e) {
       testNote = t('prov.testFailedRun', { error: messageOf(e) });
       testFailed = true;
@@ -100,6 +109,7 @@
     picked = [];
     flags = {};
     priority = '';
+    manageProfile = '';
     tagMode = '';
     tagIds = [];
     manageError = '';
@@ -119,10 +129,7 @@
     manageBusy = true;
     manageError = '';
     try {
-      const change: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(flags)) if (v) change[k] = v === 'yes';
-      if (priorityGiven) change.priority = priorityOf(priority);
-      const c = bulkEditCall(base, $state.snapshot(picked), change, tagMode ? { ids: $state.snapshot(tagIds), mode: tagMode } : undefined);
+      const c = bulkEditCall(base, $state.snapshot(picked), manageChange($state.snapshot(flags), priority, manageProfile), tagMode ? { ids: $state.snapshot(tagIds), mode: tagMode } : undefined);
       await request(c.method, c.path, c.body);
       toast(t('prov.changedMany', { count: picked.length, name: label }));
       manageOpen = false;
@@ -145,6 +152,10 @@
   async function load() {
     try {
       items = await request<Provider[]>('GET', base);
+      if (hub) {
+        const [statuses, profiles, tags] = await Promise.all([request<IndexerStatus[]>('GET', `${api}/indexerstatus`), request<IndexerLists['profiles']>('GET', `${api}/appprofile`), request<IndexerLists['tags']>('GET', `${api}/tag`)]);
+        lists = { statuses, profiles, tags };
+      }
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -157,7 +168,7 @@
     pickOpen = true;
     if (schemas) return;
     try {
-      schemas = (await request<Provider[]>('GET', `${base}/schema`)).sort((a, b) => a.implementationName.localeCompare(b.implementationName));
+      schemas = (await request<Provider[]>('GET', `${base}/schema`)).sort((a, b) => (hub ? a.name.localeCompare(b.name) : a.implementationName.localeCompare(b.implementationName)));
       pickError = '';
     } catch (e) {
       pickError = messageOf(e);
@@ -169,6 +180,7 @@
   async function loadChoices(fresh: boolean) {
     try {
       if (hasTags(editing!)) tags = await request<{ id: number; label: string }[]>('GET', `${api}/tag`);
+      if (hub) clients = await request<{ id: number; name: string }[]>('GET', `${api}/downloadclient`);
       if (listed.length) {
         roots = await request<{ path: string }[]>('GET', `${api}/rootfolder`);
         profiles = await request<{ id: number; name: string }[]>('GET', `${api}/qualityprofile`);
@@ -189,8 +201,9 @@
   }
 
   function edit(p: Provider) {
-    const copy = $state.snapshot(p) as Provider;
-    if (!copy.id) copy.name = copy.implementationName;
+    let copy = $state.snapshot(p) as Provider;
+    if (hub && !copy.id) copy = newIndexer(copy, lists.profiles);
+    else if (!copy.id) copy.name = copy.implementationName;
     editing = copy;
     extras = draftExtras(copy, instance.type);
     if (!listed.length) extras = {};
@@ -297,16 +310,18 @@
   <p class="dim">{t('arr.empty')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th>{#if area === 'indexer'}<th>{t('prov.capabilities')}</th>{/if}{#if hasPriority && tools}<th>{t('prov.priority')}</th>{/if}<th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
+    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th>{#if hub}<th>{t('prowlarr.protocol')}</th>{:else if area === 'indexer'}<th>{t('prov.capabilities')}</th>{/if}{#if hasPriority && tools}<th>{t('prov.priority')}</th>{/if}{#if hub}<th>{t('prowlarr.appProfile')}</th><th>{t('arr.tags')}</th>{/if}<th>{t('arr.status')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as p (p.id)}
+        {@const f = hub ? indexerFacts(p, lists) : null}
         <tr>
           <td data-label={t('common.name')}>{p.name}</td>
           <td data-label={t('arr.type')}>{p.implementationName}</td>
-          {#if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
+          {#if f}<td data-label={t('prowlarr.protocol')}>{f.protocol}</td>{:else if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
           {#if hasPriority && tools}<td data-label={t('prov.priority')}>{p.priority ?? '–'}</td>{/if}
+          {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag (tag)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
           <td data-label={t('arr.status')}>
-            {#if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
+            {#if f}<span class="badge" class:ok={f.state.tone === 'ok'} class:err={f.state.tone === 'err'}>{f.state.label}</span>{:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
             {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">{t('prov.testPassed')}</span>{:else}<span class="badge err" title={r.messages.join(' ')}>{t('prov.testFailed')}</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
           </td>
           <td class="end">
@@ -319,7 +334,7 @@
   </table>
 {/if}
 
-{#if optionAreas.includes(area)}
+{#if optionAreas.includes(area) && !hub}
   <ConfigArea {instance} path={area} label={t('fi.group.options')} embedded bind:dirty />
 {/if}
 
@@ -350,6 +365,12 @@
   {#if hasPriority}
     <label class="field"><span>{t('prov.priority')}</span><input class="input" type="number" min="1" max="50" placeholder={t('prov.noChange')} bind:value={priority} /><small class="dim">{t('prov.priorityRange')}</small></label>
   {/if}
+  {#if hub}
+    <label class="field">
+      <span>{t('prowlarr.appProfile')}</span>
+      <select class="input" bind:value={manageProfile}><option value="">{t('prov.noChange')}</option>{#each lists.profiles as q (q.id)}<option value={q.id}>{q.name}</option>{/each}</select>
+    </label>
+  {/if}
   <label class="field">
     <span>{t('arr.tags')}</span>
     <select class="input" bind:value={tagMode}>
@@ -375,14 +396,44 @@
 </Dialog>
 
 <ConfirmDialog bind:open={deleteManyOpen} title={t('prov.deleteManyTitle', { count: picked.length, name: label })} label={t('common.delete')} danger onconfirm={deleteMany}>
-  <p>{t('prov.deleteManyText', { count: picked.length, instance: instance.name || instance.id })}</p>
+  <p>{t(hub ? 'prowlarr.deleteManyText' : 'prov.deleteManyText', { count: picked.length, instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
-<Dialog bind:open={pickOpen} title={t('arr.addTo', { name: label })}>
+<Dialog bind:open={pickOpen} title={hub ? t('prowlarr.addTitle') : t('arr.addTo', { name: label })} wide={hub}>
   {#if pickError}
     <Notice>{t('prov.pickFailed', { error: pickError })}</Notice>
   {:else if !schemas}
     <Skeleton rows={4} label={t('prov.pickLoading')} />
+  {:else if hub}
+    <input class="input" type="search" placeholder={t('prowlarr.searchDefinitions')} aria-label={t('prowlarr.searchDefinitions')} bind:value={filter.term} />
+    <div class="filters">
+      <label class="field">
+        <span>{t('prowlarr.protocol')}</span>
+        <select class="input" bind:value={filter.protocol}><option value="">{t('prowlarr.any')}</option>{#each protocols as p (p)}<option value={p}>{protocolText(p)}</option>{/each}</select>
+      </label>
+      <label class="field">
+        <span>{t('prowlarr.language')}</span>
+        <select class="input" bind:value={filter.language}><option value="">{t('prowlarr.any')}</option>{#each languages as l (l)}<option value={l}>{languageText(l)}</option>{/each}</select>
+      </label>
+      <label class="field">
+        <span>{t('prowlarr.privacy')}</span>
+        <select class="input" bind:value={filter.privacy}><option value="">{t('prowlarr.any')}</option>{#each privacies as p (p)}<option value={p}>{privacyText(p)}</option>{/each}</select>
+      </label>
+    </div>
+    <p class="dim">{t('prowlarr.definitionCount', { count: shown.length, total: schemas.length })}</p>
+    <ul class="definitions">
+      {#each shown as s (s)}
+        <li>
+          <button type="button" class="definition" onclick={() => edit(s)}>
+            <strong>{s.name}</strong>
+            <span class="dim">{protocolText(String(s.protocol))} · {privacyText(String(s.privacy))} · {languageText(String(s.language))}</span>
+            {#if s.description}<small class="dim">{s.description}</small>{/if}
+          </button>
+        </li>
+      {:else}
+        <li class="dim">{t('prowlarr.noDefinition')}</li>
+      {/each}
+    </ul>
   {:else}
     <div class="choices">
       {#each schemas as s (s.implementation)}<button class="btn" onclick={() => edit(s)}>{s.implementationName}</button>{/each}
@@ -408,6 +459,16 @@
       {/if}
       {#if typeof editing.priority === 'number'}
         <label class="field"><span>{t('prov.priority')}</span><input class="input" type="number" min="1" max="50" bind:value={editing.priority} /></label>
+      {/if}
+      {#if hub}
+        <label class="field">
+          <span>{t('prowlarr.appProfile')}</span>
+          <select class="input" bind:value={editing.appProfileId}>{#each lists.profiles as q (q.id)}<option value={q.id}>{q.name}</option>{/each}</select>
+        </label>
+        <label class="field">
+          <span>{t('prowlarr.downloadClient')}</span>
+          <select class="input" bind:value={editing.downloadClientId}><option value={0}>{t('prowlarr.any')}</option>{#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
+        </label>
       {/if}
       {#if listed.length}
         {#each listed as x (x.key)}
@@ -467,7 +528,7 @@
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
-  <p>{t('prov.removeText', { name: removing?.name ?? '', type: removing?.implementationName ?? '', instance: instance.name || instance.id })}</p>
+  <p>{hub ? t('prowlarr.removeText', { name: removing?.name ?? '', instance: instance.name || instance.id }) : t('prov.removeText', { name: removing?.name ?? '', type: removing?.implementationName ?? '', instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>
@@ -475,6 +536,40 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: var(--s2);
+  }
+
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0 var(--s3);
+    margin-top: var(--s2);
+  }
+
+  .definitions {
+    display: grid;
+    gap: var(--s1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .definition {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .definition:hover,
+  .definition:focus-visible {
+    border-color: var(--acc);
   }
 
   .tags {
