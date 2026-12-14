@@ -25,6 +25,26 @@ export const eventLabel = (type: string): string => named('ihist.event', type);
 
 export const queryOf = (r: HistoryRecord): string => r.data.query || r.data.grabTitle || '';
 
+export const parameterKeys = ['imdbId', 'tmdbId', 'tvdbId', 'traktId', 'rId', 'tvMazeId', 'season', 'episode', 'artist', 'album', 'label', 'track', 'year', 'genre', 'author', 'title', 'publisher'];
+
+export const parametersOf = (r: HistoryRecord): string =>
+  parameterKeys
+    .filter((k) => r.data[k])
+    .map((k) => `${named('ihist.data', k)} ${r.data[k]}`)
+    .join(' · ');
+
+export type Category = { id: number; name: string; subCategories?: Category[] };
+
+export const categoryNames = (list: Category[]): Map<number, string> => new Map(list.flatMap((c) => [c, ...(c.subCategories ?? [])]).map((c) => [c.id, c.name]));
+
+export const categoriesText = (value: string | undefined, names: Map<number, string>): string =>
+  (value ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((id) => names.get(Number(id)) ?? id)
+    .join(', ');
+
 export const detailsOf = (r: HistoryRecord): { label: string; value: string }[] =>
   Object.entries(r.data)
     .filter(([, v]) => v !== '')

@@ -5,7 +5,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { detailsOf, eventLabel, eventTypes, historyPath, pagesOf, queryOf, type EventType, type HistoryPage, type HistoryRecord } from '../lib/indexerhistory.ts';
+  import { categoriesText, categoryNames, detailsOf, eventLabel, eventTypes, historyPath, pagesOf, parametersOf, queryOf, type Category, type EventType, type HistoryPage, type HistoryRecord } from '../lib/indexerhistory.ts';
   import type { Instance } from '../lib/instances.ts';
   import { apiBase, whenText } from '../lib/system.ts';
 
@@ -23,6 +23,7 @@
   let asked = 0;
 
   let names = $derived(new Map(indexers.map((i) => [i.id, i.name])));
+  let categories = $state(new Map<number, string>());
 
   async function load() {
     const n = ++asked;
@@ -45,7 +46,14 @@
       .catch(() => []);
   }
 
+  async function loadCategories() {
+    categories = await request<Category[]>('GET', `${api}/indexer/categories`)
+      .then(categoryNames)
+      .catch(() => new Map<number, string>());
+  }
+
   loadIndexers();
+  loadCategories();
   load();
 
   function filter() {
@@ -99,7 +107,7 @@
 {:else}
   <table class="list">
     <thead>
-      <tr><th>{t('ihist.eventType')}</th><th>{t('ihist.indexer')}</th><th>{t('ihist.query')}</th><th>{t('ihist.data.categories')}</th><th>{t('ihist.data.source')}</th><th>{t('ihist.date')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr>
+      <tr><th>{t('ihist.eventType')}</th><th>{t('ihist.indexer')}</th><th>{t('ihist.query')}</th><th>{t('ihist.parameters')}</th><th>{t('ihist.data.categories')}</th><th>{t('ihist.date')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr>
     </thead>
     <tbody>
       {#each data.records as r (r.id)}
@@ -107,8 +115,8 @@
           <td data-label={t('ihist.eventType')}><span class="badge" class:ok={r.successful} class:err={!r.successful}>{eventLabel(r.eventType)}</span>{#if !r.successful}<span class="sr">{t('ihist.failedEvent')}</span>{/if}</td>
           <td data-label={t('ihist.indexer')}>{names.get(r.indexerId) ?? r.indexerId}</td>
           <td data-label={t('ihist.query')} class="text">{queryOf(r) || '–'}</td>
-          <td data-label={t('ihist.data.categories')}>{r.data.categories || '–'}</td>
-          <td data-label={t('ihist.data.source')}>{r.data.source || '–'}</td>
+          <td data-label={t('ihist.parameters')}>{parametersOf(r) || '–'}</td>
+          <td data-label={t('ihist.data.categories')}>{categoriesText(r.data.categories, categories) || '–'}</td>
           <td data-label={t('ihist.date')}>{whenText(r.date)}</td>
           <td class="end"><button class="btn small" onclick={() => open(r)}>{t('ihist.details')}</button></td>
         </tr>
@@ -124,7 +132,7 @@
       <dt>{t('ihist.indexer')}</dt><dd>{names.get(shown.indexerId) ?? shown.indexerId}</dd>
       <dt>{t('ihist.date')}</dt><dd>{whenText(shown.date)}</dd>
       <dt>{t('arr.status')}</dt><dd>{shown.successful ? t('ihist.successful') : t('ihist.failedEvent')}</dd>
-      {#each detailsOf(shown) as d (d.label)}<dt>{d.label}</dt><dd>{d.value}</dd>{/each}
+      {#each detailsOf(shown) as d (d.label)}<dt>{d.label}</dt><dd>{d.label === t('ihist.data.categories') ? categoriesText(d.value, categories) : d.value}</dd>{/each}
     </dl>
   {/if}
   <div class="actions"><button class="btn" onclick={() => (detailOpen = false)}>{t('common.close')}</button></div>

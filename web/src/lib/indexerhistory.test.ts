@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detailsOf, eventLabel, eventTypes, historyPath, pagesOf, queryOf, type HistoryRecord } from './indexerhistory.ts';
+import { categoriesText, categoryNames, detailsOf, eventLabel, eventTypes, historyPath, pagesOf, parametersOf, queryOf, type HistoryRecord } from './indexerhistory.ts';
 import { appMenu, routeOf } from './menu.ts';
 import { pageOf } from './apps.ts';
 import { hrefFor, parseHash } from './router.ts';
@@ -79,4 +79,20 @@ test('the history page pages, filters and opens details in a dialog without raw 
   assert.match(src, /t\('pager\.older'\)/);
   assert.match(src, /<Empty /);
   assert.doesNotMatch(src, /\{@html/);
+});
+
+test('the parameters of a search by id show like in Prowlarr, in its order, empty ones left out', () => {
+  useLang('en');
+  assert.equal(parametersOf(rec({ data: { query: '', episode: '3', tvdbId: '81189', season: '2', imdbId: '' } })), 'TVDb 81189 · Season 2 · Episode 3');
+  assert.equal(parametersOf(rec({ data: { query: 'x' } })), '');
+  useLang('de');
+  assert.equal(parametersOf(rec({ data: { tvdbId: '81189', season: '2', episode: '3' } })), 'TVDb 81189 · Staffel 2 · Folge 3');
+  useLang('en');
+});
+
+test('category numbers show as the names Prowlarr gives them, unknown numbers stay', () => {
+  const names = categoryNames([{ id: 5000, name: 'TV', subCategories: [{ id: 5040, name: 'TV/HD' }] }, { id: 2000, name: 'Movies' }]);
+  assert.equal(categoriesText('5000,5040, 2000,9999', names), 'TV, TV/HD, Movies, 9999');
+  assert.equal(categoriesText(undefined, names), '');
+  assert.equal(categoriesText('', names), '');
 });
