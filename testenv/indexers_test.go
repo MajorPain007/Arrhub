@@ -111,3 +111,38 @@ func TestTestAllReportsEachIndexerAndTheFailedOneIsDisabledUntilLater(t *testing
 		t.Errorf("the broken indexer is not disabled until a later time: %v", statuses[i])
 	}
 }
+
+func TestIndexerIsAddedFromItsDefinitionThroughArrhub(t *testing.T) {
+	c := session(t)
+	const name = "arrhub-test-newznab-added"
+	removeNamed(t, "indexer", name)
+	t.Cleanup(func() { removeNamed(t, "indexer", name) })
+	schemas := prowlarrList(t, c, "indexer/schema")
+	if len(schemas) < 500 {
+		t.Fatalf("indexer/schema through arrhub has %d definitions, want more than 500", len(schemas))
+	}
+	i := slices.IndexFunc(schemas, func(s map[string]any) bool { return s["name"] == "Generic Newznab" })
+	if i < 0 {
+		t.Fatal("the definitions through arrhub lack Generic Newznab")
+	}
+	indexer := schemas[i]
+	if indexer["protocol"] != "usenet" || indexer["language"] == "" || indexer["privacy"] == "" {
+		t.Errorf("the definition lacks protocol, language or privacy for the filters: %v", indexer)
+	}
+	profiles := prowlarrList(t, c, "appprofile")
+	if len(profiles) == 0 {
+		t.Fatal("prowlarr has no app profile")
+	}
+	indexer["name"], indexer["appProfileId"], indexer["enable"] = name, profiles[0]["id"], true
+	setField(t, indexer, "baseUrl", newznabURL)
+	setField(t, indexer, "apiKey", newznabKey)
+	if a := viaArrhub(t, c, http.MethodPost, "indexer/test", indexer); a.status != http.StatusOK {
+		t.Fatalf("the test of the new indexer through arrhub answered %d %s", a.status, a.body)
+	}
+	if a := viaArrhub(t, c, http.MethodPost, "indexer", indexer); a.status != http.StatusCreated {
+		t.Fatalf("saving the new indexer through arrhub answered %d %s", a.status, a.body)
+	}
+	if !slices.ContainsFunc(prowlarrList(t, c, "indexer"), func(m map[string]any) bool { return m["name"] == name && m["enable"] == true }) {
+		t.Errorf("the saved indexer %s is not in the list", name)
+	}
+}

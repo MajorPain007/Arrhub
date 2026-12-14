@@ -14,7 +14,7 @@
   import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, priorityOf, saveCall, switches, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';
-  import { indexerFacts, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
+  import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacies, privacyText, protocols, protocolText, type DefinitionFilter, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
 
@@ -23,6 +23,7 @@
   let hub = $derived(instance.type === 'prowlarr' && area === 'indexer');
   let lists = $state<IndexerLists>({ statuses: [], profiles: [], tags: [] });
   let clients = $state<{ id: number; name: string }[]>([]);
+  let filter = $state<DefinitionFilter>({ term: '', protocol: '', language: '', privacy: '' });
   let base = $derived(areaBase(instance.id, instance.type, area));
   let api = $derived(apiBase(instance.id, instance.type));
 
@@ -31,6 +32,8 @@
   let schemas = $state<Provider[] | null>(null);
   let pickOpen = $state(false);
   let pickError = $state('');
+  let shown = $derived(hub && schemas ? pickDefinitions(schemas, filter) : []);
+  let languages = $derived(hub && schemas ? languagesOf(schemas) : []);
 
   let editOpen = $state(false);
   let editing = $state<Provider | null>(null);
@@ -153,7 +156,7 @@
     pickOpen = true;
     if (schemas) return;
     try {
-      schemas = (await request<Provider[]>('GET', `${base}/schema`)).sort((a, b) => a.implementationName.localeCompare(b.implementationName));
+      schemas = (await request<Provider[]>('GET', `${base}/schema`)).sort((a, b) => (hub ? a.name.localeCompare(b.name) : a.implementationName.localeCompare(b.implementationName)));
       pickError = '';
     } catch (e) {
       pickError = messageOf(e);
@@ -186,8 +189,9 @@
   }
 
   function edit(p: Provider) {
-    const copy = $state.snapshot(p) as Provider;
-    if (!copy.id) copy.name = copy.implementationName;
+    let copy = $state.snapshot(p) as Provider;
+    if (hub && !copy.id) copy = newIndexer(copy, lists.profiles);
+    else if (!copy.id) copy.name = copy.implementationName;
     editing = copy;
     extras = draftExtras(copy, instance.type);
     if (!listed.length) extras = {};
@@ -278,7 +282,7 @@
     <button class="btn small" disabled={testing || !items?.length} onclick={testAll}>{testing ? t('prov.testing') : t('prov.testAll')}</button>
     {#if !hub}<button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>{/if}
   {/if}
-  {#if !hub}<button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>{/if}
+  <button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>
 </div>
 
 {#if testNote}<Notice kind={testFailed ? 'error' : 'info'}>{testNote}</Notice>{/if}
@@ -374,11 +378,41 @@
   <p>{t('prov.deleteManyText', { count: picked.length, instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
-<Dialog bind:open={pickOpen} title={t('arr.addTo', { name: label })}>
+<Dialog bind:open={pickOpen} title={hub ? t('prowlarr.addTitle') : t('arr.addTo', { name: label })} wide={hub}>
   {#if pickError}
     <Notice>{t('prov.pickFailed', { error: pickError })}</Notice>
   {:else if !schemas}
     <Skeleton rows={4} label={t('prov.pickLoading')} />
+  {:else if hub}
+    <input class="input" type="search" placeholder={t('prowlarr.searchDefinitions')} aria-label={t('prowlarr.searchDefinitions')} bind:value={filter.term} />
+    <div class="filters">
+      <label class="field">
+        <span>{t('prowlarr.protocol')}</span>
+        <select class="input" bind:value={filter.protocol}><option value="">{t('prowlarr.any')}</option>{#each protocols as p (p)}<option value={p}>{protocolText(p)}</option>{/each}</select>
+      </label>
+      <label class="field">
+        <span>{t('prowlarr.language')}</span>
+        <select class="input" bind:value={filter.language}><option value="">{t('prowlarr.any')}</option>{#each languages as l (l)}<option value={l}>{languageText(l)}</option>{/each}</select>
+      </label>
+      <label class="field">
+        <span>{t('prowlarr.privacy')}</span>
+        <select class="input" bind:value={filter.privacy}><option value="">{t('prowlarr.any')}</option>{#each privacies as p (p)}<option value={p}>{privacyText(p)}</option>{/each}</select>
+      </label>
+    </div>
+    <p class="dim">{t('prowlarr.definitionCount', { count: shown.length, total: schemas.length })}</p>
+    <ul class="definitions">
+      {#each shown as s (s)}
+        <li>
+          <button type="button" class="definition" onclick={() => edit(s)}>
+            <strong>{s.name}</strong>
+            <span class="dim">{protocolText(String(s.protocol))} · {privacyText(String(s.privacy))} · {languageText(String(s.language))}</span>
+            {#if s.description}<small class="dim">{s.description}</small>{/if}
+          </button>
+        </li>
+      {:else}
+        <li class="dim">{t('prowlarr.noDefinition')}</li>
+      {/each}
+    </ul>
   {:else}
     <div class="choices">
       {#each schemas as s (s.implementation)}<button class="btn" onclick={() => edit(s)}>{s.implementationName}</button>{/each}
@@ -404,7 +438,7 @@
         </label>
         <label class="field">
           <span>{t('prowlarr.downloadClient')}</span>
-          <select class="input" bind:value={editing.downloadClientId}><option value={0}>{t('prowlarr.anyClient')}</option>{#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
+          <select class="input" bind:value={editing.downloadClientId}><option value={0}>{t('prowlarr.any')}</option>{#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
         </label>
       {/if}
       {#if listed.length}
@@ -473,6 +507,40 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: var(--s2);
+  }
+
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0 var(--s3);
+    margin-top: var(--s2);
+  }
+
+  .definitions {
+    display: grid;
+    gap: var(--s1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .definition {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--line2);
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .definition:hover,
+  .definition:focus-visible {
+    border-color: var(--acc);
   }
 
   .tags {

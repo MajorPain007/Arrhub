@@ -1,6 +1,16 @@
 import type { Key, Text } from '../lib/i18n.ts';
 
 export const de: Partial<Record<Key, Text>> = {
+  'prowlarr.privacy.public': 'Öffentlich',
+  'prowlarr.privacy.semiPrivate': 'Halbprivat',
+  'prowlarr.privacy.private': 'Privat',
+  'prowlarr.privacy': 'Privatsphäre',
+  'prowlarr.language': 'Sprache',
+  'prowlarr.any': 'Beliebig',
+  'prowlarr.addTitle': 'Indexer hinzufügen',
+  'prowlarr.searchDefinitions': 'Indexer suchen',
+  'prowlarr.definitionCount': '{count} von {total} Indexern',
+  'prowlarr.noDefinition': 'Kein Indexer passt zu diesen Filtern.',
   'prov.switch.redirect': 'Umleiten',
   'menu.indexers': 'Indexer',
   'prowlarr.disabledTill': 'Deaktiviert bis {time}',
@@ -9,7 +19,6 @@ export const de: Partial<Record<Key, Text>> = {
   'prowlarr.protocol': 'Protokoll',
   'prowlarr.appProfile': 'App-Profil',
   'prowlarr.downloadClient': 'Download-Client',
-  'prowlarr.anyClient': 'Beliebig',
   'prowlarr.removeText': '{name} wird aus {instance} gelöscht. Beim nächsten Sync löscht Prowlarr ihn auch aus Sonarr und Radarr.',
   'arr.yes': 'Ja',
   'arr.no': 'Nein',

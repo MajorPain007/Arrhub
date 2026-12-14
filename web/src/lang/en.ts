@@ -1,6 +1,16 @@
 import type { Text } from '../lib/i18n.ts';
 
 export const en = {
+  'prowlarr.privacy.public': 'Public',
+  'prowlarr.privacy.semiPrivate': 'Semi-Private',
+  'prowlarr.privacy.private': 'Private',
+  'prowlarr.privacy': 'Privacy',
+  'prowlarr.language': 'Language',
+  'prowlarr.any': 'Any',
+  'prowlarr.addTitle': 'Add Indexer',
+  'prowlarr.searchDefinitions': 'Search indexers',
+  'prowlarr.definitionCount': '{count} of {total} indexers',
+  'prowlarr.noDefinition': 'No indexer matches these filters.',
   'prov.switch.redirect': 'Redirect',
   'menu.indexers': 'Indexers',
   'prowlarr.disabledTill': 'Disabled until {time}',
@@ -9,7 +19,6 @@ export const en = {
   'prowlarr.protocol': 'Protocol',
   'prowlarr.appProfile': 'App Profile',
   'prowlarr.downloadClient': 'Download Client',
-  'prowlarr.anyClient': 'Any',
   'prowlarr.removeText': '{name} is removed from {instance}. On the next sync Prowlarr also removes it from Sonarr and Radarr.',
   'arr.yes': 'Yes',
   'arr.no': 'No',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pageOf } from './apps.ts';
 import { useLang } from './i18n.ts';
 import { appMenu, isActive, place } from './menu.ts';
-import { indexerFacts } from './prowlarr.ts';
+import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacyText } from './prowlarr.ts';
 import type { Provider } from './providers.ts';
 import { parseHash } from './router.ts';
 
@@ -52,6 +52,56 @@ test('the indexer texts exist in German', () => {
     assert.equal(appMenu('prowlarr')[0].label, 'Indexer');
     assert.equal(indexerFacts(indexer({ enable: false }), lists, now).state.label, 'Deaktiviert');
     assert.match(indexerFacts(indexer(), { ...lists, statuses: [{ indexerId: 7, disabledTill: '2026-12-14T12:30:00Z' }] }, now).state.label, /^Deaktiviert bis /);
+  } finally {
+    useLang('en');
+  }
+});
+
+const definition = (name: string, protocol: string, language: string, privacy: string): Provider => ({ name, implementation: 'Cardigann', implementationName: name, fields: [], protocol, language, privacy });
+
+const definitions = [definition('AlphaRatio', 'torrent', 'en-US', 'private'), definition('Generic Newznab', 'usenet', 'en-US', 'private'), definition('1337x', 'torrent', 'en-US', 'public'), definition('Anidub', 'torrent', 'ru-RU', 'semiPrivate'), definition('German Alpha', 'torrent', 'de-DE', 'public')];
+
+const names = (list: Provider[]) => list.map((d) => d.name);
+
+test('the definitions are found by name and narrowed by protocol, language and privacy', () => {
+  const all = { term: '', protocol: '', language: '', privacy: '' };
+  assert.equal(pickDefinitions(definitions, all).length, definitions.length);
+  assert.deepEqual(names(pickDefinitions(definitions, { ...all, term: 'alpha' })), ['AlphaRatio', 'German Alpha']);
+  assert.deepEqual(names(pickDefinitions(definitions, { ...all, term: ' NEWZ ' })), ['Generic Newznab']);
+  assert.deepEqual(names(pickDefinitions(definitions, { ...all, protocol: 'usenet' })), ['Generic Newznab']);
+  assert.deepEqual(names(pickDefinitions(definitions, { ...all, language: 'de-DE' })), ['German Alpha']);
+  assert.deepEqual(names(pickDefinitions(definitions, { ...all, privacy: 'semiPrivate' })), ['Anidub']);
+  assert.deepEqual(names(pickDefinitions(definitions, { term: 'alpha', protocol: 'torrent', language: 'en-US', privacy: 'private' })), ['AlphaRatio']);
+  assert.deepEqual(pickDefinitions(definitions, { ...all, term: 'nothing like it' }), []);
+});
+
+test('the language filter offers each language of the definitions once, sorted', () => {
+  assert.deepEqual(languagesOf(definitions), ['de-DE', 'en-US', 'ru-RU']);
+});
+
+test('privacy has a text in both languages', () => {
+  assert.deepEqual(['public', 'semiPrivate', 'private'].map(privacyText), ['Public', 'Semi-Private', 'Private']);
+  useLang('de');
+  try {
+    assert.deepEqual(['public', 'semiPrivate', 'private'].map(privacyText), ['Öffentlich', 'Halbprivat', 'Privat']);
+  } finally {
+    useLang('en');
+  }
+});
+
+test('a new indexer from a definition keeps its name, is enabled and gets the first app profile', () => {
+  const fresh = newIndexer({ ...definitions[0], enable: false, appProfileId: 0 }, [{ id: 3, name: 'Standard' }, { id: 4, name: 'Other' }]);
+  assert.equal(fresh.name, 'AlphaRatio');
+  assert.equal(fresh.enable, true);
+  assert.equal(fresh.appProfileId, 3);
+});
+
+test('a language is shown by its name in the active language, an unknown code stays as it is', () => {
+  assert.equal(languageText('de-DE'), 'German (Germany)');
+  assert.equal(languageText('not a code'), 'not a code');
+  useLang('de');
+  try {
+    assert.equal(languageText('de-DE'), 'Deutsch (Deutschland)');
   } finally {
     useLang('en');
   }
