@@ -49,6 +49,14 @@ services:
     ports:
       - 127.0.0.1:9696:9696
 
+  newznab:
+    build: newznab
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
   sabnzbd:
     image: lscr.io/linuxserver/sabnzbd:latest
     hostname: sabnzbd
