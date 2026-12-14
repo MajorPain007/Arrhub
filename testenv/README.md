@@ -14,6 +14,7 @@ docker compose -f testenv/compose.yml down -v
 | radarr | 7878 | `33333333333333333333333333333333` |
 | prowlarr | 9696 | `44444444444444444444444444444444` |
 | sabnzbd | 8080 | `55555555555555555555555555555555` |
+| newznab | – (`http://newznab:8000` inside the network) | `99999999999999999999999999999999` |
 | arrhub | 9797 | – |
 | pocketid | 1411 | `88888888888888888888888888888888` (static API key) |
 | arrhub-oidc | 9798 | – |
@@ -48,6 +49,16 @@ ARRHUB_SONARR_TYPE=sonarr ARRHUB_SONARR_URL=http://127.0.0.1:8989 ARRHUB_SONARR_
 ARRHUB_SABNZBD_TYPE=sabnzbd ARRHUB_SABNZBD_URL=http://127.0.0.1:8080 ARRHUB_SABNZBD_APIKEY=55555555555555555555555555555555 \
 go run .
 ```
+
+## Newznab mock
+
+`newznab` is a small indexer in `testenv/newznab` (Go, standard library) with fixed answers and no internet access. It answers `/api` with `t=caps`, `t=search`, `t=tvsearch`, `t=movie` (four fixed releases, two shows and two movies, filtered by the words of `q`) and `t=get&id=…` (an NZB). A wrong `apikey` gets the Newznab error 100.
+
+```bash
+go test -tags integration -count=1 -run MockIndexer ./testenv/
+```
+
+The test adds it to Prowlarr as the indexer `arrhub-test-newznab` (Generic Newznab), tests it, searches, follows the download link and grabs a release. Prowlarr sends Usenet releases only as links, so a blackhole client cannot take them. Without an enabled Usenet client the test adds the client `arrhub-test-sabnzbd` for `sabnzbd` with priority Paused and waits until SABnzbd has fetched the NZB from the mock. Afterwards it removes the indexer, the client and the SABnzbd jobs of the mock, and does the same first with leftovers of an aborted run. Other tests get the indexer from `mockIndexer(t)` and the client from `prowlarrClient(t)`.
 
 ## OIDC with Pocket ID
 
