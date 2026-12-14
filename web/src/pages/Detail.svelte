@@ -118,7 +118,6 @@
   let deletingFile = $state(false);
 
   let downloads = $derived(type === 'sonarr' ? downloadsOf(live.queue?.items ?? [], instance.id, id) : new Map());
-  let groups = $derived(item?.seasons ? groupSeasons(item.seasons, episodes, downloads) : []);
   let around = $derived(neighbours(order, id));
   let links = $derived(item ? linksOf(type, item) : []);
   let movieLoad = $derived(type === 'radarr' ? movieDownload(live.queue?.items ?? [], instance.id, id) : null);
@@ -127,7 +126,7 @@
   let fileList = $derived(movieFiles.map((f) => movieFileRow(f, scores)));
   let people = $derived(creditRows(credits));
   let current = $derived(episodes.find((e) => e.id === shown) ?? null);
-  let allOpen = $derived(groups.length > 0 && groups.every((g) => open.includes(g.number)));
+  let allOpen = $derived(!!item?.seasons?.length && item.seasons.every((s) => open.includes(s.seasonNumber)));
   let profile = $derived(profiles.find((p) => p.id === item?.qualityProfileId)?.name ?? '');
   let tagNames = $derived((item?.tags ?? []).map((t) => tags.find((x) => x.id === t)?.label ?? String(t)).join(', '));
   let total = $derived(item?.statistics?.sizeOnDisk ?? item?.sizeOnDisk ?? 0);
@@ -306,7 +305,7 @@
     monitoring: () => (monitoring = true),
     edit: askEdit,
     delete: askDelete,
-    expand: () => (open = allOpen ? [] : groups.map((g) => g.number)),
+    expand: () => (open = allOpen ? [] : (item?.seasons ?? []).map((s) => s.seasonNumber)),
   };
 
   let actions = $derived(
@@ -440,6 +439,8 @@
       {/if}
     {/if}
 
+    <Guard>
+    {@const groups = item?.seasons ? groupSeasons(item.seasons, episodes, downloads) : []}
     {#if groups.length}
       <div class="colbar">
         <Menu label={t('detail.columns')} icon="view">
@@ -495,6 +496,7 @@
       </section>
       </Guard>
     {/each}
+    </Guard>
   {/if}
 </div>
 
