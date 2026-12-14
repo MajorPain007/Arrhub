@@ -1,6 +1,7 @@
 import type { Key, Text } from '../lib/i18n.ts';
 
 export const de: Partial<Record<Key, Text>> = {
+  'prowlarr.deleteManyText': { one: 'Der ausgewählte Indexer wird aus {instance} gelöscht. Beim nächsten Sync löscht Prowlarr ihn auch aus Sonarr und Radarr.', other: 'Die {count} ausgewählten Indexer werden aus {instance} gelöscht. Beim nächsten Sync löscht Prowlarr sie auch aus Sonarr und Radarr.' },
   'prowlarr.privacy.public': 'Öffentlich',
   'prowlarr.privacy.semiPrivate': 'Halbprivat',
   'prowlarr.privacy.private': 'Privat',

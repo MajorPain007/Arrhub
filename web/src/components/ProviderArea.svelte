@@ -11,7 +11,7 @@
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { draftExtras, extraFields, missingExtras, withExtras } from '../lib/importlist.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, priorityOf, saveCall, switches, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
+  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageChange, manageFlagsOf, priorityOf, saveCall, switches, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';
   import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacies, privacyText, protocols, protocolText, type DefinitionFilter, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
@@ -60,6 +60,7 @@
   let picked = $state<number[]>([]);
   let flags = $state<Record<string, string>>({});
   let priority = $state<string | number | null>('');
+  let manageProfile = $state<string | number>('');
   let tagMode = $state<'' | TagMode>('');
   let tagIds = $state<number[]>([]);
   let manageTags = $state<{ id: number; label: string }[]>([]);
@@ -69,7 +70,7 @@
   let manageFields = $derived(manageFlagsOf(area, instance.type));
   let hasPriority = $derived(area !== 'importlist');
   let priorityGiven = $derived(priority !== null && priority !== '');
-  let canApply = $derived(picked.length > 0 && (!priorityGiven || priorityOf(priority) !== null) && (Object.values(flags).some((v) => v) || priorityGiven || tagMode !== ''));
+  let canApply = $derived(picked.length > 0 && (!priorityGiven || priorityOf(priority) !== null) && (Object.values(flags).some((v) => v) || priorityGiven || manageProfile !== '' || tagMode !== ''));
 
   async function testAll() {
     testing = true;
@@ -95,6 +96,7 @@
     picked = [];
     flags = {};
     priority = '';
+    manageProfile = '';
     tagMode = '';
     tagIds = [];
     manageError = '';
@@ -114,10 +116,7 @@
     manageBusy = true;
     manageError = '';
     try {
-      const change: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(flags)) if (v) change[k] = v === 'yes';
-      if (priorityGiven) change.priority = priorityOf(priority);
-      const c = bulkEditCall(base, $state.snapshot(picked), change, tagMode ? { ids: $state.snapshot(tagIds), mode: tagMode } : undefined);
+      const c = bulkEditCall(base, $state.snapshot(picked), manageChange($state.snapshot(flags), priority, manageProfile), tagMode ? { ids: $state.snapshot(tagIds), mode: tagMode } : undefined);
       await request(c.method, c.path, c.body);
       toast(t('prov.changedMany', { count: picked.length, name: label }));
       manageOpen = false;
@@ -280,7 +279,7 @@
   <AdvancedToggle />
   {#if tools}
     <button class="btn small" disabled={testing || !items?.length} onclick={testAll}>{testing ? t('prov.testing') : t('prov.testAll')}</button>
-    {#if !hub}<button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>{/if}
+    <button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>
   {/if}
   <button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>
 </div>
@@ -350,6 +349,12 @@
   {#if hasPriority}
     <label class="field"><span>{t('prov.priority')}</span><input class="input" type="number" min="1" max="50" placeholder={t('prov.noChange')} bind:value={priority} /><small class="dim">{t('prov.priorityRange')}</small></label>
   {/if}
+  {#if hub}
+    <label class="field">
+      <span>{t('prowlarr.appProfile')}</span>
+      <select class="input" bind:value={manageProfile}><option value="">{t('prov.noChange')}</option>{#each lists.profiles as q (q.id)}<option value={q.id}>{q.name}</option>{/each}</select>
+    </label>
+  {/if}
   <label class="field">
     <span>{t('arr.tags')}</span>
     <select class="input" bind:value={tagMode}>
@@ -375,7 +380,7 @@
 </Dialog>
 
 <ConfirmDialog bind:open={deleteManyOpen} title={t('prov.deleteManyTitle', { count: picked.length, name: label })} label={t('common.delete')} danger onconfirm={deleteMany}>
-  <p>{t('prov.deleteManyText', { count: picked.length, instance: instance.name || instance.id })}</p>
+  <p>{t(hub ? 'prowlarr.deleteManyText' : 'prov.deleteManyText', { count: picked.length, instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <Dialog bind:open={pickOpen} title={hub ? t('prowlarr.addTitle') : t('arr.addTo', { name: label })} wide={hub}>

@@ -91,10 +91,11 @@ const manageFlags: Record<string, string[]> = {
   downloadclient: ['enable', 'removeCompletedDownloads', 'removeFailedDownloads'],
   importlist: ['enableAutomaticAdd'],
   importlistradarr: ['enabled', 'enableAuto'],
+  indexerprowlarr: ['enable'],
 };
 
 export function manageFlagsOf(area: Area, type: string): ManageField[] {
-  const keys = manageFlags[area === 'importlist' && type === 'radarr' ? 'importlistradarr' : area] ?? [];
+  const keys = manageFlags[area === 'importlist' && type === 'radarr' ? 'importlistradarr' : area === 'indexer' && type === 'prowlarr' ? 'indexerprowlarr' : area] ?? [];
   return keys.map((key) => ({ key, label: t(`prov.flag.${key}` as Key) }));
 }
 
@@ -102,4 +103,13 @@ export function priorityOf(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isInteger(n) && n >= 1 && n <= 50 ? n : null;
+}
+
+export function manageChange(flags: Record<string, string>, priority: unknown, profile: unknown): BulkChange {
+  const change: BulkChange = {};
+  for (const [k, v] of Object.entries(flags)) if (v) change[k] = v === 'yes';
+  const p = priorityOf(priority);
+  if (p !== null) change.priority = p;
+  if (profile !== '' && profile !== null && profile !== undefined) change.appProfileId = Number(profile);
+  return change;
 }

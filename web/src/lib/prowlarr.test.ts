@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageOf } from './apps.ts';
-import { useLang } from './i18n.ts';
+import { t, useLang } from './i18n.ts';
 import { appMenu, isActive, place } from './menu.ts';
 import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacyText } from './prowlarr.ts';
-import type { Provider } from './providers.ts';
+import { areaBase, bulkDeleteCall, bulkEditCall, manageChange, manageFlagsOf, type Provider } from './providers.ts';
 import { parseHash } from './router.ts';
 
 const indexer = (over: Partial<Provider> = {}): Provider => ({ id: 7, name: 'Mock', implementation: 'Newznab', implementationName: 'Newznab', fields: [], enable: true, protocol: 'usenet', priority: 25, appProfileId: 1, tags: [2], ...over });
@@ -102,6 +102,30 @@ test('a language is shown by its name in the active language, an unknown code st
   useLang('de');
   try {
     assert.equal(languageText('de-DE'), 'Deutsch (Deutschland)');
+  } finally {
+    useLang('en');
+  }
+});
+
+test('bulk edit of Prowlarr indexers sends one call with the chosen ids and only the fields that are set', () => {
+  const base = areaBase('p', 'prowlarr', 'indexer');
+  assert.deepEqual(manageFlagsOf('indexer', 'prowlarr').map((f) => f.key), ['enable']);
+  assert.deepEqual(bulkEditCall(base, [3, 5], manageChange({ enable: 'no' }, '', 2), { ids: [1], mode: 'add' }), {
+    method: 'PUT',
+    path: '/api/i/p/api/v1/indexer/bulk',
+    body: { ids: [3, 5], enable: false, appProfileId: 2, tags: [1], applyTags: 'add' },
+  });
+  assert.deepEqual(bulkEditCall(base, [3], manageChange({ enable: 'yes' }, '7', '')).body, { ids: [3], enable: true, priority: 7 });
+  assert.deepEqual(bulkEditCall(base, [3], manageChange({ enable: '' }, '', '')).body, { ids: [3] });
+  assert.deepEqual(bulkDeleteCall(base, [3, 5]), { method: 'DELETE', path: '/api/i/p/api/v1/indexer/bulk', body: { ids: [3, 5] } });
+});
+
+test('the bulk delete text names the count and the sync to Sonarr and Radarr', () => {
+  assert.match(t('prowlarr.deleteManyText', { count: 3, instance: 'prowlarr' }), /3 .*sync.*Sonarr and Radarr/i);
+  useLang('de');
+  try {
+    assert.match(t('prowlarr.deleteManyText', { count: 3, instance: 'prowlarr' }), /3 .*Sync.*Sonarr und Radarr/);
+    assert.match(t('prowlarr.deleteManyText', { count: 1, instance: 'prowlarr' }), /Sync/);
   } finally {
     useLang('en');
   }

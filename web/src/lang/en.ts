@@ -1,6 +1,7 @@
 import type { Text } from '../lib/i18n.ts';
 
 export const en = {
+  'prowlarr.deleteManyText': { one: 'The selected indexer is removed from {instance}. On the next sync Prowlarr also removes it from Sonarr and Radarr.', other: 'The {count} selected indexers are removed from {instance}. On the next sync Prowlarr also removes them from Sonarr and Radarr.' },
   'prowlarr.privacy.public': 'Public',
   'prowlarr.privacy.semiPrivate': 'Semi-Private',
   'prowlarr.privacy.private': 'Private',
