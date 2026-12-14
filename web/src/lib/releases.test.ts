@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageLabel, grabCall, releaseRows, releasesUrl, signedScore, sortReleases, type ReleaseRecord, type ReleaseRow, type ReleaseSort } from './releases.ts';
+import { ageLabel, filterActive, filterReleases, grabCall, noFilter, releaseChoices, releaseRows, releasesUrl, signedScore, sortReleases, type ReleaseRecord, type ReleaseRow, type ReleaseSort } from './releases.ts';
 
 function rec(over: Partial<ReleaseRecord> = {}): ReleaseRecord {
   return { guid: 'g', indexerId: 1, title: 'T', size: 1, ageMinutes: 1, ...over };
 }
 
 function row(over: Partial<ReleaseRow> = {}): ReleaseRow {
-  return { key: '1/g', guid: 'g', indexerId: 1, indexer: 'i', title: 't', quality: 'q', language: 'l', size: 1, ageMinutes: 1, age: '1 min', seeders: 1, leechers: 0, score: 0, rejected: false, rejections: [], ...over };
+  return { key: '1/g', guid: 'g', indexerId: 1, indexer: 'i', title: 't', quality: 'q', language: 'l', size: 1, ageMinutes: 1, age: '1 min', seeders: 1, leechers: 0, score: 0, formats: [], rejected: false, rejections: [], protocol: 'usenet', group: '', ...over };
 }
 
 const ids = (rows: ReleaseRow[]) => rows.map((r) => r.guid);
@@ -193,4 +193,78 @@ test('scores carry a sign like Sonarr, zero only with custom formats', () => {
   assert.equal(signedScore(-10, 1), '-10');
   assert.equal(signedScore(0, 1), '+0');
   assert.equal(signedScore(0, 0), '');
+});
+
+const GB = 1024 ** 3;
+
+const hits = [
+  row({ guid: 'a', title: 'Show.S01E01.1080p.WEB-DL-GRP', indexer: 'NZBgeek', quality: 'WEBDL-1080p', language: 'German, English', protocol: 'usenet', group: 'GRP', size: 2 * GB }),
+  row({ guid: 'b', title: 'Show.S01E01.720p.HDTV-XYZ', indexer: 'Torznab', quality: 'HDTV-720p', language: 'English', protocol: 'torrent', group: 'XYZ', size: 0.5 * GB, rejected: true }),
+  row({ guid: 'c', title: 'Show.S01E01.2160p.WEB-DL', indexer: 'NZBgeek', quality: 'WEBDL-2160p', language: 'German', protocol: 'usenet', group: '', size: 8 * GB }),
+];
+
+test('filterReleases without any filter keeps every row in order', () => {
+  assert.deepEqual(ids(filterReleases(hits, noFilter)), ['a', 'b', 'c']);
+});
+
+test('filterReleases combines search words with AND over title, indexer, quality, language and group', () => {
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, text: 'nzbgeek german' })), ['a', 'c']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, text: 'english 720p' })), ['b']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, text: 'xyz' })), ['b']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, text: '  WEBDL-2160P  ' })), ['c']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, text: 'german torznab' })), []);
+});
+
+test('filterReleases hides rejected releases on request', () => {
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, hideRejected: true })), ['a', 'c']);
+});
+
+test('filterReleases filters by quality, indexer, protocol and one language', () => {
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, quality: 'HDTV-720p' })), ['b']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, indexer: 'NZBgeek' })), ['a', 'c']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, protocol: 'torrent' })), ['b']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, language: 'German' })), ['a', 'c']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, language: 'Engl' })), []);
+});
+
+test('filterReleases filters by minimum and maximum size in GB, both inclusive', () => {
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, minGB: 2 })), ['a', 'c']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, maxGB: 2 })), ['a', 'b']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, minGB: 1, maxGB: 4 })), ['a']);
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, minGB: 0 })), ['a', 'b', 'c']);
+});
+
+test('filterReleases combines all filters with the search', () => {
+  assert.deepEqual(ids(filterReleases(hits, { ...noFilter, text: 'web', indexer: 'NZBgeek', language: 'English', protocol: 'usenet', minGB: 1 })), ['a']);
+});
+
+test('releaseChoices lists the sorted distinct values present in the hits', () => {
+  assert.deepEqual(releaseChoices(hits), {
+    quality: ['HDTV-720p', 'WEBDL-1080p', 'WEBDL-2160p'],
+    indexer: ['NZBgeek', 'Torznab'],
+    protocol: ['torrent', 'usenet'],
+    language: ['English', 'German'],
+  });
+});
+
+test('releaseChoices skips empty values', () => {
+  assert.deepEqual(releaseChoices([row({ indexer: '', language: '', protocol: '' })]), { quality: ['q'], indexer: [], protocol: [], language: [] });
+});
+
+test('filterActive is false only for the empty filter and ignores the search text', () => {
+  assert.equal(filterActive(noFilter), false);
+  assert.equal(filterActive({ ...noFilter, text: 'x' }), false);
+  assert.equal(filterActive({ ...noFilter, hideRejected: true }), true);
+  assert.equal(filterActive({ ...noFilter, quality: 'q' }), true);
+  assert.equal(filterActive({ ...noFilter, minGB: 0 }), true);
+  assert.equal(filterActive({ ...noFilter, maxGB: 3 }), true);
+});
+
+test('releaseRows reads protocol and release group', () => {
+  const [r] = releaseRows([rec({ protocol: 'torrent', releaseGroup: 'GRP' })]);
+  assert.equal(r.protocol, 'torrent');
+  assert.equal(r.group, 'GRP');
+  const [d] = releaseRows([rec()]);
+  assert.equal(d.protocol, '');
+  assert.equal(d.group, '');
 });

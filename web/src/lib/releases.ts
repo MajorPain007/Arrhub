@@ -21,6 +21,7 @@ export type ReleaseRecord = {
   customFormats?: { id?: number; name?: string }[];
   rejected?: boolean;
   rejections?: string[];
+  releaseGroup?: string;
 };
 
 export type ReleaseRow = {
@@ -40,6 +41,8 @@ export type ReleaseRow = {
   formats: { name: string; score: number | null }[];
   rejected: boolean;
   rejections: string[];
+  protocol: string;
+  group: string;
 };
 
 export type ReleaseSort = 'title' | 'indexer' | 'quality' | 'language' | 'size' | 'age' | 'peers' | 'score';
@@ -110,6 +113,8 @@ export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = 
       formats: formatRows(r.customFormats, scores),
       rejected: r.rejected ?? false,
       rejections: r.rejections ?? [],
+      protocol: r.protocol ?? '',
+      group: r.releaseGroup ?? '',
     };
   });
 }
@@ -144,11 +149,48 @@ export const grabCall = (instance: string, row: ReleaseRow, target: ReleaseTarge
   body: { guid: row.guid, indexerId: row.indexerId, ...targetPayload(target) },
 });
 
-export function filterReleases(rows: ReleaseRow[], filter: string, hideRejected: boolean): ReleaseRow[] {
-  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+export type ReleaseFilter = {
+  text: string;
+  hideRejected: boolean;
+  quality: string;
+  indexer: string;
+  protocol: string;
+  language: string;
+  minGB: number | null;
+  maxGB: number | null;
+};
+
+export const noFilter: ReleaseFilter = { text: '', hideRejected: false, quality: '', indexer: '', protocol: '', language: '', minGB: null, maxGB: null };
+
+const GB = 1024 ** 3;
+const languagesOf = (r: ReleaseRow) => r.language.split(', ').filter(Boolean);
+
+export function filterActive(f: ReleaseFilter): boolean {
+  return f.hideRejected || !!(f.quality || f.indexer || f.protocol || f.language) || f.minGB !== null || f.maxGB !== null;
+}
+
+export function filterReleases(rows: ReleaseRow[], f: ReleaseFilter): ReleaseRow[] {
+  const words = f.text.toLowerCase().split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
-    if (hideRejected && r.rejected) return false;
-    const hay = `${r.title} ${r.indexer} ${r.quality} ${r.language}`.toLowerCase();
+    if (f.hideRejected && r.rejected) return false;
+    if (f.quality && r.quality !== f.quality) return false;
+    if (f.indexer && r.indexer !== f.indexer) return false;
+    if (f.protocol && r.protocol !== f.protocol) return false;
+    if (f.language && !languagesOf(r).includes(f.language)) return false;
+    if (f.minGB !== null && r.size < f.minGB * GB) return false;
+    if (f.maxGB !== null && r.size > f.maxGB * GB) return false;
+    const hay = `${r.title} ${r.indexer} ${r.quality} ${r.language} ${r.group}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
+}
+
+const distinct = (values: string[]) => [...new Set(values.filter(Boolean))].sort(text);
+
+export function releaseChoices(rows: ReleaseRow[]) {
+  return {
+    quality: distinct(rows.map((r) => r.quality)),
+    indexer: distinct(rows.map((r) => r.indexer)),
+    protocol: distinct(rows.map((r) => r.protocol)),
+    language: distinct(rows.flatMap(languagesOf)),
+  };
 }

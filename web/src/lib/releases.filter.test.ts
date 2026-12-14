@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterReleases, type ReleaseRow } from './releases.ts';
+import { filterReleases, noFilter, type ReleaseRow } from './releases.ts';
 
 const row = (guid: string, over: Partial<ReleaseRow> = {}): ReleaseRow => ({
   guid,
@@ -17,6 +17,8 @@ const row = (guid: string, over: Partial<ReleaseRow> = {}): ReleaseRow => ({
   score: 0,
   rejected: false,
   rejections: [],
+  protocol: 'usenet',
+  group: '',
   ...over,
 });
 
@@ -28,30 +30,30 @@ const rows = [
 const ids = (r: ReleaseRow[]) => r.map((x) => x.guid);
 
 test('empty or blank text filters nothing and keeps order', () => {
-  assert.deepEqual(ids(filterReleases(rows, '', false)), ['a', 'b', 'c']);
-  assert.deepEqual(ids(filterReleases(rows, '   ', false)), ['a', 'b', 'c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: '', hideRejected: false })), ['a', 'b', 'c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: '   ', hideRejected: false })), ['a', 'b', 'c']);
 });
 
 test('text matches title, indexer, quality and language case-insensitively', () => {
-  assert.deepEqual(ids(filterReleases(rows, 'THIRD', false)), ['c']);
-  assert.deepEqual(ids(filterReleases(rows, 'drunken', false)), ['b']);
-  assert.deepEqual(ids(filterReleases(rows, 'bluray', false)), ['c']);
-  assert.deepEqual(ids(filterReleases(rows, 'german', false)), ['b', 'c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: 'THIRD', hideRejected: false })), ['c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: 'drunken', hideRejected: false })), ['b']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: 'bluray', hideRejected: false })), ['c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: 'german', hideRejected: false })), ['b', 'c']);
 });
 
 test('words are combined with AND across fields', () => {
-  assert.deepEqual(ids(filterReleases(rows, 'nzbgeek german', false)), ['c']);
-  assert.deepEqual(ids(filterReleases(rows, '  nzbgeek   1080p ', false)), ['a']);
-  assert.deepEqual(ids(filterReleases(rows, 'nzbgeek drunken', false)), []);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: 'nzbgeek german', hideRejected: false })), ['c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: '  nzbgeek   1080p ', hideRejected: false })), ['a']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: 'nzbgeek drunken', hideRejected: false })), []);
 });
 
 test('hideRejected removes rejected rows', () => {
-  assert.deepEqual(ids(filterReleases(rows, '', true)), ['a', 'c']);
-  assert.deepEqual(ids(filterReleases(rows, 'german', true)), ['c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: '', hideRejected: true })), ['a', 'c']);
+  assert.deepEqual(ids(filterReleases(rows, { ...noFilter, text: 'german', hideRejected: true })), ['c']);
 });
 
 test('input is not modified', () => {
   const copy = [...rows];
-  filterReleases(rows, 'a', true);
+  filterReleases(rows, { ...noFilter, text: 'a', hideRejected: true });
   assert.deepEqual(rows, copy);
 });

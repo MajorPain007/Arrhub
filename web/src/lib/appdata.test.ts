@@ -7,7 +7,7 @@ import { detailsOf, historyPage, parametersOf, queryOf } from './indexerhistory.
 import { filterItems, libraryItems, noFilter, sortItems, sortOptions } from './library.ts';
 import { indexerFacts, languagesOf, pickDefinitions } from './prowlarr.ts';
 import { filterHits, hitRows, sortHits, type HitRecord, type HitSort } from './prowlarrsearch.ts';
-import { filterReleases, releaseRows, sortReleases, type ReleaseRecord, type ReleaseSort } from './releases.ts';
+import { filterReleases, noFilter as noReleaseFilter, releaseRows, sortReleases, type ReleaseRecord, type ReleaseSort } from './releases.ts';
 import type { Provider } from './providers.ts';
 
 const bare = <T>(v: Record<string, unknown>) => v as T;
@@ -49,7 +49,8 @@ test('releases with missing or null fields sort and filter, the same release twi
   const rows = releaseRows([bare<ReleaseRecord>({ guid: 'g', indexerId: 1, title: null, size: null, ageMinutes: null, quality: null, languages: null, rejections: null }), bare<ReleaseRecord>({ guid: 'g', indexerId: 1 })]);
   assert.deepEqual(rows.map((r) => [r.key, r.title, r.size, r.ageMinutes]), [['1/g', '', 0, 0], ['1/g#1', '', 0, 0]]);
   for (const key of ['title', 'indexer', 'quality', 'language', 'size', 'age', 'peers', 'score'] as ReleaseSort[]) assert.equal(sortReleases(rows, key, 'desc').length, 2, key);
-  assert.equal(filterReleases(rows, 'x', true).length, 0);
+  assert.equal(filterReleases(rows, { ...noReleaseFilter, text: 'x', hideRejected: true }).length, 0);
+  assert.equal(filterReleases(rows, { ...noReleaseFilter, quality: 'q', protocol: 'usenet', language: 'German', minGB: 1, maxGB: 2 }).length, 0);
 });
 
 test('Prowlarr search hits with missing or null fields sort and filter, the same guid counts once', () => {
