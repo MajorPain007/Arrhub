@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detailsOf, eventLabel, eventTypes, historyPath, pagesOf, queryOf, type HistoryRecord } from './indexerhistory.ts';
+import { appMenu, routeOf } from './menu.ts';
+import { pageOf } from './apps.ts';
+import { hrefFor, parseHash } from './router.ts';
+import { useLang } from './i18n.ts';
+import { read } from '../testkit.ts';
+
+const api = '/api/i/p/api/v1';
+const rec = (more: Partial<HistoryRecord> = {}): HistoryRecord => ({ id: 1, indexerId: 17, date: '2026-12-14T08:57:58Z', successful: true, eventType: 'indexerQuery', data: {}, ...more });
+
+test('the history reads pages of 50 from API v1, newest first', () => {
+  assert.equal(historyPath(api, 1, '', 0), `${api}/history?page=1&pageSize=50&sortKey=date&sortDirection=descending`);
+  assert.equal(historyPath(api, 3, '', 0), `${api}/history?page=3&pageSize=50&sortKey=date&sortDirection=descending`);
+});
+
+test('the event type filter sends the number Prowlarr expects, the indexer filter its id', () => {
+  assert.deepEqual([...eventTypes], ['releaseGrabbed', 'indexerQuery', 'indexerRss', 'indexerAuth', 'indexerInfoQuery']);
+  assert.equal(historyPath(api, 1, 'releaseGrabbed', 0), `${api}/history?page=1&pageSize=50&sortKey=date&sortDirection=descending&eventType=1`);
+  assert.equal(historyPath(api, 1, 'indexerQuery', 0), `${api}/history?page=1&pageSize=50&sortKey=date&sortDirection=descending&eventType=2`);
+  assert.equal(historyPath(api, 1, 'indexerInfoQuery', 17), `${api}/history?page=1&pageSize=50&sortKey=date&sortDirection=descending&eventType=5&indexerIds=17`);
+  assert.equal(historyPath(api, 2, '', 17), `${api}/history?page=2&pageSize=50&sortKey=date&sortDirection=descending&indexerIds=17`);
+});
+
+test('the page count has at least one page', () => {
+  assert.equal(pagesOf(0), 1);
+  assert.equal(pagesOf(50), 1);
+  assert.equal(pagesOf(51), 2);
+});
+
+test('event types read like Prowlarr in both languages, unknown ones stay as they are', () => {
+  useLang('en');
+  assert.deepEqual(eventTypes.map(eventLabel), ['Grabbed', 'Indexer Query', 'Indexer RSS', 'Indexer Auth', 'Indexer Info Query']);
+  useLang('de');
+  assert.equal(eventLabel('releaseGrabbed'), 'Erfasst');
+  assert.equal(eventLabel('indexerQuery'), 'Indexer-Anfrage');
+  assert.equal(eventLabel('somethingNew'), 'somethingNew');
+  useLang('en');
+});
+
+test('the query column shows the query or the grabbed title', () => {
+  assert.equal(queryOf(rec({ data: { query: 'arrhub' } })), 'arrhub');
+  assert.equal(queryOf(rec({ eventType: 'releaseGrabbed', data: { grabTitle: 'Show.S01E01' } })), 'Show.S01E01');
+  assert.equal(queryOf(rec()), '');
+});
+
+test('details list every filled data field with a label, known fields translated, the order kept', () => {
+  useLang('de');
+  const d = detailsOf(rec({ data: { query: 'test', queryType: 'search', categories: '', source: 'Sonarr', host: '192.0.2.5', queryResults: '4', url: 'http://example.com/api?apikey=(hidden)', elapsedTime: '12', cached: '0', newThing: 'x' } }));
+  assert.deepEqual(d, [
+    { label: 'Abfrage', value: 'test' },
+    { label: 'Abfragetyp', value: 'search' },
+    { label: 'Quelle', value: 'Sonarr' },
+    { label: 'Host', value: '192.0.2.5' },
+    { label: 'Abfrageergebnisse', value: '4' },
+    { label: 'Url', value: 'http://example.com/api?apikey=(hidden)' },
+    { label: 'Vergangene Zeit (ms)', value: '12' },
+    { label: 'Zwischengespeichert', value: '0' },
+    { label: 'newThing', value: 'x' },
+  ]);
+  useLang('en');
+});
+
+test('the Prowlarr menu has History after Stats and it opens the history page', () => {
+  useLang('en');
+  assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Stats', 'History', 'Settings', 'System']);
+  const r = routeOf('p', appMenu('prowlarr')[1]);
+  assert.deepEqual(parseHash(hrefFor(r)), r);
+  assert.equal(pageOf('prowlarr', r), 'indexerhistory');
+  assert.equal(pageOf('radarr', r), null);
+});
+
+test('the history page pages, filters and opens details in a dialog without raw HTML', () => {
+  const src = read('pages/ProwlarrHistory.svelte');
+  assert.match(src, /historyPath\(/);
+  assert.match(src, /<Dialog /);
+  assert.match(src, /t\('pager\.newer'\)/);
+  assert.match(src, /t\('pager\.older'\)/);
+  assert.match(src, /<Empty /);
+  assert.doesNotMatch(src, /\{@html/);
+});

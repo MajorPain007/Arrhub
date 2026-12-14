@@ -2,7 +2,7 @@ import { prowlarrSections, sabSections, sections as settingsSections, systemSect
 
 export type Section = 'activity' | 'calendar' | 'instances' | 'logs' | 'settings' | 'diagnostics' | 'api';
 
-export type Area = 'library' | 'calendar' | 'activity' | 'wanted' | 'stats' | 'settings' | 'system';
+export type Area = 'library' | 'calendar' | 'activity' | 'wanted' | 'stats' | 'history' | 'settings' | 'system';
 
 export type AppRoute = { page: 'app'; id: string; area?: Area; sub?: string; item?: number; episode?: number; term?: string };
 
@@ -18,6 +18,7 @@ export const subAreas: Record<Area, readonly string[]> = {
   activity: ['history', 'blocklist', 'import'],
   wanted: ['cutoff'],
   stats: [],
+  history: [],
   settings: [...new Set([...settingsSections, ...sabSections, ...prowlarrSections].map((s) => s.key))],
   system: systemSections.map((s) => s.key),
 };

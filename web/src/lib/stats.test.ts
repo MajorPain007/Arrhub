@@ -55,7 +55,7 @@ test('statistics without indexers, user agents and hosts are empty', () => {
 
 test('the Prowlarr menu has Stats before Settings and it opens the statistics page', () => {
   useLang('en');
-  assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Stats', 'Settings', 'System']);
+  assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Stats', 'History', 'Settings', 'System']);
   useLang('de');
   assert.equal(appMenu('prowlarr')[0].label, 'Statistiken');
   useLang('en');
