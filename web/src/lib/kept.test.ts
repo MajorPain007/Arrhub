@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keptThenFresh } from './kept.ts';
+import { keptLimit, keptThenFresh } from './kept.ts';
 
 function later<T>() {
   let resolve!: (v: T) => void;
@@ -80,4 +80,15 @@ test('a kept falsy value is still shown', async () => {
   const shown: number[] = [];
   await keptThenFresh(store, 'a', async () => 5, (v) => shown.push(v));
   assert.deepEqual(shown, [0, 5]);
+});
+
+test('keeps at most keptLimit answers and forgets the one used longest ago', async () => {
+  const store = new Map<string, number>();
+  for (let n = 0; n < keptLimit; n++) await keptThenFresh(store, `p${n}`, async () => n, () => {});
+  await keptThenFresh(store, 'p0', async () => 0, () => {});
+  await keptThenFresh(store, 'new', async () => 99, () => {});
+  assert.equal(store.size, keptLimit);
+  assert.ok(store.has('p0'));
+  assert.ok(!store.has('p1'));
+  assert.equal(store.get('new'), 99);
 });

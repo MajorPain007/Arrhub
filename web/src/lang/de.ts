@@ -1677,6 +1677,7 @@ export const de: Partial<Record<Key, Text>> = {
   'release.failed': 'Die Suche ist fehlgeschlagen: {error}',
   'release.none': 'Keine Releases gefunden',
   'release.count': '{n} von {count} Releases',
+  'release.more': '{count} weitere zeigen',
   'release.downloadOf': '{title} herunterladen',
   'release.download': 'Herunterladen',
   'release.downloadAsk': 'Herunterladen…',

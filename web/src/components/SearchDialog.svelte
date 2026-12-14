@@ -8,7 +8,7 @@
   import Skeleton from './Skeleton.svelte';
   import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { filterReleases, grabCall, sortReleases, type ReleaseRow, type ReleaseSort } from '../lib/releases.ts';
+  import { filterReleases, grabCall, rowStep, sortReleases, type ReleaseRow, type ReleaseSort } from '../lib/releases.ts';
   import { closeSearch, minimizeSearch, searches } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -24,12 +24,19 @@
   let confirming = $state(false);
   let busy = $state(false);
   let failure = $state('');
+  let limit = $state(rowStep);
   let shownRows = $derived(entry ? sortReleases(filterReleases(entry.rows, text, hideRejected), sort, direction) : []);
 
   $effect(() => {
     void searches.shown;
     text = '';
     failure = '';
+    limit = rowStep;
+  });
+
+  $effect(() => {
+    void [text, hideRejected, sort, direction];
+    limit = rowStep;
   });
 
   function sortBy(key: ReleaseSort) {
@@ -102,7 +109,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each shownRows as r (r.key)}
+          {#each shownRows.slice(0, limit) as r (r.key)}
             <tr>
               <td data-label={label('title')}>
                 <div class="titlebox">
@@ -124,6 +131,7 @@
           {/each}
         </tbody>
       </table>
+      {#if shownRows.length > limit}<button class="btn more" onclick={() => (limit += rowStep)}>{t('release.more', { count: Math.min(rowStep, shownRows.length - limit) })}</button>{/if}
     {/if}
   {/if}
 </Dialog>
@@ -137,6 +145,10 @@
 </ConfirmDialog>
 
 <style>
+  .more {
+    margin-top: var(--s3);
+  }
+
   .bar {
     display: flex;
     flex-wrap: wrap;

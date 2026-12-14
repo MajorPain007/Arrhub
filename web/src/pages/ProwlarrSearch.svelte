@@ -8,6 +8,7 @@
   import { t } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
   import { downloadPath, filterHits, grabCall, grabEach, hitRows, searchPath, searchTypes, sortHits, type Category, type Hit, type HitRecord, type HitSort } from '../lib/prowlarrsearch.ts';
+  import { rowStep } from '../lib/releases.ts';
   import { saveFile } from '../lib/save.ts';
   import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -34,7 +35,13 @@
   let results = $state<Record<string, string>>({});
   let working = $state<string[]>([]);
 
+  let limit = $state(rowStep);
   let shown = $derived(rows ? sortHits(filterHits(rows, filter), sortKey, direction) : []);
+
+  $effect(() => {
+    void [rows, filter, sortKey, direction];
+    limit = rowStep;
+  });
   const sorts: { key: HitSort; label: () => string }[] = [
     { key: 'age', label: () => t('release.col.age') },
     { key: 'title', label: () => t('release.col.title') },
@@ -159,7 +166,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each shown as hit (hit.guid)}
+      {#each shown.slice(0, limit) as hit (hit.guid)}
         <tr>
           <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: hit.title })} checked={picked.includes(hit.guid)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, hit.guid] : picked.filter((g) => g !== hit.guid))} /></td>
           <td data-label={t('release.col.indexer')}>{hit.indexer}</td>
@@ -180,6 +187,7 @@
       {/each}
     </tbody>
   </table>
+  {#if shown.length > limit}<button type="button" class="btn more" onclick={() => (limit += rowStep)}>{t('release.more', { count: Math.min(rowStep, shown.length - limit) })}</button>{/if}
 {/if}
 
 <Dialog bind:open={chooseOpen} title={t('psearch.choose')} wide>
@@ -208,6 +216,10 @@
 </Dialog>
 
 <style>
+  .more {
+    margin-top: var(--s3);
+  }
+
   .query {
     display: flex;
     flex-wrap: wrap;

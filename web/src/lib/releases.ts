@@ -57,6 +57,8 @@ export function ageLabel(minutes: number): string {
   return `${numberText(minutes / 525600)} y`;
 }
 
+export const rowStep = 100;
+
 export function scoresOf(profile: { formatItems?: { format: number; score: number }[] } | undefined): Map<number, number> {
   return new Map((profile?.formatItems ?? []).map((f) => [f.format, f.score]));
 }

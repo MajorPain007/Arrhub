@@ -1677,6 +1677,7 @@ export const en = {
   'release.failed': 'The search failed: {error}',
   'release.none': 'No releases found',
   'release.count': '{n} of {count} releases',
+  'release.more': 'Show {count} more',
   'release.downloadOf': 'Download {title}',
   'release.download': 'Download',
   'release.downloadAsk': 'Download…',
