@@ -15,11 +15,11 @@ const now = Date.parse('2026-12-14T10:00:00Z');
 
 test('the Prowlarr menu starts with the indexers and the start page shows them', () => {
   assert.equal(appMenu('prowlarr')[0].label, 'Indexers');
-  assert.equal(appMenu('prowlarr')[0].area, 'indexer');
+  assert.equal(appMenu('prowlarr')[0].area, 'indexers');
   assert.equal(appMenu('prowlarr').at(-1)?.label, 'System');
   assert.equal(pageOf('prowlarr', { page: 'app', id: 'p' }), 'indexers');
-  assert.equal(pageOf('prowlarr', parseHash('#/app/p/indexer') as { page: 'app'; id: string }), 'indexers');
-  for (const type of ['sonarr', 'radarr', 'sabnzbd']) assert.equal(pageOf(type, { page: 'app', id: 'x', area: 'indexer' }), null, type);
+  assert.equal(pageOf('prowlarr', parseHash('#/app/p/indexers') as { page: 'app'; id: string }), 'indexers');
+  for (const type of ['sonarr', 'radarr', 'sabnzbd']) assert.equal(pageOf(type, { page: 'app', id: 'x', area: 'indexers' }), null, type);
   const at = place('prowlarr', parseHash('#/app/p'));
   assert.deepEqual(appMenu('prowlarr').filter((m) => isActive(m, at)).map((m) => m.label), ['Indexers']);
 });
