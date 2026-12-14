@@ -11,10 +11,11 @@
   import { examplesPath } from '../lib/naming.ts';
   import { has, t } from '../lib/i18n.ts';
   import { failuresFor, type Failure } from '../lib/schema.ts';
+  import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance, path, label, embedded = false, dirty = $bindable(false) }: { instance: Instance; path: string; label: string; embedded?: boolean; dirty?: boolean } = $props();
-  let base = $derived(`/api/i/${instance.id}/api/v3`);
+  let base = $derived(apiBase(instance.id, instance.type));
   let isHost = $derived(path === 'host');
 
   let config = $state<Config | null>(null);

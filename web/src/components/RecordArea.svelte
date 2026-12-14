@@ -8,6 +8,7 @@
   import type { Instance } from '../lib/instances.ts';
   import { draftOfRecord, recordDef, toRecord, usageOf } from '../lib/records.ts';
   import { failuresFor, type Failure } from '../lib/schema.ts';
+  import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
 
@@ -15,7 +16,7 @@
 
   let { instance, section, label }: { instance: Instance; section: string; label: string } = $props();
   let def = $derived(recordDef(section, instance.type));
-  let base = $derived(`/api/i/${instance.id}/api/v3`);
+  let base = $derived(apiBase(instance.id, instance.type));
 
   let items = $state<Rec[] | null>(null);
   let tags = $state<{ id: number; label: string }[]>([]);

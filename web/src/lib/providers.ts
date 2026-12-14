@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
 import type { Field } from './schema.ts';
 import { has, t, type Key } from './i18n.ts';
+import { apiBase } from './system.ts';
 
 export type Area = 'indexer' | 'downloadclient' | 'notification' | 'importlist' | 'metadata';
 
@@ -8,8 +9,8 @@ export const areas: Area[] = ['indexer', 'downloadclient', 'notification', 'impo
 
 export type Provider = { id?: number; name: string; implementation: string; implementationName: string; infoLink?: string; fields: Field[]; [key: string]: unknown };
 
-export function areaBase(instance: string, area: Area): string {
-  return `/api/i/${instance}/api/v3/${area}`;
+export function areaBase(instance: string, type: string, area: Area): string {
+  return `${apiBase(instance, type)}/${area}`;
 }
 
 export function saveCall(base: string, provider: Provider, force: boolean): Call {

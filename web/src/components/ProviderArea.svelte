@@ -13,12 +13,14 @@
   import type { Instance } from '../lib/instances.ts';
   import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageFlagsOf, priorityOf, saveCall, switches, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
+  import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
 
   let { instance, area, label, dirty = $bindable(false) }: { instance: Instance; area: Area; label: string; dirty?: boolean } = $props();
   let tools = $derived(toolAreas.includes(area));
-  let base = $derived(areaBase(instance.id, area));
+  let base = $derived(areaBase(instance.id, instance.type, area));
+  let api = $derived(apiBase(instance.id, instance.type));
 
   let items = $state<Provider[] | null>(null);
   let error = $state('');
@@ -90,7 +92,7 @@
     manageError = '';
     manageOpen = true;
     try {
-      manageTags = await request<{ id: number; label: string }[]>('GET', `/api/i/${instance.id}/api/v3/tag`);
+      manageTags = await request<{ id: number; label: string }[]>('GET', `${api}/tag`);
     } catch (e) {
       manageError = t('arr.tagsFailed', { error: messageOf(e) });
     }
@@ -153,10 +155,10 @@
 
   async function loadChoices(fresh: boolean) {
     try {
-      if (hasTags(editing!)) tags = await request<{ id: number; label: string }[]>('GET', `/api/i/${instance.id}/api/v3/tag`);
+      if (hasTags(editing!)) tags = await request<{ id: number; label: string }[]>('GET', `${api}/tag`);
       if (listed.length) {
-        roots = await request<{ path: string }[]>('GET', `/api/i/${instance.id}/api/v3/rootfolder`);
-        profiles = await request<{ id: number; name: string }[]>('GET', `/api/i/${instance.id}/api/v3/qualityprofile`);
+        roots = await request<{ path: string }[]>('GET', `${api}/rootfolder`);
+        profiles = await request<{ id: number; name: string }[]>('GET', `${api}/qualityprofile`);
         if (fresh) {
           extras.rootFolderPath ||= roots[0]?.path ?? '';
           extras.qualityProfileId ||= profiles[0]?.id ?? 0;

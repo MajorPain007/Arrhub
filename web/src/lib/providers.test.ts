@@ -15,8 +15,8 @@ const sab: Provider = {
 };
 
 test('each area is reached through the proxy of the instance', () => {
-  assert.equal(areaBase('sonarr', 'downloadclient'), '/api/i/sonarr/api/v3/downloadclient');
-  assert.equal(areaBase('radarr-4k', 'notification'), '/api/i/radarr-4k/api/v3/notification');
+  assert.equal(areaBase('sonarr', 'sonarr', 'downloadclient'), '/api/i/sonarr/api/v3/downloadclient');
+  assert.equal(areaBase('radarr-4k', 'radarr', 'notification'), '/api/i/radarr-4k/api/v3/notification');
 });
 
 test('saving a new provider posts it, an existing one is put to its id, warnings can be forced', () => {
