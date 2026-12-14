@@ -1357,15 +1357,15 @@
           "Activity"
         ],
         "summary": "Date, time, number and weekday formats of the interface",
-        "description": "The formats chosen in Settings, the same for all devices. An empty value means like Sonarr: the interface takes the value from app, else the default of its language. app holds the UI settings of the first Sonarr or Radarr instance (api/v3/config/ui), asked on every call with a 4 second limit; without such an instance or when it does not answer, app is null. Read only, also for read tokens.",
+        "description": "The formats chosen in Settings, the same for all devices. An empty value means like the system: each device takes it from its own region settings. Read only, also for read tokens.",
         "x-arrhub-access": "read",
         "responses": {
           "200": {
-            "description": "Chosen formats and the values of the app.",
+            "description": "Chosen formats.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FormatsView"
+                  "$ref": "#/components/schemas/Formats"
                 }
               }
             }
@@ -1383,7 +1383,7 @@
           "Activity"
         ],
         "summary": "Save the formats of the interface",
-        "description": "Replaces the chosen formats and writes arrhub.json. Each field is empty (like Sonarr) or one of the listed values; anything else is answered with 400 and nothing is saved.",
+        "description": "Replaces the chosen formats and writes arrhub.json. Each field is empty (like the system) or one of the listed values; anything else is answered with 400 and nothing is saved.",
         "x-arrhub-access": "full",
         "requestBody": {
           "required": true,
@@ -3053,7 +3053,7 @@
         "properties": {
           "date": {
             "type": "string",
-            "description": "Date pattern, empty = like Sonarr.",
+            "description": "Date pattern, empty = like the system.",
             "enum": [
               "",
               "DD.MM.YYYY",
@@ -3068,7 +3068,7 @@
           },
           "time": {
             "type": "string",
-            "description": "Clock, empty = like Sonarr.",
+            "description": "Clock, empty = like the system.",
             "enum": [
               "",
               "24h",
@@ -3077,7 +3077,7 @@
           },
           "decimal": {
             "type": "string",
-            "description": "Decimal separator, empty = by language.",
+            "description": "Decimal separator, empty = like the system.",
             "enum": [
               "",
               "comma",
@@ -3086,112 +3086,11 @@
           },
           "weekStart": {
             "type": "string",
-            "description": "First day of the week, empty = like Sonarr.",
+            "description": "First day of the week, empty = like the system.",
             "enum": [
               "",
               "monday",
               "sunday"
-            ]
-          }
-        }
-      },
-      "FormatsView": {
-        "type": "object",
-        "required": [
-          "date",
-          "time",
-          "decimal",
-          "weekStart",
-          "app"
-        ],
-        "properties": {
-          "date": {
-            "type": "string",
-            "description": "Date pattern, empty = like Sonarr.",
-            "enum": [
-              "",
-              "DD.MM.YYYY",
-              "YYYY-MM-DD",
-              "MM/DD/YYYY",
-              "MM/D/YYYY",
-              "DD/MM/YYYY",
-              "DD-MM-YYYY",
-              "DD MMM YYYY",
-              "MMM D YYYY"
-            ]
-          },
-          "time": {
-            "type": "string",
-            "description": "Clock, empty = like Sonarr.",
-            "enum": [
-              "",
-              "24h",
-              "12h"
-            ]
-          },
-          "decimal": {
-            "type": "string",
-            "description": "Decimal separator, empty = by language.",
-            "enum": [
-              "",
-              "comma",
-              "point"
-            ]
-          },
-          "weekStart": {
-            "type": "string",
-            "description": "First day of the week, empty = like Sonarr.",
-            "enum": [
-              "",
-              "monday",
-              "sunday"
-            ]
-          },
-          "app": {
-            "description": "UI settings of the first Sonarr or Radarr instance; a field is missing when the app uses a value arrhub does not offer. null without such an instance or when it does not answer.",
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "object",
-                "required": [
-                  "instance"
-                ],
-                "properties": {
-                  "instance": {
-                    "type": "string",
-                    "description": "ID of the instance."
-                  },
-                  "date": {
-                    "type": "string",
-                    "enum": [
-                      "DD.MM.YYYY",
-                      "YYYY-MM-DD",
-                      "MM/DD/YYYY",
-                      "MM/D/YYYY",
-                      "DD/MM/YYYY",
-                      "DD-MM-YYYY",
-                      "DD MMM YYYY",
-                      "MMM D YYYY"
-                    ]
-                  },
-                  "time": {
-                    "type": "string",
-                    "enum": [
-                      "24h",
-                      "12h"
-                    ]
-                  },
-                  "weekStart": {
-                    "type": "string",
-                    "enum": [
-                      "monday",
-                      "sunday"
-                    ]
-                  }
-                }
-              }
             ]
           }
         }

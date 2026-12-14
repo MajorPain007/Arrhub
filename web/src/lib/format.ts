@@ -2,7 +2,6 @@ import { createSubscriber } from 'svelte/reactivity';
 import type { Lang } from './i18n.ts';
 
 export type Formats = { date: string; time: string; decimal: string; weekStart: string };
-export type AppFormats = { instance?: string; date?: string; time?: string; weekStart?: string };
 export type Resolved = { lang: Lang; date: string; time: '24h' | '12h'; decimal: 'comma' | 'point'; weekStart: 'monday' | 'sunday' };
 
 export const DATE_FORMATS = ['DD.MM.YYYY', 'YYYY-MM-DD', 'MM/DD/YYYY', 'MM/D/YYYY', 'DD/MM/YYYY', 'DD-MM-YYYY', 'DD MMM YYYY', 'MMM D YYYY'] as const;
@@ -11,23 +10,35 @@ export const DECIMALS = ['comma', 'point'] as const;
 export const WEEK_STARTS = ['monday', 'sunday'] as const;
 export const noFormats: Formats = { date: '', time: '', decimal: '', weekStart: '' };
 
-const byLang: Record<Lang, Omit<Resolved, 'lang'>> = {
-  de: { date: 'DD.MM.YYYY', time: '24h', decimal: 'comma', weekStart: 'monday' },
-  en: { date: 'MMM D YYYY', time: '12h', decimal: 'point', weekStart: 'sunday' },
-};
+export type System = Omit<Resolved, 'lang'>;
 
-export function resolveFormats(choice: Formats, app: AppFormats | null | undefined, lang: Lang): Resolved {
-  const base = byLang[lang];
+const sundayRegions = /^(US|CA|MX|BR|JP|KR|TW|HK|PH|IL|IN|ZA)$/;
+
+export function systemFormats(region?: string): System {
+  const day = new Intl.DateTimeFormat(region, { year: 'numeric', month: '2-digit', day: '2-digit' });
+  const [year, month, date] = 'YYYY-MM-DD'.split('-');
+  const tokens: Record<string, string> = { year, month, day: date };
+  const clock = new Intl.DateTimeFormat(region, { hour: 'numeric' }).resolvedOptions().hourCycle;
+  const place = new Intl.Locale(day.resolvedOptions().locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
   return {
-    lang,
-    date: choice.date || app?.date || base.date,
-    time: (choice.time || app?.time || base.time) as Resolved['time'],
-    decimal: (choice.decimal || base.decimal) as Resolved['decimal'],
-    weekStart: (choice.weekStart || app?.weekStart || base.weekStart) as Resolved['weekStart'],
+    date: day.formatToParts(new Date(2026, 11, 4)).map((p) => tokens[p.type] ?? p.value).join(''),
+    time: clock === 'h23' || clock === 'h24' ? '24h' : '12h',
+    decimal: (1.5).toLocaleString(region).includes(',') ? 'comma' : 'point',
+    weekStart: ((place.getWeekInfo?.() ?? place.weekInfo)?.firstDay ?? (sundayRegions.test(place.maximize().region ?? '') ? 7 : 1)) === 7 ? 'sunday' : 'monday',
   };
 }
 
-let current: Resolved = resolveFormats(noFormats, null, 'en');
+export function resolveFormats(choice: Formats, system: System, lang: Lang): Resolved {
+  return {
+    lang,
+    date: choice.date || system.date,
+    time: (choice.time || system.time) as Resolved['time'],
+    decimal: (choice.decimal || system.decimal) as Resolved['decimal'],
+    weekStart: (choice.weekStart || system.weekStart) as Resolved['weekStart'],
+  };
+}
+
+let current: Resolved = resolveFormats(noFormats, systemFormats('en-US'), 'en');
 let changed = () => {};
 const track = createSubscriber((update) => {
   changed = update;
@@ -50,6 +61,15 @@ export const firstWeekday = (): 0 | 1 => (now().weekStart === 'monday' ? 1 : 0);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+export function withoutYear(pattern: string): string {
+  const tokens = [...pattern.matchAll(/YYYY|MMM|MM|DD|D/g)];
+  const i = tokens.findIndex((m) => m[0] === 'YYYY');
+  if (i < 0) return pattern;
+  if (i === 0) return (pattern.slice(0, tokens[0].index) + pattern.slice(tokens[1]?.index ?? pattern.length)).trim();
+  const end = tokens[i - 1].index + tokens[i - 1][0].length;
+  return pattern.slice(0, end) + (pattern[end] === '.' ? '.' : '');
+}
+
 function patterned(value: Date | string, withYear: boolean): string {
   const d = value instanceof Date ? value : new Date(value);
   if (!value || Number.isNaN(d.getTime())) return '';
@@ -61,7 +81,7 @@ function patterned(value: Date | string, withYear: boolean): string {
     DD: pad(d.getDate()),
     D: String(d.getDate()),
   };
-  const pattern = withYear ? f.date : f.date.replace(/^YYYY[-/. ]|[-/ ]?YYYY$/, '');
+  const pattern = withYear ? f.date : withoutYear(f.date);
   return pattern.replace(/YYYY|MMM|MM|DD|D/g, (token) => parts[token]);
 }
 

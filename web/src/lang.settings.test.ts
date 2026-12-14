@@ -51,7 +51,7 @@ test('the app loads the formats once at start and the calendar takes the week st
   assert.match(calendar, /timeRange\(item\)/);
 });
 
-test('Settings offers the four formats with like Sonarr first and saves them for all devices', () => {
+test('Settings offers the four formats with like system first and saves them for all devices', () => {
   const settings = read('pages/Settings.svelte');
   const sec = markupOf(settings).match(/<h2>\{t\('formats\.title'\)\}<\/h2>[\s\S]*?<\/section>/);
   assert.ok(sec, 'no formats section');

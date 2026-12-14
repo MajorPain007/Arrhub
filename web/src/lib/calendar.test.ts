@@ -5,7 +5,7 @@ import {
   displayStatus, missingSearchCalls, monthGrid, rssSyncCalls, shownItems, stepAnchor, storedMonitoredOnly, storedView, timeRange, visibleDays,
   type CalendarItem,
 } from './calendar.ts';
-import { noFormats, resolveFormats, useFormats } from './format.ts';
+import { noFormats, resolveFormats, systemFormats, useFormats } from './format.ts';
 import { command } from './wanted.ts';
 
 test('a month grid starts on Monday and fills whole weeks', () => {
@@ -150,7 +150,7 @@ test('stepping does not change the given date', () => {
 
 test('the time range adds the runtime to the local start time', () => {
   const item = (h: number, m: number, runtime?: number) => mk({ date: new Date(2026, 10, 20, h, m).toISOString(), runtime });
-  const clock = (time: '12h' | '24h') => useFormats({ ...resolveFormats(noFormats, null, 'en'), time });
+  const clock = (time: '12h' | '24h') => useFormats({ ...resolveFormats(noFormats, systemFormats('en-US'), 'en'), time });
   clock('12h');
   assert.equal(timeRange(item(2, 0, 24)), '2:00 AM - 2:24 AM');
   assert.equal(timeRange(item(23, 30, 60)), '11:30 PM - 12:30 AM');

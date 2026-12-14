@@ -7,6 +7,8 @@ import {
   numberText,
   resolveFormats,
   sizeText,
+  systemFormats,
+  withoutYear,
   timeText,
   weekdayText,
   useFormats,
@@ -16,86 +18,73 @@ import {
 const none: Formats = { date: '', time: '', decimal: '', weekStart: '' };
 const dec13 = new Date(2026, 11, 13, 14, 5);
 
+const us = systemFormats('en-US');
+
 function use(patch: Partial<ReturnType<typeof resolveFormats>>, lang: 'en' | 'de' = 'en') {
-  useFormats({ ...resolveFormats(none, null, lang), ...patch });
+  useFormats({ ...resolveFormats(none, us, lang), ...patch });
 }
 
-test('with no choice and no app the language decides', () => {
-  assert.deepEqual(resolveFormats(none, null, 'de'), {
-    lang: 'de',
-    date: 'DD.MM.YYYY',
-    time: '24h',
-    decimal: 'comma',
-    weekStart: 'monday',
-  });
-  assert.deepEqual(resolveFormats(none, undefined, 'en'), {
-    lang: 'en',
-    date: 'MMM D YYYY',
-    time: '12h',
-    decimal: 'point',
-    weekStart: 'sunday',
-  });
+test('like system takes date, clock, decimal and week start from the region', () => {
+  assert.deepEqual(systemFormats('de-DE'), { date: 'DD.MM.YYYY', time: '24h', decimal: 'comma', weekStart: 'monday' });
+  assert.deepEqual(systemFormats('en-US'), { date: 'MM/DD/YYYY', time: '12h', decimal: 'point', weekStart: 'sunday' });
+  assert.deepEqual(systemFormats('en-GB'), { date: 'DD/MM/YYYY', time: '24h', decimal: 'point', weekStart: 'monday' });
+  assert.deepEqual(systemFormats('sv-SE'), { date: 'YYYY-MM-DD', time: '24h', decimal: 'comma', weekStart: 'monday' });
 });
 
-test('the app values win over the language', () => {
-  const app = { instance: 'tv', date: 'YYYY-MM-DD', time: '24h' as const, weekStart: 'monday' as const };
-  assert.deepEqual(resolveFormats(none, app, 'en'), {
-    lang: 'en',
-    date: 'YYYY-MM-DD',
-    time: '24h',
-    decimal: 'point',
-    weekStart: 'monday',
-  });
-  const us = { instance: 'tv', date: 'MM/DD/YYYY', time: '12h', weekStart: 'sunday' };
-  assert.deepEqual(resolveFormats(none, us, 'de'), {
-    lang: 'de',
-    date: 'MM/DD/YYYY',
-    time: '12h',
-    decimal: 'comma',
-    weekStart: 'sunday',
-  });
+test('like system follows the region, not the interface language', () => {
+  assert.deepEqual(resolveFormats(none, systemFormats('de-DE'), 'en'), { lang: 'en', date: 'DD.MM.YYYY', time: '24h', decimal: 'comma', weekStart: 'monday' });
+  assert.deepEqual(resolveFormats(none, us, 'de'), { lang: 'de', date: 'MM/DD/YYYY', time: '12h', decimal: 'point', weekStart: 'sunday' });
 });
 
-test('the app has no decimal value so the language decides it', () => {
-  const app = { instance: 'tv', date: 'YYYY-MM-DD', time: '24h', weekStart: 'monday' };
-  assert.equal(resolveFormats(none, app, 'de').decimal, 'comma');
-  assert.equal(resolveFormats(none, app, 'en').decimal, 'point');
-});
-
-test('a missing app field falls back to the language per field', () => {
-  const app = { instance: 'tv', time: '12h' };
-  assert.deepEqual(resolveFormats(none, app, 'de'), {
-    lang: 'de',
-    date: 'DD.MM.YYYY',
-    time: '12h',
-    decimal: 'comma',
-    weekStart: 'monday',
-  });
-});
-
-test('the choice wins over the app and the language, field by field', () => {
+test('the choice wins over the system, field by field', () => {
   const choice: Formats = { date: 'DD.MM.YYYY', time: '24h', decimal: 'comma', weekStart: 'monday' };
-  const app = { instance: 'tv', date: 'MMM D YYYY', time: '12h', weekStart: 'sunday' };
-  assert.deepEqual(resolveFormats(choice, app, 'en'), {
-    lang: 'en',
-    date: 'DD.MM.YYYY',
-    time: '24h',
-    decimal: 'comma',
-    weekStart: 'monday',
-  });
-  const partial: Formats = { ...none, time: '12h' };
-  assert.deepEqual(resolveFormats(partial, app, 'de'), {
-    lang: 'de',
-    date: 'MMM D YYYY',
-    time: '12h',
-    decimal: 'comma',
-    weekStart: 'sunday',
-  });
+  assert.deepEqual(resolveFormats(choice, us, 'en'), { lang: 'en', ...choice });
+  assert.deepEqual(resolveFormats({ ...none, time: '24h' }, us, 'de'), { lang: 'de', date: 'MM/DD/YYYY', time: '24h', decimal: 'point', weekStart: 'sunday' });
+});
+
+test('withoutYear keeps day and month in the region order and punctuation', () => {
+  const cases: [string, string][] = [
+    ['DD.MM.YYYY', 'DD.MM.'], ['YYYY-MM-DD', 'MM-DD'], ['MM/DD/YYYY', 'MM/DD'], ['MMM D YYYY', 'MMM D'], ['DD MMM YYYY', 'DD MMM'],
+    ['YYYY. MM. DD.', 'MM. DD.'], ['DD. MM. YYYY.', 'DD. MM.'], ['DD.MM.YYYY.', 'DD.MM.'], ['DD.MM.YYYY г.', 'DD.MM.'], ['YYYY/MM/DD', 'MM/DD'], ['AP YYYY-MM-DD', 'AP MM-DD'],
+  ];
+  for (const [pattern, day] of cases) assert.equal(withoutYear(pattern), day, pattern);
+});
+
+test('every region gives a pattern whose day form has no year and no stray space', () => {
+  for (const region of ['de-DE', 'en-US', 'en-GB', 'fr-FR', 'fr-CA', 'nl-NL', 'hu-HU', 'ko-KR', 'hr-HR', 'sr-Latn-RS', 'bg-BG', 'ja-JP', 'pl-PL', 'cs-CZ', 'sv-SE']) {
+    const day = withoutYear(systemFormats(region).date);
+    assert.ok(!day.includes('YYYY') && day === day.trim() && /DD|D/.test(day) && /MM/.test(day), `${region}: ${day}`);
+  }
+});
+
+test('without week info a few regions start on Sunday, the rest on Monday', () => {
+  const info = Object.getOwnPropertyDescriptor(Intl.Locale.prototype, 'getWeekInfo');
+  const field = Object.getOwnPropertyDescriptor(Intl.Locale.prototype, 'weekInfo');
+  delete (Intl.Locale.prototype as { getWeekInfo?: unknown }).getWeekInfo;
+  delete (Intl.Locale.prototype as { weekInfo?: unknown }).weekInfo;
+  try {
+    assert.equal(systemFormats('en-US').weekStart, 'sunday');
+    assert.equal(systemFormats('ja-JP').weekStart, 'sunday');
+    assert.equal(systemFormats('de-DE').weekStart, 'monday');
+    assert.equal(systemFormats('en-GB').weekStart, 'monday');
+  } finally {
+    if (info) Object.defineProperty(Intl.Locale.prototype, 'getWeekInfo', info);
+    if (field) Object.defineProperty(Intl.Locale.prototype, 'weekInfo', field);
+  }
+});
+
+test('a region pattern prints like the fixed patterns', () => {
+  useFormats(resolveFormats(none, systemFormats('de-DE'), 'de'));
+  assert.equal(dateText(dec13), '13.12.2026');
+  assert.equal(dayText(dec13), '13.12.');
+  useFormats(resolveFormats(none, systemFormats('sv-SE'), 'en'));
+  assert.equal(dateText(dec13), '2026-12-13');
+  assert.equal(dayText(dec13), '12-13');
 });
 
 test('the switch shows date, time, sizes and week start as chosen whatever the browser language', () => {
   const choice: Formats = { date: 'DD.MM.YYYY', time: '24h', decimal: 'comma', weekStart: 'monday' };
-  useFormats(resolveFormats(choice, null, 'en'));
+  useFormats(resolveFormats(choice, us, 'en'));
   assert.equal(dateText(dec13), '13.12.2026');
   assert.equal(timeText(dec13), '14:05');
   assert.equal(sizeText(1.5 * 1024 ** 3), '1,5 GB');

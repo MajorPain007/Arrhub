@@ -161,3 +161,12 @@ func TestSetFormatsRefusedCallKeepsEarlierValues(t *testing.T) {
 		t.Errorf("reloaded Formats = %+v, want %+v", got, good)
 	}
 }
+
+func TestFormatsSavedByEarlierVersionsStayAsTheyAre(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, `{"instances":[],"formats":{"date":"MMM D YYYY","time":"","decimal":"point","weekStart":"sunday"}}`)
+	want := config.Formats{Date: "MMM D YYYY", Decimal: "point", WeekStart: "sunday"}
+	if got := mustLoad(t, dir).Formats(); got != want {
+		t.Errorf("Formats = %+v, want %+v", got, want)
+	}
+}

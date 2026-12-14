@@ -1,15 +1,14 @@
 import { request } from './api.ts';
-import { noFormats, resolveFormats, useFormats, type AppFormats, type Formats } from './format.ts';
+import { noFormats, resolveFormats, systemFormats, useFormats, type Formats } from './format.ts';
 import { lang, langOf, saveLang, useLang, type Lang } from './i18n.ts';
 
-export type FormatsAnswer = Formats & { app: AppFormats | null };
-
-let saved: FormatsAnswer = { ...noFormats, app: null };
+const system = systemFormats();
+let saved: Formats = noFormats;
 
 function show(next: Lang) {
   useLang(next);
   document.documentElement.lang = next;
-  useFormats(resolveFormats(saved, saved.app, next));
+  useFormats(resolveFormats(saved, system, next));
 }
 
 export function startLang(): void {
@@ -21,14 +20,14 @@ export function setLang(next: Lang): void {
   show(next);
 }
 
-export function setFormats(answer: FormatsAnswer): void {
+export function setFormats(answer: Formats): void {
   saved = answer;
   show(lang());
 }
 
-export async function loadFormats(): Promise<FormatsAnswer | null> {
+export async function loadFormats(): Promise<Formats | null> {
   try {
-    const answer = await request<FormatsAnswer>('GET', '/api/settings/formats');
+    const answer = await request<Formats>('GET', '/api/settings/formats');
     setFormats(answer);
     return answer;
   } catch {

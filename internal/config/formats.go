@@ -29,7 +29,7 @@ type Formats struct {
 func (f Formats) validate() error {
 	for _, c := range formatChoices {
 		if v := c.value(f); v != "" && !slices.Contains(c.allowed, v) {
-			return invalidError(fmt.Sprintf("formats %s: unknown value %q, allowed: empty (like Sonarr), %s", c.name, v, strings.Join(c.allowed, ", ")))
+			return invalidError(fmt.Sprintf("formats %s: unknown value %q, allowed: empty (like the system), %s", c.name, v, strings.Join(c.allowed, ", ")))
 		}
 	}
 	return nil
