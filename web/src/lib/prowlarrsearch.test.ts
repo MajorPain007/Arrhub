@@ -107,3 +107,8 @@ test('a download that answers with a redirect is not followed and explains why',
     globalThis.fetch = before;
   }
 });
+
+test('a release that comes twice is shown once, the first one wins', () => {
+  const rows = hitRows([usenet, { ...usenet, title: 'again' }, torrent]);
+  assert.deepEqual(rows.map((r) => [r.guid, r.title]), [[usenet.guid, usenet.title], [torrent.guid, torrent.title]]);
+});

@@ -7,7 +7,7 @@ function rec(over: Partial<ReleaseRecord> = {}): ReleaseRecord {
 }
 
 function row(over: Partial<ReleaseRow> = {}): ReleaseRow {
-  return { guid: 'g', indexerId: 1, indexer: 'i', title: 't', quality: 'q', language: 'l', size: 1, ageMinutes: 1, age: '1 min', seeders: 1, leechers: 0, score: 0, rejected: false, rejections: [], ...over };
+  return { key: '1/g', guid: 'g', indexerId: 1, indexer: 'i', title: 't', quality: 'q', language: 'l', size: 1, ageMinutes: 1, age: '1 min', seeders: 1, leechers: 0, score: 0, rejected: false, rejections: [], ...over };
 }
 
 const ids = (rows: ReleaseRow[]) => rows.map((r) => r.guid);
@@ -94,6 +94,12 @@ test('releaseRows keeps zero seeders and leechers distinct from missing', () => 
   const [r] = releaseRows([rec({ seeders: 0, leechers: 0 })]);
   assert.equal(r.seeders, 0);
   assert.equal(r.leechers, 0);
+});
+
+test('releaseRows gives every row its own key, also when an indexer sends the same release twice', () => {
+  const rows = releaseRows([rec({ guid: 'a', indexerId: 1 }), rec({ guid: 'a', indexerId: 1 }), rec({ guid: 'a', indexerId: 2 }), rec({ guid: 'a', indexerId: 1 })]);
+  assert.deepEqual(rows.map((r) => r.key), ['1/a', '1/a#1', '2/a', '1/a#2']);
+  assert.deepEqual(rows.map((r) => r.guid), ['a', 'a', 'a', 'a']);
 });
 
 test('releaseRows keeps the input order', () => {

@@ -43,7 +43,8 @@ export function searchPath(api: string, q: SearchQuery): string {
 export const categoryNames = (list: Category[] = []): string[] => list.filter((c) => c.id < 100000 && c.name).map((c) => c.name!);
 
 export function hitRows(raw: HitRecord[]): Hit[] {
-  return raw.map((r) => ({
+  const seen = new Set<string>();
+  return raw.filter((r) => !seen.has(r.guid) && seen.add(r.guid)).map((r) => ({
     guid: r.guid,
     indexerId: r.indexerId,
     indexer: r.indexer ?? '',

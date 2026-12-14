@@ -102,7 +102,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each shownRows as r (`${r.indexerId}/${r.guid}`)}
+          {#each shownRows as r (r.key)}
             <tr>
               <td data-label={label('title')}>
                 <div class="titlebox">

@@ -24,6 +24,7 @@ export type ReleaseRecord = {
 };
 
 export type ReleaseRow = {
+  key: string;
   guid: string;
   indexerId: number;
   indexer: string;
@@ -85,23 +86,30 @@ export function formatsTip(row: Pick<ReleaseRow, 'formats'>): string {
 }
 
 export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = new Map()): ReleaseRow[] {
-  return raw.map((r) => ({
-    guid: r.guid,
-    indexerId: r.indexerId,
-    indexer: r.indexer ?? '',
-    title: r.title,
-    quality: r.quality?.quality?.name ?? t('lib.unknown'),
-    language: (r.languages ?? []).map((l) => l.name).join(', '),
-    size: r.size,
-    ageMinutes: r.ageMinutes,
-    age: ageLabel(r.ageMinutes),
-    seeders: r.seeders ?? null,
-    leechers: r.leechers ?? null,
-    score: r.customFormatScore ?? 0,
-    formats: formatRows(r.customFormats, scores),
-    rejected: r.rejected ?? false,
-    rejections: r.rejections ?? [],
-  }));
+  const seen = new Map<string, number>();
+  return raw.map((r) => {
+    const id = `${r.indexerId}/${r.guid}`;
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return {
+      key: n ? `${id}#${n}` : id,
+      guid: r.guid,
+      indexerId: r.indexerId,
+      indexer: r.indexer ?? '',
+      title: r.title,
+      quality: r.quality?.quality?.name ?? t('lib.unknown'),
+      language: (r.languages ?? []).map((l) => l.name).join(', '),
+      size: r.size,
+      ageMinutes: r.ageMinutes,
+      age: ageLabel(r.ageMinutes),
+      seeders: r.seeders ?? null,
+      leechers: r.leechers ?? null,
+      score: r.customFormatScore ?? 0,
+      formats: formatRows(r.customFormats, scores),
+      rejected: r.rejected ?? false,
+      rejections: r.rejections ?? [],
+    };
+  });
 }
 
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
