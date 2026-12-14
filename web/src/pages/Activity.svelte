@@ -89,11 +89,9 @@
   let errorKey = '';
   let busy = $state<Record<string, boolean>>({});
   let onlyAttention = $state(false);
-  let needs = $derived(queue ? attentionCount(queue.items) : 0);
   let fields = $state(storedQueueFields(read(queueFieldsKey)));
   let showUnknown = $state(storedShowUnknown(read(queueUnknownKey)));
   let optioning = $state(false);
-  let shown = $derived(queue ? shownItems(visibleItems(queue.items, showUnknown), onlyAttention && needs > 0) : []);
   let importing = $state<QueueItem | null>(null);
   let importOpen = $state(false);
   let importInstance = $derived(instances?.find((i) => i.id === importing?.instance));
@@ -106,7 +104,7 @@
   let deleteFiles = $state(removeDefaults().deleteFiles);
   let removeArrItems = $derived(arrOwned(removing));
   let removeSabItems = $derived(removing.filter((i) => !i.queueIds?.length && i.sab));
-  let chosen = $derived(shown.filter((i) => selected[i.key]));
+  let chosen = $derived(queue?.items.filter((i) => selected[i.key]) ?? []);
   let grabbable = $derived(chosen.filter(isPending));
   const blocklistModes: BlocklistMode[] = ['none', 'search', 'only'];
   let adding = $state(false);
@@ -133,10 +131,6 @@
 
   $effect(() => {
     if (tab === 'queue') return watchQueue();
-  });
-
-  $effect(() => {
-    if (needs === 0) onlyAttention = false;
   });
 
   $effect(() => {
@@ -223,7 +217,7 @@
     }
   }
 
-  function toggleShown() {
+  function toggleShown(shown: QueueItem[]) {
     const all = shown.length > 0 && chosen.length === shown.length;
     for (const i of shown) if (all) delete selected[i.key];
     else selected[i.key] = true;
@@ -360,6 +354,9 @@
       <Notice>{actionError}</Notice>
     {/if}
 
+    <Guard>
+    {@const needs = queue ? attentionCount(queue.items) : 0}
+    {@const shown = queue ? shownItems(visibleItems(queue.items, showUnknown), onlyAttention && needs > 0) : []}
     {#if queue?.downloaders.length}
       <Guard>
       <div class="downloaders">
@@ -388,7 +385,7 @@
     {/if}
 
     {#if needs > 0}
-      <div class="filter">
+      <div class="filter" {@attach () => () => (onlyAttention = false)}>
         <button class="btn small" class:active={onlyAttention} aria-pressed={onlyAttention} onclick={() => (onlyAttention = !onlyAttention)}>
           <Icon name="alert" size={16} />{t('act.needsCount', { count: needs })}
         </button>
@@ -397,7 +394,7 @@
 
     {#if shown.length > 0}
       <div class="selectbar">
-        <label class="check"><input type="checkbox" checked={chosen.length === shown.length} onchange={toggleShown} aria-label={t('act.selectAllShown')} />{t('act.selectAll')}</label>
+        <label class="check"><input type="checkbox" checked={chosen.length === shown.length} onchange={() => toggleShown(shown)} aria-label={t('act.selectAllShown')} />{t('act.selectAll')}</label>
         {#if chosen.length}<span class="dim">{t('act.selected', { count: chosen.length })}</span>{/if}
       </div>
     {/if}
@@ -414,7 +411,7 @@
         {@const problem = needsImport(item)}
         {@const route = itemRoute(item)}
         <div class="row scrim rise" class:problem style:--i={i}>
-          <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} aria-label={t('act.selectItem', { name: item.title })} /></label>
+          <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} {@attach () => () => delete selected[item.key]} aria-label={t('act.selectItem', { name: item.title })} /></label>
           {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
           <div class="meta">
             <span class="name">
@@ -486,6 +483,7 @@
         </div>
       {/each}
     </div>
+    </Guard>
     </Guard>
   </section>
   {/if}
