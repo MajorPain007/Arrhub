@@ -42,6 +42,7 @@
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
   import { keepScroll } from './lib/scroll.ts';
   import { loadFormats } from './lib/locale.ts';
+  import { watchSession } from './lib/clientlog.ts';
   import { t } from './lib/i18n.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
@@ -91,6 +92,7 @@
   loadInstances();
   loadLatest();
   loadFormats();
+  $effect(watchSession);
 
   let shell = $state<HTMLElement>();
   const arrive = keepScroll(window, (fn) => {

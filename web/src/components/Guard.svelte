@@ -3,10 +3,14 @@
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import { messageOf } from '../lib/api.ts';
+  import { reportError } from '../lib/clientlog.ts';
 
   let { children, small = false }: { children: Snippet; small?: boolean } = $props();
 
-  const report = (e: unknown) => console.error('arrhub: this part failed to render', e);
+  function report(e: unknown) {
+    console.error('arrhub: this part failed to render', e);
+    reportError('guard', e);
+  }
 </script>
 
 <svelte:boundary onerror={report}>

@@ -434,6 +434,111 @@
         }
       }
     },
+    "/api/diagnostics/clientlog": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Browser errors",
+        "description": "Errors the web interface reported: render failures, uncaught errors, failed requests and tabs that probably crashed. Identical errors are merged with a count. Needs a login or a token with full access.",
+        "x-arrhub-access": "full",
+        "responses": {
+          "200": {
+            "description": "The stored errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientLog"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Report a browser error",
+        "description": "Used by the web interface. Stores the error in clientlog.json in the config directory (at most 200, the oldest goes first) and logs it once as a warning. Keys, tokens, passwords and secrets in URLs are hidden before storing. Version, browser and time are added by arrhub. At most 30 errors per minute and address; the body may have at most 16 KiB, only strings.",
+        "x-arrhub-access": "full",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "description": "More than 30 browser errors in one minute from this address, or too many wrong API tokens.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Clear the browser errors",
+        "description": "Deletes all stored browser errors and clientlog.json.",
+        "x-arrhub-access": "full",
+        "responses": {
+          "204": {
+            "description": "Cleared."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "500": {
+            "description": "clientlog.json could not be deleted; the message names the file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tokens": {
       "get": {
         "tags": [
@@ -3193,6 +3298,112 @@
           "instancesTotal": 5,
           "nextTitle": "Show S02E04",
           "nextDate": "2026-12-01T20:00:00Z"
+        }
+      },
+      "ClientLogEntry": {
+        "type": "object",
+        "required": [
+          "kind",
+          "page",
+          "message",
+          "stack",
+          "version",
+          "browser",
+          "count",
+          "first",
+          "last"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "guard",
+              "error",
+              "rejection",
+              "request",
+              "crash"
+            ],
+            "description": "guard = a part of the page failed to render, error = uncaught error, rejection = unhandled promise rejection, request = network failure or server error of a request, crash = the tab probably crashed (reported at the next start)."
+          },
+          "page": {
+            "type": "string",
+            "description": "Page (hash route) where it happened, secrets hidden."
+          },
+          "message": {
+            "type": "string",
+            "description": "Error message, secrets hidden."
+          },
+          "stack": {
+            "type": "string",
+            "description": "Stack or details, secrets hidden."
+          },
+          "version": {
+            "type": "string",
+            "description": "arrhub version that received it."
+          },
+          "browser": {
+            "type": "string",
+            "description": "Short browser name and system from the User-Agent, for example Chrome 131 / macOS."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How often this identical error arrived."
+          },
+          "first": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClientLog": {
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientLogEntry"
+            },
+            "description": "Newest first, at most 200."
+          }
+        }
+      },
+      "ClientReport": {
+        "type": "object",
+        "required": [
+          "kind",
+          "message"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "guard",
+              "error",
+              "rejection",
+              "request",
+              "crash"
+            ]
+          },
+          "page": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "stack": {
+            "type": "string",
+            "maxLength": 8000
+          }
         }
       }
     }

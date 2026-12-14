@@ -314,6 +314,7 @@ func TestOpenAPIResponseSchemasCoverAnswerFields(t *testing.T) {
 	}
 
 	e.create("openapi", "read")
+	e.do(http.MethodPost, clientLogURL, clientLogBody, e.admin...)
 	createBody, _ := json.Marshal(map[string]string{"name": "second", "scope": "read"})
 
 	cases := []struct {
@@ -324,6 +325,7 @@ func TestOpenAPIResponseSchemasCoverAnswerFields(t *testing.T) {
 	}{
 		{"diag", http.MethodGet, "/api/diag", "", e.admin, http.StatusOK, []string{"locks", "instances"}},
 		{"instances", http.MethodGet, "/api/instances", "", e.admin, http.StatusOK, nil},
+		{"clientlog", http.MethodGet, clientLogURL, "", e.admin, http.StatusOK, []string{"entries"}},
 		{"queue", http.MethodGet, "/api/activity/queue", "", e.admin, http.StatusOK, []string{"items"}},
 		{"history", http.MethodGet, "/api/activity/history", "", e.admin, http.StatusOK, nil},
 		{"auth status", http.MethodGet, "/api/auth/status", "", e.admin, http.StatusOK, nil},

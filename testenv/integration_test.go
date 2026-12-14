@@ -329,6 +329,26 @@ func TestDiagAnswersByAccess(t *testing.T) {
 	}
 }
 
+func TestBrowserErrorsAreStoredRedactedAndCleared(t *testing.T) {
+	c := session(t)
+	url := arrhub + "/api/diagnostics/clientlog"
+	key := instances[0].key
+	report := map[string]string{"kind": "request", "page": "#/diagnostics", "message": "GET /api/overview?apikey=" + key + ": failed", "stack": "integration"}
+	if a := fetch(t, c, http.MethodPost, url, report, nil); a.status != http.StatusNoContent {
+		t.Fatalf("POST = %d %s", a.status, a.body)
+	}
+	a := fetch(t, c, http.MethodGet, url, nil, nil)
+	if a.status != http.StatusOK || !strings.Contains(string(a.body), "apikey=(hidden)") || strings.Contains(string(a.body), key) {
+		t.Fatalf("GET = %d %s, want the entry with the key hidden", a.status, a.body)
+	}
+	if a := fetch(t, c, http.MethodDelete, url, nil, nil); a.status != http.StatusNoContent {
+		t.Fatalf("DELETE = %d %s", a.status, a.body)
+	}
+	if a := fetch(t, c, http.MethodGet, url, nil, nil); string(a.body) != `{"entries":[]}`+"\n" {
+		t.Errorf("after clearing = %s", a.body)
+	}
+}
+
 func TestUnknownHostNameIsRejected(t *testing.T) {
 	c := session(t)
 	plain := &http.Client{Timeout: 10 * time.Second}

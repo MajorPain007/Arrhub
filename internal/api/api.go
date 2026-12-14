@@ -59,6 +59,7 @@ type api struct {
 	histMu        sync.Mutex
 	hist          map[string]historyResult
 	histFill      map[string]chan struct{}
+	clientLog     clientLog
 }
 
 type instanceView struct {
@@ -87,12 +88,16 @@ type instanceDiag struct {
 
 func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender func(*http.Request) string, rejectedHosts func() []string, log *slog.Logger, version string) http.Handler {
 	a := &api{cfg: cfg, proxy: p, locks: locks, sender: sender, rejectedHosts: rejectedHosts, log: log, version: version, slow: map[string]ovSlow{}, hist: map[string]historyResult{}, histFill: map[string]chan struct{}{}}
+	a.openClientLog()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/instances", a.list)
 	mux.HandleFunc("POST /api/instances", a.create)
 	mux.HandleFunc("PUT /api/instances/{id}", a.update)
 	mux.HandleFunc("DELETE /api/instances/{id}", a.delete)
 	mux.HandleFunc("GET /api/diag", a.diag)
+	mux.HandleFunc("GET /api/diagnostics/clientlog", a.listClientLog)
+	mux.HandleFunc("POST /api/diagnostics/clientlog", a.addClientLog)
+	mux.HandleFunc("DELETE /api/diagnostics/clientlog", a.clearClientLog)
 	mux.HandleFunc("GET /api/activity/queue", a.queue)
 	mux.HandleFunc("GET /api/activity/history", a.history)
 	mux.HandleFunc("GET /api/calendar", a.calendar)

@@ -11,3 +11,10 @@ func SetOverviewTTL(t *testing.T, d time.Duration) {
 	overviewTTL = d
 	t.Cleanup(func() { overviewTTL = old })
 }
+
+func SetClientLogRate(t *testing.T, n int) {
+	t.Helper()
+	old := clientLogRate
+	clientLogRate = n
+	t.Cleanup(func() { clientLogRate = old })
+}

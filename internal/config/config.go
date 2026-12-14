@@ -675,7 +675,7 @@ func (c *Config) fileIndex(id string) int {
 func (c *Config) save(f file) error {
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err == nil {
-		err = writeAtomic(c.Path(), b)
+		err = WriteAtomic(c.Path(), b)
 	}
 	if err != nil {
 		return fmt.Errorf("cannot write %s: %w", c.Path(), err)
@@ -684,7 +684,7 @@ func (c *Config) save(f file) error {
 	return nil
 }
 
-func writeAtomic(path string, b []byte) error {
+func WriteAtomic(path string, b []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return err

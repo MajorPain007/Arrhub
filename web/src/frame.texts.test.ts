@@ -14,6 +14,7 @@ const kept: Record<string, string[]> = {
   'components/AuthCard.svelte': ['arr', 'hub'],
   'components/SabRSS.svelte': ['Feed'],
   'components/SabServers.svelte': [' (SSL)', 'SSL'],
+  'lib/clientlog.ts': [', memory  MB of  MB', 'tab probably crashed or was ended by the browser', 'last sign of life ', '. , x, last , first ', 'page: ', 'version: ', 'browser: ', 'message: ', 'arrhub browser errors ()'],
   'lib/contrast.ts': ['unknown color '],
   'lib/epcolumns.ts': ['Freeleech', 'Halfleech', 'Internal', 'Scene', 'Nuked'],
   'lib/facts.ts': ['RT', 'Trakt'],

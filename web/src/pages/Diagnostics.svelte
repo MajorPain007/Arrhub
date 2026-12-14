@@ -2,7 +2,12 @@
   import Icon from '../components/Icon.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
+  import Empty from '../components/Empty.svelte';
+  import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import { messageOf, request } from '../lib/api.ts';
+  import { clientLogPath, reportText, type Entry } from '../lib/clientlog.ts';
+  import { dateTimeText } from '../lib/format.ts';
+  import { toast } from '../lib/toast.svelte.ts';
   import { has, t } from '../lib/i18n.ts';
   import { typeLabels, type Diag } from '../lib/instances.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -24,12 +29,46 @@
     }
   }
 
+  let entries = $state<Entry[] | null>(null);
+  let logError = $state('');
+  let report = $state('');
+  let reportField = $state<HTMLTextAreaElement>();
+  let clearing = $state(false);
+
+  async function loadLog() {
+    try {
+      entries = (await request<{ entries: Entry[] }>('GET', clientLogPath)).entries;
+      logError = '';
+    } catch (e) {
+      logError = messageOf(e);
+    }
+  }
+
+  async function copyReport() {
+    const text = reportText(entries ?? []);
+    try {
+      await navigator.clipboard.writeText(text);
+      report = '';
+      toast(t('diag.reportCopied'));
+    } catch {
+      report = text;
+      requestAnimationFrame(() => reportField?.select());
+    }
+  }
+
+  async function clearLog() {
+    await request('DELETE', clientLogPath);
+    report = '';
+    await loadLog();
+  }
+
   function modeText(mode: string) {
     const key = `settings.mode.${mode}`;
     return has(key) ? t(key) : mode;
   }
 
   load();
+  loadLog();
 </script>
 
 <section>
@@ -70,6 +109,59 @@
     {/if}
   {/if}
 </section>
+
+<section>
+  <div class="bar">
+    <h2>{t('diag.clientLog')}</h2>
+    {#if entries?.length}
+      <div class="tools">
+        <button class="btn" onclick={copyReport}>{t('diag.copyReport')}</button>
+        <button class="btn danger" onclick={() => (clearing = true)}><Icon name="trash" size={16} />{t('diag.clearLog')}</button>
+      </div>
+    {/if}
+  </div>
+  <p class="dim">{t('diag.clientLogHint')}</p>
+  {#if logError}<Notice>{t('diag.clientLogFailed', { error: logError })}</Notice>{/if}
+  {#if report}
+    <Notice>{t('diag.copyBlocked')}</Notice>
+    <textarea class="input report" bind:this={reportField} readonly rows="8" aria-label={t('diag.copyReport')} value={report}></textarea>
+  {/if}
+  {#if entries?.length === 0}
+    <Empty icon="check" text={t('diag.clientLogEmpty')} />
+  {:else if entries}
+    <table class="list">
+      <thead><tr><th>{t('diag.when')}</th><th>{t('diag.count')}</th><th>{t('diag.kind')}</th><th>{t('diag.page')}</th><th>{t('diag.version')}</th><th>{t('diag.message')}</th></tr></thead>
+      <tbody>
+        {#each entries as e, i (i)}
+          <tr>
+            <td data-label={t('diag.when')}>{dateTimeText(e.last)}</td>
+            <td data-label={t('diag.count')}>{e.count}×</td>
+            <td data-label={t('diag.kind')}>{t(`diag.kind.${e.kind}`)}</td>
+            <td data-label={t('diag.page')}><code>{e.page || '–'}</code></td>
+            <td data-label={t('diag.version')}>{e.version}</td>
+            <td data-label={t('diag.message')} class="err">
+              <div>
+                {e.message}
+                <details>
+                  <summary>{t('diag.details')}</summary>
+                  <dl>
+                    <dt>{t('diag.first')}</dt><dd>{dateTimeText(e.first)}</dd>
+                    <dt>{t('diag.browser')}</dt><dd>{e.browser || '–'}</dd>
+                  </dl>
+                  {#if e.stack}<pre>{e.stack}</pre>{/if}
+                </details>
+              </div>
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+</section>
+
+<ConfirmDialog bind:open={clearing} title={t('diag.clearLogTitle')} label={t('diag.clearLog')} danger onconfirm={clearLog}>
+  <p>{t('diag.clearLogText', { count: entries?.length ?? 0 })}</p>
+</ConfirmDialog>
 
 {#if diag}
   <section>
@@ -130,6 +222,28 @@
   }
 
   code {
+    overflow-wrap: anywhere;
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .report {
+    width: 100%;
+    margin-bottom: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+  }
+
+  pre {
+    max-height: 240px;
+    margin: 4px 0 0;
+    overflow: auto;
+    font-size: 12px;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 

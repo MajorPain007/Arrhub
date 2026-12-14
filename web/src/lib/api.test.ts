@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, errorMessage, failuresOf, messageOf, onUnauthorized, request } from './api.ts';
+import { ApiError, errorMessage, failuresOf, messageOf, onFailure, onUnauthorized, request } from './api.ts';
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[] = [];
@@ -187,4 +187,23 @@ test('a form body is sent as it is without a JSON content type', async () => {
   assert.equal(calls[0].init.body, form);
   assert.equal(headers(calls[0]).get('Content-Type'), null);
   assert.equal(headers(calls[0]).get('X-Arrhub'), '1');
+});
+
+test('every failed request reaches the failure handler with method, path and status', async () => {
+  const seen: string[] = [];
+  onFailure((method, path, status, message) => seen.push(`${method} ${path} ${status} ${message}`));
+  reply = async () => Response.json({ error: 'server broke' }, { status: 500 });
+  await assert.rejects(request('GET', '/api/overview?x=1'));
+  reply = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(request('POST', '/api/instances', {}));
+  reply = async () => Response.json({ error: 'name is missing' }, { status: 400 });
+  await assert.rejects(request('PUT', '/api/instances/a', {}));
+  const controller = new AbortController();
+  controller.abort();
+  reply = async () => { throw new DOMException('aborted', 'AbortError'); };
+  await assert.rejects(request('GET', '/api/calendar', undefined, controller.signal));
+  reply = async () => Response.json({});
+  await request('GET', '/api/instances');
+  onFailure(() => {});
+  assert.deepEqual(seen, ['GET /api/overview?x=1 500 server broke', 'POST /api/instances 0 Failed to fetch', 'PUT /api/instances/a 400 name is missing']);
 });

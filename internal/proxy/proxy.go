@@ -247,6 +247,7 @@ var (
 	sabItemLink = regexp.MustCompile(`(?i)\bname\s*=\s*["']url["'][^<>]*?\bvalue\s*=\s*"([^"]*)"`)
 	sabRSSPath  = regexp.MustCompile(`^/config/rss(/|$)`)
 	backupFile  = regexp.MustCompile(`(?i)^/backup/(?:manual|scheduled|update)/([A-Za-z0-9._-]+)$`)
+	bearerToken = regexp.MustCompile(`(?i)(\bbearer\s+|\bah_)[A-Za-z0-9._~+/=-]{8,}`)
 )
 
 var (
@@ -733,6 +734,13 @@ func (p *Proxy) hideKeys(b []byte) []byte {
 
 func (p *Proxy) Scrub(b []byte) []byte {
 	return p.hideKeys(hideURLs(b))
+}
+
+func (p *Proxy) Redact(s string) string {
+	b := secretParam.ReplaceAll([]byte(s), []byte("${1}(hidden)"))
+	b = hostSecret.ReplaceAll(b, []byte(`${1}"(hidden)"`))
+	b = bearerToken.ReplaceAll(b, []byte("${1}(hidden)"))
+	return string(p.Scrub(b))
 }
 
 func listPath(typ string) string {

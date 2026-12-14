@@ -19,9 +19,16 @@ export class ApiError extends Error {
 }
 
 let unauthorized = () => {};
+type Failure = (method: string, path: string, status: number, message: string) => void;
+
+let failed: Failure = () => {};
 
 export function onUnauthorized(fn: () => void) {
   unauthorized = fn;
+}
+
+export function onFailure(fn: Failure) {
+  failed = fn;
 }
 
 export function messageOf(e: unknown): string {
@@ -88,6 +95,7 @@ export async function request<T = void>(method: string, path: string, body?: unk
     res = await fetch(path, { method, headers, body: body === undefined || form ? body : JSON.stringify(body), credentials: 'same-origin', signal });
   } catch (e) {
     if (signal?.aborted) throw e;
+    failed(method, path, 0, messageOf(e));
     throw new ApiError(0, t('api.offline', { reason: messageOf(e) }));
   }
   const type = res.headers.get('Content-Type');
@@ -95,7 +103,9 @@ export async function request<T = void>(method: string, path: string, body?: unk
     if (res.status === 401 && !path.startsWith('/api/auth/') && !path.startsWith('/api/i/')) unauthorized();
     const body = await res.text();
     const { code, args } = codeOf(type, body);
-    throw new ApiError(res.status, errorMessage(res.status, res.statusText, type, body), failuresOf(type, body), code, args);
+    const message = errorMessage(res.status, res.statusText, type, body);
+    failed(method, path, res.status, message);
+    throw new ApiError(res.status, message, failuresOf(type, body), code, args);
   }
   if (res.status === 204) return undefined as T;
   return (type?.includes('json') ? res.json() : res.text()) as Promise<T>;

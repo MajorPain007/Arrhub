@@ -102,6 +102,8 @@ The same value resets only once, so a forgotten variable does no harm. The log w
 
 The diagnostics page (`GET /api/diag`) asks every instance for its version and explains failures in plain words (name not resolved, connection refused, timeout, TLS, wrong API key, wrong URL base or type), with the technical cause under "Details". It also shows your client address, the peer, trusted proxies and blocked addresses. A `read` token gets only the version checks.
 
+Below that, "Browser errors" lists what went wrong in the web interface on your devices: a part of a page that failed, uncaught errors, requests without answer or with a server error, and tabs that probably crashed (noticed at the next start, only if the tab was visible and not closed or reloaded). Identical errors are merged with a count. arrhub keeps the newest 200 in `/config/clientlog.json`, written only when an error arrives, and logs each one as a warning. Keys, tokens, passwords and secrets in URLs are hidden before storing. "Copy report" puts a plain text report for a GitHub issue on the clipboard, with addresses hidden as well. Reading and clearing need a login or a `full` token (`/api/diagnostics/clientlog`).
+
 ## Health check
 
 `GET /healthz` answers 200 without login. The image runs `/arrhub healthcheck` as Docker health check.
