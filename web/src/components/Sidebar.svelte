@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
   import type { ComponentProps } from 'svelte';
+  import Guard from './Guard.svelte';
   import Icon from './Icon.svelte';
   import QueueCount from './QueueCount.svelte';
   import { appIcons } from '../lib/apps.ts';
@@ -52,6 +53,7 @@
     {#each side.arrhub as e (e.href)}{@render entry(e)}{/each}
     <p class="head">{t('nav.apps')}</p>
     {#each side.apps as a (a.id)}
+      <Guard small>
       <div class="app" style="--app: var(--app-{a.type})">
         <a class="row" href={a.href} title={tipOf(a.name, health[a.id])} aria-current={a.active && !a.items.some((i) => i.active) ? 'page' : undefined} class:open={a.open}>
           <span class="icon tinted"><Icon name={appIcons[a.type as keyof typeof appIcons] ?? 'server'} size={18} /></span>
@@ -70,6 +72,7 @@
           </div>
         {/if}
       </div>
+      </Guard>
     {/each}
   </div>
   <div class="foot">

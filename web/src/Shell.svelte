@@ -115,8 +115,8 @@
 
 <div class="shell" bind:this={shell}>
   <Ambient src={backdrop.src} tint={backdrop.tint} />
-  <Sidebar {route} {instances} />
-  <BottomNav {route} {instances} />
+  <Guard small><Sidebar {route} {instances} /></Guard>
+  <Guard small><BottomNav {route} {instances} /></Guard>
   <div class="main">
     <div class="top" bind:clientHeight={top}>
       <AppStrip {route} {instances} />

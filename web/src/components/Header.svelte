@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
   import ActivityBadge from './ActivityBadge.svelte';
+  import Guard from './Guard.svelte';
   import Icon from './Icon.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
   import SearchBox from './SearchBox.svelte';
@@ -63,8 +64,8 @@
 <header class="float" class:squeeze bind:this={bar}>
   <h1>{title}</h1>
   <div class="slot" style:min-width="{slotMin}px" bind:this={dock.slot}></div>
-  <SearchBox {instances} {current} {compact} {mid} />
-  <ActivityBadge tight={mid} {tiny} />
+  <Guard small><SearchBox {instances} {current} {compact} {mid} /></Guard>
+  <Guard small><ActivityBadge tight={mid} {tiny} /></Guard>
   {#if status.mode !== 'none' && status.username}
     <div class="user">
       <button class="btn ghost" aria-label={status.username} aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}><span class="name">{status.username}</span><Icon name="chevron" size={16} /></button>

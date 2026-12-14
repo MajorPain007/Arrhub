@@ -7,6 +7,7 @@
   import ScoreCell from '../components/ScoreCell.svelte';
   import FilesDialog from '../components/FilesDialog.svelte';
   import HistoryDialog from '../components/HistoryDialog.svelte';
+  import Guard from '../components/Guard.svelte';
   import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
   import MonitoringDialog from '../components/MonitoringDialog.svelte';
@@ -384,6 +385,7 @@
     {/if}
 
     {#if type === 'radarr'}
+      <Guard>
       <section class="block scrim">
         <h3>{t('detail.files')}</h3>
         {#if fileList.length}
@@ -421,7 +423,9 @@
           <p class="dim">{t('detail.noExtraFiles')}</p>
         {/if}
       </section>
+      </Guard>
       {#if people.cast.length || people.crew.length}
+        <Guard>
         <section class="block scrim">
           <h3>{t('detail.cast')}</h3>
           <ul class="people">
@@ -432,6 +436,7 @@
             {#each people.crew as c, i (i)}<li><span>{c.name}</span><span class="dim">{c.role}</span></li>{/each}
           </ul>
         </section>
+        </Guard>
       {/if}
     {/if}
 
@@ -445,6 +450,7 @@
       </div>
     {/if}
     {#each groups as g (g.number)}
+      <Guard>
       <section class="season scrim">
         <div class="season-head">
           <span class="lead">
@@ -487,6 +493,7 @@
           </div>
         {/if}
       </section>
+      </Guard>
     {/each}
   {/if}
 </div>

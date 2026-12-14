@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import Count from '../components/Count.svelte';
+  import Guard from '../components/Guard.svelte';
   import Icon from '../components/Icon.svelte';
   import Empty from '../components/Empty.svelte';
   import Backdrop from '../components/Backdrop.svelte';
@@ -33,24 +34,20 @@
   let soonError = $state('');
   let added = $derived(data?.latest ?? []);
   let onBoard = $derived(instances ? onDashboard(instances) : null);
-  let tiles = $derived(tilesOf(data, onBoard, health));
 
   let head = $derived(latestHead(latestStatus(data), added[0]?.title));
-  let needs = $derived(data ? attention(data, live.queue?.items ?? []) : []);
-  let coming = $derived(soon ? upcoming(soon.items, new Date(), 6) : []);
-  let roots = $derived((data?.instances ?? []).flatMap((i) => i.disks.map((d) => ({ key: `${i.id}/${d.name}`, name: d.name, free: d.free, instance: i.name || i.id }))));
-  let stats = $derived<[string, number, (n: number) => string][]>(
-    data
+  const statsOf = (o: Overview | null): [string, number, (n: number) => string][] =>
+    o
       ? [
-          [t('overview.series'), data.totals.series, String],
-          [t('overview.episodes'), data.totals.episodes, String],
-          [t('overview.movies'), data.totals.movies, String],
-          [t('overview.size'), data.totals.size, sizeText],
-          [t('overview.inQueue'), data.totals.queue, String],
-          [t('overview.speed'), data.totals.speed, rate],
+          [t('overview.series'), o.totals.series, String],
+          [t('overview.episodes'), o.totals.episodes, String],
+          [t('overview.movies'), o.totals.movies, String],
+          [t('overview.size'), o.totals.size, sizeText],
+          [t('overview.inQueue'), o.totals.queue, String],
+          [t('overview.speed'), o.totals.speed, rate],
         ]
-      : [],
-  );
+      : [];
+  const rootsOf = (o: Overview | null) => (o?.instances ?? []).flatMap((i) => i.disks.map((d) => ({ key: `${i.id}/${d.name}`, name: d.name, free: d.free, instance: i.name || i.id })));
   const name = (id: string) => instances?.find((i) => i.id === id)?.name || id;
 
   async function load() {
@@ -182,13 +179,16 @@
     {/if}
 
     {#each shown as id (id)}
-      {@render section(id)}
+      <Guard>{@render section(id)}</Guard>
     {/each}
   {/if}
 </div>
 
 {#snippet section(id: string)}
+  {@const tiles = tilesOf(data, onBoard, health)}
   {#if id === 'stats' && tiles.length}
+    {@const stats = statsOf(data)}
+    {@const roots = rootsOf(data)}
     <section>
       <h2 class="title">{t('overview.section.stats')}</h2>
       {#if !data && !error}
@@ -210,6 +210,7 @@
       <h2 class="title">{t('overview.section.apps')}</h2>
       <div class="tiles">
         {#each tiles as { i, state, ready }, n (i.id)}
+          <Guard>
           <a class="tile rise lift" style:--i={n} style="--app: var(--app-{i.type})" href={hrefFor({ page: 'app', id: i.id })}>
             <span class="head"><b class="dot {state}" class:breathe={breathes(state)}></b><span class="name">{i.name || i.id}</span><span class="dim">{typeLabels[i.type] ?? i.type}</span></span>
             {#if !ready}
@@ -227,10 +228,12 @@
               <span class="problem err">{i.errors[0] ?? t('health.err')}</span>
             {/if}
           </a>
+          </Guard>
         {/each}
       </div>
     </section>
   {:else if id === 'needs' && tiles.length}
+    {@const needs = data ? attention(data, live.queue?.items ?? []) : []}
     <section>
       <h2 class="title">{t('overview.section.needs')}</h2>
       {#if !data}
@@ -265,6 +268,7 @@
       </div>
     </section>
   {:else if id === 'coming' && hasArr}
+    {@const coming = soon ? upcoming(soon.items, new Date(), 6) : []}
     <section>
       <h2 class="title">{t('overview.section.coming')}</h2>
       {#if soonError}

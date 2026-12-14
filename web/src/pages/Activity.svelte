@@ -5,6 +5,7 @@
   import Count from '../components/Count.svelte';
   import Empty from '../components/Empty.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
+  import Guard from '../components/Guard.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
@@ -321,6 +322,7 @@
     <h2>{head.title}</h2>
   </Backdrop>
 
+  <Guard>
   <section>
     <h2 class="title">{t('act.newInLibrary')}</h2>
     <div class="posters">
@@ -339,10 +341,13 @@
       {/each}
     </div>
   </section>
+  </Guard>
   {/if}
 
   {#if tab === 'history'}
+    <Guard>
     <ActivityHistory {instances} {only} />
+    </Guard>
   {:else}
   <section>
     {#if error}
@@ -356,6 +361,7 @@
     {/if}
 
     {#if queue?.downloaders.length}
+      <Guard>
       <div class="downloaders">
         {#each queue.downloaders as d (d.instance)}
           {@const key = `all/${d.instance}`}
@@ -378,6 +384,7 @@
           </div>
         {/each}
       </div>
+      </Guard>
     {/if}
 
     {#if needs > 0}
@@ -400,6 +407,7 @@
     {:else if queue?.items.length === 0}
       <Empty icon="download" text={t('act.queueEmpty')} />
     {/if}
+    <Guard>
     <div class="queue">
       {#each shown as item, i (item.key)}
         {@const sab = item.sab}
@@ -478,6 +486,7 @@
         </div>
       {/each}
     </div>
+    </Guard>
   </section>
   {/if}
 </div>
