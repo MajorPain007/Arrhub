@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeCount, badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, toggleAll, type History, type QueueItem } from './activity.ts';
+import { badgeCount, badgeText, isRunning, errorRowKey, errorOutdated, duration, historyPages, historyUrl, limitText, markFailed, posterUrl, rate, sabRetry, sabAll, sabDelete, sabItem, sabPriority, sabSpeedLimit, send, sabCategories, sabChangeCategory, arrOwned, moveAll, moveProblem, needsImport, canImport, attentionCount, shownItems, selectedOf, type History, type QueueItem } from './activity.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
 
@@ -141,9 +141,6 @@ test('only downloads that belong to Sonarr or Radarr need the warning', () => {
 test('selection works per SABnzbd instance and ignores rows that are gone', () => {
   const items = [dl('a', 'sab'), dl('b', 'sab'), dl('c', 'sab2')];
   assert.deepEqual(selectedOf(items, { a: true, c: true, gone: true }, 'sab').map((i) => i.key), ['a']);
-  assert.deepEqual(toggleAll({}, items, 'sab'), { a: true, b: true });
-  assert.deepEqual(toggleAll({ a: true, b: true, c: true }, items, 'sab'), { c: true });
-  assert.deepEqual(toggleAll({ a: true }, items, 'sab'), { a: true, b: true });
 });
 
 test('moving continues after a failure and names each download that failed', async () => {

@@ -40,7 +40,6 @@ test('Activity switches Needs attention off when nothing needs attention and sel
   const src = read('pages/Activity.svelte');
   assert.match(src, /\{#if needs > 0\}\s*<div class="filter" \{@attach \(\) => \(\) => \(onlyAttention = false\)\}>/);
   assert.match(src, /selectedOf\(own,/);
-  assert.match(src, /toggleAll\(selected, own,/);
   assert.match(src, /const own = shown\.filter/);
   assert.doesNotMatch(src, /queue\.items\.filter\(\(i\) => i\.sab\?\.instance === d\.instance\)/);
 });

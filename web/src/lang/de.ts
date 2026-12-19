@@ -1375,7 +1375,6 @@ export const de: Partial<Record<Key, Text>> = {
   'act.newInLibrary': 'Neu in der Bibliothek',
   'act.queueFailed': 'Die Warteschlange konnte nicht geladen werden: {error}',
   'act.limit': 'Begrenzung: {limit}',
-  'act.selectAllIn': 'Alle in {name} auswählen',
   'act.selectAll': 'Alle auswählen',
   'act.moveSelectedOf': 'Ausgewählte Downloads von {name} in eine Kategorie verschieben',
   'act.moveTo': 'In Kategorie verschieben',

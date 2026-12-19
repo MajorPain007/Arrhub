@@ -1375,7 +1375,6 @@ export const en = {
   'act.newInLibrary': 'New in the library',
   'act.queueFailed': 'The queue could not be loaded: {error}',
   'act.limit': 'Limit: {limit}',
-  'act.selectAllIn': 'Select all in {name}',
   'act.selectAll': 'Select all',
   'act.moveSelectedOf': 'Move selected downloads of {name} to category',
   'act.moveTo': 'Move to category',

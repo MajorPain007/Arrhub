@@ -50,7 +50,6 @@
     moveProblem,
     sabCategories,
     selectedOf,
-    toggleAll,
     sabAll,
     shines,
     sabDelete,
@@ -365,17 +364,16 @@
           {@const own = shown.filter((i) => sabControls(i, inSab) && i.sab?.instance === d.instance)}
           {@const picked = selectedOf(own, selected, d.instance)}
           <div class="downloader">
+            <button class="btn small" class:primary={d.paused} disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), d.paused ? t('act.resumed', { name: name(d.instance) }) : t('act.pausedOne', { name: name(d.instance) }))}>
+              <Icon name={d.paused ? 'play' : 'pause'} size={16} />{d.paused ? t('act.resumeAll') : t('act.pauseAll')}
+            </button>
             <span class="badge">{name(d.instance)}</span>
             {#if d.paused}<span class="badge err">{t('overview.paused')}</span>{:else}<Count value={d.speed} format={rate} />{/if}
             <span class="dim">{t('act.limit', { limit: limitText(d) })}</span>
             <span class="buttons">
               {#if own.length}
-                <label class="check"><input type="checkbox" aria-label={t('act.selectAllIn', { name: name(d.instance) })} checked={picked.length === own.length} onchange={() => (selected = toggleAll(selected, own, d.instance))} />{t('act.selectAll')}</label>
                 <button class="btn small" disabled={!picked.length} aria-label={t('act.moveSelectedOf', { name: name(d.instance) })} onclick={() => askMove(picked)}><Icon name="folder" size={16} />{t('act.moveTo')}</button>
               {/if}
-              <button class="btn small" disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), d.paused ? t('act.resumed', { name: name(d.instance) }) : t('act.pausedOne', { name: name(d.instance) }))}>
-                <Icon name={d.paused ? 'play' : 'pause'} size={16} />{d.paused ? t('act.resumeAll') : t('act.pauseAll')}
-              </button>
               <button class="btn small" onclick={() => askLimit(d)}><Icon name="gauge" size={16} />{t('act.speedLimit')}</button>
             </span>
           </div>
@@ -411,6 +409,20 @@
         {@const problem = needsImport(item)}
         {@const route = itemRoute(item)}
         <div class="row scrim rise" class:problem style:--i={i}>
+          {#if sab}
+            <button
+              class="btn small lead"
+              class:primary={paused(item)}
+              disabled={busy[item.key]}
+              aria-label={paused(item) ? t('act.resumeItem', { name: item.title }) : t('act.pauseItem', { name: item.title })}
+              title={paused(item) ? t('act.resume') : t('act.pause')}
+              onclick={() => act(item.key, sabItem(sab.instance, sab.nzoId, paused(item) ? 'resume' : 'pause'), paused(item) ? t('act.resumed', { name: item.title }) : t('act.pausedOne', { name: item.title }))}
+            >
+              <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
+            </button>
+          {:else}
+            <span class="lead" aria-hidden="true"></span>
+          {/if}
           <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} {@attach () => () => delete selected[item.key]} aria-label={t('act.selectItem', { name: item.title })} /></label>
           {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
           <div class="meta">
@@ -447,15 +459,6 @@
               </button>
             {/if}
             {#if sab}
-              <button
-                class="btn small ghost"
-                disabled={busy[item.key]}
-                aria-label={paused(item) ? t('act.resumeItem', { name: item.title }) : t('act.pauseItem', { name: item.title })}
-                title={paused(item) ? t('act.resume') : t('act.pause')}
-                onclick={() => act(item.key, sabItem(sab.instance, sab.nzoId, paused(item) ? 'resume' : 'pause'), paused(item) ? t('act.resumed', { name: item.title }) : t('act.pausedOne', { name: item.title }))}
-              >
-                <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
-              </button>
               {#if sabControls(item, inSab)}
                 <select
                   class="input priority"
@@ -740,6 +743,14 @@
     width: auto;
     min-height: var(--tap-small);
     padding: 0 var(--s2);
+  }
+
+  .lead {
+    flex: none;
+    width: var(--tap);
+    min-height: var(--tap);
+    padding: 0;
+    justify-content: center;
   }
 
   .pick {

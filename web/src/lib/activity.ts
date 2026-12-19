@@ -382,14 +382,6 @@ export function selectedOf(items: QueueItem[], selected: Record<string, boolean>
   return items.filter((i) => i.sab?.instance === instance && selected[i.key]);
 }
 
-export function toggleAll(selected: Record<string, boolean>, items: QueueItem[], instance: string): Record<string, boolean> {
-  const own = items.filter((i) => i.sab?.instance === instance);
-  const all = own.length > 0 && own.every((i) => selected[i.key]);
-  const next = { ...selected };
-  for (const i of own) if (all) delete next[i.key];
-  else next[i.key] = true;
-  return next;
-}
 
 type MoveFailure = { item: QueueItem; error: string };
 
