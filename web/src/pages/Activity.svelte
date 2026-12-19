@@ -364,17 +364,17 @@
           {@const own = shown.filter((i) => sabControls(i, inSab) && i.sab?.instance === d.instance)}
           {@const picked = selectedOf(own, selected, d.instance)}
           <div class="downloader">
-            <button class="btn small" class:primary={d.paused} disabled={busy[key]} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), d.paused ? t('act.resumed', { name: name(d.instance) }) : t('act.pausedOne', { name: name(d.instance) }))}>
-              <Icon name={d.paused ? 'play' : 'pause'} size={16} />{d.paused ? t('act.resumeAll') : t('act.pauseAll')}
+            <button class="btn small lead" class:primary={d.paused} disabled={busy[key]} aria-label={d.paused ? t('act.resumeAll') : t('act.pauseAll')} title={d.paused ? t('act.resumeAll') : t('act.pauseAll')} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), d.paused ? t('act.resumed', { name: name(d.instance) }) : t('act.pausedOne', { name: name(d.instance) }))}>
+              <Icon name={d.paused ? 'play' : 'pause'} size={16} />
             </button>
             <span class="badge">{name(d.instance)}</span>
             {#if d.paused}<span class="badge err">{t('overview.paused')}</span>{:else}<Count value={d.speed} format={rate} />{/if}
-            <span class="dim">{t('act.limit', { limit: limitText(d) })}</span>
+            <span class="dim limit-text">{t('act.limit', { limit: limitText(d) })}</span>
             <span class="buttons">
               {#if own.length}
-                <button class="btn small" disabled={!picked.length} aria-label={t('act.moveSelectedOf', { name: name(d.instance) })} onclick={() => askMove(picked)}><Icon name="folder" size={16} />{t('act.moveTo')}</button>
+                <button class="btn small ghost" disabled={!picked.length} aria-label={t('act.moveSelectedOf', { name: name(d.instance) })} title={t('act.moveTo')} onclick={() => askMove(picked)}><Icon name="folder" size={16} /></button>
               {/if}
-              <button class="btn small" onclick={() => askLimit(d)}><Icon name="gauge" size={16} />{t('act.speedLimit')}</button>
+              <button class="btn small ghost" aria-label={t('act.speedLimit')} title={t('act.limit', { limit: limitText(d) })} onclick={() => askLimit(d)}><Icon name="gauge" size={16} /></button>
             </span>
           </div>
         {/each}
@@ -796,9 +796,17 @@
       white-space: normal;
     }
 
-    .buttons {
+    .row .buttons {
       width: 100%;
       justify-content: flex-end;
+    }
+
+    .downloader {
+      flex-wrap: nowrap;
+    }
+
+    .limit-text {
+      display: none;
     }
   }
 </style>
