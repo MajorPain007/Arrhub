@@ -123,6 +123,10 @@
     overflow-y: auto;
   }
 
+  .body :global(.list) {
+    backdrop-filter: none;
+  }
+
   .body :global(.actions) {
     position: sticky;
     bottom: calc(-1 * var(--s5));
