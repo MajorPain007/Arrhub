@@ -71,7 +71,6 @@
     padding: 0;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-top: 3px solid var(--acc);
     border-radius: var(--radius-lg);
     background: var(--glass-side);
     backdrop-filter: var(--lg-filter);
@@ -88,6 +87,18 @@
   dialog[open] {
     display: flex;
     flex-direction: column;
+  }
+
+  dialog::after {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--acc) 22%, var(--acc) 78%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 45%, transparent);
+    content: "";
+    pointer-events: none;
   }
 
   dialog::backdrop {
