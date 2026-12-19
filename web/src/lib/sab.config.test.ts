@@ -206,20 +206,22 @@ test('every notification service of the original has categories, its events and 
   assert.equal(field('notifications', 'ntfosd', 'ntfosd_enable'), undefined);
 });
 
-test('general offers the interface, its color scheme and the language as choices like SABnzbd stores them and a backup group, the locked list covers every locked key shown there', () => {
+test('general offers the color scheme and the language as choices like SABnzbd stores them and a backup group, the locked list covers every locked key shown there', () => {
   assert.equal(field('general', 'misc', 'language')?.kind, 'select');
   const values = (key: string) => field('general', 'misc', key)?.options?.map((o) => o.value);
-  assert.deepEqual(values('web_dir'), ['Glitter']);
   assert.deepEqual(values('web_color'), ['Auto', 'Light', 'Night']);
   assert.ok(area('general').groups.some((g) => g.backup));
   for (const k of area('general').locked!) assert.ok(isLocked('misc', k), k);
 });
 
-test('special has every switch and value of the original with its default, html_login stays changeable and the locked values are listed', () => {
+test('special has every switch and value of SABnzbd 5.2 with its default and the locked values are listed', () => {
   const groups = area('special').groups;
-  assert.deepEqual(groups.map((g) => [g.label, g.fields.length]), [['Switches', 37], ['Values', 19]]);
+  assert.deepEqual(groups.map((g) => [g.label, g.fields.length]), [['Switches', 38], ['Values', 20]]);
   assert.ok(groups[0].fields.every((x) => x.kind === 'switch' && x.label === x.key && x.section === 'misc'));
-  assert.equal(field('special', 'misc', 'html_login')?.help, 'Default: on');
+  assert.equal(field('special', 'misc', 'direct_decode')?.help, 'Default: on');
+  assert.equal(field('special', 'misc', 'par2_quick_verify')?.help, 'Default: on');
+  assert.equal(field('special', 'misc', 'par2_threads')?.help, 'Default: 0');
+  assert.equal(field('special', 'misc', 'par2_file_threads')?.help, 'Default: 0');
   assert.equal(field('special', 'misc', 'rss_odd_titles')?.kind, 'list');
   assert.equal(field('special', 'misc', 'nomedia_marker')?.help, 'Default: empty');
   assert.deepEqual(area('special').locked, ['url_base', 'host_whitelist', 'local_ranges']);
@@ -307,4 +309,8 @@ test('the proxy trust of SABnzbd is offered under Special like the original and 
   assert.equal(field('special', 'misc', 'verify_xff_header')?.kind, 'switch');
   assert.equal(all.some((f) => f.key === 'email_dir'), false);
   for (const k of sabProtected) assert.equal(isLocked('misc', k), false, k);
+});
+
+test('fields that SABnzbd 5.2 no longer has are gone', () => {
+  for (const k of ['web_dir', 'par_option', 'html_login', 'assembler_max_queue_size']) assert.equal(all.some((f) => f.key === k), false, k);
 });

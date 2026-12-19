@@ -72,7 +72,6 @@ const languages = () => ['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'he', 'it', '
 
 const general = (): SabGroup[] => [
   { label: t('sab.g.webServer'), fields: [
-    f('misc', 'web_dir', 'select', { options: [{ value: 'Glitter', name: 'Glitter' }] }),
     f('misc', 'web_color', 'select', { options: named('sab.color', 'Auto', 'Light', 'Night') }),
     f('misc', 'language', 'select', { options: languages() }),
   ] },
@@ -141,7 +140,6 @@ const switches = (): SabGroup[] => [
     f('misc', 'nice', 'text', { restart: true }),
     f('misc', 'ionice', 'text', { restart: true }),
     f('misc', 'win_process_prio', 'select', { options: named('sab.winPrio', '4', '3', '2', '1') }),
-    f('misc', 'par_option', 'text'),
     f('misc', 'sfv_check', 'switch'),
     f('misc', 'safe_postproc', 'switch'),
     f('misc', 'enable_recursive', 'switch'),
@@ -256,7 +254,6 @@ const specialSwitches: [string, string][] = [
   ['ipv6_hosting', 'off'],
   ['keep_awake', 'on'],
   ['new_nzb_on_failure', 'off'],
-  ['html_login', 'on'],
   ['disable_archive', 'off'],
   ['wait_for_dfolder', 'off'],
   ['enable_broadcast', 'on'],
@@ -268,6 +265,8 @@ const specialSwitches: [string, string][] = [
   ['enable_season_sorting', 'on'],
   ['verify_xff_header', 'on'],
   ['direct_write', 'on'],
+  ['direct_decode', 'on'],
+  ['par2_quick_verify', 'on'],
 ];
 
 const specialValues: [string, string][] = [
@@ -279,9 +278,10 @@ const specialValues: [string, string][] = [
   ['wait_ext_drive', '5'],
   ['max_foldername_length', '246'],
   ['receive_threads', '2'],
-  ['assembler_max_queue_size', '12'],
   ['switchinterval', '0.005'],
   ['direct_unpack_threads', '3'],
+  ['par2_threads', '0'],
+  ['par2_file_threads', '0'],
   ['selftest_host', 'self-test.sabnzbd.org'],
   ['ssdp_broadcast_interval', '15'],
   ['unrar_parameters', ''],

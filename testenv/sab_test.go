@@ -467,6 +467,38 @@ func TestSabSpecialPageSavesTheProtectedProxyTrustAndKeepsTheOtherSwitches(t *te
 	}
 }
 
+func TestSabFieldsOfVersion52AndFetchDuplicatesOfAFeed(t *testing.T) {
+	c := session(t)
+	misc, _ := sabSection(t, "misc")["misc"].(map[string]any)
+	for _, k := range []string{"direct_decode", "par2_quick_verify", "par2_threads", "par2_file_threads", "xff_trusted_hosts", "web_color"} {
+		if _, ok := misc[k]; !ok {
+			t.Errorf("SABnzbd has no %s, arrhub shows it", k)
+		}
+	}
+	for _, k := range []string{"web_dir", "par_option", "html_login", "assembler_max_queue_size"} {
+		if v, ok := misc[k]; ok {
+			t.Errorf("SABnzbd still has %s = %v, arrhub dropped it", k, v)
+		}
+	}
+	const feed = "arrhubtest-dupes"
+	t.Cleanup(func() { direct(t, "mode", "del_config", "section", "rss", "keyword", feed) })
+	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "rss", "keyword", feed, "uri", "/tmp/arrhubtest-none.xml", "enable", "0"))
+	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "rss", "keyword", feed, "fetch_duplicates", "1"))
+	rss, _ := sabSection(t, "rss")["rss"].([]any)
+	found := false
+	for _, f := range rss {
+		if m, _ := f.(map[string]any); m["name"] == feed {
+			found = true
+			if fmt.Sprint(m["fetch_duplicates"]) != "1" && m["fetch_duplicates"] != true {
+				t.Errorf("fetch_duplicates of the feed = %v, want on", m["fetch_duplicates"])
+			}
+		}
+	}
+	if !found {
+		t.Errorf("feed %s missing: %v", feed, rss)
+	}
+}
+
 func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing.T) {
 	c := session(t)
 	web := *c

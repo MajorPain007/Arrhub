@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addFeed, deleteFeed, downloadItem, feedsOf, moveOf, filterCall, deleteFilterCall, feedCall, feedDefaults, newFilter, nextScanOf, resultsOf } from './sabrss.ts';
+import { addFeed, deleteFeed, downloadItem, feedEditFields, feedsOf, moveOf, filterCall, deleteFilterCall, feedCall, feedDefaults, newFilter, nextScanOf, resultsOf } from './sabrss.ts';
 import { SabLoginNeeded } from './sab.ts';
 
 const params = (path: string) => [...new URLSearchParams(path.split('?')[1])];
@@ -133,4 +133,14 @@ test('the next scan is read from the interval form of the RSS page in any langua
   assert.equal(nextScanOf(page('Next scan at: 15:16')), '15:16');
   assert.equal(nextScanOf(page('Nächster Suchlauf um: 03:16 PM')), '03:16 PM');
   assert.equal(nextScanOf('<html><body>Login</body></html>'), '');
+});
+
+test('the edit of a feed sends Fetch duplicates and a new URL only when one is typed', () => {
+  assert.deepEqual(feedEditFields('', true), [['fetch_duplicates', '1']]);
+  assert.deepEqual(feedEditFields(' https://idx.example/rss ', false), [['uri', 'https://idx.example/rss'], ['fetch_duplicates', '0']]);
+});
+
+test('Fetch duplicates of a feed is read from SABnzbd and off when missing', () => {
+  const feeds = feedsOf({ config: { rss: [{ name: 'A', uri: 'u', fetch_duplicates: 1 }, { name: 'B', uri: 'u' }] } });
+  assert.deepEqual(feeds.map((f) => f.fetchDuplicates), [true, false]);
 });

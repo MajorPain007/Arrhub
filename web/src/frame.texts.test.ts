@@ -20,7 +20,7 @@ const kept: Record<string, string[]> = {
   'lib/facts.ts': ['RT', 'Trakt'],
   'lib/glass.ts': ['Chromium'],
   'lib/library.ts': ['NFD'],
-  'lib/sab.ts': ['Default', 'None', 'Glitter', 'Auto', 'Light', 'Night', 'remaining asc', 'remaining_bytes asc', 'avg_age desc', 'avg_age asc', 'name asc', 'name desc', 'size asc', 'size desc', 'Apprise', 'Prowl', 'Pushover', 'Pushbullet', 'GuessIt ', 'DTS'],
+  'lib/sab.ts': ['Default', 'None', 'Auto', 'Light', 'Night', 'remaining asc', 'remaining_bytes asc', 'avg_age desc', 'avg_age asc', 'name asc', 'name desc', 'size asc', 'size desc', 'Apprise', 'Prowl', 'Pushover', 'Pushbullet', 'GuessIt ', 'DTS'],
   'lib/sabrss.ts': ['<tr class="infoTableSeperator">', 'config narrow'],
   'lib/tokens.ts': ['Title', 'Year', 'Simple', 'Full'],
   'pages/Api.svelte': ['openapi.json'],

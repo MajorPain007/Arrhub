@@ -4,7 +4,7 @@ import { listOf, sabDefault, SabLoginNeeded, sabRun, sabWeb, sabWebAction } from
 
 export type RssFilter = { enabled: boolean; type: string; text: string; cat: string; pp: string; script: string; priority: string };
 
-export type RssFeed = { name: string; uris: string[]; enable: boolean; cat: string; pp: string; script: string; priority: string; filters: RssFilter[] };
+export type RssFeed = { name: string; uris: string[]; enable: boolean; fetchDuplicates: boolean; cat: string; pp: string; script: string; priority: string; filters: RssFilter[] };
 
 export type RssItem = { url: string; nzbname: string; added: string; rule: string; size: string; title: string; cat: string; age: string; source: string };
 
@@ -22,6 +22,7 @@ export function feedsOf(answer: unknown): RssFeed[] {
     name: str(f.name),
     uris: Array.isArray(f.uri) ? f.uri.map(str) : [str(f.uri)].filter(Boolean),
     enable: f.enable === 1 || f.enable === '1' || f.enable === true,
+    fetchDuplicates: f.fetch_duplicates === 1 || f.fetch_duplicates === '1' || f.fetch_duplicates === true,
     cat: str(f.cat),
     pp: str(f.pp),
     script: str(f.script),
@@ -37,6 +38,11 @@ export function feedsOf(answer: unknown): RssFeed[] {
 }
 
 export const feedCall = (instance: string, name: string, fields: [string, string][]): Call => sabCall(instance, [['mode', 'set_config'], ['section', 'rss'], ['keyword', name], ...fields]);
+
+export const feedEditFields = (uri: string, fetchDuplicates: boolean): [string, string][] => [
+  ...(uri.trim() ? [['uri', uri.trim()] as [string, string]] : []),
+  ['fetch_duplicates', fetchDuplicates ? '1' : '0'],
+];
 
 export const feedDefaults = (f: Pick<RssFeed, 'cat' | 'pp' | 'script' | 'priority'>): [string, string][] => [['cat', f.cat], ['pp', f.pp], ['script', f.script], ['priority', f.priority]];
 

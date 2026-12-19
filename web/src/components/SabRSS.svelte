@@ -6,7 +6,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { choiceName, configCall, listOf, nzbPriorities, processing, sabDefault, sabNone, sabRun, sabWeb, scriptsCall, setConfigCall, unwrapConfig } from '../lib/sab.ts';
-  import { addFeed, clearDownloaded, deleteFeed, deleteFilterCall, downloadItem, feedCall, feedDefaults, feedsOf, filterCall, filterTypes, forceDownload, moveOf, newFilter, nextScanOf, readFeed, resultsPage, rssNowCall, type RssFeed, type RssFilter, type RssItem } from '../lib/sabrss.ts';
+  import { addFeed, clearDownloaded, deleteFeed, deleteFilterCall, downloadItem, feedCall, feedDefaults, feedEditFields, feedsOf, filterCall, filterTypes, forceDownload, moveOf, newFilter, nextScanOf, readFeed, resultsPage, rssNowCall, type RssFeed, type RssFilter, type RssItem } from '../lib/sabrss.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance }: { instance: string } = $props();
@@ -29,6 +29,7 @@
   let editing = $state<RssFeed | null>(null);
   let editOpen = $state(false);
   let editUri = $state('');
+  let editFetch = $state(false);
   let removing = $state('');
   let removeOpen = $state(false);
   let clearOpen = $state(false);
@@ -118,7 +119,7 @@
 
   async function saveUri() {
     const f = editing!;
-    if (await act(() => sabRun(feedCall(instance, f.name, [['uri', editUri.trim()]])), t('sab.rss.saved', { name: f.name }))) editOpen = false;
+    if (await act(() => sabRun(feedCall(instance, f.name, feedEditFields(editUri, editFetch))), t('sab.rss.saved', { name: f.name }))) editOpen = false;
   }
 
   async function remove() {
@@ -296,7 +297,7 @@
               <td data-label="URL" class="title">{f.uris.join(', ')}</td>
               <td class="end">
                 <button class="btn small" disabled={busy} onclick={async () => (await read(f.name)) && open(f.name)}>{t('sab.rss.readFeed')}</button>
-                <button class="btn small" onclick={() => ((editing = f), (editUri = ''), (editOpen = true))}>{t('common.edit')}</button>
+                <button class="btn small" onclick={() => ((editing = f), (editUri = ''), (editFetch = f.fetchDuplicates), (editOpen = true))}>{t('common.edit')}</button>
                 <button class="btn small danger" onclick={() => ((removing = f.name), (removeOpen = true))}>{t('common.delete')}</button>
               </td>
             </tr>
@@ -322,9 +323,13 @@
       <input id="rss-uri" class="input" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder={t('sab.savedReplace')} bind:value={editUri} />
       <small class="dim">{t('sab.rss.savedUrls', { urls: editing?.uris.join(', ') ?? '' })}</small>
     </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" bind:checked={editFetch} /> {t('sab.rss.fetchDuplicates')}</label>
+      <small class="dim">{t('sab.rss.fetchDuplicatesHelp')}</small>
+    </div>
     <div class="actions">
       <button type="button" class="btn" disabled={busy} onclick={() => (editOpen = false)}>{t('common.cancel')}</button>
-      <button class="btn primary" disabled={busy || !editUri.trim()}>{t('arr.save')}</button>
+      <button class="btn primary" disabled={busy || (!editUri.trim() && editFetch === editing?.fetchDuplicates)}>{t('arr.save')}</button>
     </div>
   </form>
 </Dialog>
