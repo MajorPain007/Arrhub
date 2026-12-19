@@ -200,23 +200,31 @@
             </tr>
           {/each}
         </tbody>
+        <tfoot>
+          <tr>
+            <td colspan={type === 'sonarr' ? 8 : 6}>
+              <div class="bottom">
+                <label class="all">
+                  <input type="checkbox" checked={importable > 0 && chosen.length === importable} indeterminate={chosen.length > 0 && chosen.length < importable} disabled={importable === 0} onchange={(e) => (rows = selectAll(type, rows!, e.currentTarget.checked))} />
+                  {t('act.selectAll')}
+                </label>
+                <div class="go">
+                  {#if !fixed}
+                    <label class="field">
+                      <span>{t('import.mode')}</span>
+                      <select class="input" bind:value={mode}>
+                        <option value="copy">{t('import.copy')}</option>
+                        <option value="move">{t('import.move')}</option>
+                      </select>
+                    </label>
+                  {/if}
+                  <button class="btn primary" disabled={importing || chosen.length === 0} onclick={run}>{t('import.importCount', { count: chosen.length })}</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tfoot>
       </table>
-      <div class="actions bottom" class:free={!fixed}>
-        <label class="all">
-          <input type="checkbox" checked={importable > 0 && chosen.length === importable} indeterminate={chosen.length > 0 && chosen.length < importable} disabled={importable === 0} onchange={(e) => (rows = selectAll(type, rows!, e.currentTarget.checked))} />
-          {t('act.selectAll')}
-        </label>
-        {#if !fixed}
-          <label class="field">
-            <span>{t('import.mode')}</span>
-            <select class="input" bind:value={mode}>
-              <option value="copy">{t('import.copy')}</option>
-              <option value="move">{t('import.move')}</option>
-            </select>
-          </label>
-        {/if}
-        <button class="btn primary" disabled={importing || chosen.length === 0} onclick={run}>{t('import.importCount', { count: chosen.length })}</button>
-      </div>
     {/if}
   {/if}
 </div>
@@ -237,27 +245,45 @@
     gap: var(--s2);
   }
 
+  tfoot td {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: var(--s3);
+    border-top: 1px solid var(--line2);
+    border-bottom: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: var(--glass-bar);
+    backdrop-filter: var(--lg-filter);
+  }
+
   .bottom {
+    display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
-    margin-top: 0;
+    justify-content: flex-end;
+    gap: var(--s2);
+  }
+
+  .all,
+  .go {
+    position: sticky;
+    display: flex;
+    gap: var(--s2);
   }
 
   .all {
-    display: flex;
+    left: var(--s3);
     align-items: center;
-    gap: var(--s2);
     min-height: var(--tap);
     margin-right: auto;
   }
 
-  .free {
-    position: sticky;
-    bottom: 0;
-    padding: var(--s3) 0;
-    border-top: 1px solid var(--line2);
-    background: var(--glass-bar);
-    backdrop-filter: var(--lg-filter);
+  .go {
+    right: var(--s3);
+    align-items: flex-end;
   }
+
 
   .grow {
     flex: 1 1 260px;
@@ -281,15 +307,16 @@
     }
 
     td select {
-      width: 160px;
+      width: 100%;
+      min-width: 110px;
     }
 
     .se select {
-      width: 130px;
+      min-width: 90px;
     }
 
     .ep select {
-      width: 260px;
+      min-width: 170px;
     }
   }
 
@@ -303,8 +330,20 @@
   }
 
 
-  td select {
-    min-width: 0;
-    max-width: 100%;
+  @media (max-width: 768px) {
+    td select {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    tfoot,
+    tfoot tr {
+      display: block;
+    }
+
+    tfoot td {
+      border: 1px solid var(--line2);
+      border-radius: var(--radius);
+    }
   }
 </style>
