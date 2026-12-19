@@ -23,10 +23,10 @@ test('the menu offers Library Import after Add New', () => {
   }
 });
 
-test('Library Import opens its own page and Manual Import is unchanged', () => {
+test('Library Import opens its own page and Manual Import has none', () => {
   for (const type of ['sonarr', 'radarr']) {
     assert.equal(pageOf(type, { page: 'app', id: 's', area: 'library', sub: 'import' }), 'libimport');
-    assert.equal(pageOf(type, { page: 'app', id: 's', area: 'activity', sub: 'import' }), 'import');
+    assert.equal(pageOf(type, { page: 'app', id: 's', area: 'activity', sub: 'import' }), 'queue');
   }
   const p: AppPage = 'libimport';
   assert.equal(p, 'libimport');

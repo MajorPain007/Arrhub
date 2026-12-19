@@ -37,7 +37,7 @@ test('the queue badge counts all entries, or those of one instance', () => {
 test('the menu marks Queue and Activity entries with the instance whose count they show', () => {
   const app = { id: 'sonarr', type: 'sonarr' };
   const route = { page: 'app' as const, id: 'sonarr', area: 'activity' as const, sub: 'history' };
-  assert.deepEqual(segmentsOf('sonarr', route, 'sonarr').map((s) => [s.label, s.queue]), [['Queue', 'sonarr'], ['History', undefined], ['Blocklist', undefined], ['Manual Import', undefined]]);
+  assert.deepEqual(segmentsOf('sonarr', route, 'sonarr').map((s) => [s.label, s.queue]), [['Queue', 'sonarr'], ['History', undefined], ['Blocklist', undefined]]);
   assert.equal(barOf({ page: 'app', id: 'sonarr' }, app).items.find((e) => e.label === 'Activity')?.queue, 'sonarr');
   assert.equal(barOf({ page: 'app', id: 'sonarr' }, app).items.find((e) => e.label === 'Calendar')?.queue, undefined);
   assert.equal(overviewSidebar({ page: 'overview' }).top.find((e) => e.label === 'Activity')?.queue, '');

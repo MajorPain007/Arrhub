@@ -28,7 +28,6 @@
   import Settings from './pages/Settings.svelte';
   import ArrSettings from './pages/ArrSettings.svelte';
   import SabSettings from './pages/SabSettings.svelte';
-  import ManualImport from './pages/ManualImport.svelte';
   import ProwlarrHistory from './pages/ProwlarrHistory.svelte';
   import ProwlarrStats from './pages/ProwlarrStats.svelte';
   import Wanted from './pages/Wanted.svelte';
@@ -146,8 +145,6 @@
             <Collections {instance} />
           {:else if page === 'discover'}
             <Discover {instance} />
-          {:else if page === 'import'}
-            <ManualImport {instance} />
           {:else if page === 'blocklist'}
             <Blocklist {instance} />
           {:else if instance.type === 'sabnzbd' && (page === 'settings' || page === 'system')}

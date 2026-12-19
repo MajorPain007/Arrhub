@@ -177,7 +177,7 @@ test('a rejected release is downloaded only after a danger confirmation', () => 
 test('ManualImport copies by default from a folder and lets the app decide from the queue', () => {
   assert.deepEqual(uses('ManualImport', ['mode']), [
     'let mode = $state<ImportMode>(defaultImportMode());',
-    "const call = importCall(type, instance.id, chosen, fixed ? 'auto' : mode);",
+    "const call = importCall(type, instance.id, chosen, queued ? 'auto' : mode);",
     'mode = defaultImportMode();',
     "<span>{t('import.mode')}</span>",
     'bind:value={mode}',

@@ -4,20 +4,17 @@
   import Notice from '../components/Notice.svelte';
   import ScoreCell from '../components/ScoreCell.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import Toolbar from '../components/Toolbar.svelte';
   import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, base, commandStatusUrl, newestFirst, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
   import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { parseHash } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   type Title = { id: number; title: string; path: string };
 
-  let { instance, fixed, ondone }: { instance: Instance; fixed?: Source; ondone?: () => void } = $props();
+  let { instance, queued, ondone }: { instance: Instance; queued?: string; ondone: () => void } = $props();
   let type = $derived(instance.type as ArrType);
   let folder = $state('');
   let download = $state('');
@@ -45,12 +42,12 @@
 
   $effect(() => {
     void prepare();
-    if (fixed) void scan(fixed);
+    if (queued) void scan({ downloadId: queued });
   });
 
   async function prepare() {
     try {
-      const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), fixed ? { records: [] } : request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
+      const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), queued ? { records: [] } : request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
       if (leave.signal.aborted) return;
       titles = list.map((t) => ({ id: t.id, title: t.title, path: t.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
       downloads = queueDownloads(queue.records);
@@ -113,14 +110,14 @@
     importing = true;
     error = '';
     try {
-      const call = importCall(type, instance.id, chosen, fixed ? 'auto' : mode);
+      const call = importCall(type, instance.id, chosen, queued ? 'auto' : mode);
       const started = await request<{ id: number }>(call.method, call.path, call.body);
       const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120, leave.signal);
       if (end.state === 'stopped') return;
       if (end.state === 'failed') throw new Error(t('import.failed', { error: end.message }));
       toast(end.state === 'completed' ? t('import.done', { count: chosen.length }) : t('import.running'), end.state === 'completed');
       mode = defaultImportMode();
-      if (fixed) ondone?.();
+      if (queued) ondone();
       else await scan(source!);
     } catch (e) {
       error = messageOf(e);
@@ -128,15 +125,10 @@
       importing = false;
     }
   }
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
 
-{#if !fixed}
-  <Toolbar label={t('menu.activity')} {segments} />
-{/if}
-
 <div class="page">
-  {#if !fixed}
+  {#if !queued}
   <form class="source" onsubmit={(e) => (e.preventDefault(), scanFolder())}>
     <label class="field grow">
       <span>{t('import.folderIn', { name: instance.name || instance.id })}</span>
@@ -209,7 +201,7 @@
                   {t('act.selectAll')}
                 </label>
                 <div class="go">
-                  {#if !fixed}
+                  {#if !queued}
                     <label class="field">
                       <span>{t('import.mode')}</span>
                       <select class="input" bind:value={mode}>

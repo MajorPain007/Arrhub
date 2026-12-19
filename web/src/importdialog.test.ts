@@ -25,9 +25,12 @@ test('Activity opens the import dialog from a button on rows that need an import
   assert.match(src, /attentionCount\(/);
 });
 
-test('ManualImport takes an optional fixed source prop', () => {
+test('ManualImport takes an optional queued download and is opened only as a dialog', () => {
   const props = read('pages/ManualImport.svelte').split('\n').filter((l) => l.includes('$props()'));
-  assert.ok(props.some((l) => /\bfixed\b/.test(l)), props.join('\n'));
+  assert.ok(props.some((l) => /\bqueued\?: string\b/.test(l)), props.join('\n'));
+  assert.doesNotMatch(read('Shell.svelte'), /ManualImport/);
+  for (const f of ['pages/Wanted.svelte', 'pages/Library.svelte']) assert.match(read(f), /<ImportDialog bind:open=\{importOpen\} \{instance\} \/>/, f);
+  assert.match(read('pages/Wanted.svelte'), /kind === 'missing' \? \[\{ label: t\('wanted\.manualImport'\)/);
 });
 
 test('Activity shows Import only for canImport rows and hints at Manual Import without a download id', () => {

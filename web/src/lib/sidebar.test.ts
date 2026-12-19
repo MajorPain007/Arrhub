@@ -75,8 +75,8 @@ test('only the active entry carries children', () => {
   const app = sidebarOf(route, apps).apps.find((a) => a.id === 'tv')!;
   const active = app.items.filter((i) => i.active);
   assert.deepEqual(labels(active), ['Activity']);
-  assert.deepEqual(labels(active[0].children), ['Queue', 'History', 'Blocklist', 'Manual Import']);
-  assert.deepEqual(active[0].children.map((c) => c.active), [true, false, false, false]);
+  assert.deepEqual(labels(active[0].children), ['Queue', 'History', 'Blocklist']);
+  assert.deepEqual(active[0].children.map((c) => c.active), [true, false, false]);
   for (const i of app.items.filter((x) => !x.active)) assert.deepEqual(i.children, [], i.label);
 });
 
@@ -149,7 +149,7 @@ test('a detail page keeps the library segment active', () => {
 
 test('segments of the home page and of radarr follow the menu', () => {
   assert.deepEqual(segmentsOf('radarr', { page: 'app', id: 'film' }, 'film').map((s) => s.label), ['Library', 'Add New', 'Library Import', 'Collections', 'Discover']);
-  assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'activity', sub: 'import' }, 'tv').map((s) => [s.label, s.active]), [['Queue', false], ['History', false], ['Blocklist', false], ['Manual Import', true]]);
+  assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'activity', sub: 'blocklist' }, 'tv').map((s) => [s.label, s.active]), [['Queue', false], ['History', false], ['Blocklist', true]]);
 });
 
 test('settings, system and groupless areas have no segments', () => {

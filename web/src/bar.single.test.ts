@@ -100,7 +100,7 @@ test('on the phone the large title and the 52 px toolbar row stay', () => {
 });
 
 test('the pages keep using the Toolbar component with label and segments', () => {
-  for (const f of ['pages/Library.svelte', 'pages/Wanted.svelte', 'pages/Activity.svelte', 'pages/Add.svelte', 'components/Blocklist.svelte', 'pages/ManualImport.svelte']) {
+  for (const f of ['pages/Library.svelte', 'pages/Wanted.svelte', 'pages/Activity.svelte', 'pages/Add.svelte', 'components/Blocklist.svelte']) {
     const m = markupOf(read(f));
     assert.match(m, /<Toolbar\b[\s\S]{0,400}?\blabel=/, f);
     assert.match(m, /<Toolbar\b[\s\S]{0,400}?\{segments\}/, f);

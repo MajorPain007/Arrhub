@@ -14,7 +14,7 @@ test('Sonarr and Radarr have the structure of the original apps', () => {
   const children = (type: string, label: string) => appMenu(type).find((m) => m.label === label)?.children?.map((c) => c.label);
   assert.deepEqual(children('sonarr', 'Series'), ['Library', 'Add New', 'Library Import']);
   assert.deepEqual(children('radarr', 'Movies'), ['Library', 'Add New', 'Library Import', 'Collections', 'Discover']);
-  assert.deepEqual(children('sonarr', 'Activity'), ['Queue', 'History', 'Blocklist', 'Manual Import']);
+  assert.deepEqual(children('sonarr', 'Activity'), ['Queue', 'History', 'Blocklist']);
   assert.deepEqual(children('sonarr', 'Wanted'), ['Missing', 'Cutoff Unmet']);
   assert.deepEqual(children('sonarr', 'System'), ['Status', 'Tasks', 'Backup', 'Updates', 'Logs']);
   const settings = children('sonarr', 'Settings') ?? [];
@@ -52,7 +52,6 @@ test('exactly one point is active, the open group follows the address', () => {
   assert.deepEqual(active('sonarr', '#/app/x/library/add'), ['Series/Add New']);
   assert.deepEqual(active('sonarr', '#/app/x/calendar'), ['Calendar/Calendar']);
   assert.deepEqual(active('sonarr', '#/app/x/activity'), ['Activity/Queue']);
-  assert.deepEqual(active('sonarr', '#/app/x/activity/import'), ['Activity/Manual Import']);
   assert.deepEqual(active('sonarr', '#/app/x/wanted/cutoff'), ['Wanted/Cutoff Unmet']);
   assert.deepEqual(active('sonarr', '#/app/x/settings'), ['Settings/Media Management']);
   assert.deepEqual(active('radarr', '#/app/x/settings/indexer'), ['Settings/Indexers']);

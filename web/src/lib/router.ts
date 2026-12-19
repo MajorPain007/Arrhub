@@ -15,7 +15,7 @@ const itemID = /^[1-9][0-9]{0,8}$/;
 export const subAreas: Record<Area, readonly string[]> = {
   library: ['add', 'import', 'collections', 'discover'],
   calendar: [],
-  activity: ['history', 'blocklist', 'import'],
+  activity: ['history', 'blocklist'],
   wanted: ['cutoff'],
   stats: [],
   history: [],
@@ -78,7 +78,7 @@ export function legacyTarget(hash: string): string | null {
   else if (itemID.test(rest)) target = `library/${rest}`;
   else if (rest === 'add') target = `library/add${query}`;
   else if (rest === 'wanted' || rest === 'settings') target = rest;
-  else if (rest === 'import') target = 'activity/import';
+  else if (rest === 'import') target = 'wanted';
   else if (parts[0] === 'settings' && parts.length === 2) target = movedSettings.get(parts[1]) ?? rest;
   else return null;
   const to = `#/app/${id}${target ? `/${target}` : ''}`;

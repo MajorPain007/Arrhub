@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  wantedUrl, wantedSorts, defaultWantedView, unmonitorCall, interactiveTarget, rowRoute, manualImportRoute,
+  wantedUrl, wantedSorts, defaultWantedView, unmonitorCall, interactiveTarget, rowRoute,
   wantedFields, wantedFieldsKey, storedWantedFields, wantedCells,
   type WantedRecord, type WantedView,
 } from './wanted.ts';
@@ -90,7 +90,6 @@ test('row routes open the series with the episode or the movie', () => {
   assert.deepEqual(rowRoute('sonarr', 'inst', { id: 9, seriesId: 5 }), { page: 'app', id: 'inst', area: 'library', item: 5, episode: 9 });
   assert.deepEqual(rowRoute('radarr', 'inst', { id: 9, movieId: 9 }), { page: 'app', id: 'inst', area: 'library', item: 9 });
   assert.ok(!('episode' in rowRoute('radarr', 'inst', { id: 9, movieId: 9 })));
-  assert.deepEqual(manualImportRoute('inst'), { page: 'app', id: 'inst', area: 'activity', sub: 'import' });
 });
 
 test('field lists per app and list', () => {

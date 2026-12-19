@@ -4,6 +4,7 @@
   import Empty from '../components/Empty.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
   import Icon from '../components/Icon.svelte';
+  import ImportDialog from '../components/ImportDialog.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -20,7 +21,6 @@
   import {
     defaultWantedView,
     interactiveTarget,
-    manualImportRoute,
     rowRoute,
     searchAll,
     searchSelected,
@@ -51,6 +51,7 @@
   let allOpen = $state(false);
   let unmonitorOpen = $state(false);
   let optioning = $state(false);
+  let importOpen = $state(false);
   let filter = $state<WantedFilter>('monitored');
   const startView = () => defaultWantedView(instance.type as ArrType);
   const fieldsKey = () => `${wantedFieldsKey(instance.type as ArrType)}.${kind}`;
@@ -160,7 +161,7 @@
     { label: t('lib.searchSelected'), icon: 'check', disabled: busy || selected.length === 0, onclick: searchChosen },
     { label: t('lib.searchAll'), icon: 'search', disabled: busy, onclick: () => (allOpen = true) },
     { label: t('wanted.unmonitorSelected'), icon: 'bookmark', disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },
-    { label: t('wanted.manualImport'), icon: 'inbox', onclick: () => (location.hash = hrefFor(manualImportRoute(instance.id))) },
+    ...(kind === 'missing' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, onclick: () => (importOpen = true) }] : []),
     { label: t('wanted.options'), icon: 'settings', onclick: () => (optioning = true) },
   ]}
 />
@@ -237,6 +238,8 @@
 </ConfirmDialog>
 
 <FieldPicker bind:open={optioning} title={t('wanted.optionsTitle')} options={wantedFields(type, kind)} value={fields} onchange={setFields} />
+
+<ImportDialog bind:open={importOpen} {instance} />
 
 <style>
   .page,

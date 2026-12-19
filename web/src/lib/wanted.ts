@@ -81,8 +81,6 @@ export const interactiveTarget = (type: ArrType, row: { id: number }): ReleaseTa
 export const rowRoute = (type: ArrType, instance: string, row: { id: number; seriesId?: number; movieId?: number }): AppRoute =>
   type === 'sonarr' ? { page: 'app', id: instance, area: 'library', item: row.seriesId, episode: row.id } : { page: 'app', id: instance, area: 'library', item: row.movieId };
 
-export const manualImportRoute = (instance: string): AppRoute => ({ page: 'app', id: instance, area: 'activity', sub: 'import' });
-
 export function wantedFields(type: ArrType, kind: Kind): { key: string; label: string }[] {
   const quality = kind === 'cutoff' ? [{ key: 'quality', label: t('act.col.quality') }, { key: 'languages', label: t('act.col.languages') }] : [];
   const searched = { key: 'lastSearched', label: t('wanted.lastSearched') };

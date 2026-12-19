@@ -23,7 +23,6 @@ test('app routes carry instance, area, sub area and title', () => {
   assert.deepEqual(parseHash('#/app/sonarr/calendar'), { page: 'app', id: 'sonarr', area: 'calendar' });
   assert.deepEqual(parseHash('#/app/sonarr/activity/history'), { page: 'app', id: 'sonarr', area: 'activity', sub: 'history' });
   assert.deepEqual(parseHash('#/app/sonarr/activity/blocklist'), { page: 'app', id: 'sonarr', area: 'activity', sub: 'blocklist' });
-  assert.deepEqual(parseHash('#/app/sonarr/activity/import'), { page: 'app', id: 'sonarr', area: 'activity', sub: 'import' });
   assert.deepEqual(parseHash('#/app/sonarr/wanted/cutoff'), { page: 'app', id: 'sonarr', area: 'wanted', sub: 'cutoff' });
   assert.deepEqual(parseHash('#/app/sonarr/settings/downloadclient'), { page: 'app', id: 'sonarr', area: 'settings', sub: 'downloadclient' });
   assert.deepEqual(parseHash('#/app/sonarr/system/tasks'), { page: 'app', id: 'sonarr', area: 'system', sub: 'tasks' });
@@ -50,7 +49,7 @@ test('the add page carries the search term from ?q=, no other page takes a query
     assert.deepEqual(r, { page: 'app', id: 'sonarr', area: 'library', sub: 'add' }, h);
     assert.equal('term' in r, false, h);
   }
-  for (const h of ['#/app/sonarr?q=x', '#/app/sonarr/library?q=x', '#/app/sonarr/library/7?q=x', '#/app/sonarr/wanted?q=x', '#/app/sonarr/activity/import?q=x']) {
+  for (const h of ['#/app/sonarr?q=x', '#/app/sonarr/library?q=x', '#/app/sonarr/library/7?q=x', '#/app/sonarr/wanted?q=x']) {
     assert.deepEqual(parseHash(h), { page: 'notfound' }, h);
   }
 });
@@ -78,7 +77,7 @@ test('old instance addresses lead to the matching new page', () => {
     ['#/instance/sonarr/add', '#/app/sonarr/library/add'],
     ['#/instance/sonarr/add?q=Foo%20Bar', '#/app/sonarr/library/add?q=Foo%20Bar'],
     ['#/instance/sonarr/wanted', '#/app/sonarr/wanted'],
-    ['#/instance/sonarr/import', '#/app/sonarr/activity/import'],
+    ['#/instance/sonarr/import', '#/app/sonarr/wanted'],
     ['#/instance/sonarr/settings', '#/app/sonarr/settings'],
     ['#/instance/sonarr/settings/indexer', '#/app/sonarr/settings/indexer'],
     ['#/instance/radarr/settings/qualityprofile', '#/app/radarr/settings/qualityprofile'],

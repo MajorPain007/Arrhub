@@ -11,6 +11,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
   import Icon from '../components/Icon.svelte';
+  import ImportDialog from '../components/ImportDialog.svelte';
   import Menu from '../components/Menu.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import Notice from '../components/Notice.svelte';
@@ -89,6 +90,7 @@
   let monitorHow = $state('');
   let renaming = $state(false);
   let parsing = $state(false);
+  let importOpen = $state(false);
 
   let profileName = $derived(new Map(profiles.map((p) => [p.id, p.name])));
   let tagName = $derived(new Map(tags.map((t) => [t.id, t.label])));
@@ -496,7 +498,7 @@
     { label: refreshLabel(selected.length), icon: 'refresh', disabled: busy, onclick: updateTitles },
     { label: t('library.rss'), icon: 'rss', disabled: busy, onclick: () => run(rssSyncCall(instance.id), t('library.rss'), t('library.rssStarted')) },
     { label: searchLabel(selected.length), icon: 'search', disabled: busy, onclick: searchTitles },
-    ...(type === 'radarr' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, onclick: () => (location.hash = hrefFor({ page: 'app', id: instance.id, area: 'activity', sub: 'import' })) }] : []),
+    ...(type === 'radarr' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, onclick: () => (importOpen = true) }] : []),
     { label: t('library.selectMode'), icon: 'select', pressed: selecting, onclick: toggleSelecting },
     ...(type === 'sonarr' ? [{ label: t('parse.title'), icon: 'logs' as const, onclick: () => (parsing = true) }] : []),
   ]}
@@ -905,6 +907,7 @@
 <BulkRenameDialog bind:open={renaming} {type} instance={instance.id} ids={selected} titles={new Map((items ?? []).map((i) => [i.id, i.title]))} />
 
 <ParseDialog bind:open={parsing} {type} instance={instance.id} />
+<ImportDialog bind:open={importOpen} {instance} />
 
 <ConfirmDialog bind:open={deleting} title={t('library.deleteAsk', { title: count(selected.length) })} label={t('library.deleteOf', { name: count(selected.length) })} danger onconfirm={removeSelected}>
   <p>{t('library.removedFrom', { title: count(selected.length), name: instance.name || instance.id })}</p>

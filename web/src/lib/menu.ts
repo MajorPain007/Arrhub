@@ -14,7 +14,7 @@ export function appMenu(type: string): MenuItem[] {
     return [
       group(type === 'sonarr' ? t('menu.series') : t('menu.movies'), 'library', [item(t('menu.library'), 'library'), item(t('menu.addNew'), 'library', 'add'), item(t('menu.libraryImport'), 'library', 'import'), ...(type === 'radarr' ? [item(t('menu.collections'), 'library', 'collections'), item(t('menu.discover'), 'library', 'discover')] : [])]),
       item(t('menu.calendar'), 'calendar'),
-      group(t('menu.activity'), 'activity', [item(t('menu.queue'), 'activity'), item(t('menu.history'), 'activity', 'history'), item(t('menu.blocklist'), 'activity', 'blocklist'), item(t('menu.manualImport'), 'activity', 'import')]),
+      group(t('menu.activity'), 'activity', [item(t('menu.queue'), 'activity'), item(t('menu.history'), 'activity', 'history'), item(t('menu.blocklist'), 'activity', 'blocklist')]),
       group(t('menu.wanted'), 'wanted', [item(t('menu.missing'), 'wanted'), item(t('menu.cutoff'), 'wanted', 'cutoff')]),
       group(t('menu.settings'), 'settings', sectionsFor(type).map((s) => item(sectionLabel(s), 'settings', s.key))),
       group(t('menu.system'), 'system', systemSections.map((s) => item(sectionLabel(s), 'system', s.key))),

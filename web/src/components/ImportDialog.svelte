@@ -4,9 +4,11 @@
   import Dialog from './Dialog.svelte';
   import type { Instance } from '../lib/instances.ts';
 
-  let { open = $bindable(false), instance, downloadId, title, ondone }: { open?: boolean; instance: Instance; downloadId: string; title: string; ondone: () => void } = $props();
+  let { open = $bindable(false), instance, downloadId, title, ondone }: { open?: boolean; instance: Instance; downloadId?: string; title?: string; ondone?: () => void } = $props();
 </script>
 
-<Dialog bind:open title={t('act.importItem', { name: title })} wide>
-  <ManualImport {instance} fixed={{ downloadId }} ondone={() => ((open = false), ondone())} />
+<Dialog bind:open title={downloadId ? t('act.importItem', { name: title ?? '' }) : t('wanted.manualImport')} wide>
+  {#if open}
+    <ManualImport {instance} queued={downloadId} ondone={() => ((open = false), ondone?.())} />
+  {/if}
 </Dialog>
