@@ -2306,6 +2306,7 @@ export const de: Partial<Record<Key, Text>> = {
   'sab.pp.2': '+Entpacken',
   'sab.pp.3': '+Löschen',
   'sab.loginNeeded': 'SABnzbd verlangt auf dieser Seite seine eigene Anmeldung. arrhub erreicht SABnzbd nur über den API-Key. Nutze dafür SABnzbd selbst oder schalte die Anmeldung von SABnzbd ab.',
+  'sab.tooOld': 'Diese Aktion braucht SABnzbd 5.2 oder neuer. Aktualisiere SABnzbd.',
   'sab.verify.0': 'Deaktiviert',
   'sab.verify.1': 'Minimal',
   'sab.verify.2': 'Mittel',

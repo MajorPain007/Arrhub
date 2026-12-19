@@ -2306,6 +2306,7 @@ export const en = {
   'sab.pp.2': '+Unpack',
   'sab.pp.3': '+Delete',
   'sab.loginNeeded': 'SABnzbd asks for its own login on this page. arrhub reaches SABnzbd only through its API key, so use SABnzbd itself for this or remove the login of SABnzbd.',
+  'sab.tooOld': 'This action needs SABnzbd 5.2 or newer. Update SABnzbd.',
   'sab.verify.0': 'Disabled',
   'sab.verify.1': 'Minimal',
   'sab.verify.2': 'Medium',

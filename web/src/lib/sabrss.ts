@@ -67,18 +67,21 @@ async function webOrApi(instance: string, path: string, params: [string, string]
 }
 
 export const addFeed = (instance: string, name: string, uri: string, enable: boolean): Promise<void> =>
-  webOrApi(instance, 'config/rss/add_rss_feed', [['feed', name], ['uri', uri], ['enable', enable ? '1' : '0']], feedCall(instance, name, [['uri', uri], ['enable', enable ? '1' : '0']]));
+  webOrApi(instance, 'config/rss/add_rss_feed', [['feed_new_name', name], ['uri', uri], ['enable', enable ? '1' : '0']], feedCall(instance, name, [['uri', uri], ['enable', enable ? '1' : '0']]));
 
 export const deleteFeed = (instance: string, name: string): Promise<void> =>
   webOrApi(instance, 'config/rss/del_rss_feed', [['feed', name]], sabCall(instance, [['mode', 'del_config'], ['section', 'rss'], ['keyword', name]]));
 
-export const readFeed = (instance: string, feed: string): Promise<void> => sabWebAction(instance, 'config/rss/test_rss_feed', [['feed', feed]]);
+export async function readFeed(instance: string, feed: string): Promise<void> {
+  const errors = (await sabWebAction(instance, 'config/rss/test_rss_feed', [['feed', feed]])).trim();
+  if (errors) throw new Error(errors);
+}
 
-export const forceDownload = (instance: string, feed: string): Promise<void> => sabWebAction(instance, 'config/rss/download_rss_feed', [['feed', feed]]);
+export const forceDownload = (instance: string, feed: string) => sabWebAction(instance, 'config/rss/download_rss_feed', [['feed', feed]]);
 
-export const clearDownloaded = (instance: string, feed: string): Promise<void> => sabWebAction(instance, 'config/rss/clean_rss_jobs', [['feed', feed]]);
+export const clearDownloaded = (instance: string, feed: string) => sabWebAction(instance, 'config/rss/clean_rss_jobs', [['feed', feed]]);
 
-export const downloadItem = (instance: string, feed: string, item: Pick<RssItem, 'url' | 'nzbname'>): Promise<void> =>
+export const downloadItem = (instance: string, feed: string, item: Pick<RssItem, 'url' | 'nzbname'>) =>
   sabWebAction(instance, 'config/rss/download', [['feed', feed], ['url', item.url], ['nzbname', item.nzbname]]);
 
 const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", raquo: '»', nbsp: ' ' };
@@ -123,4 +126,4 @@ export const nextScanOf = (html: string): string => {
   return /^[^:]*:\s*(.+)$/.exec(text(label))?.[1] ?? '';
 };
 
-export const resultsPage = async (instance: string, feed: string) => resultsOf(await sabWeb(instance, 'config/rss/', [['feed', feed]]));
+export const resultsPage = async (instance: string, feed: string) => resultsOf(await sabWeb(instance, 'config/rss', [['feed', feed]]));

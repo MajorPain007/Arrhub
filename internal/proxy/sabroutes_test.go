@@ -12,7 +12,7 @@ func TestSabnzbdPassesTheAPIAndTheWebRoutesArrhubUses(t *testing.T) {
 		"api/?mode=version",
 		"config/",
 		"config",
-		"config/server/clrServer?server=news",
+		"config/server/clear_server?server=news",
 		"config/rss/?feed=Feed",
 		"config/rss/test_rss_feed?feed=Feed",
 		"config/rss/download_rss_feed?feed=Feed",
@@ -27,8 +27,12 @@ func TestSabnzbdPassesTheAPIAndTheWebRoutesArrhubUses(t *testing.T) {
 			if rec := e.do(http.MethodGet, "/api/i/sab/"+p, nil); rec.Code != http.StatusOK {
 				t.Errorf("status = %d, want 200: %s", rec.Code, rec.Body)
 			}
-			if u.count() != 1 {
-				t.Errorf("upstream requests = %d, want 1", u.count())
+			path, query, _ := strings.Cut(p, "?")
+			if rec := e.do(http.MethodPost, "/api/i/sab/"+path, strings.NewReader(query+"&csrf_token=abc"), withHeader("Content-Type", "application/x-www-form-urlencoded")); rec.Code != http.StatusOK {
+				t.Errorf("POST status = %d, want 200: %s", rec.Code, rec.Body)
+			}
+			if u.count() != 2 {
+				t.Errorf("upstream requests = %d, want 2", u.count())
 			}
 		})
 	}
@@ -44,6 +48,7 @@ func TestSabnzbdRejectsEveryOtherWebRoute(t *testing.T) {
 		"config/notify/",
 		"config/server/",
 		"config/server/delServer?server=news",
+		"config/server/clrServer?server=news",
 		"config/rss/upd_rss_feed?feed=Feed",
 		"config/rss/download/extra",
 		"config/scheduling/addSchedule",

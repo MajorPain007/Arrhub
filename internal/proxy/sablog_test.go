@@ -39,7 +39,7 @@ func TestSabCallsThatChangeSomethingAreLoggedWithTheUser(t *testing.T) {
 		"api?mode=queue&mode=pause":                                     true,
 		"api":                                                           true,
 		"config/rss/download_rss_feed?feed=one":                         true,
-		"config/server/clrServer?server=news.example.com":               true,
+		"config/server/clear_server?server=news.example.com":            true,
 	} {
 		e.logs.Reset()
 		if rec := e.do(http.MethodGet, "/api/i/sab/"+target, nil); rec.Code != http.StatusOK {

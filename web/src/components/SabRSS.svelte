@@ -49,7 +49,7 @@
     } catch (e) {
       error = messageOf(e);
     }
-    sabWeb(instance, 'config/rss/').then((html) => (next = nextScanOf(html)), () => (next = ''));
+    sabWeb(instance, 'config/rss').then((html) => (next = nextScanOf(html)), () => (next = ''));
   }
 
   load();
@@ -156,7 +156,7 @@
     await loadResults();
   }
 
-  const pageAction = (work: () => Promise<void>, done: string) => act(work, done).then(loadResults);
+  const pageAction = (work: () => Promise<unknown>, done: string) => act(work, done).then(loadResults);
 
   const download = (item: RssItem) => pageAction(() => downloadItem(instance, current, item), t('sab.rss.sent', { name: item.title }));
 </script>

@@ -259,7 +259,7 @@ var (
 	}
 	secretHost = map[string]bool{"apikey": true, "password": true, "sslcertpassword": true, "oidcclientsecret": true}
 	sabRoutes  = map[string]bool{
-		"/api": true, "/config": true, "/config/server/clrserver": true, "/config/rss": true, "/config/rss/test_rss_feed": true,
+		"/api": true, "/config": true, "/config/server/clear_server": true, "/config/rss": true, "/config/rss/test_rss_feed": true,
 		"/config/rss/download_rss_feed": true, "/config/rss/clean_rss_jobs": true, "/config/rss/download": true,
 		"/config/rss/add_rss_feed": true, "/config/rss/del_rss_feed": true,
 	}

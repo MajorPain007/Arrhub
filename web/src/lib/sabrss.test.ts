@@ -78,10 +78,13 @@ test('a page without an error has an empty error', () => {
 
 type Answer = { type?: string; status?: number; body?: string };
 
+const token = 'b2'.repeat(32);
+const tokenPage = `<script>var csrfToken = '${token}';</script>`;
+
 function fake(answers: Record<string, Answer>) {
   const seen: string[] = [];
-  globalThis.fetch = (async (url: string) => {
-    seen.push(url);
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    seen.push(init?.method === 'POST' ? `POST ${url} ${String(init.body)}` : url);
     const a = Object.entries(answers).find(([k]) => url.includes(k))?.[1] ?? {};
     const status = a.status ?? 200;
     return { type: a.type ?? 'basic', ok: status < 400, status, statusText: '', headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => a.body ?? '{"status":true}', json: async () => JSON.parse(a.body ?? '{"status":true}') } as unknown as Response;
@@ -90,19 +93,19 @@ function fake(answers: Record<string, Answer>) {
 }
 
 test('a feed is added and deleted through the SABnzbd pages, so it starts and ends without old results', async () => {
-  const seen = fake({ 'config/?': { body: 'ok' }, add_rss_feed: { type: 'opaqueredirect', status: 0 }, del_rss_feed: { type: 'opaqueredirect', status: 0 } });
+  const seen = fake({ 'config?': { body: tokenPage }, add_rss_feed: { type: 'opaqueredirect', status: 0 }, del_rss_feed: { type: 'opaqueredirect', status: 0 } });
   await addFeed('sab', 'New', 'https://idx.example/rss?r=1', true);
   await deleteFeed('sab', 'Old');
   assert.deepEqual(seen, [
-    '/api/i/sab/config/?',
-    '/api/i/sab/config/rss/add_rss_feed?feed=New&uri=https%3A%2F%2Fidx.example%2Frss%3Fr%3D1&enable=1',
-    '/api/i/sab/config/?',
-    '/api/i/sab/config/rss/del_rss_feed?feed=Old',
+    '/api/i/sab/config?',
+    `POST /api/i/sab/config/rss/add_rss_feed feed_new_name=New&uri=https%3A%2F%2Fidx.example%2Frss%3Fr%3D1&enable=1&csrf_token=${token}`,
+    '/api/i/sab/config?',
+    `POST /api/i/sab/config/rss/del_rss_feed feed=Old&csrf_token=${token}`,
   ]);
 });
 
 test('with a login of SABnzbd a feed is added and deleted through the API', async () => {
-  const seen = fake({ 'config/?': { type: 'opaqueredirect', status: 0 } });
+  const seen = fake({ 'config?': { type: 'opaqueredirect', status: 0 } });
   await addFeed('sab', 'New', 'https://idx.example/rss', false);
   await deleteFeed('sab', 'Old');
   assert.deepEqual(seen.filter((u) => u.includes('/api?')).map((u) => Object.fromEntries(params(u))), [
@@ -112,13 +115,13 @@ test('with a login of SABnzbd a feed is added and deleted through the API', asyn
 });
 
 test('a result is downloaded with its feed, link and name', async () => {
-  const seen = fake({ 'config/?': { body: 'ok' }, download: { type: 'opaqueredirect', status: 0 } });
+  const seen = fake({ 'config?': { body: tokenPage }, download: { type: 'opaqueredirect', status: 0 } });
   await downloadItem('sab', 'F', { url: 'https://idx.example/get?id=1&apikey=(hidden)', nzbname: 'A B' });
-  assert.equal(seen[1], '/api/i/sab/config/rss/download?feed=F&url=https%3A%2F%2Fidx.example%2Fget%3Fid%3D1%26apikey%3D%28hidden%29&nzbname=A+B');
+  assert.equal(seen[1], `POST /api/i/sab/config/rss/download feed=F&url=https%3A%2F%2Fidx.example%2Fget%3Fid%3D1%26apikey%3D%28hidden%29&nzbname=A+B&csrf_token=${token}`);
 });
 
 test('a download with a login of SABnzbd is reported', async () => {
-  fake({ 'config/?': { type: 'opaqueredirect', status: 0 } });
+  fake({ 'config?': { type: 'opaqueredirect', status: 0 } });
   await assert.rejects(downloadItem('sab', 'F', { url: 'u', nzbname: 'n' }), SabLoginNeeded);
 });
 

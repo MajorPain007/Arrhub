@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -387,9 +388,38 @@ func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing
 		}
 		return fetch(t, &web, http.MethodGet, arrhub+"/api/i/sabnzbd/"+path+"?"+q.Encode(), nil, nil)
 	}
+	action := func(path string, pairs ...string) answer {
+		t.Helper()
+		page := route("config")
+		token := regexp.MustCompile(`var csrfToken = '([^']+)'`).FindSubmatch(page.body)
+		if token == nil {
+			t.Fatalf("the config page of SABnzbd answered %d without session token (SABnzbd 5.2 or newer is needed): %.300s", page.status, page.body)
+		}
+		q := url.Values{}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			q.Add(pairs[i], pairs[i+1])
+		}
+		q.Set("csrf_token", string(token[1]))
+		req, err := http.NewRequest(http.MethodPost, arrhub+"/api/i/sabnzbd/"+path, strings.NewReader(q.Encode()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Arrhub", "1")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := web.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if where := resp.Header.Get("Location"); strings.Contains(where, "login") {
+			t.Fatalf("%s sent arrhub to the login of SABnzbd (%s)", path, where)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		return answer{resp.StatusCode, resp.Header.Get("Content-Type"), b}
+	}
 	sawRedirect := func(what string, a answer) {
 		t.Helper()
-		if a.status != http.StatusSeeOther {
+		if a.status != http.StatusFound && a.status != http.StatusSeeOther {
 			t.Fatalf("%s answered %d %s, want the redirect of SABnzbd", what, a.status, a.body)
 		}
 	}
@@ -404,9 +434,11 @@ func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing
 		inContainer(t, "arrhubtest-sabnzbd-1", "rm -f "+file)
 	})
 
-	sawRedirect("add_rss_feed", route("config/rss/add_rss_feed", "feed", feed, "uri", file, "enable", "0"))
-	sawRedirect("test_rss_feed", route("config/rss/test_rss_feed", "feed", feed))
-	page := route("config/rss/", "feed", feed)
+	sawRedirect("add_rss_feed", action("config/rss/add_rss_feed", "feed_new_name", feed, "uri", file, "enable", "0"))
+	if a := action("config/rss/test_rss_feed", "feed", feed); a.status != http.StatusOK || len(bytes.TrimSpace(a.body)) > 0 {
+		t.Fatalf("test_rss_feed answered %d %s, want 200 without errors", a.status, a.body)
+	}
+	page := route("config/rss", "feed", feed)
 	if page.status != http.StatusOK || bytes.Contains(page.body, []byte(itemKey)) || !bytes.Contains(page.body, []byte(job)) {
 		t.Fatalf("results page: status %d, shows the item %v, shows the key %v", page.status, bytes.Contains(page.body, []byte(job)), bytes.Contains(page.body, []byte(itemKey)))
 	}
@@ -415,7 +447,7 @@ func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing
 		t.Fatalf("the result link is not shown as %s", shown)
 	}
 
-	sawRedirect("download", route("config/rss/download", "feed", feed, "url", shown, "nzbname", job))
+	sawRedirect("download", action("config/rss/download", "feed", feed, "url", shown, "nzbname", job))
 	if queued := func() bool {
 		for range 20 {
 			h, _ := direct(t, "mode", "queue", "search", job)["queue"].(map[string]any)
@@ -429,7 +461,8 @@ func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing
 		t.Errorf("SABnzbd did not queue %s: it only downloads links of its feed results, so arrhub did not send the real link", job)
 	}
 
-	sawRedirect("del_rss_feed", route("config/rss/del_rss_feed", "feed", feed))
+	sawRedirect("del_rss_feed", action("config/rss/del_rss_feed", "feed", feed))
+	sawRedirect("clear_server", action("config/server/clear_server", "server", "arrhubtest-none"))
 	if rss, _ := sabSection(t, "rss")["rss"].([]any); strings.Contains(toJSON(rss), feed) {
 		t.Errorf("feeds after deleting: %v", rss)
 	}

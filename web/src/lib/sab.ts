@@ -565,16 +565,23 @@ export async function sabWeb(instance: string, path: string, params: [string, st
   return body;
 }
 
-export async function sabWebAction(instance: string, path: string, params: [string, string][]): Promise<void> {
-  await sabWeb(instance, 'config/');
-  try {
-    await sabWeb(instance, path, params);
-  } catch (e) {
-    if (!(e instanceof SabLoginNeeded)) throw e;
-  }
+export async function sabWebAction(instance: string, path: string, params: [string, string][]): Promise<string> {
+  const token = /var csrfToken = .([0-9a-f]{64})/.exec(await sabWeb(instance, 'config'))?.[1];
+  if (!token) throw new Error(t('sab.tooOld'));
+  const res = await fetch(`/api/i/${encodeURIComponent(instance)}/${path}`, {
+    method: 'POST',
+    headers: { 'X-Arrhub': '1', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: String(new URLSearchParams([...params, ['csrf_token', token]])),
+    credentials: 'same-origin',
+    redirect: 'manual',
+  });
+  if (res.type === 'opaqueredirect') return '';
+  const body = await res.text();
+  if (!res.ok) throw new ApiError(res.status, errorMessage(res.status, res.statusText, res.headers.get('Content-Type'), body));
+  return body;
 }
 
-export const clearServerCounters = (instance: string, server: string): Promise<void> => sabWebAction(instance, 'config/server/clrServer', [['server', server]]);
+export const clearServerCounters = (instance: string, server: string) => sabWebAction(instance, 'config/server/clear_server', [['server', server]]);
 
 export const serverVerify = () => named('sab.verify', '0', '1', '2', '3');
 
