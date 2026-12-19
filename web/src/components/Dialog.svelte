@@ -80,7 +80,7 @@
 
   @media (min-width: 769px) {
     dialog.wide {
-      width: min(1100px, calc(100vw - 2 * var(--s4)));
+      width: min(1440px, calc(100vw - 2 * var(--s4)));
     }
   }
 

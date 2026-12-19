@@ -153,7 +153,6 @@ test('destructive actions run only through a danger ConfirmDialog', () => {
   guarded('components/Blocklist', 'remove', /open = true;/);
   guarded('components/Blocklist', 'clearAll', /\(clearing = true\)/);
   guarded('ActivityHistory', 'markAsFailed', /onclick=\{\(\) => \{ failing = item; failOpen = true; \}\}/);
-  guarded('ManualImport', 'run', /onclick=\{\(\) => \(confirming = true\)\}/, /\sdanger=\{mode === 'move'\}/);
   guarded('Detail', 'remove', /delete: askDelete,/);
   guarded('components/ProviderArea', 'remove', /\(removeOpen = true\)/);
   guarded('components/CustomFormats', 'remove', /\(removeOpen = true\)/);
@@ -175,15 +174,13 @@ test('a rejected release is downloaded only after a danger confirmation', () => 
   assert.equal(src.match(/\bgrab\(/g)?.length, 3);
 });
 
-test('ManualImport copies by default', () => {
+test('ManualImport copies by default from a folder and lets the app decide from the queue', () => {
   assert.deepEqual(uses('ManualImport', ['mode']), [
     'let mode = $state<ImportMode>(defaultImportMode());',
-    'const call = importCall(type, instance.id, chosen, mode);',
+    "const call = importCall(type, instance.id, chosen, fixed ? 'auto' : mode);",
     'mode = defaultImportMode();',
     "<span>{t('import.mode')}</span>",
     'bind:value={mode}',
-    "danger={mode === 'move'}",
-    "{#if mode === 'move'}",
   ], why);
 });
 

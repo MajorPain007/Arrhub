@@ -39,6 +39,7 @@ export type ManualRow = {
   releaseType: string;
   itemId: number;
   title: string;
+  season: number | null;
   episodeIds: number[];
   episode: string;
   rejections: string[];
@@ -48,7 +49,7 @@ export type ManualRow = {
 };
 
 export type Source = { folder: string } | { downloadId: string };
-export type ImportMode = 'move' | 'copy';
+export type ImportMode = 'auto' | 'move' | 'copy';
 
 export function manualUrl(instance: string, source: Source): string {
   const query = 'folder' in source ? `folder=${encodeURIComponent(source.folder)}` : `downloadId=${encodeURIComponent(source.downloadId)}`;
@@ -92,6 +93,7 @@ export function manualRows(type: ArrType, raw: ManualRecord[]): ManualRow[] {
       releaseType: r.releaseType ?? 'unknown',
       itemId: item?.id ?? 0,
       title: item?.title ?? '',
+      season: type === 'sonarr' ? (r.seasonNumber ?? episodes[0]?.seasonNumber ?? null) : null,
       episodeIds: episodes.map((e) => e.id),
       episode: episodeLabel(episodes),
       rejections: (r.rejections ?? []).map((x) => x.reason),
@@ -103,9 +105,15 @@ export function manualRows(type: ArrType, raw: ManualRecord[]): ManualRow[] {
   });
 }
 
-export const assignItem = (row: ManualRow, item: { id: number; title: string }): ManualRow => ({ ...row, itemId: item.id, title: item.title, episodeIds: [], episode: '', selected: false });
+export const assignItem = (row: ManualRow, item: { id: number; title: string }): ManualRow => ({ ...row, itemId: item.id, title: item.title, season: null, episodeIds: [], episode: '', selected: false });
 
-export const assignEpisodes = (row: ManualRow, episodes: EpisodeRef[]): ManualRow => ({ ...row, episodeIds: episodes.map((e) => e.id), episode: episodeLabel(episodes), selected: episodes.length > 0 });
+export const assignSeason = (row: ManualRow, season: number | null): ManualRow => ({ ...row, season, episodeIds: [], episode: '', selected: false });
+
+export const assignEpisodes = (row: ManualRow, episodes: EpisodeRef[]): ManualRow => ({ ...row, season: episodes[0]?.seasonNumber ?? row.season, episodeIds: episodes.map((e) => e.id), episode: episodeLabel(episodes), selected: episodes.length > 0 });
+
+export const seasonsOf = (episodes: { seasonNumber: number }[]): number[] => [...new Set(episodes.map((e) => e.seasonNumber))].sort((a, b) => b - a);
+
+export const selectAll = (type: ArrType, rows: ManualRow[], on: boolean): ManualRow[] => rows.map((r) => ({ ...r, selected: on && canImport(type, r) }));
 
 export function importCall(type: ArrType, instance: string, rows: ManualRow[], mode: ImportMode): Call {
   const files = rows.map((r) => {

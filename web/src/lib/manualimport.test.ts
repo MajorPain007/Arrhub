@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignEpisodes, assignItem, canImport, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ManualRecord, type ManualRow } from './manualimport.ts';
+import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ManualRecord, type ManualRow } from './manualimport.ts';
 
 const Q = { quality: { id: 7, name: 'Bluray-1080p' }, revision: { version: 1 } };
 const L = [{ id: 1, name: 'English' }];
@@ -10,7 +10,7 @@ function rec(over: Partial<ManualRecord> = {}): ManualRecord {
 }
 
 function row(over: Partial<ManualRow> = {}): ManualRow {
-  return { path: '/dl/x.mkv', name: 'x.mkv', size: 1, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'G', downloadId: 'D', indexerFlags: 0, releaseType: 'unknown', itemId: 5, title: 'Show', episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true, ...over };
+  return { path: '/dl/x.mkv', name: 'x.mkv', size: 1, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'G', downloadId: 'D', indexerFlags: 0, releaseType: 'unknown', itemId: 5, title: 'Show', season: 1, episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true, ...over };
 }
 
 test('manualUrl asks for a folder or a download id and encodes both', () => {
@@ -44,7 +44,7 @@ test('manualRows of an empty list is empty', () => {
 
 test('manualRows maps a recognised sonarr file', () => {
   const [r] = manualRows('sonarr', [rec()]);
-  assert.deepEqual(r, { path: '/dl/a/Show.S01E02.mkv', name: 'Show.S01E02.mkv', size: 100, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'GRP', downloadId: 'D1', indexerFlags: 2, releaseType: 'singleEpisode', itemId: 5, title: 'Show', episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true });
+  assert.deepEqual(r, { path: '/dl/a/Show.S01E02.mkv', name: 'Show.S01E02.mkv', size: 100, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'GRP', downloadId: 'D1', indexerFlags: 2, releaseType: 'singleEpisode', itemId: 5, title: 'Show', season: 1, episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true });
   assert.equal(r.quality, Q);
   assert.equal(r.languages, L);
 });
@@ -81,7 +81,7 @@ test('manualRows joins several language names', () => {
 
 test('manualRows fills in defaults for missing fields', () => {
   const [r] = manualRows('sonarr', [{ path: '/x/y.mkv', size: 5 }]);
-  assert.deepEqual(r, { path: '/x/y.mkv', name: 'y.mkv', size: 5, quality: undefined, qualityName: 'Unknown', languages: [], language: '', releaseGroup: '', downloadId: '', indexerFlags: 0, releaseType: 'unknown', itemId: 0, title: '', episodeIds: [], episode: '', rejections: [], score: 0, formats: [], selected: false });
+  assert.deepEqual(r, { path: '/x/y.mkv', name: 'y.mkv', size: 5, quality: undefined, qualityName: 'Unknown', languages: [], language: '', releaseGroup: '', downloadId: '', indexerFlags: 0, releaseType: 'unknown', itemId: 0, title: '', season: null, episodeIds: [], episode: '', rejections: [], score: 0, formats: [], selected: false });
 });
 
 test('manualRows uses Unknown when the quality has no name', () => {
@@ -190,4 +190,34 @@ test('manualRows carries the custom format score and names of the file', () => {
   const [plain] = manualRows('radarr', [rec({ movie: { id: 1, title: 'M' } })]);
   assert.equal(plain.score, 0);
   assert.deepEqual(plain.formats, []);
+});
+
+test('manualRows takes the season from Sonarr, else from the first episode, and none for Radarr', () => {
+  assert.equal(manualRows('sonarr', [rec({ seasonNumber: 3 })])[0].season, 3);
+  assert.equal(manualRows('sonarr', [rec({ seasonNumber: undefined })])[0].season, 1);
+  assert.equal(manualRows('sonarr', [rec({ seasonNumber: undefined, episodes: [] })])[0].season, null);
+  assert.equal(manualRows('radarr', [rec({ series: undefined, movie: { id: 9, title: 'Film' } })])[0].season, null);
+});
+
+test('assignSeason keeps the series, clears the episodes and unselects; assignItem clears the season', () => {
+  const [orig] = manualRows('sonarr', [rec()]);
+  const r = assignSeason(orig, 0);
+  assert.deepEqual([r.itemId, r.season, r.episodeIds, r.episode, r.selected], [5, 0, [], '', false]);
+  assert.equal(orig.season, 1);
+  assert.equal(assignItem(orig, { id: 8, title: 'Other' }).season, null);
+  assert.equal(assignEpisodes(assignSeason(orig, null), [{ id: 4, seasonNumber: 2, episodeNumber: 1 }]).season, 2);
+});
+
+test('seasonsOf lists each season once, newest first, specials last', () => {
+  assert.deepEqual(seasonsOf([{ seasonNumber: 1 }, { seasonNumber: 0 }, { seasonNumber: 2 }, { seasonNumber: 1 }]), [2, 1, 0]);
+});
+
+test('selectAll marks only importable rows and clears all', () => {
+  const rows = manualRows('sonarr', [rec({ path: '/a.mkv' }), rec({ path: '/b.mkv', episodes: [] }), rec({ path: '/c.mkv', rejections: [{ reason: 'x', type: 'permanent' }] })]);
+  assert.deepEqual(selectAll('sonarr', rows, true).map((r) => r.selected), [true, false, true]);
+  assert.deepEqual(selectAll('sonarr', rows, false).map((r) => r.selected), [false, false, false]);
+});
+
+test('importCall passes auto through so the app decides like its own queue import', () => {
+  assert.equal((importCall('sonarr', 's', [row()], 'auto').body as { importMode: string }).importMode, 'auto');
 });

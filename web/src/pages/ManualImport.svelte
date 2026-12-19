@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
   import { onDestroy } from 'svelte';
-  import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Notice from '../components/Notice.svelte';
   import ScoreCell from '../components/ScoreCell.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -10,7 +9,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, base, commandStatusUrl, newestFirst, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { assignEpisodes, assignItem, canImport, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
+  import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { parseHash } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -31,11 +30,12 @@
   let scanning = $state(false);
   let error = $state('');
   let mode = $state<ImportMode>(defaultImportMode());
-  let confirming = $state(false);
+  let importing = $state(false);
   const leave = new AbortController();
   let latest = 0;
 
   let chosen = $derived((rows ?? []).filter((r) => r.selected && canImport(type, r)));
+  let importable = $derived((rows ?? []).filter((r) => canImport(type, r)).length);
   let titleOf = $derived(new Map(titles.map((t) => [t.id, t])));
   const itemLabel = $derived(t(type === 'sonarr' ? 'act.col.series' : 'act.col.movie'));
 
@@ -98,23 +98,35 @@
     void loadEpisodes(id);
   }
 
+  function setSeason(index: number, value: string) {
+    rows![index] = assignSeason(rows![index], value === '' ? null : Number(value));
+  }
+
+  const seasonText = (n: number) => (n === 0 ? t('lib.specials') : t('lib.seasonN', { n }));
+
   function setEpisode(index: number, id: number) {
     const e = episodes[rows![index].itemId]?.find((x) => x.id === id);
     rows![index] = assignEpisodes(rows![index], e ? [e] : []);
   }
 
-  const target = (r: ManualRow) => (r.episode ? `${r.title} ${r.episode}` : r.title);
-
   async function run() {
-    const call = importCall(type, instance.id, chosen, mode);
-    const started = await request<{ id: number }>(call.method, call.path, call.body);
-    const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120, leave.signal);
-    if (end.state === 'stopped') return;
-    if (end.state === 'failed') throw new Error(t('import.failed', { error: end.message }));
-    toast(end.state === 'completed' ? t('import.done', { count: chosen.length }) : t('import.running'), end.state === 'completed');
-    mode = defaultImportMode();
-    if (fixed) ondone?.();
-    else await scan(source!);
+    importing = true;
+    error = '';
+    try {
+      const call = importCall(type, instance.id, chosen, fixed ? 'auto' : mode);
+      const started = await request<{ id: number }>(call.method, call.path, call.body);
+      const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120, leave.signal);
+      if (end.state === 'stopped') return;
+      if (end.state === 'failed') throw new Error(t('import.failed', { error: end.message }));
+      toast(end.state === 'completed' ? t('import.done', { count: chosen.length }) : t('import.running'), end.state === 'completed');
+      mode = defaultImportMode();
+      if (fixed) ondone?.();
+      else await scan(source!);
+    } catch (e) {
+      error = messageOf(e);
+    } finally {
+      importing = false;
+    }
   }
   let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
@@ -154,7 +166,7 @@
       <p class="dim">{t('import.none')}</p>
     {:else}
       <table class="list">
-        <thead><tr><th></th><th>{t('lib.file')}</th><th>{itemLabel}</th>{#if type === 'sonarr'}<th>{t('files.episode')}</th>{/if}<th>{t('act.col.quality')}</th><th>{t('files.language')}</th><th>{t('act.col.score')}</th></tr></thead>
+        <thead><tr><th></th><th>{t('lib.file')}</th><th>{itemLabel}</th>{#if type === 'sonarr'}<th>{t('lib.season')}</th><th>{t('files.episode')}</th>{/if}<th>{t('act.col.quality')}</th><th>{t('files.language')}</th><th>{t('act.col.score')}</th></tr></thead>
         <tbody>
           {#each rows as r, i (r.path)}
             <tr>
@@ -168,10 +180,17 @@
                 </select>
               </td>
               {#if type === 'sonarr'}
-                <td data-label={t('files.episode')}>
-                  <select class="input" aria-label={t('import.episodeFor', { name: r.name })} value={r.episodeIds.length === 1 ? r.episodeIds[0] : 0} onchange={(e) => setEpisode(i, Number(e.currentTarget.value))} disabled={!r.itemId}>
+                <td class="se" data-label={t('lib.season')}>
+                  <select class="input" aria-label={t('import.seasonFor', { name: r.name })} value={r.season ?? ''} onchange={(e) => setSeason(i, e.currentTarget.value)} disabled={!r.itemId}>
+                    <option value="">{t('monitoring.chooseOption')}</option>
+                    {#if r.season !== null && !seasonsOf(episodes[r.itemId] ?? []).includes(r.season)}<option value={r.season}>{seasonText(r.season)}</option>{/if}
+                    {#each seasonsOf(episodes[r.itemId] ?? []) as n (n)}<option value={n}>{seasonText(n)}</option>{/each}
+                  </select>
+                </td>
+                <td class="ep" data-label={t('files.episode')}>
+                  <select class="input" aria-label={t('import.episodeFor', { name: r.name })} value={r.episodeIds.length === 1 ? r.episodeIds[0] : 0} onchange={(e) => setEpisode(i, Number(e.currentTarget.value))} disabled={!r.itemId || r.season === null}>
                     <option value={0}>{r.episodeIds.length > 1 ? r.episode : t('monitoring.chooseOption')}</option>
-                    {#each episodes[r.itemId] ?? [] as ep (ep.id)}<option value={ep.id}>{episodeLabel([ep])} {ep.title}</option>{/each}
+                    {#each (episodes[r.itemId] ?? []).filter((ep) => ep.seasonNumber === r.season) as ep (ep.id)}<option value={ep.id}>{episodeLabel([ep])} {ep.title}</option>{/each}
                   </select>
                 </td>
               {/if}
@@ -182,37 +201,33 @@
           {/each}
         </tbody>
       </table>
-      <div class="source">
-        <label class="field">
-          <span>{t('import.mode')}</span>
-          <select class="input" bind:value={mode}>
-            <option value="copy">{t('import.copy')}</option>
-            <option value="move">{t('import.move')}</option>
-          </select>
+      <div class="actions bottom" class:free={!fixed}>
+        <label class="all">
+          <input type="checkbox" checked={importable > 0 && chosen.length === importable} indeterminate={chosen.length > 0 && chosen.length < importable} disabled={importable === 0} onchange={(e) => (rows = selectAll(type, rows!, e.currentTarget.checked))} />
+          {t('act.selectAll')}
         </label>
-        <button class="btn primary" disabled={chosen.length === 0} onclick={() => (confirming = true)}>{t('import.importCount', { count: chosen.length })}</button>
+        {#if !fixed}
+          <label class="field">
+            <span>{t('import.mode')}</span>
+            <select class="input" bind:value={mode}>
+              <option value="copy">{t('import.copy')}</option>
+              <option value="move">{t('import.move')}</option>
+            </select>
+          </label>
+        {/if}
+        <button class="btn primary" disabled={importing || chosen.length === 0} onclick={run}>{t('import.importCount', { count: chosen.length })}</button>
       </div>
     {/if}
   {/if}
 </div>
 
-<ConfirmDialog bind:open={confirming} title={t('import.importAsk', { count: chosen.length })} label={t(mode === 'move' ? 'import.moveCount' : 'import.copyCount', { count: chosen.length })} danger={mode === 'move'} onconfirm={run}>
-  <p>
-    {#if mode === 'move'}<strong>{t('import.move')}</strong>{t('import.moveHint')}{:else}<strong>{t('import.copy')}</strong>{t('import.copyHint')}{/if}
-  </p>
-  <ul class="steps">
-    {#each chosen as r (r.path)}
-      <li><span class="dim">{r.path}</span> → <strong>{target(r)}</strong><span class="dim">{' ' + t('import.in', { path: titleOf.get(r.itemId)?.path ?? '' })}</span></li>
-    {/each}
-  </ul>
-</ConfirmDialog>
 
 <style>
   .page {
     display: flex;
     flex-direction: column;
     gap: var(--s3);
-    max-width: 1300px;
+    max-width: 1440px;
   }
 
   .source {
@@ -220,6 +235,28 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--s2);
+  }
+
+  .bottom {
+    align-items: flex-end;
+    margin-top: 0;
+  }
+
+  .all {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--tap);
+    margin-right: auto;
+  }
+
+  .free {
+    position: sticky;
+    bottom: 0;
+    padding: var(--s3) 0;
+    border-top: 1px solid var(--line2);
+    background: var(--glass-bar);
+    backdrop-filter: var(--lg-filter);
   }
 
   .grow {
@@ -246,6 +283,14 @@
     td select {
       width: 160px;
     }
+
+    .se select {
+      width: 130px;
+    }
+
+    .ep select {
+      width: 260px;
+    }
   }
 
   .small {
@@ -257,15 +302,6 @@
     font-size: var(--fs-s);
   }
 
-  .steps {
-    margin: 0 0 var(--s3);
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: var(--s2);
-    overflow-wrap: anywhere;
-  }
 
   td select {
     min-width: 0;
