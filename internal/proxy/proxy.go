@@ -608,6 +608,15 @@ func sabForm(r *http.Request) (url.Values, int, string) {
 	if err := form.ParseMultipartForm(maxBody); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		return nil, http.StatusBadRequest, "request body cannot be read as a form"
 	}
+	if form.MultipartForm != nil {
+		modes := formValues(form.Form, "mode")
+		addfile := len(modes) > 0 && !slices.ContainsFunc(modes, func(m string) bool { return !strings.EqualFold(strings.TrimSpace(m), "addfile") })
+		for k := range form.MultipartForm.File {
+			if !addfile || k != "name" && k != "nzbfile" {
+				return nil, http.StatusBadRequest, "SABnzbd takes a file only as the NZB of mode=addfile, in the field name or nzbfile"
+			}
+		}
+	}
 	for k, values := range form.Form {
 		for _, v := range values {
 			v = strings.ToLower(strings.TrimSpace(v))

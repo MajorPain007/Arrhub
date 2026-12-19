@@ -196,3 +196,39 @@ func TestSabnzbdSpecialPageTakesOnlyAPlainForm(t *testing.T) {
 		})
 	}
 }
+
+func TestSabnzbdTakesFilePartsOnlyAsTheNZBOfAddfile(t *testing.T) {
+	send := func(fields map[string]string, file string) (int, int) {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		for k, v := range fields {
+			_ = mw.WriteField(k, v)
+		}
+		part, _ := mw.CreateFormFile(file, "x.nzb")
+		_, _ = part.Write([]byte("<nzb/>"))
+		_ = mw.Close()
+		u := newUpstream(t, nil)
+		e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+		rec := e.do(http.MethodPost, "/api/i/sab/api", &buf, withHeader("Content-Type", mw.FormDataContentType()))
+		return rec.Code, u.count()
+	}
+	for _, c := range []struct {
+		fields map[string]string
+		file   string
+	}{
+		{map[string]string{"mode": "set_config", "section": "misc", "value": "x"}, "keyword"},
+		{map[string]string{"mode": "config"}, "name"},
+		{map[string]string{"section": "misc", "keyword": "local_ranges"}, "mode"},
+		{map[string]string{"mode": "addfile"}, "keyword"},
+		{map[string]string{"mode": "addfile"}, "Name"},
+	} {
+		if status, n := send(c.fields, c.file); status != http.StatusBadRequest || n != 0 {
+			t.Errorf("file part %q with %v: status %d, upstream %d, want 400 and none", c.file, c.fields, status, n)
+		}
+	}
+	for _, file := range []string{"name", "nzbfile"} {
+		if status, n := send(map[string]string{"mode": "addfile", "cat": "tv"}, file); status != http.StatusOK || n != 1 {
+			t.Errorf("NZB in %q: status %d, upstream %d, want 200 and one", file, status, n)
+		}
+	}
+}
