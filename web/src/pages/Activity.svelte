@@ -367,7 +367,7 @@
             <button class="btn small lead" class:primary={d.paused} disabled={busy[key]} aria-label={d.paused ? t('act.resumeAll') : t('act.pauseAll')} title={d.paused ? t('act.resumeAll') : t('act.pauseAll')} onclick={() => act(key, sabAll(d.instance, d.paused ? 'resume' : 'pause'), d.paused ? t('act.resumed', { name: name(d.instance) }) : t('act.pausedOne', { name: name(d.instance) }))}>
               <Icon name={d.paused ? 'play' : 'pause'} size={16} />
             </button>
-            <span class="badge">{name(d.instance)}</span>
+            {#if d.instance !== only}<span class="badge">{name(d.instance)}</span>{/if}
             {#if d.paused}<span class="badge err">{t('overview.paused')}</span>{:else}<Count value={d.speed} format={rate} />{/if}
             <span class="dim limit-text">{t('act.limit', { limit: limitText(d) })}</span>
             <span class="buttons">
@@ -428,8 +428,8 @@
           <div class="meta">
             <span class="name">
               <span class="alert" class:ok={!problem && !item.warnings.length} role="img" aria-label={statusTip(item, problem)} title={statusTip(item, problem)}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
-              <span class="badge">{name(item.instance)}</span>
-              {#if sab && sab.instance !== item.instance}<span class="badge">{name(sab.instance)}</span>{/if}
+              {#if item.instance !== only}<span class="badge">{name(item.instance)}</span>{/if}
+              {#if sab && sab.instance !== item.instance && sab.instance !== only}<span class="badge">{name(sab.instance)}</span>{/if}
               {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
               {#if item.episodes}<span class="dim">{item.episodes.join(', ')}</span>{/if}
             </span>
