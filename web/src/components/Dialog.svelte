@@ -96,7 +96,6 @@
     left: 0;
     height: 3px;
     background: linear-gradient(90deg, transparent, var(--acc) 22%, var(--acc) 78%, transparent);
-    box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 45%, transparent);
     content: "";
     pointer-events: none;
   }
