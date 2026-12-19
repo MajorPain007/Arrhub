@@ -221,10 +221,22 @@ func TestSabnzbdTakesFilePartsOnlyAsTheNZBOfAddfile(t *testing.T) {
 		{map[string]string{"section": "misc", "keyword": "local_ranges"}, "mode"},
 		{map[string]string{"mode": "addfile"}, "keyword"},
 		{map[string]string{"mode": "addfile"}, "Name"},
+		{map[string]string{"cat": "tv"}, "name"},
 	} {
 		if status, n := send(c.fields, c.file); status != http.StatusBadRequest || n != 0 {
 			t.Errorf("file part %q with %v: status %d, upstream %d, want 400 and none", c.file, c.fields, status, n)
 		}
+	}
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	_ = mw.WriteField("mode", "set_config")
+	part, _ := mw.CreateFormFile("name", "x.nzb")
+	_, _ = part.Write([]byte("<nzb/>"))
+	_ = mw.Close()
+	u := newUpstream(t, nil)
+	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+	if rec := e.do(http.MethodPost, "/api/i/sab/api?mode=addfile", &buf, withHeader("Content-Type", mw.FormDataContentType())); rec.Code != http.StatusBadRequest || u.count() != 0 {
+		t.Errorf("addfile in the query and set_config in the body: status %d, upstream %d, want 400 and none", rec.Code, u.count())
 	}
 	for _, file := range []string{"name", "nzbfile"} {
 		if status, n := send(map[string]string{"mode": "addfile", "cat": "tv"}, file); status != http.StatusOK || n != 1 {
