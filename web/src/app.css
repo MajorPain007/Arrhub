@@ -401,6 +401,11 @@ a:focus-visible {
   font: inherit;
 }
 
+input.input,
+select.input {
+  padding-block: 0;
+}
+
 .input:disabled {
   color: var(--dim);
 }

@@ -326,6 +326,14 @@
     gap: var(--s3);
   }
 
+  .filters .field {
+    margin: 0;
+  }
+
+  .filters .btn {
+    min-height: var(--tap);
+  }
+
   .row {
     display: flex;
     align-items: center;

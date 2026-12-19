@@ -241,7 +241,7 @@
     position: sticky;
     bottom: 0;
     z-index: 1;
-    padding: var(--s3);
+    padding: var(--s3) var(--s2);
     border-top: 1px solid var(--line2);
     border-bottom: 0;
     border-radius: 0 0 var(--radius) var(--radius);
@@ -265,7 +265,7 @@
   }
 
   .all {
-    left: var(--s3);
+    left: var(--s2);
     align-items: center;
     min-height: var(--tap);
     margin-right: auto;
@@ -276,6 +276,11 @@
     align-items: flex-end;
   }
 
+
+  .source .field,
+  .go .field {
+    margin: 0;
+  }
 
   .grow {
     flex: 1 1 260px;

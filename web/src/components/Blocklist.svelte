@@ -211,6 +211,11 @@
     flex-direction: row;
     align-items: center;
     gap: var(--s2);
+    margin: 0;
+  }
+
+  .bar .btn {
+    min-height: var(--tap);
   }
 
   .details {
