@@ -2,6 +2,7 @@ import type { Call } from './activity.ts';
 import { base } from './detail.ts';
 import { command, episodeCode, type ArrType } from './wanted.ts';
 import { t } from './i18n.ts';
+import { formatRows, type ReleaseRow } from './releases.ts';
 
 type Quality = { quality?: { name?: string } };
 type EpisodeRef = { id: number; seasonNumber: number; episodeNumber: number };
@@ -20,6 +21,8 @@ export type ManualRecord = {
   seasonNumber?: number;
   episodes?: EpisodeRef[];
   rejections?: { reason: string; type: string }[];
+  customFormats?: { id?: number; name?: string }[];
+  customFormatScore?: number;
 };
 
 export type ManualRow = {
@@ -39,6 +42,8 @@ export type ManualRow = {
   episodeIds: number[];
   episode: string;
   rejections: string[];
+  score: number;
+  formats: ReleaseRow['formats'];
   selected: boolean;
 };
 
@@ -90,6 +95,8 @@ export function manualRows(type: ArrType, raw: ManualRecord[]): ManualRow[] {
       episodeIds: episodes.map((e) => e.id),
       episode: episodeLabel(episodes),
       rejections: (r.rejections ?? []).map((x) => x.reason),
+      score: r.customFormatScore ?? 0,
+      formats: formatRows(r.customFormats, new Map()),
       selected: false,
     };
     return { ...row, selected: canImport(type, row) && row.rejections.length === 0 };

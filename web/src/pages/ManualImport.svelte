@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Notice from '../components/Notice.svelte';
+  import ScoreCell from '../components/ScoreCell.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { sizeText } from '../lib/format.ts';
@@ -153,7 +154,7 @@
       <p class="dim">{t('import.none')}</p>
     {:else}
       <table class="list">
-        <thead><tr><th></th><th>{t('lib.file')}</th><th>{itemLabel}</th>{#if type === 'sonarr'}<th>{t('files.episode')}</th>{/if}<th>{t('act.col.quality')}</th><th>{t('files.language')}</th></tr></thead>
+        <thead><tr><th></th><th>{t('lib.file')}</th><th>{itemLabel}</th>{#if type === 'sonarr'}<th>{t('files.episode')}</th>{/if}<th>{t('act.col.quality')}</th><th>{t('files.language')}</th><th>{t('act.col.score')}</th></tr></thead>
         <tbody>
           {#each rows as r, i (r.path)}
             <tr>
@@ -176,6 +177,7 @@
               {/if}
               <td data-label={t('act.col.quality')}><span class="badge">{r.qualityName}</span></td>
               <td data-label={t('files.language')}>{r.language}</td>
+              <td data-label={t('act.col.score')}><ScoreCell score={r.score} formats={r.formats} /></td>
             </tr>
           {/each}
         </tbody>

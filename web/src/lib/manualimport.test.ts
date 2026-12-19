@@ -10,7 +10,7 @@ function rec(over: Partial<ManualRecord> = {}): ManualRecord {
 }
 
 function row(over: Partial<ManualRow> = {}): ManualRow {
-  return { path: '/dl/x.mkv', name: 'x.mkv', size: 1, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'G', downloadId: 'D', indexerFlags: 0, releaseType: 'unknown', itemId: 5, title: 'Show', episodeIds: [11], episode: 'S01E02', rejections: [], selected: true, ...over };
+  return { path: '/dl/x.mkv', name: 'x.mkv', size: 1, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'G', downloadId: 'D', indexerFlags: 0, releaseType: 'unknown', itemId: 5, title: 'Show', episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true, ...over };
 }
 
 test('manualUrl asks for a folder or a download id and encodes both', () => {
@@ -44,7 +44,7 @@ test('manualRows of an empty list is empty', () => {
 
 test('manualRows maps a recognised sonarr file', () => {
   const [r] = manualRows('sonarr', [rec()]);
-  assert.deepEqual(r, { path: '/dl/a/Show.S01E02.mkv', name: 'Show.S01E02.mkv', size: 100, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'GRP', downloadId: 'D1', indexerFlags: 2, releaseType: 'singleEpisode', itemId: 5, title: 'Show', episodeIds: [11], episode: 'S01E02', rejections: [], selected: true });
+  assert.deepEqual(r, { path: '/dl/a/Show.S01E02.mkv', name: 'Show.S01E02.mkv', size: 100, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'GRP', downloadId: 'D1', indexerFlags: 2, releaseType: 'singleEpisode', itemId: 5, title: 'Show', episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true });
   assert.equal(r.quality, Q);
   assert.equal(r.languages, L);
 });
@@ -81,7 +81,7 @@ test('manualRows joins several language names', () => {
 
 test('manualRows fills in defaults for missing fields', () => {
   const [r] = manualRows('sonarr', [{ path: '/x/y.mkv', size: 5 }]);
-  assert.deepEqual(r, { path: '/x/y.mkv', name: 'y.mkv', size: 5, quality: undefined, qualityName: 'Unknown', languages: [], language: '', releaseGroup: '', downloadId: '', indexerFlags: 0, releaseType: 'unknown', itemId: 0, title: '', episodeIds: [], episode: '', rejections: [], selected: false });
+  assert.deepEqual(r, { path: '/x/y.mkv', name: 'y.mkv', size: 5, quality: undefined, qualityName: 'Unknown', languages: [], language: '', releaseGroup: '', downloadId: '', indexerFlags: 0, releaseType: 'unknown', itemId: 0, title: '', episodeIds: [], episode: '', rejections: [], score: 0, formats: [], selected: false });
 });
 
 test('manualRows uses Unknown when the quality has no name', () => {
@@ -181,4 +181,13 @@ test('importCall sends every row it is given and no delete flag', () => {
 
 test('manual import copies by default and never moves', () => {
   assert.equal(defaultImportMode(), 'copy');
+});
+
+test('manualRows carries the custom format score and names of the file', () => {
+  const [row] = manualRows('sonarr', [rec({ customFormatScore: 35, customFormats: [{ id: 1, name: 'WEB Tier 01' }, { id: 2, name: 'German DL' }, {}] })]);
+  assert.equal(row.score, 35);
+  assert.deepEqual(row.formats.map((f) => f.name), ['German DL', 'WEB Tier 01']);
+  const [plain] = manualRows('radarr', [rec({ movie: { id: 1, title: 'M' } })]);
+  assert.equal(plain.score, 0);
+  assert.deepEqual(plain.formats, []);
 });
