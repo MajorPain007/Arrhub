@@ -76,3 +76,12 @@ test('the title select always has an option for the row assignment', () => {
   assert.ok(select, 'no title select');
   assert.match(select[0], /<option[^>]*value=\{r\.itemId\}[^>]*>\s*\{r\.title\}/);
 });
+
+test('the import bar sits in the dialog footer below the scrolling body, not over the table', () => {
+  const dialog = read('components/Dialog.svelte');
+  assert.match(dialog, /<div class="body">[\s\S]*?<\/div>\s*\{#if footer\}<footer>\{@render footer\(\)\}<\/footer>\{\/if\}/);
+  assert.match(read('components/ImportDialog.svelte'), /<Dialog [^>]*\{footer\}>[\s\S]*bind:footer/);
+  const page = read('pages/ManualImport.svelte');
+  assert.match(page, /\{#snippet bar\(\)\}/);
+  assert.doesNotMatch(page, /<tfoot|position: sticky/);
+});

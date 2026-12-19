@@ -13,7 +13,8 @@
     onrequestclose,
     onclosebutton,
     children,
-  }: { open?: boolean; title: string; busy?: boolean; wide?: boolean; onrequestclose?: () => void; onclosebutton?: () => void; children: Snippet } = $props();
+    footer,
+  }: { open?: boolean; title: string; busy?: boolean; wide?: boolean; onrequestclose?: () => void; onclosebutton?: () => void; children: Snippet; footer?: Snippet } = $props();
   let dialog: HTMLDialogElement;
   let pressedOutside = false;
 
@@ -61,6 +62,7 @@
       <button class="btn ghost close" aria-label={t('common.close')} disabled={busy} onclick={onclosebutton ?? request}><Icon name="close" size={20} /></button>
     </header>
     <div class="body"><Guard>{@render children()}</Guard></div>
+    {#if footer}<footer>{@render footer()}</footer>{/if}
   {/if}
 </dialog>
 
@@ -133,6 +135,12 @@
     overflow-y: auto;
   }
 
+  footer {
+    flex: none;
+    padding: var(--s3) var(--s5) var(--s4);
+    border-top: 1px solid var(--line2);
+  }
+
   .body :global(.list) {
     backdrop-filter: none;
   }
@@ -168,6 +176,14 @@
 
     .body {
       padding: var(--s3) var(--s4) calc(var(--s4) + var(--safe-bottom));
+    }
+
+    .body:has(+ footer) {
+      padding-bottom: var(--s3);
+    }
+
+    footer {
+      padding: var(--s3) var(--s4) calc(var(--s3) + var(--safe-bottom));
     }
 
     .body :global(.actions) {

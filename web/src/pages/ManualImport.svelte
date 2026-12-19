@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
   import Notice from '../components/Notice.svelte';
   import ScoreCell from '../components/ScoreCell.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -14,7 +14,7 @@
 
   type Title = { id: number; title: string; path: string };
 
-  let { instance, queued, ondone }: { instance: Instance; queued?: string; ondone: () => void } = $props();
+  let { instance, queued, ondone, footer = $bindable() }: { instance: Instance; queued?: string; ondone: () => void; footer?: Snippet } = $props();
   let type = $derived(instance.type as ArrType);
   let folder = $state('');
   let download = $state('');
@@ -38,6 +38,11 @@
 
   onDestroy(() => {
     leave.abort();
+  });
+
+  $effect(() => {
+    footer = rows?.length && !scanning ? bar : undefined;
+    return () => (footer = undefined);
   });
 
   $effect(() => {
@@ -192,35 +197,31 @@
             </tr>
           {/each}
         </tbody>
-        <tfoot>
-          <tr>
-            <td colspan={type === 'sonarr' ? 8 : 6}>
-              <div class="bottom">
-                <label class="all">
-                  <input type="checkbox" checked={importable > 0 && chosen.length === importable} indeterminate={chosen.length > 0 && chosen.length < importable} disabled={importable === 0} onchange={(e) => (rows = selectAll(type, rows!, e.currentTarget.checked))} />
-                  {t('act.selectAll')}
-                </label>
-                <div class="go">
-                  {#if !queued}
-                    <label class="field">
-                      <span>{t('import.mode')}</span>
-                      <select class="input" bind:value={mode}>
-                        <option value="copy">{t('import.copy')}</option>
-                        <option value="move">{t('import.move')}</option>
-                      </select>
-                    </label>
-                  {/if}
-                  <button class="btn primary" disabled={importing || chosen.length === 0} onclick={run}>{t('import.importCount', { count: chosen.length })}</button>
-                </div>
-              </div>
-            </td>
-          </tr>
-        </tfoot>
       </table>
     {/if}
   {/if}
 </div>
 
+{#snippet bar()}
+  <div class="bottom">
+    <label class="all">
+      <input type="checkbox" checked={importable > 0 && chosen.length === importable} indeterminate={chosen.length > 0 && chosen.length < importable} disabled={importable === 0} onchange={(e) => (rows = selectAll(type, rows!, e.currentTarget.checked))} />
+      {t('act.selectAll')}
+    </label>
+    <div class="go">
+      {#if !queued}
+        <label class="field">
+          <span>{t('import.mode')}</span>
+          <select class="input" bind:value={mode}>
+            <option value="copy">{t('import.copy')}</option>
+            <option value="move">{t('import.move')}</option>
+          </select>
+        </label>
+      {/if}
+      <button class="btn primary" disabled={importing || chosen.length === 0} onclick={run}>{t('import.importCount', { count: chosen.length })}</button>
+    </div>
+  </div>
+{/snippet}
 
 <style>
   .page {
@@ -237,17 +238,6 @@
     gap: var(--s2);
   }
 
-  tfoot td {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    padding: var(--s3) var(--s2);
-    border-top: 1px solid var(--line2);
-    border-bottom: 0;
-    border-radius: 0 0 var(--radius) var(--radius);
-    background: var(--glass-bar);
-    backdrop-filter: var(--lg-filter);
-  }
 
   .bottom {
     display: flex;
@@ -259,20 +249,17 @@
 
   .all,
   .go {
-    position: sticky;
     display: flex;
     gap: var(--s2);
   }
 
   .all {
-    left: var(--s2);
     align-items: center;
     min-height: var(--tap);
     margin-right: auto;
   }
 
   .go {
-    right: var(--s3);
     align-items: flex-end;
   }
 
@@ -303,6 +290,10 @@
       min-width: 140px;
     }
 
+    .bottom {
+      padding-left: calc(1px + var(--s2));
+    }
+
     td select {
       width: 100%;
       min-width: 110px;
@@ -331,16 +322,6 @@
     td select {
       min-width: 0;
       max-width: 100%;
-    }
-
-    tfoot,
-    tfoot tr {
-      display: block;
-    }
-
-    tfoot td {
-      border: 1px solid var(--line2);
-      border-radius: var(--radius);
     }
   }
 </style>
