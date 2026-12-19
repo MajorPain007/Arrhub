@@ -1,6 +1,8 @@
 package proxy_test
 
 import (
+	"bytes"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strings"
@@ -145,5 +147,52 @@ func TestSabnzbdGeneralPageStaysReadable(t *testing.T) {
 	rec := e.do(http.MethodGet, "/api/i/sab/config/", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `value="8080"`) {
 		t.Errorf("status = %d, body %q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestSabnzbdSpecialPageSavesProtectedSettingsButNoLockedOne(t *testing.T) {
+	for _, k := range []string{"url_base", "host_whitelist", "local_ranges", "URL_Base", " local_ranges"} {
+		t.Run(k, func(t *testing.T) {
+			sabLockedError(t, http.MethodPost, "/api/i/sab/config/special/save", url.Values{"verify_xff_header": {"1"}, k: {"x"}, "csrf_token": {"abc"}}.Encode(), strings.TrimSpace(k))
+		})
+	}
+	u := newUpstream(t, nil)
+	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+	if rec := e.do(http.MethodGet, "/api/i/sab/config/special", nil); rec.Code != http.StatusOK {
+		t.Errorf("page status = %d, want 200", rec.Code)
+	}
+	body := url.Values{"verify_xff_header": {"0"}, "xff_trusted_hosts": {"192.0.2.1"}, "api_warnings": {"1"}, "csrf_token": {"abc"}}.Encode()
+	if rec := e.do(http.MethodPost, "/api/i/sab/config/special/save", strings.NewReader(body), withHeader("Content-Type", "application/x-www-form-urlencoded")); rec.Code != http.StatusOK {
+		t.Errorf("save status = %d, want 200: %s", rec.Code, rec.Body)
+	}
+	if u.count() != 2 {
+		t.Errorf("upstream requests = %d, want 2", u.count())
+	}
+}
+
+func TestSabnzbdSpecialPageTakesOnlyAPlainForm(t *testing.T) {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	part, _ := mw.CreateFormFile("url_base", "x")
+	_, _ = part.Write([]byte("/broken"))
+	_ = mw.WriteField("csrf_token", "abc")
+	_ = mw.Close()
+	for _, c := range []struct{ kind, body string }{
+		{mw.FormDataContentType(), buf.String()},
+		{"application/json", `{"url_base":"/broken"}`},
+		{"text/plain", "url_base=/broken"},
+		{"", "url_base=/broken"},
+	} {
+		t.Run(c.kind, func(t *testing.T) {
+			u := newUpstream(t, nil)
+			e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+			rec := e.do(http.MethodPost, "/api/i/sab/config/special/save", strings.NewReader(c.body), withHeader("Content-Type", c.kind))
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400: %s", rec.Code, rec.Body)
+			}
+			if u.count() != 0 {
+				t.Errorf("upstream got %d requests", u.count())
+			}
+		})
 	}
 }

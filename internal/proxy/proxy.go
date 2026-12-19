@@ -137,7 +137,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	case in.Type == "sabnzbd":
 		form, status, msg = sabForm(r)
 		if status == 0 {
-			status, msg = p.sabCheck(r, in, form)
+			status, msg = p.sabCheck(r, in, form, lower(rest) == "/config/special/save")
 		}
 		if status == 0 && rss && path.Base(lower(rest)) == "download" {
 			status, msg = p.restoreLink(r, in.ID, form)
@@ -261,7 +261,7 @@ var (
 	sabRoutes  = map[string]bool{
 		"/api": true, "/config": true, "/config/server/clear_server": true, "/config/rss": true, "/config/rss/test_rss_feed": true,
 		"/config/rss/download_rss_feed": true, "/config/rss/clean_rss_jobs": true, "/config/rss/download": true,
-		"/config/rss/add_rss_feed": true, "/config/rss/del_rss_feed": true,
+		"/config/rss/add_rss_feed": true, "/config/rss/del_rss_feed": true, "/config/special": true, "/config/special/save": true,
 	}
 )
 

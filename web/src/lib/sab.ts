@@ -101,7 +101,6 @@ const folders = (): SabGroup[] => [
     f('misc', 'dirscan_dir', 'text'),
     f('misc', 'dirscan_speed', 'number'),
     f('misc', 'script_dir', 'text'),
-    f('misc', 'email_dir', 'text'),
     f('misc', 'password_file', 'text'),
   ] },
   { label: t('sab.g.systemFolders'), fields: [
@@ -289,12 +288,13 @@ const specialValues: [string, string][] = [
   ['outgoing_nntp_ip', ''],
   ['rss_odd_titles', 'nzbindex.nl/, nzbindex.com/, nzbclub.com/'],
   ['quick_check_ext_ignore', 'nfo, sfv, srr'],
+  ['xff_trusted_hosts', ''],
   ['ext_rename_ignore', ''],
 ];
 
 const special = (): SabGroup[] => [
   { label: t('section.switches'), fields: specialSwitches.map(([k, d]) => f('misc', k, 'switch', { label: k, help: t('sab.defaultIs', { value: t(d === 'on' ? 'sab.on' : 'sab.off') }) })) },
-  { label: t('sab.g.values'), fields: specialValues.map(([k, d]) => f('misc', k, ['rss_odd_titles', 'quick_check_ext_ignore', 'ext_rename_ignore'].includes(k) ? 'list' : 'text', { label: k, help: t('sab.defaultIs', { value: d || t('sab.empty') }) })) },
+  { label: t('sab.g.values'), fields: specialValues.map(([k, d]) => f('misc', k, ['rss_odd_titles', 'quick_check_ext_ignore', 'xff_trusted_hosts', 'ext_rename_ignore'].includes(k) ? 'list' : 'text', { label: k, help: t('sab.defaultIs', { value: d || t('sab.empty') }) })) },
 ];
 
 export const sabAreas = (): SabArea[] => [
@@ -565,8 +565,8 @@ export async function sabWeb(instance: string, path: string, params: [string, st
   return body;
 }
 
-export async function sabWebAction(instance: string, path: string, params: [string, string][]): Promise<string> {
-  const token = /var csrfToken = .([0-9a-f]{64})/.exec(await sabWeb(instance, 'config'))?.[1];
+async function sabPost(instance: string, path: string, params: [string, string][], page: string): Promise<string> {
+  const token = /var csrfToken = .([0-9a-f]{64})/.exec(page)?.[1];
   if (!token) throw new Error(t('sab.tooOld'));
   const res = await fetch(`/api/i/${encodeURIComponent(instance)}/${path}`, {
     method: 'POST',
@@ -579,6 +579,21 @@ export async function sabWebAction(instance: string, path: string, params: [stri
   const body = await res.text();
   if (!res.ok) throw new ApiError(res.status, errorMessage(res.status, res.statusText, res.headers.get('Content-Type'), body));
   return body;
+}
+
+export const sabWebAction = async (instance: string, path: string, params: [string, string][]): Promise<string> => sabPost(instance, path, params, await sabWeb(instance, 'config'));
+
+export const sabProtected = ['api_warnings', 'verify_xff_header', 'xff_trusted_hosts'];
+
+export async function saveSpecial(instance: string, changes: Change[]): Promise<void> {
+  const page = await sabWeb(instance, 'config/special');
+  const values = new Map([...page.matchAll(/<input type="checkbox" name="(\w+)" id="\w+" value="1"( checked="checked")?/g)].map(([, name, on]): [string, string] => [name, on ? '1' : '0']));
+  if (!values.size) throw new Error(t('sab.specialUnknown'));
+  for (const c of changes) values.set(c.key, c.value);
+  const body = await sabPost(instance, 'config/special/save', [...values], page);
+  if (!body) throw new SabLoginNeeded();
+  const answer = JSON.parse(body) as { status?: boolean; error?: string };
+  if (answer.status !== true) throw new Error(answer.error ?? t('sab.notSaved'));
 }
 
 export const clearServerCounters = (instance: string, server: string) => sabWebAction(instance, 'config/server/clear_server', [['server', server]]);

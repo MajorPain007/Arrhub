@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -102,7 +103,7 @@ var sabReadModes = []string{"queue", "history", "get_config", "get_cats", "get_s
 
 func sabReads(rest, query string) bool {
 	switch lower(rest) {
-	case "/config", "/config/rss":
+	case "/config", "/config/rss", "/config/special":
 		return true
 	case "/api":
 		form, _ := url.ParseQuery(strings.ReplaceAll(query, ";", "&"))
@@ -128,7 +129,12 @@ func hasValue(form url.Values, name, want string) bool {
 	return slices.ContainsFunc(formValues(form, name), func(v string) bool { return strings.EqualFold(strings.TrimSpace(v), want) })
 }
 
-func sabLockedField(form url.Values) string {
+func sabLockedField(form url.Values, page bool) string {
+	for k := range form {
+		if page && sabLocked[strings.ToLower(strings.TrimSpace(k))] {
+			return strings.TrimSpace(k)
+		}
+	}
 	for _, k := range formValues(form, "keyword") {
 		if k = strings.ToLower(strings.TrimSpace(k)); k == "api_key" || k == "nzb_key" {
 			return k
@@ -147,8 +153,11 @@ func sabLockedField(form url.Values) string {
 	return ""
 }
 
-func (p *Proxy) sabCheck(r *http.Request, in config.Instance, form url.Values) (int, string) {
-	if field := sabLockedField(form); field != "" {
+func (p *Proxy) sabCheck(r *http.Request, in config.Instance, form url.Values, page bool) (int, string) {
+	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); page && ct != "application/x-www-form-urlencoded" {
+		return http.StatusBadRequest, "the Special page of SABnzbd takes only a plain form (application/x-www-form-urlencoded)"
+	}
+	if field := sabLockedField(form, page); field != "" {
 		return http.StatusForbidden, "the SABnzbd setting " + field + " cannot be changed through arrhub: change it in the app itself (SABnzbd)"
 	}
 	if status, msg := p.sabTarget(r, in, form); status != 0 {

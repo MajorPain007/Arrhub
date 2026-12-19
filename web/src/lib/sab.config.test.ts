@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sabAreas, fieldsOf, notifyTestCall, defaultsCall, backupCall, sabLockedKeys, isLocked, valueOf, draftOf, savedSecret, changesOf, setConfigCall, restartNeeded,
-  configCall, unwrapConfig, retypeHint, type SabField, nzbPriorities, processing, serverVerify, sortTypes, dayNames, daysText, scheduleProblem, newSchedule, sortPatternKey, choiceName,
+  configCall, unwrapConfig, retypeHint, sabProtected, type SabField, nzbPriorities, processing, serverVerify, sortTypes, dayNames, daysText, scheduleProblem, newSchedule, sortPatternKey, choiceName,
 } from './sab.ts';
 import { filterTypes } from './sabrss.ts';
 import { ApiError } from './api.ts';
@@ -217,7 +217,7 @@ test('general offers the interface, its color scheme and the language as choices
 
 test('special has every switch and value of the original with its default, html_login stays changeable and the locked values are listed', () => {
   const groups = area('special').groups;
-  assert.deepEqual(groups.map((g) => [g.label, g.fields.length]), [['Switches', 37], ['Values', 18]]);
+  assert.deepEqual(groups.map((g) => [g.label, g.fields.length]), [['Switches', 37], ['Values', 19]]);
   assert.ok(groups[0].fields.every((x) => x.kind === 'switch' && x.label === x.key && x.section === 'misc'));
   assert.equal(field('special', 'misc', 'html_login')?.help, 'Default: on');
   assert.equal(field('special', 'misc', 'rss_odd_titles')?.kind, 'list');
@@ -300,4 +300,11 @@ test('the settings of SABnzbd carry the terms of its German translation', () => 
   } finally {
     useLang('en');
   }
+});
+
+test('the proxy trust of SABnzbd is offered under Special like the original and email_dir is not', () => {
+  assert.equal(field('special', 'misc', 'xff_trusted_hosts')?.kind, 'list');
+  assert.equal(field('special', 'misc', 'verify_xff_header')?.kind, 'switch');
+  assert.equal(all.some((f) => f.key === 'email_dir'), false);
+  for (const k of sabProtected) assert.equal(isLocked('misc', k), false, k);
 });

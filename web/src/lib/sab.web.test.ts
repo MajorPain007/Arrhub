@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearServerCounters, SabLoginNeeded, sabWeb } from './sab.ts';
+import { clearServerCounters, SabLoginNeeded, sabWeb, saveSpecial } from './sab.ts';
 import { addFeed, readFeed } from './sabrss.ts';
 
 type Answer = { type?: string; status?: number; body?: string };
@@ -64,4 +64,38 @@ test('reading a feed shows the errors SABnzbd answers', async () => {
   await assert.rejects(readFeed('sab', 'News'), /answered 404/);
   fake({ 'config?': { body: page }, test_rss_feed: { body: '' } });
   await readFeed('sab', 'News');
+});
+
+const special = `<script>var csrfToken = '${token}';</script>
+<form action="./save" method="post">
+<input type="checkbox" name="api_warnings" id="api_warnings" value="1" checked="checked" />
+<input type="checkbox" name="verify_xff_header" id="verify_xff_header" value="1" checked="checked" />
+<input type="checkbox" name="direct_decode" id="direct_decode" value="1"  />
+<input type="text" name="url_base" id="url_base" value="/sabnzbd" />
+<input type="text" name="xff_trusted_hosts" id="xff_trusted_hosts" value="" />
+</form>`;
+
+test('protected Special settings are saved on the page of SABnzbd with every switch in its current state', async () => {
+  const seen = fake({ 'config/special?': { body: special }, 'config/special/save': { body: '{"status": true}' } });
+  await saveSpecial('sab', [{ section: 'misc', key: 'verify_xff_header', value: '0' }, { section: 'misc', key: 'xff_trusted_hosts', value: '192.0.2.1, 192.0.2.2' }]);
+  assert.deepEqual(seen.map((s) => [s.url, s.method]), [['/api/i/sab/config/special?', undefined], ['/api/i/sab/config/special/save', 'POST']]);
+  assert.deepEqual([...new URLSearchParams(seen[1].body)], [
+    ['api_warnings', '1'], ['verify_xff_header', '0'], ['direct_decode', '0'], ['xff_trusted_hosts', '192.0.2.1, 192.0.2.2'], ['csrf_token', token],
+  ]);
+});
+
+test('an error of the Special page of SABnzbd is reported', async () => {
+  fake({ 'config/special?': { body: special }, 'config/special/save': { body: '{"status": false, "error": "Invalid value"}' } });
+  await assert.rejects(saveSpecial('sab', [{ section: 'misc', key: 'xff_trusted_hosts', value: 'x' }]), /Invalid value/);
+});
+
+test('without switches on the Special page nothing is saved, because SABnzbd would turn every missing switch off', async () => {
+  const seen = fake({ 'config/special?': { body: `<script>var csrfToken = '${token}';</script><input type="checkbox" value="1" name="api_warnings">` } });
+  await assert.rejects(saveSpecial('sab', [{ section: 'misc', key: 'xff_trusted_hosts', value: 'x' }]));
+  assert.equal(seen.length, 1);
+});
+
+test('a redirect after saving the Special page means the login of SABnzbd', async () => {
+  fake({ 'config/special?': { body: special }, 'config/special/save': { type: 'opaqueredirect', status: 0 } });
+  await assert.rejects(saveSpecial('sab', [{ section: 'misc', key: 'xff_trusted_hosts', value: 'x' }]), SabLoginNeeded);
 });

@@ -5,7 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, notifyTestCall, restartNeeded, retypeHint, sabAreas, sabRun, savedSecret, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
+  import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, notifyTestCall, restartNeeded, retypeHint, sabAreas, sabProtected, sabRun, savedSecret, saveSpecial, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance, area, dirty = $bindable(false) }: { instance: string; area: string; dirty?: boolean } = $props();
@@ -94,9 +94,15 @@
     let failed = false;
     const done: Change[] = [];
     try {
-      for (const c of changesOf(fields, config, $state.snapshot(draft))) {
+      const changes = changesOf(fields, config, $state.snapshot(draft));
+      const onPage = changes.filter((c) => c.section === 'misc' && sabProtected.includes(c.key));
+      for (const c of changes.filter((c) => !onPage.includes(c))) {
         await sabRun(setConfigCall(instance, c));
         done.push(c);
+      }
+      if (onPage.length) {
+        await saveSpecial(instance, onPage);
+        done.push(...onPage);
       }
       toast(t('arr.saved', { name: def.label }));
     } catch (e) {

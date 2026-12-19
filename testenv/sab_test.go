@@ -5,6 +5,7 @@ package testenv
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -370,6 +371,102 @@ func TestSabNotificationScriptTestPassesAPlaceholderInAPlainField(t *testing.T) 
 	}
 }
 
+func sabPost(t *testing.T, web *http.Client, page, path string, form url.Values) answer {
+	t.Helper()
+	shown := fetch(t, web, http.MethodGet, arrhub+"/api/i/sabnzbd/"+page, nil, nil)
+	token := regexp.MustCompile(`var csrfToken = '([0-9a-f]+)'`).FindSubmatch(shown.body)
+	if token == nil {
+		t.Fatalf("the page %s of SABnzbd answered %d without session token (SABnzbd 5.2 or newer is needed): %.300s", page, shown.status, shown.body)
+	}
+	form.Set("csrf_token", string(token[1]))
+	req, err := http.NewRequest(http.MethodPost, arrhub+"/api/i/sabnzbd/"+path, strings.NewReader(form.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Arrhub", "1")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := web.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if where := resp.Header.Get("Location"); strings.Contains(where, "login") {
+		t.Fatalf("%s sent arrhub to the login of SABnzbd (%s)", path, where)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	return answer{resp.StatusCode, resp.Header.Get("Content-Type"), b}
+}
+
+func TestSabSpecialPageSavesTheProtectedProxyTrustAndKeepsTheOtherSwitches(t *testing.T) {
+	c := session(t)
+	web := *c
+	web.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	misc := func() map[string]any {
+		m, _ := sabSection(t, "misc")["misc"].(map[string]any)
+		return m
+	}
+	joined := func(v any, sep string) string {
+		l, _ := v.([]any)
+		out := make([]string, len(l))
+		for i, x := range l {
+			out[i] = fmt.Sprint(x)
+		}
+		return strings.Join(out, sep)
+	}
+	flag := func(v any) string {
+		if b, ok := v.(bool); ok {
+			return map[bool]string{true: "1", false: "0"}[b]
+		}
+		return fmt.Sprint(v)
+	}
+	before := misc()
+	page := fetch(t, &web, http.MethodGet, arrhub+"/api/i/sabnzbd/config/special", nil, nil)
+	switches := url.Values{}
+	for _, m := range regexp.MustCompile(`<input type="checkbox" name="(\w+)" id="\w+" value="1"( checked="checked")?`).FindAllSubmatch(page.body, -1) {
+		switches.Set(string(m[1]), map[bool]string{true: "1", false: "0"}[len(m[2]) > 0])
+	}
+	if len(switches) < 30 {
+		t.Fatalf("the Special page shows %d switches, want the switches of SABnzbd 5.2", len(switches))
+	}
+	save := func(form url.Values) {
+		t.Helper()
+		var out map[string]any
+		if a := sabPost(t, &web, "config/special", "config/special/save", form); a.status != http.StatusOK || json.Unmarshal(a.body, &out) != nil || out["status"] != true {
+			t.Fatalf("config/special/save answered %d %s", a.status, a.body)
+		}
+	}
+	t.Cleanup(func() {
+		restore := url.Values{}
+		for k, v := range switches {
+			restore[k] = v
+		}
+		restore.Set("xff_trusted_hosts", joined(before["xff_trusted_hosts"], ", "))
+		save(restore)
+	})
+	changed := url.Values{}
+	for k, v := range switches {
+		changed[k] = v
+	}
+	changed.Set("verify_xff_header", map[string]string{"1": "0", "0": "1"}[switches.Get("verify_xff_header")])
+	changed.Set("xff_trusted_hosts", "192.0.2.10, 192.0.2.11")
+	save(changed)
+	after := misc()
+	if flag(after["verify_xff_header"]) != changed.Get("verify_xff_header") || joined(after["xff_trusted_hosts"], ",") != "192.0.2.10,192.0.2.11" {
+		t.Errorf("after saving: verify_xff_header %v, xff_trusted_hosts %v", after["verify_xff_header"], after["xff_trusted_hosts"])
+	}
+	for k, v := range switches {
+		if k != "verify_xff_header" && flag(after[k]) != v[0] {
+			t.Errorf("switch %s changed from %s to %v", k, v[0], after[k])
+		}
+	}
+	if fmt.Sprint(after["local_ranges"]) != fmt.Sprint(before["local_ranges"]) || fmt.Sprint(after["url_base"]) != fmt.Sprint(before["url_base"]) {
+		t.Errorf("locked values changed: local_ranges %v → %v, url_base %v → %v", before["local_ranges"], after["local_ranges"], before["url_base"], after["url_base"])
+	}
+	if a := sabPost(t, &web, "config/special", "config/special/save", url.Values{"local_ranges": {"192.0.2.0/24"}}); a.status != http.StatusForbidden {
+		t.Errorf("saving local_ranges on the Special page answered %d, want 403", a.status)
+	}
+}
+
 func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing.T) {
 	c := session(t)
 	web := *c
@@ -390,32 +487,11 @@ func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing
 	}
 	action := func(path string, pairs ...string) answer {
 		t.Helper()
-		page := route("config")
-		token := regexp.MustCompile(`var csrfToken = '([^']+)'`).FindSubmatch(page.body)
-		if token == nil {
-			t.Fatalf("the config page of SABnzbd answered %d without session token (SABnzbd 5.2 or newer is needed): %.300s", page.status, page.body)
-		}
 		q := url.Values{}
 		for i := 0; i+1 < len(pairs); i += 2 {
 			q.Add(pairs[i], pairs[i+1])
 		}
-		q.Set("csrf_token", string(token[1]))
-		req, err := http.NewRequest(http.MethodPost, arrhub+"/api/i/sabnzbd/"+path, strings.NewReader(q.Encode()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("X-Arrhub", "1")
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		resp, err := web.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if where := resp.Header.Get("Location"); strings.Contains(where, "login") {
-			t.Fatalf("%s sent arrhub to the login of SABnzbd (%s)", path, where)
-		}
-		b, _ := io.ReadAll(resp.Body)
-		return answer{resp.StatusCode, resp.Header.Get("Content-Type"), b}
+		return sabPost(t, &web, "config", path, q)
 	}
 	sawRedirect := func(what string, a answer) {
 		t.Helper()
