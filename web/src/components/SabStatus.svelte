@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { statusText } from '../lib/facts.ts';
   import { t } from '../lib/i18n.ts';
   import Notice from './Notice.svelte';
   import PowerButton from './PowerButton.svelte';
@@ -43,7 +44,7 @@
 {:else}
   <dl class="facts">
     <dt>{t('sys.version')}</dt><dd>{queue.version}</dd>
-    <dt>{t('arr.status')}</dt><dd>{queue.paused ? t('sab.status.paused') : queue.status}</dd>
+    <dt>{t('arr.status')}</dt><dd>{queue.paused ? t('sab.status.paused') : statusText(queue.status)}</dd>
     <dt>{t('sab.status.speed')}</dt><dd>{queue.speed}B/s</dd>
     <dt>{t('sab.status.freeTemp')}</dt><dd>{t('sab.status.of', { left: queue.diskspace1_norm, total: `${queue.diskspacetotal1} GB` })}</dd>
     <dt>{t('sab.status.freeDone')}</dt><dd>{t('sab.status.of', { left: queue.diskspace2_norm, total: `${queue.diskspacetotal2} GB` })}</dd>

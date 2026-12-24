@@ -36,7 +36,7 @@
   }
 </script>
 
-<Dialog bind:open {busy} title={t('header.changePassword')}>
+<Dialog bind:open {busy} guard title={t('header.changePassword')}>
   {#if done}
     <Notice kind="info">{t('password.changed')}</Notice>
     <div class="actions"><button class="btn primary" onclick={() => (open = false)}>{t('common.close')}</button></div>

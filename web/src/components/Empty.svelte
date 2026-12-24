@@ -26,8 +26,10 @@
     transition: transform var(--dur) var(--ease-pop);
   }
 
-  .empty:hover .art {
-    transform: rotate(-8deg) scale(1.08);
+  @media (hover: hover) {
+    .empty:hover .art {
+      transform: rotate(-8deg) scale(1.08);
+    }
   }
 
   @keyframes rise {

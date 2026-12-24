@@ -107,8 +107,8 @@
           <td data-label={t('sab.sort.types')}>{typeNames(s)}</td>
           <td data-label={t('sab.sort.active')}><button class="btn small" disabled={busy} aria-label={t(s.is_active ? 'sab.sort.disable' : 'sab.sort.enable', { name: String(s.name) })} onclick={() => save({ ...sorterDraftOf(s), is_active: !s.is_active }, String(s.name))}>{t(s.is_active ? 'sab.newRel.1' : 'sab.newRel.0')}</button></td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(s)}>{t('common.edit')}</button>
-            <button class="btn small danger" onclick={() => ((removing = s), (removeOpen = true))}>{t('common.delete')}</button>
+            <button class="btn small" aria-label={t('sab.editOf', { name: String(s.name) })} onclick={() => edit(s)}>{t('common.edit')}</button>
+            <button class="btn small danger" aria-label={t('sab.deleteOf', { name: String(s.name) })} onclick={() => ((removing = s), (removeOpen = true))}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}

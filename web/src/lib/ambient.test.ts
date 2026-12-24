@@ -37,7 +37,7 @@ test('overview does not depend on the instances being loaded', () => {
 const pool = latest.map((l) => fan(l.instance, l.id));
 
 test('instances, logs, settings, diagnostics and api step through the fanart of every visible Sonarr and Radarr', () => {
-  for (const page of ['instances', 'logs', 'settings', 'diagnostics', 'api'] as const) {
+  for (const page of ['logs', 'settings', 'diagnostics', 'api'] as const) {
     assert.equal(rotates({ page } as Route, instances), true, page);
     assert.deepEqual(ambientFor({ page } as Route, instances, latest, 0, 0), { src: pool[0], tint: '' }, page);
     assert.equal(ambientFor({ page } as Route, instances, latest, 0, 1).src, pool[1], page);

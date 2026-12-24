@@ -53,6 +53,7 @@ type Proxy struct {
 	guids     map[string]guid
 	lists     map[string]list
 	listGen   uint64
+	writes    uint64
 }
 
 type list struct {
@@ -85,6 +86,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && rec.status < 400 {
 		p.mu.Lock()
 		delete(p.lists, id)
+		p.writes++
 		p.mu.Unlock()
 	}
 	write := r.Method != http.MethodGet && r.Method != http.MethodHead
@@ -165,6 +167,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 	if cached && p.serveList(w, r, in) {
 		return
 	}
+	seen := p.Writes()
 	rp := &httputil.ReverseProxy{
 		Transport: transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
@@ -192,7 +195,7 @@ func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, id, rest string) {
 				resp.Header.Set("Content-Disposition", `attachment; filename="`+backup+`"`)
 			}
 			if cached {
-				p.keepAnswer(in, resp)
+				p.keepAnswer(in, resp, seen)
 			}
 			if cover {
 				keepCover(r, image, resp)
@@ -246,7 +249,7 @@ var (
 	guidField   = regexp.MustCompile(`(?i)"guid"\s*:\s*("(?:[^"\\]|\\.)*")`)
 	sabItemLink = regexp.MustCompile(`(?i)\bname\s*=\s*["']url["'][^<>]*?\bvalue\s*=\s*"([^"]*)"`)
 	sabRSSPath  = regexp.MustCompile(`^/config/rss(/|$)`)
-	backupFile  = regexp.MustCompile(`(?i)^/backup/(?:manual|scheduled|update)/([A-Za-z0-9._-]+)$`)
+	backupFile  = regexp.MustCompile(`^/(?i:backup)/(?i:manual|scheduled|update)/([A-Za-z0-9._-]+)$`)
 	bearerToken = regexp.MustCompile(`(?i)(\bbearer\s+|\bah_)[A-Za-z0-9._~+/=-]{8,}`)
 )
 
@@ -850,12 +853,12 @@ func (p *Proxy) refreshList(ctx context.Context, in config.Instance, gen uint64)
 	p.lists[in.ID] = l
 }
 
-func (p *Proxy) keepAnswer(in config.Instance, resp *http.Response) {
+func (p *Proxy) keepAnswer(in config.Instance, resp *http.Response, seen uint64) {
 	body, ctype := storable(resp)
 	if body == nil {
 		return
 	}
-	p.keep(in, body, ctype)
+	p.keep(in, body, ctype, seen)
 }
 
 func storable(resp *http.Response) ([]byte, string) {
@@ -887,13 +890,22 @@ func compress(b []byte) []byte {
 	return buf.Bytes()
 }
 
-func (p *Proxy) KeepList(in config.Instance, body []byte) {
-	p.keep(in, compress(body), "application/json; charset=utf-8")
-}
-
-func (p *Proxy) keep(in config.Instance, body []byte, ctype string) {
+func (p *Proxy) Writes() uint64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.writes
+}
+
+func (p *Proxy) KeepList(in config.Instance, body []byte, seen uint64) {
+	p.keep(in, compress(body), "application/json; charset=utf-8", seen)
+}
+
+func (p *Proxy) keep(in config.Instance, body []byte, ctype string, seen uint64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.writes != seen {
+		return
+	}
 	p.listGen++
 	p.lists[in.ID] = list{url: in.URL, path: listPath(in.Type), ctype: ctype, body: body, gen: p.listGen}
 }

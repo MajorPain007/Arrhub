@@ -9,7 +9,7 @@ test('empty hash opens the Overview', () => {
 });
 
 test('fixed sections are recognised', () => {
-  for (const page of ['activity', 'calendar', 'instances', 'settings', 'diagnostics', 'api', 'logs'] as const) {
+  for (const page of ['activity', 'calendar', 'settings', 'diagnostics', 'api', 'logs'] as const) {
     assert.deepEqual(parseHash('#/' + page), { page });
   }
   assert.deepEqual(parseHash('#/activity/history'), { page: 'activity', sub: 'history' });
@@ -56,7 +56,7 @@ test('the add page carries the search term from ?q=, no other page takes a query
 
 test('hrefFor and parseHash round-trip', () => {
   const routes: Route[] = [
-    { page: 'overview' }, { page: 'activity' }, { page: 'activity', sub: 'history' }, { page: 'calendar' }, { page: 'instances' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'logs' },
+    { page: 'overview' }, { page: 'activity' }, { page: 'activity', sub: 'history' }, { page: 'calendar' }, { page: 'settings' }, { page: 'diagnostics' }, { page: 'api' }, { page: 'logs' },
     { page: 'app', id: 'radarr_2' }, { page: 'app', id: 'radarr_2', area: 'library' }, { page: 'app', id: 'radarr_2', area: 'library', item: 7 },
     { page: 'app', id: 'radarr_2', area: 'library', sub: 'add' }, { page: 'app', id: 'radarr_2', area: 'wanted', sub: 'cutoff' }, { page: 'app', id: 'radarr_2', area: 'settings', sub: 'naming' },
     { page: 'app', id: 'radarr_2', area: 'system', sub: 'backup' }, { page: 'app', id: 'radarr_2', area: 'activity', sub: 'history' },

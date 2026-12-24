@@ -1,6 +1,6 @@
 import { prowlarrSections, sabSections, sections as settingsSections, systemSections } from './settings.ts';
 
-export type Section = 'activity' | 'calendar' | 'instances' | 'logs' | 'settings' | 'diagnostics' | 'api';
+export type Section = 'activity' | 'calendar' | 'logs' | 'settings' | 'diagnostics' | 'api';
 
 export type Area = 'library' | 'calendar' | 'activity' | 'wanted' | 'stats' | 'history' | 'settings' | 'system' | 'indexers' | 'search';
 
@@ -8,7 +8,7 @@ export type AppRoute = { page: 'app'; id: string; area?: Area; sub?: string; ite
 
 export type Route = { page: 'overview' } | { page: Exclude<Section, 'activity'> } | { page: 'activity'; sub?: 'history' } | AppRoute | { page: 'notfound' };
 
-const sections: Section[] = ['activity', 'calendar', 'instances', 'logs', 'settings', 'diagnostics', 'api'];
+const sections: Section[] = ['activity', 'calendar', 'logs', 'settings', 'diagnostics', 'api'];
 const instanceID = /^[a-z0-9_-]{1,32}$/;
 const itemID = /^[1-9][0-9]{0,8}$/;
 

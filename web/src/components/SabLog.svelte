@@ -15,19 +15,15 @@
   let term = $state('');
   let auto = $state(false);
   let error = $state('');
-  let busy = $state(false);
   let clearOpen = $state(false);
   let shown = $derived(filterRows((rows ?? []).map((r) => ({ ...r, logger: r.origin })), term));
 
   async function load() {
-    busy = true;
     try {
       rows = sabRows(await request('GET', sabLogPath(id)));
       error = '';
     } catch (e) {
       error = messageOf(e);
-    } finally {
-      busy = false;
     }
   }
 
@@ -48,8 +44,8 @@
   <div class="actions">
     <input class="input" type="search" placeholder={t('sab.search')} aria-label={t('sab.log.search')} bind:value={term} />
     <label class="check"><input type="checkbox" bind:checked={auto} /> {t('log.auto')}</label>
-    <button class="btn small" disabled={busy} onclick={load}>{t('log.reload')}</button>
-    <button class="btn small danger" disabled={busy || !rows?.length} onclick={() => (clearOpen = true)}>{t('sab.log.clear')}</button>
+    <button class="btn small" onclick={load}>{t('log.reload')}</button>
+    <button class="btn small danger" disabled={!rows?.length} onclick={() => (clearOpen = true)}>{t('sab.log.clear')}</button>
   </div>
 </div>
 <p class="dim">{t('sab.log.hint')}</p>

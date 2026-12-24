@@ -228,18 +228,6 @@
     border: 2px solid var(--bg);
   }
 
-  .dot.ok {
-    background: var(--ok);
-  }
-
-  .dot.warn {
-    background: var(--warn);
-  }
-
-  .dot.err {
-    background: var(--err);
-  }
-
   .outline {
     display: flex;
     flex-direction: column;

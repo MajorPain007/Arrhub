@@ -84,6 +84,11 @@ export function downloadLabel(d: Download): string {
   return has(own) ? t(own) : t('calendar.status.downloading');
 }
 
+export function statusText(raw: string): string {
+  const own = `lib.dl.${raw.toLowerCase()}`;
+  return pendingStates.includes(raw.toLowerCase()) ? t('lib.dl.pending') : has(own) ? t(own) : raw;
+}
+
 export const capital = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : '');
 
 export function stateText(value: string): string {

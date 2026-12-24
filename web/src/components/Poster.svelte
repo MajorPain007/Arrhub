@@ -79,12 +79,14 @@
       transform var(--dur) var(--ease);
   }
 
-  .poster.lift:hover::after {
-    opacity: 1;
-    transform: translateX(60%);
-  }
+  @media (hover: hover) {
+    .poster.lift:hover::after {
+      opacity: 1;
+      transform: translateX(60%);
+    }
 
-  .poster.lift:hover img.loaded {
-    transform: scale(1.07);
+    .poster.lift:hover img.loaded {
+      transform: scale(1.07);
+    }
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { safeLink } from '../lib/url.ts';
+  import AppLink from './AppLink.svelte';
   import Notice from './Notice.svelte';
   import PowerButton from './PowerButton.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -70,7 +70,7 @@
         <li class:err={h.type.toLowerCase() === 'error'}>
           <span class="badge" class:err={h.type.toLowerCase() === 'error'}>{h.type}</span>
           {h.message}
-          {#if h.wikiUrl}{#if safeLink(h.wikiUrl)}<a href={safeLink(h.wikiUrl)} target="_blank" rel="noopener noreferrer">{t('common.more')}</a>{:else}{t('common.more')}{/if}{/if}
+          {#if h.wikiUrl}<AppLink href={h.wikiUrl} text={t('common.more')} />{/if}
         </li>
       {/each}
     </ul>

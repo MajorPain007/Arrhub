@@ -49,7 +49,7 @@ test('Detail passes scores to FilesDialog and EpisodeDialog', () => {
 test('ScoreCell closes its tip with Escape and on a second tap, hover only for a mouse', () => {
   const src = read('components/ScoreCell.svelte');
   assert.match(src, /if \(e\.key !== 'Escape' \|\| !tip\) return;\s+e\.preventDefault\(\);\s+tip = null;/);
-  assert.match(src, /onclick=\{\(e\) => \(tip \? \(tip = null\) : show\(e\.currentTarget\)\)\}/);
+  assert.match(src, /onclick=\{\(e\) => \(tip && !hovered \? \(tip = null\) : show\(e\.currentTarget\)\)\}/);
   assert.match(src, /onpointerenter=\{\(e\) => e\.pointerType === 'mouse'/);
   assert.doesNotMatch(src, /onmouseenter/);
 });

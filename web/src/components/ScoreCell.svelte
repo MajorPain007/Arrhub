@@ -4,6 +4,7 @@
 
   let { score, formats }: { score: number; formats: ReleaseRow['formats'] } = $props();
   let tip = $state<{ text: string; x: number; y: number } | null>(null);
+  let hovered = false;
 
   const top = (el: HTMLElement) => el.showPopover();
 
@@ -17,9 +18,9 @@
   class="score"
   aria-label={t('release.scoreTip', { score })}
   aria-expanded={!!tip}
-  onpointerenter={(e) => e.pointerType === 'mouse' && show(e.currentTarget)}
-  onpointerleave={(e) => e.pointerType === 'mouse' && (tip = null)}
-  onclick={(e) => (tip ? (tip = null) : show(e.currentTarget))}
+  onpointerenter={(e) => e.pointerType === 'mouse' && ((hovered = true), show(e.currentTarget))}
+  onpointerleave={(e) => e.pointerType === 'mouse' && ((hovered = false), (tip = null))}
+  onclick={(e) => (tip && !hovered ? (tip = null) : show(e.currentTarget))}
   onkeydown={(e) => {
     if (e.key !== 'Escape' || !tip) return;
     e.preventDefault();

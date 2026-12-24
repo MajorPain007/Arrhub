@@ -14,7 +14,7 @@ export const rotateEvery = 45_000;
 
 const arr = (type: string) => type === 'sonarr' || type === 'radarr';
 
-const changing = ['instances', 'logs', 'settings', 'diagnostics', 'api'];
+const changing = ['logs', 'settings', 'diagnostics', 'api'];
 
 export function rotates(route: Route, instances: Instance[] | null): boolean {
   if (route.page !== 'app') return changing.includes(route.page);

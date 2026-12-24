@@ -13,7 +13,7 @@
   import { sizeText, weekdayText } from '../lib/format.ts';
   import { t } from '../lib/i18n.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { calendarRoute, kindLabel, type Calendar } from '../lib/calendar.ts';
+  import { calendarRoute, kindLabel, startOf, type Calendar } from '../lib/calendar.ts';
   import { coverSet, heroUrl } from '../lib/detail.ts';
   import { fanartUrl } from '../lib/library.ts';
   import { health } from '../lib/health.svelte.ts';
@@ -175,7 +175,7 @@
             <span class="what">{titleOf(id)}</span>
             <button class="btn small ghost" data-id={id} data-act="up" aria-label={t('overview.moveUp', { name: titleOf(id) })} disabled={n === 0} onclick={() => step(id, -1, 'up')}>↑</button>
             <button class="btn small ghost" data-id={id} data-act="down" aria-label={t('overview.moveDown', { name: titleOf(id) })} disabled={n === draft.order.length - 1} onclick={() => step(id, 1, 'down')}>↓</button>
-            <label class="show"><input type="checkbox" checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> {t('common.show')}</label>
+            <label class="show"><input type="checkbox" aria-label={t('overview.show', { name: titleOf(id) })} checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> {t('common.show')}</label>
           </li>
         {/each}
       </ul>
@@ -285,7 +285,7 @@
           {#each coming as c, n (c.key)}
             <li class="rise" style:--i={n}>
               <a href={hrefFor(calendarRoute(c))}>
-                <span class="when dim">{weekdayText(c.date)}</span>
+                <span class="when dim">{weekdayText(startOf(c))}</span>
                 <span class="what">{c.title} {#if c.episode}<span class="dim">{c.episode}</span>{/if}</span>
                 <span class="badge">{name(c.instance)}</span>
                 <span class="dim kind">{kindLabel(c.kind)}</span>
@@ -497,18 +497,6 @@
     height: 9px;
     border-radius: 50%;
     background: var(--dim);
-  }
-
-  .dot.ok {
-    background: var(--ok);
-  }
-
-  .dot.warn {
-    background: var(--warn);
-  }
-
-  .dot.err {
-    background: var(--err);
   }
 
   .need,

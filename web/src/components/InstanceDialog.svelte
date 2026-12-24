@@ -67,7 +67,7 @@
   }
 </script>
 
-<Dialog bind:open {busy} title={stored ? t('instance.edit', { id: stored.id }) : t('settings.addInstance')}>
+<Dialog bind:open {busy} guard title={stored ? t('instance.edit', { id: stored.id }) : t('settings.addInstance')}>
   <form onsubmit={submit} novalidate>
     <div class="row">
       <label class="field"><span>{t('settings.col.type')}</span>

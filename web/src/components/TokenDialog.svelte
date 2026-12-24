@@ -51,7 +51,7 @@
   }
 </script>
 
-<Dialog bind:open {busy} title={token ? t('token.created') : t('token.create')}>
+<Dialog bind:open {busy} guard title={token ? t('token.created') : t('token.create')}>
   {#if token}
     <Notice kind="info">{t('token.copyNow')}</Notice>
     <div class="copy">

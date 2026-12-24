@@ -55,6 +55,7 @@ test('the two Add buttons of the Tags page have different accessible names', () 
   assert.match(code('components/AutoTagging.svelte'), /<button class="btn primary" aria-label=\{t\('arr\.addTo', \{ name: t\('autotag\.title'\) \}\)\}.*>\{t\('arr\.add'\)\}<\/button>/);
 });
 
-test('ArrSettings guards every link of the page with a capturing click handler on the window', () => {
-  assert.match(code('pages/ArrSettings.svelte'), /<svelte:window onclickcapture=\{leave\} \/>/);
+test('both settings pages guard every link of the page with a capturing click handler on the window', () => {
+  assert.match(code('components/SectionNav.svelte'), /<svelte:window onclickcapture=\{leave\} \/>/);
+  for (const p of ['ArrSettings', 'SabSettings']) assert.match(code(`pages/${p}.svelte`), /<SectionNav [^\n]*bind:dirty \/>/);
 });

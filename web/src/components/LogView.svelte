@@ -37,43 +37,51 @@
   let clearOpen = $state(false);
   let shown = $derived(filterRows(rows ?? [], term));
 
+  let latest = 0;
+  let opened = 0;
+
   async function loadFiles() {
+    const mine = ++opened;
     try {
-      files = await request<LogFile[]>('GET', logFilesPath(base, updater));
+      const next = await request<LogFile[]>('GET', logFilesPath(base, updater));
+      if (mine !== opened) return;
+      files = next;
       error = '';
       name = '';
       text = null;
       if (files.length) await open(files[0].filename);
     } catch (e) {
-      error = messageOf(e);
+      if (mine === opened) error = messageOf(e);
     }
   }
 
   async function open(file: string) {
+    const mine = ++opened;
     name = file;
     text = null;
     busy = true;
     try {
-      text = tailLines(await request<string>('GET', logFilePath(base, file, updater)), maxLines);
+      const next = await request<string>('GET', logFilePath(base, file, updater));
+      if (mine !== opened) return;
+      text = tailLines(next, maxLines);
       error = '';
     } catch (e) {
-      error = messageOf(e);
+      if (mine === opened) error = messageOf(e);
     } finally {
-      busy = false;
+      if (mine === opened) busy = false;
     }
   }
 
   async function loadRows() {
-    busy = true;
+    const mine = ++latest;
     try {
       const res = await request<{ records: Row[]; totalRecords: number }>('GET', logPagePath(base, page, level));
+      if (mine !== latest) return;
       rows = res.records;
       total = res.totalRecords;
       error = '';
     } catch (e) {
-      error = messageOf(e);
-    } finally {
-      busy = false;
+      if (mine === latest) error = messageOf(e);
     }
   }
 
@@ -95,7 +103,7 @@
     const c = clearCall(base, clearing!);
     await request(c.method, c.path, c.body);
     await new Promise((r) => setTimeout(r, 1500));
-    if (clearing === 'events') await loadRows();
+    if (clearing === 'events') go(1);
     else await loadFiles();
   }
 
@@ -106,7 +114,6 @@
 
   function show(next: 'files' | 'table') {
     mode = next;
-    if (next === 'table' && !rows) void loadRows();
     if (next === 'files' && !files) void loadFiles();
   }
 

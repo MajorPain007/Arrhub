@@ -196,11 +196,11 @@
             <td data-label={t('settings.col.source')}>{#if i.locked}<span class="badge" title={t('settings.fromEnv')}>{'env'}</span>{:else}<span class="badge">{'arrhub.json'}</span>{/if}</td>
             <td data-label={t('settings.col.calendar')}>
               {#if i.type === 'sonarr' || i.type === 'radarr'}
-                <label class="check" title={i.locked ? t('settings.calendarEnv', { id: i.id.toUpperCase() }) : ''}><input type="checkbox" checked={!i.hideCalendar} disabled={i.locked || shownBusy} aria-label={t('settings.showInCalendar', { name: i.name })} onchange={(e) => setShown(i, 'hideCalendar', e.currentTarget.checked)} />{t('common.show')}</label>
+                <label class="check"><input type="checkbox" checked={!i.hideCalendar} disabled={i.locked || shownBusy} aria-label={t('settings.showInCalendar', { name: i.name })} onchange={(e) => setShown(i, 'hideCalendar', e.currentTarget.checked)} />{t('common.show')}</label>
               {:else}<span class="dim">–</span>{/if}
             </td>
             <td data-label={t('settings.col.dashboard')}>
-              <label class="check" title={i.locked ? t('settings.dashboardEnv', { id: i.id.toUpperCase() }) : ''}><input type="checkbox" checked={!i.hideDashboard} disabled={i.locked || shownBusy} aria-label={t('settings.showOnDashboard', { name: i.name })} onchange={(e) => setShown(i, 'hideDashboard', e.currentTarget.checked)} />{t('common.show')}</label>
+              <label class="check"><input type="checkbox" checked={!i.hideDashboard} disabled={i.locked || shownBusy} aria-label={t('settings.showOnDashboard', { name: i.name })} onchange={(e) => setShown(i, 'hideDashboard', e.currentTarget.checked)} />{t('common.show')}</label>
             </td>
             <td class="end">
               {#if i.locked}
@@ -214,6 +214,7 @@
         {/each}
       </tbody>
     </table>
+    {#if instances.some((i) => i.locked)}<p class="dim">{t('settings.shownEnv')}</p>{/if}
   {/if}
 </section>
 

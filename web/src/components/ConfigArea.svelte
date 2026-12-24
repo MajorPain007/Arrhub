@@ -90,12 +90,14 @@
   async function save() {
     if (!config) return;
     busy = true;
+    const sent = JSON.stringify(draft);
     try {
       config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, toConfig(config, $state.snapshot(draft)), undefined, risky.length > 0);
       if (risky.length) restart = true;
       if (movesApp(risky)) moved = true;
-      draft = draftOfConfig(config);
-      start = JSON.stringify(draft);
+      const saved = draftOfConfig(config);
+      if (JSON.stringify(draft) === sent) draft = saved;
+      start = JSON.stringify(saved);
       failures = [];
       message = '';
       toast(t('arr.saved', { name: label }));

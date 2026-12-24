@@ -60,8 +60,7 @@
       active = moveActive(active, e.key, hits.length);
     } else if (e.key === 'Enter' && showing && hits.length) {
       e.preventDefault();
-      location.hash = href(hits[active < 0 ? 0 : active]);
-      close();
+      document.getElementById(optionId(Math.max(active, 0)))?.click();
     } else if (e.key === 'Escape') {
       close();
       lupe?.focus();

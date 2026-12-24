@@ -8,10 +8,23 @@ const dateOnly = (d: Date) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}$
 
 const escaped = (text: string) => text.replace(/[\\;,]/g, (m) => `\\${m}`).replace(/\r?\n/g, '\\n');
 
+const encoder = new TextEncoder();
+
+const bytes = (s: string) => encoder.encode(s).length;
+
 function folded(line: string): string {
-  const parts = [line.slice(0, 75)];
-  for (let i = 75; i < line.length; i += 74) parts.push(` ${line.slice(i, i + 74)}`);
-  return parts.join('\r\n');
+  let out = '';
+  let used = 0;
+  for (const char of line) {
+    const size = bytes(char);
+    if (used + size > 75) {
+      out += '\r\n ';
+      used = 1;
+    }
+    out += char;
+    used += size;
+  }
+  return out;
 }
 
 function eventOf(item: CalendarItem, now: Date): string[] {

@@ -9,18 +9,22 @@
     open = $bindable(false),
     title,
     busy = false,
+    guard = false,
     wide = false,
     onrequestclose,
     onclosebutton,
     children,
     footer,
-  }: { open?: boolean; title: string; busy?: boolean; wide?: boolean; onrequestclose?: () => void; onclosebutton?: () => void; children: Snippet; footer?: Snippet } = $props();
+  }: { open?: boolean; title: string; busy?: boolean; guard?: boolean; wide?: boolean; onrequestclose?: () => void; onclosebutton?: () => void; children: Snippet; footer?: Snippet } = $props();
   let dialog: HTMLDialogElement;
   let pressedOutside = false;
+  let typed = false;
+  let asking = $state(false);
 
   function request() {
     if (busy) return;
     if (onrequestclose) onrequestclose();
+    else if (guard && typed && !asking) asking = true;
     else open = false;
   }
 
@@ -39,6 +43,16 @@
     request();
   }
 
+  function input(e: Event) {
+    if ((e.target as HTMLInputElement).type !== 'checkbox') typed = true;
+  }
+
+  $effect(() => {
+    if (open) return;
+    typed = false;
+    asking = false;
+  });
+
   $effect(() => {
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
@@ -52,6 +66,7 @@
   onclose={closed}
   onpointerdown={press}
   onclick={click}
+  oninput={input}
   aria-labelledby="dialog-title"
   class="scrim"
   class:wide
@@ -62,7 +77,15 @@
       <button class="btn ghost close" aria-label={t('common.close')} disabled={busy} onclick={onclosebutton ?? request}><Icon name="close" size={20} /></button>
     </header>
     <div class="body"><Guard>{@render children()}</Guard></div>
-    {#if footer}<footer>{@render footer()}</footer>{/if}
+    {#if asking}
+      <footer class="ask" role="alert">
+        <strong>{t('arr.discardTitle')}</strong>
+        <div class="actions">
+          <button type="button" class="btn" onclick={() => (asking = false)}>{t('dialog.keep')}</button>
+          <button type="button" class="btn danger" onclick={() => (open = false)}>{t('arr.discard')}</button>
+        </div>
+      </footer>
+    {:else if footer}<footer>{@render footer()}</footer>{/if}
   {/if}
 </dialog>
 

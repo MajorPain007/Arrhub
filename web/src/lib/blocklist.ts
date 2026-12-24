@@ -1,4 +1,5 @@
 import type { Call } from './activity.ts';
+import { dateTimeText } from './format.ts';
 import { t } from './i18n.ts';
 import type { AppRoute } from './router.ts';
 import { episodeCode, type ArrType } from './wanted.ts';
@@ -63,7 +64,7 @@ export function blocklistDetails(e: BlocklistEntry): { label: string; value: str
     [t('act.col.sourceTitle'), e.sourceTitle],
     [t('act.col.indexer'), e.indexer],
     [t('act.col.protocol'), e.protocol],
-    [t('act.col.date'), e.date],
+    [t('act.col.date'), e.date && dateTimeText(e.date)],
     [t('act.col.message'), e.message],
   ];
   return rows.filter((r): r is [string, string] => !!r[1]).map(([label, value]) => ({ label, value }));

@@ -1,6 +1,6 @@
 import type { QueueItem } from './activity.ts';
 import { sizeText } from './format.ts';
-import { dayKey, type CalendarItem } from './calendar.ts';
+import { dayKey, dayOf, startOf, type CalendarItem } from './calendar.ts';
 import { countHealth, stateOf, type Counts, type Health, type State } from './health.ts';
 import type { Instance } from './instances.ts';
 import type { AddedStatus } from './library.ts';
@@ -80,10 +80,11 @@ const week = 7 * 24 * 3600 * 1000;
 
 export function upcoming(items: CalendarItem[], now: Date, n: number): CalendarItem[] {
   const from = now.getTime();
+  const today = dayKey(now);
   return items
     .filter((i) => {
-      const t = new Date(i.date).getTime();
-      return t >= from && t <= from + week;
+      const t = startOf(i).getTime();
+      return (t >= from || (i.kind !== 'episode' && dayOf(i) === today)) && t <= from + week;
     })
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, n);

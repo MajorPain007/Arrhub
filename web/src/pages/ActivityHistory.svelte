@@ -65,7 +65,9 @@
     const url = historyUrl(page, instance, event, false, archive);
     try {
       await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh && !archive, archive)), (h) => {
-        if (mine === latest) history = h;
+        if (mine !== latest) return;
+        history = h;
+        page = Math.min(page, historyPages(h));
       });
       if (mine === latest) error = '';
     } catch (e) {

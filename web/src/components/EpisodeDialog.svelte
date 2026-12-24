@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { t } from '../lib/i18n.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
@@ -63,13 +64,15 @@
     }
   }
 
+  let id = $derived(episode?.id);
+
   $effect(() => {
-    if (!open) return;
+    if (!open || !id) return;
     tab = 'details';
     records = null;
     error = '';
     const stop = new AbortController();
-    void loadHistory(stop);
+    untrack(() => void loadHistory(stop));
     return () => stop.abort();
   });
 

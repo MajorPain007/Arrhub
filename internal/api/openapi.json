@@ -1499,7 +1499,7 @@
           "Activity"
         ],
         "summary": "Save the arrangement of the overview sections",
-        "description": "Replaces the saved arrangement and writes arrhub.json; nothing else writes it. Only the known sections recent, coming, needs, stats and apps are accepted, each at most once per list; anything else is answered with 400 and nothing is saved.",
+        "description": "Replaces the saved arrangement; a list that is missing means the standard. Only the known sections recent, coming, needs, stats and apps are accepted, each at most once per list; anything else is answered with 400 and nothing is saved.",
         "x-arrhub-access": "full",
         "requestBody": {
           "required": true,
@@ -3186,13 +3186,10 @@
       },
       "OverviewLayout": {
         "type": "object",
-        "required": [
-          "order",
-          "hidden"
-        ],
         "properties": {
           "order": {
             "type": "array",
+            "uniqueItems": true,
             "description": "Sections from top to bottom.",
             "items": {
               "type": "string",
@@ -3207,6 +3204,7 @@
           },
           "hidden": {
             "type": "array",
+            "uniqueItems": true,
             "description": "Sections that are switched off.",
             "items": {
               "type": "string",

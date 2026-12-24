@@ -27,6 +27,10 @@ export function closeSearch(id: number) {
   if (searches.shown === id) searches.shown = null;
 }
 
+export function closeSearches() {
+  for (const s of searches.list) closeSearch(s.id);
+}
+
 async function run(id: number, instance: string, target: ReleaseTarget, stop: AbortController) {
   try {
     const [raw, scores] = await Promise.all([

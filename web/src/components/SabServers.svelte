@@ -121,9 +121,9 @@
           <td data-label={t('sab.status.downloaded')}>{t('sab.srv.amount', { today: sizeText(stats[String(s.name)]?.day ?? 0), total: sizeText(stats[String(s.name)]?.total ?? 0) })}</td>
           <td data-label={t('arr.status')}><span class="badge" class:err={!s.enable}>{t(s.enable ? 'arr.enabled' : 'arr.disabled')}</span></td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(s)}>{t('common.edit')}</button>
+            <button class="btn small" aria-label={t('sab.editOf', { name: String(s.displayname || s.name) })} onclick={() => edit(s)}>{t('common.edit')}</button>
             <button class="btn small" onclick={() => ((clearing = s), (clearOpen = true))}>{t('sab.srv.resetCounters')}</button>
-            <button class="btn small danger" onclick={() => ((removing = s), (removeOpen = true))}>{t('common.delete')}</button>
+            <button class="btn small danger" aria-label={t('sab.deleteOf', { name: String(s.displayname || s.name) })} onclick={() => ((removing = s), (removeOpen = true))}>{t('common.delete')}</button>
           </td>
         </tr>
       {/each}

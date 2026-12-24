@@ -1,6 +1,7 @@
 import { messageOf, request } from './api.ts';
 import { coverUrl } from './detail.ts';
-import { sizeText } from './format.ts';
+import { statusText } from './facts.ts';
+import { dateText, sizeText } from './format.ts';
 import { t, type Key } from './i18n.ts';
 import { known } from './pick.ts';
 import type { AppRoute } from './router.ts';
@@ -300,13 +301,13 @@ export function fieldText(item: QueueItem, key: string): string {
     case 'size':
       return t('act.sizeOf', { done: sizeText(item.size - item.left), size: sizeText(item.size) });
     case 'status':
-      return item.sab?.status ?? item.status;
+      return statusText(item.sab?.status ?? item.status);
     case 'timeLeft':
       return item.timeLeft > 0 ? duration(item.timeLeft) : '';
     case 'category':
       return item.sab?.category ?? '';
     case 'added':
-      return (item.added ?? '').slice(0, 10);
+      return item.added ? dateText(item.added) : '';
     default:
       return '';
   }

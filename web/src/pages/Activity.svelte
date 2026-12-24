@@ -71,6 +71,7 @@
   import { read, write } from '../lib/pick.ts';
   import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { statusText } from '../lib/facts.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -184,6 +185,7 @@
   async function remove() {
     const items = removing;
     actionError = '';
+    markRemoved(items.map((i) => i.key));
     try {
       for (const call of removeCalls(items, method, blocklist)) await send(call);
       for (const i of removeSabItems) await send(sabDelete(i.sab!.instance, i.sab!.nzoId, deleteFiles));
@@ -195,7 +197,6 @@
     await reloadQueue();
     toast(items.length === 1 ? t('act.removedOne', { title: items[0].title }) : t('act.removed', { count: items.length }));
     for (const i of items) {
-      markRemoved(i.key);
       delete selected[i.key];
     }
   }
@@ -217,12 +218,12 @@
   }
 
   function toggleShown(shown: QueueItem[]) {
-    const all = shown.length > 0 && chosen.length === shown.length;
+    const all = shown.length > 0 && shown.every((i) => selected[i.key]);
     for (const i of shown) if (all) delete selected[i.key];
     else selected[i.key] = true;
   }
 
-  const statusTip = (item: QueueItem, problem: boolean) => [problem ? t('overview.section.needs') : item.sab?.status ?? item.status, ...item.warnings].join('\n');
+  const statusTip = (item: QueueItem, problem: boolean) => [problem ? t('overview.section.needs') : statusText(item.sab?.status ?? item.status), ...item.warnings].join('\n');
 
   function setFields(next: string[]) {
     fields = storedQueueFields(JSON.stringify(next));
@@ -392,7 +393,7 @@
 
     {#if shown.length > 0}
       <div class="selectbar">
-        <label class="check"><input type="checkbox" checked={chosen.length === shown.length} onchange={() => toggleShown(shown)} aria-label={t('act.selectAllShown')} />{t('act.selectAll')}</label>
+        <label class="check"><input type="checkbox" checked={shown.every((i) => selected[i.key])} onchange={() => toggleShown(shown)} aria-label={t('act.selectAllShown')} />{t('act.selectAll')}</label>
         {#if chosen.length}<span class="dim">{t('act.selected', { count: chosen.length })}</span>{/if}
       </div>
     {/if}

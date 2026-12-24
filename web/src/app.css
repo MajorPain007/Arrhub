@@ -600,6 +600,18 @@ table.list::before,
   }
 }
 
+.dot.dot.ok {
+  background: var(--ok);
+}
+
+.dot.dot.warn {
+  background: var(--warn);
+}
+
+.dot.dot.err {
+  background: var(--err);
+}
+
 .dot.breathe {
   animation: breathe var(--dur-breathe) var(--ease-soft) infinite;
 }
@@ -611,10 +623,12 @@ table.list::before,
     border-color var(--dur-fast) var(--ease);
 }
 
-.lift:hover {
-  border-color: var(--line3);
-  box-shadow: 0 10px 24px var(--shade);
-  transform: translateY(-3px);
+@media (hover: hover) {
+  .lift:hover {
+    border-color: var(--line3);
+    box-shadow: 0 10px 24px var(--shade);
+    transform: translateY(-3px);
+  }
 }
 
 @media (max-width: 768px), (pointer: coarse) {

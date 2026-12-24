@@ -17,6 +17,8 @@ const orDefault = (v: unknown) => str(v) || sabDefault;
 
 export const newFilter = (): RssFilter => ({ enabled: true, type: 'A', text: '', cat: sabDefault, pp: '', script: sabDefault, priority: '-100' });
 
+export const filterKey = (f: RssFilter): string => JSON.stringify([f.enabled, f.type, f.text, f.cat, f.pp, f.script, f.priority]);
+
 export function feedsOf(answer: unknown): RssFeed[] {
   return listOf(answer, 'rss').map((f) => ({
     name: str(f.name),

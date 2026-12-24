@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { safeLink } from '../lib/url.ts';
+  import AppLink from './AppLink.svelte';
   import { closeDecision } from '../lib/dialog.ts';
   import AdvancedToggle from './AdvancedToggle.svelte';
   import ConfigArea from './ConfigArea.svelte';
@@ -185,9 +185,10 @@
         roots = await request<{ id: number; path: string }[]>('GET', `${api}/rootfolder`);
         profiles = await request<{ id: number; name: string }[]>('GET', `${api}/qualityprofile`);
         if (fresh) {
+          const untouched = JSON.stringify(current()) === start;
           extras.rootFolderPath ||= roots[0]?.path ?? '';
           extras.qualityProfileId ||= profiles[0]?.id ?? 0;
-          start = JSON.stringify(current());
+          if (untouched) start = JSON.stringify(current());
         }
       }
     } catch (e) {
@@ -446,7 +447,7 @@
 
 <Dialog bind:open={editOpen} title={editing?.id ? t('arr.editName', { name: editing.name }) : t('prov.addName', { name: editing?.implementationName ?? '' })} {busy} onrequestclose={cancel}>
   {#if editing}
-    <form onsubmit={(e) => (e.preventDefault(), save(false))} novalidate>
+    <form oninput={() => (passed = false)} onsubmit={(e) => (e.preventDefault(), save(false))} novalidate>
       <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={editing.name} /></label>
       {#each switches(editing).filter((s) => !listed.some((x) => x.key === s.key)) as s (s.key)}
         <label class="check"><input type="checkbox" checked={editing[s.key] === true} onchange={(e) => editing && (editing[s.key] = e.currentTarget.checked)} /> {s.label}</label>
@@ -511,7 +512,7 @@
       {#each general as f, i (i)}<Notice kind={f.isWarning ? 'info' : 'error'}>{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       {#if passed}<Notice kind="ok">{t('prov.testPassedLong')}</Notice>{/if}
-      {#if editing.infoLink}<p class="dim">{#if safeLink(editing.infoLink)}<a href={safeLink(editing.infoLink)} target="_blank" rel="noopener noreferrer">{t('prov.about', { name: editing.implementationName })}</a>{:else}{t('prov.about', { name: editing.implementationName })}{/if}</p>{/if}
+      {#if editing.infoLink}<p class="dim"><AppLink href={editing.infoLink} text={t('prov.about', { name: editing.implementationName })} /></p>{/if}
       <div class="actions">
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
         <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? t('common.working') : t('prov.test')}</button>

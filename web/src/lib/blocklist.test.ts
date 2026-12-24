@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dateTimeText } from './format.ts';
 import {
   blocklistSorts, defaultBlocklistSort, blocklistPageUrl, blocklistAllUrl, blocklistEpisodesUrl, episodeLabel,
   blocklistTitle, blocklistQuality, blocklistLanguages, blocklistFormats, blocklistDetails, clearText,
@@ -56,9 +57,9 @@ test('accessors', () => {
 test('details', () => {
   assert.deepEqual(blocklistDetails({ ...e, indexer: 'Idx', protocol: 'usenet', message: 'm' }), [
     { label: 'Source Title', value: 'Rel' }, { label: 'Indexer', value: 'Idx' }, { label: 'Protocol', value: 'usenet' },
-    { label: 'Date', value: '2026-11-21T13:50:23Z' }, { label: 'Message', value: 'm' },
+    { label: 'Date', value: dateTimeText('2026-11-21T13:50:23Z') }, { label: 'Message', value: 'm' },
   ]);
-  assert.deepEqual(blocklistDetails({ ...e, sourceTitle: '', indexer: '' }), [{ label: 'Date', value: '2026-11-21T13:50:23Z' }]);
+  assert.deepEqual(blocklistDetails({ ...e, sourceTitle: '', indexer: '' }), [{ label: 'Date', value: dateTimeText('2026-11-21T13:50:23Z') }]);
 });
 
 test('clear texts', () => {

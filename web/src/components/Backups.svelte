@@ -46,7 +46,7 @@
       const c = commandCall(base, 'backup');
       await request(c.method, c.path, c.body);
       toast(t('backup.started'));
-      for (let i = 0; i < 30 && busy; i++) {
+      for (let i = 0; i < 30 && !gone; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         const before = items?.length ?? 0;
         await load();

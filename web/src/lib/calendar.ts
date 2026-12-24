@@ -81,10 +81,14 @@ export function calendarUrl(days: string[], only?: string): string {
   return only ? `${url}&instance=${encodeURIComponent(only)}` : url;
 }
 
+export const startOf = (it: CalendarItem): Date => (it.kind === 'episode' ? new Date(it.date) : new Date(`${it.date.slice(0, 10)}T00:00:00`));
+
+export const dayOf = (it: CalendarItem): string => dayKey(startOf(it));
+
 export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
   const days = new Map<string, CalendarItem[]>();
   for (const it of items) {
-    const key = dayKey(new Date(it.date));
+    const key = dayOf(it);
     days.set(key, [...(days.get(key) ?? []), it]);
   }
   return days;
@@ -122,7 +126,7 @@ export const displayLabel = (status: DisplayStatus): string => t(`calendar.statu
 
 export const shownItems = (items: CalendarItem[], monitoredOnly: boolean): CalendarItem[] => (monitoredOnly ? items.filter((i) => i.status !== 'unmonitored') : items);
 
-const groupKey = (it: CalendarItem) => `${it.instance}/${it.seriesId}/${dayKey(new Date(it.date))}`;
+const groupKey = (it: CalendarItem) => `${it.instance}/${it.seriesId}/${dayOf(it)}`;
 
 export function collapseEpisodes(items: CalendarItem[]): CalendarItem[] {
   const groups = new Map<string, CalendarItem[]>();

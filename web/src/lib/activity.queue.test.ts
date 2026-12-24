@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dateText } from './format.ts';
 import { sizeText } from './format.ts';
 import {
   removeDefaults, removeCalls, removeMethods, isPending, grabCalls, isUnknown, visibleItems,
@@ -139,11 +140,11 @@ test('field texts', () => {
   assert.equal(fieldText(it, 'release'), 'Rel');
   assert.equal(fieldText(it, 'size'), `${sizeText(2 << 20)} of ${sizeText(3 << 20)}`);
   assert.equal(fieldText(it, 'status'), 'Paused');
-  assert.equal(fieldText({ ...it, sab: undefined }, 'status'), 'downloading');
+  assert.equal(fieldText({ ...it, sab: undefined }, 'status'), 'Downloading');
   assert.equal(fieldText(it, 'timeLeft'), duration(90));
   assert.equal(fieldText({ ...it, timeLeft: 0 }, 'timeLeft'), '');
   assert.equal(fieldText(it, 'category'), 'tv');
-  assert.equal(fieldText(it, 'added'), '2026-11-21');
+  assert.equal(fieldText(it, 'added'), dateText('2026-11-21T13:50:23Z'));
 });
 
 test('field texts of an empty item are empty strings', () => {

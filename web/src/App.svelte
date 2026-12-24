@@ -9,6 +9,7 @@
   import Setup from './pages/Setup.svelte';
   import { messageOf, onUnauthorized, request } from './lib/api.ts';
   import { afterLogin, screenFor, type AuthStatus } from './lib/auth.ts';
+  import { closeSearches } from './lib/searches.svelte.ts';
   import { t } from './lib/i18n.ts';
 
   let status = $state<AuthStatus | null>(null);
@@ -18,6 +19,7 @@
     try {
       const next = await request<AuthStatus>('GET', '/api/auth/status');
       if (next.authenticated) history.replaceState(history.state, '', afterLogin(location.hash) || '#/');
+      else closeSearches();
       status = next;
       error = '';
     } catch (e) {
@@ -52,10 +54,10 @@
   <Login {status} ondone={refresh} />
 {:else}
   <Shell {status} onlogout={logout} onstatus={refresh} />
+  <SearchDialog />
+  <SearchPills />
 {/if}
 
-<SearchDialog />
-<SearchPills />
 <Toasts />
 
 <style>

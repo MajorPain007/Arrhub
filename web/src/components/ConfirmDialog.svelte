@@ -33,7 +33,7 @@
   }
 </script>
 
-<Dialog bind:open {title} {busy}>
+<Dialog bind:open {title} {busy} guard>
   {@render children()}
   {#if error}<Notice>{error}</Notice>{/if}
   <div class="actions">

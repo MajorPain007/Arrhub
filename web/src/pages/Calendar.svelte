@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
@@ -22,7 +23,7 @@
     calendarViews,
     collapseEpisodes,
     colorOf,
-    dayKey,
+    dayKey, dayOf,
     displayLabel,
     displayStatus,
     displayStatuses,
@@ -53,15 +54,16 @@
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instances, only }: { instances: Instance[] | null; only?: string } = $props();
-  const today = new Date();
-  let anchor = $state(new Date(today.getFullYear(), today.getMonth(), today.getDate()));
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  let now = $state(new Date());
+  let today = $derived(dayKey(now));
+  let anchor = $state(untrack(() => midnight(now)));
   let view = $state<CalendarView>(storedView(read(calendarViewKey)));
   let monitoredOnly = $state(storedMonitoredOnly(read(calendarFilterKey)));
   let options = $state<CalendarOptions>(calendarOptions(read(calendarOptionsKey)));
-  let selected = $state(dayKey(today));
+  let selected = $state(untrack(() => today));
   let data = $state<Calendar | null>(null);
   let error = $state('');
-  let now = $state(new Date());
   let optioning = $state(false);
   let ical = $state(false);
   let searching = $state(false);
@@ -71,7 +73,7 @@
   let days = $derived(visibleDays(view, anchor, firstWeekday()));
   let inRange = $derived(new Set(days));
   let url = $derived(calendarUrl(days, only));
-  let listed = $derived(shownItems(data?.items ?? [], monitoredOnly).filter((i) => inRange.has(dayKey(new Date(i.date)))));
+  let listed = $derived(shownItems(data?.items ?? [], monitoredOnly).filter((i) => inRange.has(dayOf(i))));
   let shown = $derived(options.collapse ? collapseEpisodes(listed) : listed);
   let byDays = $derived(byDay(shown));
   let title = $derived(titleOf(view, days, anchor));
@@ -121,8 +123,9 @@
   const step = (by: number) => (anchor = stepAnchor(view, anchor, by));
 
   function goToday() {
-    anchor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    selected = dayKey(today);
+    now = new Date();
+    anchor = midnight(now);
+    selected = today;
   }
 
   function showView(next: CalendarView) {
@@ -264,7 +267,7 @@
       {#each weekdays as w (w)}<div class="weekday" role="columnheader">{w}</div>{/each}
       {#each days as day (day)}
         {@const items = byDays.get(day) ?? []}
-        <button class="cell" class:out={day.slice(0, 7) !== dayKey(anchor).slice(0, 7)} class:today={day === dayKey(today)} class:selected={day === selected} onclick={() => (selected = day)} aria-label={t('calendar.dayEntries', { day: dayLabel(day), count: items.length })}>
+        <button class="cell" class:out={day.slice(0, 7) !== dayKey(anchor).slice(0, 7)} class:today={day === today} class:selected={day === selected} onclick={() => (selected = day)} aria-label={t('calendar.dayEntries', { day: dayLabel(day), count: items.length })}>
           <span class="num">{Number(day.slice(8))}</span>
           <span class="dots">
             {#each items.slice(0, 3) as it (it.key)}{@render chip(it, false)}{/each}
@@ -279,7 +282,7 @@
   {:else if columns}
     <div class="grid week" role="grid" aria-label={title}>
       {#each days as day (day)}
-        <div class="col" class:today={day === dayKey(today)} role="gridcell">
+        <div class="col" class:today={day === today} role="gridcell">
           <span class="colhead">{shortLabel(day)}</span>
           {#each byDays.get(day) ?? [] as it (it.key)}{@render chip(it, true)}{/each}
         </div>

@@ -74,7 +74,7 @@
 <section>
   <div class="bar">
     <h2>
-      {#if diag}{t('diag.reachable', { reachable, count: diag.instances.length })}{:else}{t('title.instances')}{/if}
+      {#if diag}{t('diag.reachable', { reachable, count: diag.instances.length })}{:else}{t('settings.instances')}{/if}
     </h2>
     <button class="btn" disabled={busy} onclick={load}><Icon name="refresh" size={16} />{busy ? t('health.unknown') : t('diag.again')}</button>
   </div>

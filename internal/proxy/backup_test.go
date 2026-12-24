@@ -177,6 +177,8 @@ func TestOtherPathsGetNoAttachmentHeader(t *testing.T) {
 		"backup/manual/x;y.zip",
 		"backup/manual/%C3%A4.zip",
 		"backup/manual/x.zip/more",
+		"backup/manual/x%C5%BF.zip",
+		"backup/manual/x%E2%84%AA.zip",
 		"foo/backup/manual/x.zip",
 		"api/v3/backup/manual/x.zip",
 		"api/v3/queue",

@@ -598,7 +598,7 @@
             {#each infoLines(type, infos, i, cellCtx) as line, n (n)}<span class="dim small">{line}</span>{/each}
             {#if !i.monitored}<span class="dim small">{t('detail.notMonitored')}</span>{/if}
             {#if downloads.has(i.id)}<span class="small dl">{cellText(type, 'status', i, cellCtx)}{type === 'sonarr' ? ` · ${cellText(type, 'episodes', i, cellCtx)}` : ''}</span>{/if}
-            {#if infos.includes('progress')}<span class="dim small">{progressOf(type, i, downloads.get(i.id)?.queued)}</span>{/if}
+            {#if infos.includes('progress')}<span class="dim small" aria-hidden="true">{progressOf(type, i, downloads.get(i.id)?.queued)}</span>{/if}
           </div>
         {/each}
       </div>
@@ -616,7 +616,7 @@
               {#if i.overview}<p class="plot">{i.overview}</p>{/if}
               <p class="facts dim small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</p>
               {#each infoLines(type, infos.filter((k) => !overviewHas.includes(k)), i, cellCtx) as line, n (n)}<p class="facts dim small">{line}</p>{/each}
-              <div class="prog"><StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}" /><span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span></div>
+              <div class="prog"><StatusBar kind={st.kind} pct={st.pct} label="{i.title}: {progressOf(type, i, downloads.get(i.id)?.queued)}" /><span class="small" class:warn={i.missing} aria-hidden="true">{progressOf(type, i, downloads.get(i.id)?.queued)}</span></div>
             </div>
           </article>
         {/each}
@@ -668,7 +668,7 @@
               <a class="title" href={href(i)}>{i.title}</a>
               {#each infoLines(type, infos, i, cellCtx) as line, n (n)}<span class="small">{line}</span>{/each}
               {#if !i.monitored}<span class="small">{t('detail.notMonitored')}</span>{/if}
-              <span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
+              <span class="small" class:warn={i.missing} aria-hidden="true">{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
               <StatusBar kind={st.kind} pct={st.pct} label={`${i.title}: ${progressOf(type, i, downloads.get(i.id)?.queued)}${i.monitored ? '' : ', ' + t('detail.notMonitored')}`} />
             </div>
           </article>
@@ -686,7 +686,7 @@
                 <span class="small">{factsOf(type, i, profileName.get(i.profileId)).join(' · ')}</span>
                 {#each infoLines(type, infos.filter((k) => !overviewHas.includes(k)), i, cellCtx) as line, n (n)}<span class="small">{line}</span>{/each}
                 {#if i.overview}<p class="plot">{i.overview}</p>{/if}
-                <span class="small" class:warn={i.missing}>{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
+                <span class="small" class:warn={i.missing} aria-hidden="true">{progressOf(type, i, downloads.get(i.id)?.queued)}</span>
               </div>
             </div>
             {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}

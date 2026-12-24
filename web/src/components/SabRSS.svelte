@@ -6,7 +6,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { choiceName, configCall, listOf, nzbPriorities, processing, sabDefault, sabNone, sabRun, sabWeb, scriptsCall, setConfigCall, unwrapConfig } from '../lib/sab.ts';
-  import { addFeed, clearDownloaded, deleteFeed, deleteFilterCall, downloadItem, feedCall, feedDefaults, feedEditFields, feedsOf, filterCall, filterTypes, forceDownload, moveOf, newFilter, nextScanOf, readFeed, resultsPage, rssNowCall, type RssFeed, type RssFilter, type RssItem } from '../lib/sabrss.ts';
+  import { addFeed, clearDownloaded, deleteFeed, deleteFilterCall, downloadItem, feedCall, feedDefaults, feedEditFields, feedsOf, filterKey, filterCall, filterTypes, forceDownload, moveOf, newFilter, nextScanOf, readFeed, resultsPage, rssNowCall, type RssFeed, type RssFilter, type RssItem } from '../lib/sabrss.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance }: { instance: string } = $props();
@@ -22,7 +22,8 @@
   let current = $state('');
   let feed = $derived(feeds?.find((f) => f.name === current));
   let defaults = $state({ cat: sabDefault, pp: '', script: sabDefault, priority: '-100' });
-  let rows = $state<(RssFilter & { order: number | null })[]>([]);
+  let rows = $state<(RssFilter & { order: number | null; saved: string })[]>([]);
+  let savedDefaults = '';
   let results = $state<{ error: string; matched: RssItem[]; unmatched: RssItem[]; downloaded: RssItem[] } | null>(null);
   let resultsError = $state('');
   let tab = $state<'matched' | 'unmatched' | 'downloaded'>('matched');
@@ -46,7 +47,7 @@
       rate = config.misc?.rss_rate == null ? null : Number(config.misc.rss_rate);
       adding.name ||= nextName();
       error = '';
-      if (feed) fill(feed);
+      if (feed) fill(feed, $state.snapshot(rows), $state.snapshot(defaults));
     } catch (e) {
       error = messageOf(e);
     }
@@ -64,9 +65,15 @@
     return `Feed${n}`;
   }
 
-  function fill(f: RssFeed) {
-    defaults = { cat: f.cat || sabDefault, pp: f.pp, script: f.script || sabDefault, priority: f.priority };
-    rows = [{ ...newFilter(), order: null }, ...f.filters.map((x, i) => ({ ...x, order: i }))];
+  function fill(f: RssFeed, edited: typeof rows = [], typed?: typeof defaults) {
+    const next = { cat: f.cat || sabDefault, pp: f.pp, script: f.script || sabDefault, priority: f.priority };
+    if (!typed || JSON.stringify(next) !== savedDefaults) defaults = next;
+    savedDefaults = JSON.stringify(next);
+    rows = [{ ...newFilter(), order: null }, ...f.filters.map((x, i) => ({ ...x, order: i }))].map((row) => {
+      const saved = filterKey(row);
+      const mine = edited.find((r) => r.saved === saved && (r.order === null) === (row.order === null));
+      return { ...(mine ?? row), order: row.order, saved };
+    });
   }
 
   async function act(work: () => Promise<unknown>, done: string) {
@@ -148,6 +155,7 @@
     await act(async () => {
       await sabRun(filterCall(instance, f, index, row, move));
       await sabRun(feedCall(instance, f.name, feedDefaults(f)));
+      rows[i].saved = '';
     }, t(i === 0 ? 'sab.rss.filterAdded' : 'sab.rss.filterSaved'));
     await loadResults();
   }

@@ -240,6 +240,10 @@ func alreadySet(w http.ResponseWriter) {
 }
 
 func (a *Auth) setupNone(w http.ResponseWriter) {
+	if a.cfg.Auth().Mode == config.ModeNone {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	set, err := a.setInitial(config.Auth{Mode: config.ModeNone})
 	if err != nil {
 		a.fail(w, err)

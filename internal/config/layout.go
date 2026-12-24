@@ -40,12 +40,12 @@ func (c *Config) Layout() Layout {
 	defer c.mu.Unlock()
 	l := c.file.Layout
 	if l.Order == nil {
-		l.Order = slices.Clone(LayoutSections)
+		l.Order = LayoutSections
 	}
 	if l.Hidden == nil {
 		l.Hidden = []string{}
 	}
-	return Layout{Order: slices.Clone(l.Order), Hidden: slices.Clone(l.Hidden)}
+	return l
 }
 
 func (c *Config) SetLayout(l Layout) error {
@@ -55,6 +55,6 @@ func (c *Config) SetLayout(l Layout) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	f := c.file
-	f.Layout = Layout{Order: slices.Clone(l.Order), Hidden: slices.Clone(l.Hidden)}
+	f.Layout = l
 	return c.save(f)
 }

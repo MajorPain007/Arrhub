@@ -205,7 +205,7 @@
   {/if}
 </Dialog>
 
-<Dialog bind:open={importOpen} title={t('cf.importTitle')}>
+<Dialog bind:open={importOpen} guard title={t('cf.importTitle')}>
   <label class="field"><span>{t('cf.json')}</span><textarea class="input" rows="10" bind:value={importText} spellcheck="false"></textarea></label>
   {#if importError}<Notice>{importError}</Notice>{/if}
   <div class="actions">

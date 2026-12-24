@@ -77,6 +77,7 @@
       const fresh = await request<WantedPage>('GET', wantedUrl(type, instance.id, kind, page, { filter, sortKey, direction }));
       if (mine !== latest) return;
       data = fresh;
+      page = Math.min(page, wantedPageCount(fresh));
       error = '';
     } catch (e) {
       if (mine === latest) error = messageOf(e);

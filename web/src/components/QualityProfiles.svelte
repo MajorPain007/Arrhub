@@ -125,6 +125,11 @@
     else if (d === 'close') open = false;
   }
 
+  function clone(p: Profile) {
+    const { id: _id, ...rest } = $state.snapshot(p) as Profile;
+    edit({ ...rest, name: t('qp.copyOf', { name: p.name }) } as Profile);
+  }
+
   function askRemove(p: Profile) {
     removing = p;
     removeOpen = true;
@@ -216,6 +221,7 @@
           <td data-label={t('qp.upgrades')}>{t(p.upgradeAllowed ? 'arr.yes' : 'arr.no')}</td>
           <td class="end">
             <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
+            <button class="btn small" onclick={() => clone(p)}>{t('qp.clone')}</button>
             <button class="btn small danger" onclick={() => askRemove(p)}>{t('common.delete')}</button>
           </td>
         </tr>

@@ -1,8 +1,8 @@
 <script lang="ts">
+  import AppLink from './AppLink.svelte';
   import { t } from '../lib/i18n.ts';
   import AdvancedToggle from './AdvancedToggle.svelte';
   import { messageOf } from '../lib/api.ts';
-  import { safeLink } from '../lib/url.ts';
   import { advanced } from '../lib/advanced.svelte.ts';
   import { failuresFor, isShown, isVisible, kindOf, type Draft, type Failure, type Field, type SelectOption } from '../lib/schema.ts';
 
@@ -91,13 +91,13 @@
         {/each}
         <button type="button" class="btn small" onclick={() => (draft[f.name] = [...pairs(f.name), { key: '', value: '' }])}>{t('schema.addRow')}</button>
       {:else}
-        <p class="unsupported">{t('schema.notEditable')} {#if safeLink(original)}<a href={safeLink(original)} target="_blank" rel="noopener noreferrer">{t('schema.changeInApp')}</a>{:else}{t('schema.changeInApp')}{/if}.</p>
+        <p class="unsupported">{t('schema.notEditable')} <AppLink href={original} text={t('schema.changeInApp')} />.</p>
       {/if}
     {/if}
     {#if f.selectOptionsProviderAction && loadErrors[f.selectOptionsProviderAction]}<small class="error">{t('schema.choicesFailed', { error: loadErrors[f.selectOptionsProviderAction] })}</small>{/if}
     {#if f.helpText}<small class="dim">{f.helpText}</small>{/if}
     {#if f.helpTextWarning}<small class="warn">{f.helpTextWarning}</small>{/if}
-    {#if f.helpLink}<small>{#if safeLink(f.helpLink)}<a href={safeLink(f.helpLink)} target="_blank" rel="noopener noreferrer">{t('schema.moreInfo')}</a>{:else}{t('schema.moreInfo')}{/if}</small>{/if}
+    {#if f.helpLink}<small><AppLink href={f.helpLink} text={t('schema.moreInfo')} /></small>{/if}
     {#each errs as x, i (i)}<small class={x.isWarning ? 'warn' : 'error'}>{x.errorMessage}</small>{/each}
   </div>
 {/each}

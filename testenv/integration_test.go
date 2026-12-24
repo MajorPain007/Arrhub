@@ -1715,6 +1715,8 @@ func TestDownloadClientIsTestedAddedAndEditedThroughTheProxy(t *testing.T) {
 		t.Fatalf("stored API key comes back as %v, want the mask", v)
 	}
 
+	setField(t, stored, "host", "newznab")
+	setField(t, stored, "port", 8000)
 	setField(t, stored, "urlBase", "nope")
 	for _, call := range []struct{ method, url string }{{http.MethodPost, base + "/test"}, {http.MethodPost, arrhub + "/api/i/sonarr/API/V3/DOWNLOADCLIENT/TEST"}} {
 		a = fetch(t, c, call.method, call.url, stored, nil)
@@ -1723,6 +1725,8 @@ func TestDownloadClientIsTestedAddedAndEditedThroughTheProxy(t *testing.T) {
 		}
 	}
 
+	setField(t, stored, "host", "sabnzbd")
+	setField(t, stored, "port", 8080)
 	setField(t, stored, "urlBase", "")
 	stored["name"] = stored["name"].(string) + " edited"
 	if a := fetch(t, c, http.MethodPut, fmt.Sprintf("%s/%d", base, id), stored, nil); a.status != http.StatusAccepted && a.status != http.StatusOK {
@@ -1749,14 +1753,19 @@ func TestOwnKeysNeverReachTheBrowser(t *testing.T) {
 		}
 	}
 	a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/api?mode=get_config&section=misc&output=json", nil, nil)
-	if !bytes.Contains(a.body, []byte(`"api_key":"(hidden)"`)) || !bytes.Contains(a.body, []byte(`"nzb_key":"(hidden)"`)) {
+	var misc struct {
+		Config struct {
+			Misc map[string]any `json:"misc"`
+		} `json:"config"`
+	}
+	if err := json.Unmarshal(a.body, &misc); err != nil || misc.Config.Misc["api_key"] != "(hidden)" || misc.Config.Misc["nzb_key"] != "(hidden)" {
 		t.Errorf("SABnzbd misc answered %d %s, want both keys hidden", a.status, a.body)
 	}
 	if a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config/general/", nil, nil); a.status != http.StatusForbidden {
 		t.Errorf("SABnzbd config/general answered %d, want 403 because arrhub passes on only the pages it uses", a.status)
 	}
-	if a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config/", nil, nil); a.status != http.StatusOK || bytes.Contains(a.body, []byte(sabNzbKey)) {
-		t.Errorf("SABnzbd config/ answered %d or shows the NZB key", a.status)
+	if a := fetch(t, c, http.MethodGet, arrhub+"/api/i/sabnzbd/config", nil, nil); a.status != http.StatusOK || bytes.Contains(a.body, []byte(sabNzbKey)) {
+		t.Errorf("SABnzbd config answered %d or shows the NZB key", a.status)
 	}
 }
 
@@ -2892,7 +2901,7 @@ func TestLogsOfTheAppsCarryNoKeysAfterAFailedConnectionTest(t *testing.T) {
 	c := session(t)
 	marker := fmt.Sprintf("arrhubprobe%d", time.Now().UnixNano())
 	sabKey := instances[4].key
-	probe := func(app, api, kind, implementation string, set map[string]string) {
+	probe := func(app, api, kind, implementation string, set map[string]any) {
 		base := arrhub + "/api/i/" + app + "/api/" + api + "/" + kind
 		var schemas []map[string]any
 		if err := json.Unmarshal(fetch(t, c, http.MethodGet, base+"/schema", nil, nil).body, &schemas); err != nil {
@@ -2915,9 +2924,9 @@ func TestLogsOfTheAppsCarryNoKeysAfterAFailedConnectionTest(t *testing.T) {
 		}
 	}
 	for _, app := range []string{"sonarr", "radarr"} {
-		probe(app, "v3", "downloadclient", "Sabnzbd", map[string]string{"host": "sabnzbd", "urlBase": marker, "apiKey": sabKey})
+		probe(app, "v3", "downloadclient", "Sabnzbd", map[string]any{"host": "newznab", "port": 8000, "urlBase": marker, "apiKey": sabKey})
 	}
-	probe("prowlarr", "v1", "indexer", "Newznab", map[string]string{"baseUrl": "http://sabnzbd:8080/" + marker, "apiKey": sabKey})
+	probe("prowlarr", "v1", "indexer", "Newznab", map[string]any{"baseUrl": "http://newznab:8000/" + marker, "apiKey": sabKey})
 
 	leak := func(where string, body []byte, keys ...string) {
 		for _, key := range keys {

@@ -86,8 +86,8 @@
           <td data-label={t('sab.col.folder')}>{c.dir || '–'}</td>
           <td data-label={t('prov.priority')}>{label(nzbPriorities(), c.priority)}</td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(c)}>{t('common.edit')}</button>
-            {#if !categoryLocked(String(c.name))}<button class="btn small danger" onclick={() => ((removing = c), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+            <button class="btn small" aria-label={t('sab.editOf', { name: String(c.name) })} onclick={() => edit(c)}>{t('common.edit')}</button>
+            {#if !categoryLocked(String(c.name))}<button class="btn small danger" aria-label={t('sab.deleteOf', { name: String(c.name) })} onclick={() => ((removing = c), (removeOpen = true))}>{t('common.delete')}</button>{/if}
           </td>
         </tr>
       {/each}

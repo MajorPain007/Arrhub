@@ -18,7 +18,6 @@
   import Detail from './pages/Detail.svelte';
   import Dashboard from './pages/Dashboard.svelte';
   import Diagnostics from './pages/Diagnostics.svelte';
-  import Instances from './pages/Instances.svelte';
   import Logs from './pages/Logs.svelte';
   import Library from './pages/Library.svelte';
   import LibraryImport from './pages/LibraryImport.svelte';
@@ -127,7 +126,7 @@
       {/if}
     </div>
     <main class="content">
-      {#if error && route.page === 'overview'}
+      {#if error && route.page !== 'settings' && route.page !== 'logs'}
         <Notice>{t('settings.instancesFailed', { error })}</Notice>
       {/if}
       {#key hrefFor(route)}
@@ -172,11 +171,7 @@
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
         {:else if instances}
           <Dashboard {instances} notice={t('shell.noInstance', { id: route.id })} />
-        {:else if error}
-          <Notice>{t('settings.instancesFailed', { error })}</Notice>
         {/if}
-      {:else if route.page === 'instances'}
-        <Instances {instances} {error} />
       {:else if route.page === 'logs'}
         <Logs {instances} {error} />
       {:else if route.page === 'settings'}

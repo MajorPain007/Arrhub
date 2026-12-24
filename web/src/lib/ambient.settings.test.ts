@@ -39,7 +39,7 @@ test('settings of an app never show another instance', () => {
 });
 
 test('own pages start at a random fanart of any visible instance with empty tint, bundled pictures without any', () => {
-  for (const page of ['instances', 'settings', 'diagnostics', 'api'] as const) {
+  for (const page of ['settings', 'diagnostics', 'api'] as const) {
     assert.deepEqual(ambientFor({ page } as Route, instances, latest, 0), { src: fan('radarr', 11), tint: '' }, page);
     assert.deepEqual(ambientFor({ page } as Route, instances, latest, 0.99), { src: fan('sonarr', 22), tint: '' }, page);
     assert.deepEqual(ambientFor({ page } as Route, null, latest, 0), { src: '', tint: '' }, page);

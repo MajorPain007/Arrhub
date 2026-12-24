@@ -87,17 +87,5 @@
       border-radius: 50%;
       background: var(--dim);
     }
-
-    .dot.ok {
-      background: var(--ok);
-    }
-
-    .dot.warn {
-      background: var(--warn);
-    }
-
-    .dot.err {
-      background: var(--err);
-    }
   }
 </style>
