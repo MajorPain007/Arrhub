@@ -336,13 +336,13 @@ test('leaving the page stops waiting for a command and asks no more', async () =
 
 class CountingSignal extends EventTarget {
   aborted = false;
-  open = 0;
+  open = new Set<unknown>();
   addEventListener(type: string, fn: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) {
-    if (type === 'abort') this.open++;
+    if (type === 'abort') this.open.add(fn);
     super.addEventListener(type, fn, options);
   }
   removeEventListener(type: string, fn: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) {
-    if (type === 'abort') this.open--;
+    if (type === 'abort') this.open.delete(fn);
     super.removeEventListener(type, fn, options);
   }
 }
@@ -356,11 +356,19 @@ test('no abort listener stays on the signal after the command ended', async () =
   for (const next of ends) {
     const signal = new CountingSignal();
     await awaitCommand(async () => next(), 0, 2, signal as unknown as AbortSignal, new FakeDoc());
-    assert.equal(signal.open, 0);
+    assert.equal(signal.open.size, 0);
   }
   const signal = new CountingSignal();
   await awaitCommand(async () => { throw new Error('boom'); }, 0, 2, signal as unknown as AbortSignal, new FakeDoc());
-  assert.equal(signal.open, 0);
+  assert.equal(signal.open.size, 0);
+  const left = new CountingSignal();
+  const end = awaitCommand(async () => ({ status: 'started' }), 1000, 5, left as unknown as AbortSignal, new FakeDoc());
+  await pause();
+  assert.ok(left.open.size > 0);
+  left.aborted = true;
+  left.dispatchEvent(new Event('abort'));
+  assert.equal((await end).state, 'stopped');
+  assert.equal(left.open.size, 0);
 });
 
 test('a page left before the command started does not ask at all', async () => {
