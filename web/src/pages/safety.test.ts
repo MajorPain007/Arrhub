@@ -247,19 +247,15 @@ test('Library renames only from the preview dialog after a confirm and never mov
   ], why);
 });
 
-test('General settings show locked host fields read-only and send their original values', () => {
-  assert.deepEqual(uses('components/ConfigArea', ['isHost', 'hostPayload', 'locked', 'shownValue']), [
-    "import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownChoice, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';",
-    "import { hostPayload } from '../lib/host.ts';",
-    "let isHost = $derived(path === 'host');",
-    'let fields = $derived(config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)) : []);',
-    'let editable = $derived(fields.filter((f) => !f.locked));',
-    'let locked = $derived(fields.filter((f) => f.locked));',
-    "config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, isHost ? hostPayload(config, edited) : edited);",
-    '{#if !f.options?.some((o) => o.value === draft[f.key])}<option value={draft[f.key]}>{shownValue(draft[f.key])}</option>{/if}',
-    '{#if locked.length}',
-    '{#each locked as f (f.key)}',
-  ], why);
+test('General settings and SABnzbd save connection fields only after the warning', () => {
+  for (const [name, found] of [['components/ConfigArea', 'risky = isHost ? riskyChanges(config, toConfig(config, $state.snapshot(draft))) : [];'], ['components/SabForm', 'risky = changesOf(fields, config, $state.snapshot(draft)).filter((c) => isRisky(c.section, c.key)).map((c) => c.key);']]) {
+    const src = source(name);
+    assert.ok(src.includes(`${found}\n    if (risky.length) askOpen = true;\n    else await save();`), `${name}: ${why}`);
+    assert.equal(src.match(/\bsave\(\)/g)?.length, 2, name);
+    assert.match(src, /<RiskyDialog bind:open=\{askOpen\} [^\n]* onconfirm=\{save\} \/>/);
+  }
+  assert.match(source('components/ResetKey'), /<ConfirmDialog [^\n]*danger onconfirm=\{reset\}>/);
+  assert.equal(source('components/ResetKey').match(/\breset\b/g)?.length, 2);
 });
 
 test('SABnzbd history moves to the archive and keeps files by default, every delete and purge asks first', () => {

@@ -113,7 +113,7 @@ test('general settings', () => {
   assert.equal(h.backupInterval.unit, 'days');
   assert.equal(h.bindAddress.advanced, true);
   assert.equal(h.proxyEnabled.label, 'Use Proxy');
-  assert.equal(h.port.locked, true);
+  assert.equal(h.port.risky, true);
   assert.deepEqual(names(h.certificateValidation), ['Enabled', 'Disabled for Local Addresses', 'Disabled']);
   assert.deepEqual(names(h.proxyType), ['HTTP(S)', 'SOCKS4', 'SOCKS5']);
   assert.deepEqual(names(h.logLevel), ['Info', 'Debug', 'Trace']);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sabAreas, fieldsOf, notifyTestCall, defaultsCall, backupCall, sabLockedKeys, isLocked, valueOf, draftOf, savedSecret, changesOf, setConfigCall, restartNeeded,
+  sabAreas, fieldsOf, notifyTestCall, defaultsCall, backupCall, sabLockedKeys, sabRiskyKeys, isLocked, isRisky, valueOf, draftOf, savedSecret, changesOf, setConfigCall, restartNeeded,
   configCall, unwrapConfig, retypeHint, sabProtected, type SabField, nzbPriorities, processing, serverVerify, sortTypes, dayNames, daysText, scheduleProblem, newSchedule, sortPatternKey, choiceName,
 } from './sab.ts';
 import { filterTypes } from './sabrss.ts';
@@ -27,16 +27,22 @@ test('areas in order', () => {
 });
 
 test('locked keys', () => {
-  assert.deepEqual([...sabLockedKeys].sort(), [
-    'host', 'port', 'https_port', 'enable_https', 'https_cert', 'https_key', 'https_chain', 'api_key', 'nzb_key',
-    'username', 'password', 'url_base', 'host_whitelist', 'local_ranges', 'inet_exposure', 'disable_api_key',
-  ].sort());
+  assert.deepEqual([...sabLockedKeys].sort(), ['api_key', 'disable_api_key', 'inet_exposure', 'local_ranges', 'nzb_key']);
+  assert.deepEqual([...sabRiskyKeys].sort(), ['enable_https', 'host', 'host_whitelist', 'https_cert', 'https_chain', 'https_key', 'https_port', 'password', 'port', 'url_base', 'username']);
+  assert.ok(sabRiskyKeys.every((k) => !isLocked('misc', k)));
+});
+
+test('only the risky fields are sent as confirmed', () => {
+  for (const k of sabRiskyKeys) assert.equal(setConfigCall('sab', { section: 'misc', key: k, value: '1' }).risky, true, k);
+  assert.equal('risky' in setConfigCall('sab', { section: 'misc', key: 'bandwidth_max', value: '1' }), false);
+  assert.equal('risky' in setConfigCall('sab', { section: 'servers', key: 'host', value: '1' }), false);
+  assert.equal(isRisky('MISC', 'Port'), true);
 });
 
 test('isLocked only for misc and listed keys, case-insensitive', () => {
   assert.equal(isLocked('misc', 'api_key'), true);
   assert.equal(isLocked('MISC', 'API_KEY'), true);
-  assert.equal(isLocked('misc', 'Host'), true);
+  assert.equal(isLocked('misc', 'Nzb_Key'), true);
   assert.equal(isLocked('misc', 'bandwidth_max'), false);
   assert.equal(isLocked('prowl', 'api_key'), false);
   assert.equal(isLocked('servers', 'host'), false);
@@ -216,15 +222,15 @@ test('general offers the color scheme and the language as choices like SABnzbd s
 
 test('special has every switch and value of SABnzbd 5.2 with its default and the locked values are listed', () => {
   const groups = area('special').groups;
-  assert.deepEqual(groups.map((g) => [g.label, g.fields.length]), [['Switches', 38], ['Values', 20]]);
-  assert.ok(groups[0].fields.every((x) => x.kind === 'switch' && x.label === x.key && x.section === 'misc'));
+  assert.deepEqual(groups.map((g) => [g.label, g.fields.length]), [['Connection and login', 2], ['Switches', 38], ['Values', 20]]);
+  assert.ok(groups[1].fields.every((x) => x.kind === 'switch' && x.label === x.key && x.section === 'misc'));
   assert.equal(field('special', 'misc', 'direct_decode')?.help, 'Default: on');
   assert.equal(field('special', 'misc', 'par2_quick_verify')?.help, 'Default: on');
   assert.equal(field('special', 'misc', 'par2_threads')?.help, 'Default: 0');
   assert.equal(field('special', 'misc', 'par2_file_threads')?.help, 'Default: 0');
   assert.equal(field('special', 'misc', 'rss_odd_titles')?.kind, 'list');
   assert.equal(field('special', 'misc', 'nomedia_marker')?.help, 'Default: empty');
-  assert.deepEqual(area('special').locked, ['url_base', 'host_whitelist', 'local_ranges']);
+  assert.deepEqual(area('special').locked, ['local_ranges']);
   for (const k of area('special').locked!) assert.ok(isLocked('misc', k), k);
   assert.ok(isLocked('misc', 'disable_api_key'));
   assert.ok(area('special').note);

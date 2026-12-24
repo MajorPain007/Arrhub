@@ -1,4 +1,4 @@
-import type { Call } from './activity.ts';
+import { sabCall, type Call } from './activity.ts';
 import { dateTimeText, numberText, sizeText } from './format.ts';
 import { has, t } from './i18n.ts';
 
@@ -120,7 +120,11 @@ export const restoreCall = (base: string, id: number): Call => ({ method: 'POST'
 
 export const deleteBackupCall = (base: string, id: number): Call => ({ method: 'DELETE', path: `${base}/system/backup/${id}` });
 
-export const restartCall = (base: string): Call => ({ method: 'POST', path: `${base}/system/restart` });
+export type Power = 'restart' | 'shutdown';
+
+export const powerCall = (id: string, type: string, power: Power): Call => (type === 'sabnzbd' ? sabCall(id, [['mode', power]]) : { method: 'POST', path: `${apiBase(id, type)}/system/${power}` });
+
+export const resetKeyPath = (id: string): string => `/api/instances/${encodeURIComponent(id)}/resetkey`;
 
 export const restoreUploadPath = (base: string): string => `${base}/system/backup/restore/upload`;
 

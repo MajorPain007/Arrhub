@@ -194,7 +194,7 @@ export function shelfPosterUrl(item: Covered): string {
   return id ? coverUrl(item.instance, id, 'poster-500.jpg', item.posterVersion) : '';
 }
 
-export type Call = { method: string; path: string; body?: unknown };
+export type Call = { method: string; path: string; body?: unknown; risky?: boolean };
 
 const priority = (value: number, key: 'force' | 'high' | 'normal' | 'low') => ({
   value,

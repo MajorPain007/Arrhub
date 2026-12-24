@@ -42,6 +42,7 @@ var (
 		"https_chain": true, "api_key": true, "nzb_key": true, "username": true, "password": true, "url_base": true,
 		"host_whitelist": true, "local_ranges": true, "inet_exposure": true, "disable_api_key": true,
 	}
+	sabFixed = map[string]bool{"api_key": true, "nzb_key": true, "local_ranges": true, "inet_exposure": true, "disable_api_key": true}
 )
 
 func hideSab(b []byte) []byte {
@@ -129,7 +130,7 @@ func hasValue(form url.Values, name, want string) bool {
 	return slices.ContainsFunc(formValues(form, name), func(v string) bool { return strings.EqualFold(strings.TrimSpace(v), want) })
 }
 
-func sabLockedField(form url.Values, page bool) string {
+func sabLockedField(form url.Values, page bool, locked map[string]bool) string {
 	for k := range form {
 		if page && sabLocked[strings.ToLower(strings.TrimSpace(k))] {
 			return strings.TrimSpace(k)
@@ -146,7 +147,7 @@ func sabLockedField(form url.Values, page bool) string {
 		return ""
 	}
 	for _, k := range formValues(form, "keyword") {
-		if sabLocked[strings.ToLower(strings.TrimSpace(k))] {
+		if locked[strings.ToLower(strings.TrimSpace(k))] {
 			return strings.TrimSpace(k)
 		}
 	}
@@ -157,8 +158,11 @@ func (p *Proxy) sabCheck(r *http.Request, in config.Instance, form url.Values, p
 	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); page && ct != "application/x-www-form-urlencoded" {
 		return http.StatusBadRequest, "the Special page of SABnzbd takes only a plain form (application/x-www-form-urlencoded)"
 	}
-	if field := sabLockedField(form, page); field != "" {
+	if field := sabLockedField(form, page, sabFixed); field != "" {
 		return http.StatusForbidden, "the SABnzbd setting " + field + " cannot be changed through arrhub: change it in the app itself (SABnzbd)"
+	}
+	if field := sabLockedField(form, page, sabLocked); field != "" && !confirmed(r) {
+		return http.StatusForbidden, "the SABnzbd setting " + field + riskyRefused
 	}
 	if status, msg := p.sabTarget(r, in, form); status != 0 {
 		return status, msg

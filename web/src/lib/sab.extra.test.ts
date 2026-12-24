@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sabRun, restartCall, clearWarningsCall, listOf, serverDraftOf, serverCall, sorterDraftOf, sorterCall, scheduleOf, scheduleLine, scheduleProblem, newSchedule, daysText, schedulesCall, scheduleActions, previewCall } from './sab.ts';
+import { sabRun, clearWarningsCall, listOf, serverDraftOf, serverCall, sorterDraftOf, sorterCall, scheduleOf, scheduleLine, scheduleProblem, newSchedule, daysText, schedulesCall, scheduleActions, previewCall } from './sab.ts';
+import { powerCall } from './system.ts';
 
 const base = '/api/i/sab/api?output=json&';
 
@@ -60,7 +61,8 @@ test('a server number field that was emptied is sent empty, not as null', () => 
 });
 
 test('restart, clearing the warnings and the lists use the right calls', () => {
-  assert.equal(restartCall('sab').path, `${base}mode=restart`);
+  assert.equal(powerCall('sab', 'sabnzbd', 'restart').path, `${base}mode=restart`);
+  assert.equal(powerCall('sab', 'sabnzbd', 'shutdown').path, `${base}mode=shutdown`);
   assert.equal(clearWarningsCall('sab').path, `${base}mode=warnings&name=clear`);
   assert.deepEqual(listOf({ config: { servers: [{ name: 'a' }] } }, 'servers'), [{ name: 'a' }]);
   assert.deepEqual(listOf({ config: { servers: {} } }, 'servers'), []);
@@ -72,11 +74,11 @@ test('sabRun throws the message of SABnzbd when it refuses', async () => {
   const answer = (body: unknown) => async () => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
   try {
     globalThis.fetch = answer({ status: false, error: 'Nope' });
-    await assert.rejects(sabRun(restartCall('sab')), /Nope/);
+    await assert.rejects(sabRun(powerCall('sab', 'sabnzbd', 'restart')), /Nope/);
     globalThis.fetch = answer({ status: false });
-    await assert.rejects(sabRun(restartCall('sab')), /refused/);
+    await assert.rejects(sabRun(powerCall('sab', 'sabnzbd', 'restart')), /refused/);
     globalThis.fetch = answer({ status: true });
-    assert.deepEqual(await sabRun(restartCall('sab')), { status: true });
+    assert.deepEqual(await sabRun(powerCall('sab', 'sabnzbd', 'restart')), { status: true });
   } finally {
     globalThis.fetch = real;
   }

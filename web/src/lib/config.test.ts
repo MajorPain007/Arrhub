@@ -46,9 +46,9 @@ test('tag usage counts all lists of the detail', () => {
   assert.equal(usageOf({ id: 1, label: 'a', delayProfileIds: [1], seriesIds: [4, 5], notificationIds: [] }), 3);
 });
 
-test('host fields are marked locked for the protected keys only', async () => {
+test('host fields are marked risky for the protected keys only', async () => {
   const { hostFieldsOf } = await import('./config.ts');
-  const f = Object.fromEntries(hostFieldsOf({ port: 1, apiKey: 'x', instanceName: 'a', logLevel: 'info' }, 'sonarr').map((x) => [x.key, x.locked]));
+  const f = Object.fromEntries(hostFieldsOf({ port: 1, apiKey: 'x', instanceName: 'a', logLevel: 'info' }, 'sonarr').map((x) => [x.key, x.risky]));
   assert.deepEqual(f, { port: true, apiKey: true, instanceName: false, logLevel: false });
 });
 

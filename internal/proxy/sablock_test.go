@@ -244,3 +244,32 @@ func TestSabnzbdTakesFilePartsOnlyAsTheNZBOfAddfile(t *testing.T) {
 		}
 	}
 }
+
+func TestConfirmedSabConnectionFieldsReachTheApp(t *testing.T) {
+	fixed := map[string]bool{"api_key": true, "nzb_key": true, "local_ranges": true, "inet_exposure": true, "disable_api_key": true}
+	for _, k := range sabLockedKeys {
+		t.Run(k, func(t *testing.T) {
+			u := newUpstream(t, nil)
+			e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+			rec := e.do(http.MethodGet, "/api/i/sab/api?mode=set_config&section=misc&keyword="+k+"&value=x&output=json", nil, withHeader("X-Arrhub-Confirm", "risky"))
+			if fixed[k] {
+				if rec.Code != http.StatusForbidden || u.count() != 0 {
+					t.Errorf("status = %d with %d requests, want 403 and nothing sent", rec.Code, u.count())
+				}
+				return
+			}
+			if rec.Code != http.StatusOK || u.count() != 1 {
+				t.Errorf("status = %d with %d requests, want it passed on", rec.Code, u.count())
+			}
+		})
+	}
+}
+
+func TestOtherConfirmationValuesDoNotOpenSabFields(t *testing.T) {
+	u := newUpstream(t, nil)
+	e := newEnv(t, instance("sab", "sabnzbd", u.URL, sabKey))
+	rec := e.do(http.MethodGet, "/api/i/sab/api?mode=set_config&section=misc&keyword=port&value=1", nil, withHeader("X-Arrhub-Confirm", "1"))
+	if rec.Code != http.StatusForbidden || u.count() != 0 {
+		t.Errorf("status = %d with %d requests, want 403 and nothing sent", rec.Code, u.count())
+	}
+}

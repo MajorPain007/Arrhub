@@ -1,4 +1,4 @@
-const locked = new Set([
+const risky = new Set([
   'bindaddress',
   'port',
   'sslport',
@@ -19,13 +19,15 @@ const locked = new Set([
   'trustcgnatipaddresses',
 ]);
 
-export const hostLocked = (key: string): boolean => {
+export const hostRisky = (key: string): boolean => {
   const k = key.toLowerCase();
-  return locked.has(k) || k.startsWith('oidc');
+  return risky.has(k) || k.startsWith('oidc');
 };
 
-export function hostPayload(original: Record<string, unknown>, edited: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const key of Object.keys(original)) result[key] = !hostLocked(key) && key in edited ? edited[key] : original[key];
-  return result;
+const moves = new Set(['bindAddress', 'port', 'sslPort', 'enableSsl', 'urlBase']);
+
+export function riskyChanges(original: Record<string, unknown>, edited: Record<string, unknown>): string[] {
+  return Object.keys(original).filter((key) => hostRisky(key) && (edited[key] ?? '') !== (original[key] ?? ''));
 }
+
+export const movesApp = (keys: string[]): boolean => keys.some((k) => moves.has(k));

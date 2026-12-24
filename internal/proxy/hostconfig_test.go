@@ -388,7 +388,41 @@ func TestHostConfigRefusalNamesEachFieldOnce(t *testing.T) {
 	e := newEnv(t, instance("x", "sonarr", u.URL, sonarrKey))
 	e.secrets = append(e.secrets, "pw-hash", "cert-pw", "oidc-sec", "pp-current")
 	rec := e.do(http.MethodPut, "/api/i/x/api/v3/config/host", strings.NewReader(`{"port":1,"PORT":2,"Port":3}`))
-	if msg := jsonError(t, rec, http.StatusForbidden); !strings.HasPrefix(msg, "port cannot be changed") {
+	if msg := jsonError(t, rec, http.StatusForbidden); !strings.HasPrefix(msg, "port can lock arrhub out") {
 		t.Errorf("error = %q, want port named once", msg)
+	}
+}
+
+func TestConfirmedHostFieldsReachTheApp(t *testing.T) {
+	u := hostApp(t, hostCurrent(sonarrKey, "pw-hash", "cert-pw", "oidc-sec"), 202, `{"id":1}`)
+	e := newEnv(t, instance("x", "sonarr", u.URL, sonarrKey))
+	e.secrets = append(e.secrets, "pw-hash", "cert-pw", "oidc-sec", "pp-current")
+	rec := e.do(http.MethodPut, "/api/i/x/api/v3/config/host", strings.NewReader(`{"id":1,"Port":9000,"password":"brand-new","sslCertPassword":"(hidden)","apiKey":"(hidden)","urlBase":"/x"}`), withHeader("X-Arrhub-Confirm", "risky"))
+	if rec.Code != 202 || len(u.writes()) != 1 {
+		t.Fatalf("status = %d with %d writes, want one accepted write: %s", rec.Code, len(u.writes()), rec.Body)
+	}
+	w := u.writes()[0]
+	if w.header.Get("X-Arrhub-Confirm") != "" {
+		t.Error("the confirmation header reached the app")
+	}
+	got := decodeObject(t, []byte(w.body))
+	for k, want := range map[string]any{"port": 9000.0, "password": "brand-new", "sslCertPassword": "cert-pw", "apiKey": sonarrKey, "urlBase": "/x", "bindAddress": "*", "oidcClientSecret": "oidc-sec"} {
+		if got[k] != want {
+			t.Errorf("%s = %v, want %v", k, got[k], want)
+		}
+	}
+	if _, twice := got["Port"]; twice {
+		t.Error("the field was sent in two spellings")
+	}
+}
+
+func TestConfirmationNeverChangesTheKeyOrUnknownFields(t *testing.T) {
+	for _, body := range []string{`{"apiKey":"another"}`, `{"APIKEY":"another"}`, `{"oidcNew":"x"}`} {
+		u := hostApp(t, hostCurrent(sonarrKey, "pw-hash", "cert-pw", "oidc-sec"), 202, `{"id":1}`)
+		e := newEnv(t, instance("x", "sonarr", u.URL, sonarrKey))
+		rec := e.do(http.MethodPut, "/api/i/x/api/v3/config/host", strings.NewReader(body), withHeader("X-Arrhub-Confirm", "risky"))
+		if rec.Code != http.StatusForbidden || len(u.writes()) != 0 {
+			t.Errorf("%s: status = %d with %d writes, want 403 and nothing sent", body, rec.Code, len(u.writes()))
+		}
 	}
 }

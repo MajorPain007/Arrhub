@@ -1,14 +1,18 @@
 <script lang="ts">
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
-  import SabRestart from './SabRestart.svelte';
+  import PowerButton from './PowerButton.svelte';
+  import ResetKey from './ResetKey.svelte';
+  import RiskyDialog from './RiskyDialog.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, notifyTestCall, restartNeeded, retypeHint, sabAreas, sabProtected, sabRun, savedSecret, saveSpecial, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
+  import type { Instance } from '../lib/instances.ts';
+  import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, isRisky, notifyTestCall, restartNeeded, retypeHint, sabAreas, sabProtected, sabRun, savedSecret, saveSpecial, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
-  let { instance, area, dirty = $bindable(false) }: { instance: string; area: string; dirty?: boolean } = $props();
+  let { app, area, dirty = $bindable(false) }: { app: Instance; area: string; dirty?: boolean } = $props();
+  let instance = $derived(app.id);
   let def = $derived(sabAreas().find((a) => a.key === area)!);
   let fields = $derived(fieldsOf(def.groups));
   let config = $state<SabConfig | null>(null);
@@ -18,6 +22,9 @@
   let message = $state('');
   let busy = $state(false);
   let restart = $state(false);
+  let moved = $state(false);
+  let risky = $state<string[]>([]);
+  let askOpen = $state(false);
   let scripts = $state<string[]>([]);
   let results = $state<Record<string, { ok: boolean; message: string }>>({});
   let hints = $state<Record<string, string>>({});
@@ -86,6 +93,15 @@
     dirty = config !== null && JSON.stringify(draft) !== start;
   });
 
+  const moves = (keys: string[]) => keys.some((k) => ['host', 'port', 'enable_https', 'https_port', 'url_base'].includes(k));
+
+  async function submit() {
+    if (!config) return;
+    risky = changesOf(fields, config, $state.snapshot(draft)).filter((c) => isRisky(c.section, c.key)).map((c) => c.key);
+    if (risky.length) askOpen = true;
+    else await save();
+  }
+
   async function save() {
     if (!config) return;
     busy = true;
@@ -111,6 +127,7 @@
       message = done.length ? t('sab.form.partly', { error: messageOf(e) }) : messageOf(e);
     }
     if (restartNeeded(fields, done)) restart = true;
+    if (moves(done.filter((c) => isRisky(c.section, c.key)).map((c) => c.key))) moved = true;
     busy = false;
     await load(failed);
   }
@@ -124,7 +141,7 @@
 {:else if !config}
   <Skeleton rows={4} label={t('arr.loading', { name: def.label })} />
 {:else}
-  <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
+  <form onsubmit={(e) => (e.preventDefault(), submit())} novalidate>
     {#each def.groups as g (g.label)}
       <div class="group">
         <h3>{g.label}</h3>
@@ -137,6 +154,7 @@
         {/if}
       </div>
       {#if g.backup}<p class="dim">{t('sab.form.restoreLocked')}</p>{/if}
+      {#if g.fields.some((f) => isRisky(f.section, f.key))}<p class="warn">{t('risky.group')}</p>{/if}
       {#if results[g.label]}<Notice kind={results[g.label].ok ? 'ok' : 'error'}>{results[g.label].message}</Notice>{/if}
       {#each g.fields as f (`${f.section}.${f.key}`)}
         {@const id = `${f.section}.${f.key}`}
@@ -180,15 +198,19 @@
           <dd>{String(config.misc?.[k] ?? '') || '–'}</dd>
         {/each}
       </dl>
+      {#if def.locked.includes('api_key')}<ResetKey instance={app} />{/if}
     {/if}
 
     {#if message}<Notice>{message}</Notice>{/if}
     {#if restart}
-      <Notice kind="info">{t('sab.form.restart')} <SabRestart {instance} primary /></Notice>
+      <Notice kind="info">{t('sab.form.restart')} <PowerButton instance={app} primary /></Notice>
     {/if}
+    {#if moved}<Notice kind="info">{t('risky.moved', { app: app.name })}</Notice>{/if}
     <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
   </form>
 {/if}
+
+<RiskyDialog bind:open={askOpen} app={app.name} names={fields.filter((f) => f.section === 'misc' && risky.includes(f.key)).map((f) => f.label)} moves={moves(risky)} onconfirm={save} />
 
 <ConfirmDialog bind:open={resetOpen} title={t('sab.form.resetTitle', { name: resetting?.label ?? '' })} label={t('sab.form.defaults')} danger onconfirm={resetGroup}>
   <p>{t('sab.form.resetText', { name: resetting?.label ?? '' })}</p>
@@ -234,6 +256,10 @@
   h3 {
     margin: var(--s4) 0 var(--s2);
     font-size: var(--fs-m);
+  }
+
+  .warn {
+    color: var(--warn);
   }
 
   .error {

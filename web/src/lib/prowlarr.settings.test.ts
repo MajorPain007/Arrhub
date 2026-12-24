@@ -7,7 +7,7 @@ import { hrefFor, parseHash } from './router.ts';
 import { useLang } from './i18n.ts';
 import { recordDef } from './records.ts';
 import { areaBase, switches, syncAppsCall, syncLevels, type Provider } from './providers.ts';
-import { hostLocked } from './host.ts';
+import { hostRisky } from './host.ts';
 import { infoFor } from './fieldinfo.ts';
 import { read } from '../testkit.ts';
 
@@ -79,9 +79,9 @@ test('sync profiles are records with RSS, searches and minimum seeders', () => {
 
 const prowlarrHost = ['bindAddress', 'port', 'sslPort', 'enableSsl', 'launchBrowser', 'authenticationMethod', 'authenticationRequired', 'allowedHosts', 'analyticsEnabled', 'username', 'password', 'passwordConfirmation', 'logLevel', 'logSizeLimit', 'consoleLogLevel', 'branch', 'apiKey', 'sslCertPath', 'sslCertPassword', 'urlBase', 'trustedNetworks', 'instanceName', 'applicationUrl', 'updateAutomatically', 'updateMechanism', 'updateScriptPath', 'proxyEnabled', 'proxyType', 'proxyHostname', 'proxyPort', 'proxyUsername', 'proxyPassword', 'proxyBypassFilter', 'proxyBypassLocalAddresses', 'certificateValidation', 'backupFolder', 'backupInterval', 'backupRetention', 'historyCleanupDays', 'trustCgnatIpAddresses'];
 
-test('Prowlarr general: port, bind address, login, API key, SSL and URL base are read only, the rest can be changed', () => {
-  for (const k of ['port', 'bindAddress', 'authenticationMethod', 'authenticationRequired', 'username', 'password', 'apiKey', 'enableSsl', 'sslPort', 'sslCertPath', 'sslCertPassword', 'urlBase']) assert.ok(hostLocked(k), k);
-  for (const k of ['instanceName', 'applicationUrl', 'historyCleanupDays', 'launchBrowser', 'logLevel', 'proxyEnabled', 'backupInterval', 'analyticsEnabled']) assert.ok(!hostLocked(k), k);
+test('Prowlarr general: port, bind address, login, API key, SSL and URL base need a confirmation, the rest does not', () => {
+  for (const k of ['port', 'bindAddress', 'authenticationMethod', 'authenticationRequired', 'username', 'password', 'apiKey', 'enableSsl', 'sslPort', 'sslCertPath', 'sslCertPassword', 'urlBase']) assert.ok(hostRisky(k), k);
+  for (const k of ['instanceName', 'applicationUrl', 'historyCleanupDays', 'launchBrowser', 'logLevel', 'proxyEnabled', 'backupInterval', 'analyticsEnabled']) assert.ok(!hostRisky(k), k);
 });
 
 test('every field of the Prowlarr general and UI settings has a German label', () => {

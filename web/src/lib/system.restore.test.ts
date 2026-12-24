@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { restartCall, clearCall, deleteBackupCall, logFilePath, logFilesPath, maxUpload, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem } from './system.ts';
+import { powerCall, resetKeyPath, clearCall, deleteBackupCall, logFilePath, logFilesPath, maxUpload, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem } from './system.ts';
 
 const base = '/api/i/sonarr/api/v3';
 
@@ -39,7 +39,9 @@ test('clearing events, log files and updater logs are the commands of the app', 
 });
 
 test('after a restore the app is restarted so that it loads the backup', () => {
-  assert.deepEqual(restartCall(base), { method: 'POST', path: `${base}/system/restart` });
+  assert.deepEqual(powerCall('sonarr', 'sonarr', 'restart'), { method: 'POST', path: '/api/i/sonarr/api/v3/system/restart' });
+  assert.deepEqual(powerCall('p', 'prowlarr', 'shutdown'), { method: 'POST', path: '/api/i/p/api/v1/system/shutdown' });
+  assert.equal(resetKeyPath('a b'), '/api/instances/a%20b/resetkey');
 });
 
 test('the upload limit is the 10 MB of the proxy and the name must end in .zip', () => {

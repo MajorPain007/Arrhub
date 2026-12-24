@@ -94,6 +94,7 @@ func New(cfg *config.Config, p *proxy.Proxy, locks func() []auth.Lock, sender fu
 	mux.HandleFunc("POST /api/instances", a.create)
 	mux.HandleFunc("PUT /api/instances/{id}", a.update)
 	mux.HandleFunc("DELETE /api/instances/{id}", a.delete)
+	mux.HandleFunc("POST /api/instances/{id}/resetkey", a.resetKey)
 	mux.HandleFunc("GET /api/diag", a.diag)
 	mux.HandleFunc("GET /api/diagnostics/clientlog", a.listClientLog)
 	mux.HandleFunc("POST /api/diagnostics/clientlog", a.addClientLog)

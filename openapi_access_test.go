@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
@@ -70,7 +71,11 @@ func TestOpenAPIAccessLevelsAndStatusCodes(t *testing.T) {
 				}
 				id := "extra"
 				if mode == modeLocal {
-					e.addInstance("extra", "sonarr", up.URL)
+					target := up.URL
+					if strings.HasSuffix(op.path, "/resetkey") {
+						target = renewingApp(t)
+					}
+					e.addInstance("extra", "sonarr", target)
 					if strings.HasPrefix(op.path, "/api/tokens") {
 						id = e.create("victim", "read").ID
 					}
@@ -106,6 +111,17 @@ func TestOpenAPIAccessLevelsAndStatusCodes(t *testing.T) {
 			})
 		}
 	}
+}
+
+func renewingApp(t *testing.T) string {
+	t.Helper()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	t.Cleanup(s.Close)
+	return s.URL
 }
 
 func requestBody(t *testing.T, e *tokenEnv, op opDoc, upURL string) string {

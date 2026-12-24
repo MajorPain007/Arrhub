@@ -8,7 +8,7 @@
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
   import { sizeText } from '../lib/format.ts';
-  import { apiBase, backupPath, backupType, commandCall, deleteBackupCall, restartCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
+  import { apiBase, backupPath, backupType, commandCall, deleteBackupCall, powerCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
 
   type Backup = { id: number; name: string; type: string; size: number; time: string };
 
@@ -91,7 +91,7 @@
   async function restart(before: string) {
     after = { kind: 'wait', text: t('backup.wait') };
     try {
-      const c = restartCall(base);
+      const c = powerCall(instance.id, instance.type, 'restart');
       await request(c.method, c.path);
     } catch (e) {
       after = { kind: 'lost', text: t('backup.noRestart', { error: messageOf(e) }) };

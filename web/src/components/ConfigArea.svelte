@@ -2,11 +2,14 @@
   import AdvancedToggle from './AdvancedToggle.svelte';
   import NamingTokens from './NamingTokens.svelte';
   import Notice from './Notice.svelte';
+  import PowerButton from './PowerButton.svelte';
+  import ResetKey from './ResetKey.svelte';
+  import RiskyDialog from './RiskyDialog.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { advanced } from '../lib/advanced.svelte.ts';
-  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownChoice, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';
-  import { hostPayload } from '../lib/host.ts';
+  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';
+  import { movesApp, riskyChanges } from '../lib/host.ts';
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
   import { has, t } from '../lib/i18n.ts';
@@ -33,13 +36,16 @@
   $effect(() => {
     dirty = config !== null && JSON.stringify(draft) !== start;
   });
-  let editable = $derived(fields.filter((f) => !f.locked));
+  let editable = $derived(fields.filter((f) => !isHost || f.key !== 'apiKey'));
   let groups = $derived(groupsOf(shownFields(editable.map((f) => (failuresFor(failures, f.key).length ? { ...f, advanced: false } : f)), draft, advanced.on)));
   let inputs = $state<Record<string, HTMLInputElement | null>>({});
   let tokenKey = $state('');
   let tokensOpen = $state(false);
   const isFormat = (key: string) => path === 'naming' && /(Episode|Movie|Folder)Format$/.test(key);
-  let locked = $derived(fields.filter((f) => f.locked));
+  let risky = $state<string[]>([]);
+  let askOpen = $state(false);
+  let restart = $state(false);
+  let moved = $state(false);
   let general = $derived(failures.filter((f) => !editable.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())));
 
   async function load() {
@@ -74,12 +80,20 @@
 
   $effect(() => () => clearTimeout(timer));
 
+  async function submit() {
+    if (!config) return;
+    risky = isHost ? riskyChanges(config, toConfig(config, $state.snapshot(draft))) : [];
+    if (risky.length) askOpen = true;
+    else await save();
+  }
+
   async function save() {
     if (!config) return;
     busy = true;
     try {
-      const edited = toConfig(config, $state.snapshot(draft));
-      config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, isHost ? hostPayload(config, edited) : edited);
+      config = await request<Config>('PUT', `${base}/config/${path}/${config.id}`, toConfig(config, $state.snapshot(draft)), undefined, risky.length > 0);
+      if (risky.length) restart = true;
+      if (movesApp(risky)) moved = true;
       draft = draftOfConfig(config);
       start = JSON.stringify(draft);
       failures = [];
@@ -107,7 +121,7 @@
 {:else if !config}
   <Skeleton rows={4} label={t('arr.loading', { name: label })} />
 {:else}
-  <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
+  <form onsubmit={(e) => (e.preventDefault(), submit())} novalidate>
     {#each groups as g (g.title)}
       {#if groups.length > 1 || g.title !== t('fi.group.options')}<h3>{g.title}</h3>{/if}
       {#each g.fields as f (f.key)}
@@ -140,6 +154,7 @@
               </div>
             {/if}
           {/if}
+          {#if f.risky}<small class="warn">{t('risky.field')}</small>{/if}
           {#if f.help}<small class="dim">{f.help}</small>{/if}
           {#if f.warn}<small class="warn">{f.warn}</small>{/if}
           {#each errs as x, i (i)}<small class="error">{x.errorMessage}</small>{/each}
@@ -160,21 +175,15 @@
       </dl>
     {/if}
 
-    {#if locked.length}
-      <h3>{t('cfg.lockedTitle')}</h3>
-      <p class="dim">{t('cfg.lockedText')}</p>
-      <dl class="examples">
-        {#each locked as f (f.key)}
-          <dt>{f.label}</dt>
-          <dd>{f.kind === 'secret' ? (hasText(config[f.key]) ? '••••••••' : '–') : shownChoice(f, config[f.key])}</dd>
-        {/each}
-      </dl>
-    {/if}
+    {#if isHost && 'apiKey' in config}<ResetKey {instance} />{/if}
 
     {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
     {#if message}<Notice>{message}</Notice>{/if}
+    {#if restart}<Notice kind="info">{t('risky.restart', { app: instance.name })} <PowerButton {instance} primary /></Notice>{/if}
+    {#if moved}<Notice kind="info">{t('risky.moved', { app: instance.name })}</Notice>{/if}
     <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
   </form>
+  <RiskyDialog bind:open={askOpen} app={instance.name} names={fields.filter((f) => risky.includes(f.key)).map((f) => f.label)} moves={movesApp(risky)} onconfirm={save} />
   <NamingTokens bind:open={tokensOpen} type={instance.type} input={inputs[tokenKey] ?? null} />
 {/if}
 {/if}

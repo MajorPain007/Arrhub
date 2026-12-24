@@ -46,12 +46,12 @@ export type SabConfig = Record<string, Record<string, unknown> | undefined>;
 
 export type Change = { section: string; key: string; value: string };
 
-export const sabLockedKeys = [
-  'host', 'port', 'https_port', 'enable_https', 'https_cert', 'https_key', 'https_chain', 'api_key', 'nzb_key',
-  'username', 'password', 'url_base', 'host_whitelist', 'local_ranges', 'inet_exposure', 'disable_api_key',
-];
+export const sabLockedKeys = ['api_key', 'nzb_key', 'local_ranges', 'inet_exposure', 'disable_api_key'];
+export const sabRiskyKeys = ['host', 'port', 'https_port', 'enable_https', 'https_cert', 'https_key', 'https_chain', 'username', 'password', 'url_base', 'host_whitelist'];
 
-export const isLocked = (section: string, key: string): boolean => section.toLowerCase() === 'misc' && sabLockedKeys.includes(key.toLowerCase());
+const inMisc = (keys: string[]) => (section: string, key: string): boolean => section.toLowerCase() === 'misc' && keys.includes(key.toLowerCase());
+export const isLocked = inMisc(sabLockedKeys);
+export const isRisky = inMisc(sabRiskyKeys);
 
 export const sabDefault = 'Default';
 export const sabNone = 'None';
@@ -71,6 +71,17 @@ const endonym = (code: string) => {
 const languages = () => ['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'he', 'it', 'nb', 'nl', 'pl', 'pt_BR', 'ro', 'ru', 'sr', 'sv', 'tr', 'zh_CN'].map((value) => ({ value, name: endonym(value) }));
 
 const general = (): SabGroup[] => [
+  { label: t('sab.g.connection'), fields: [
+    f('misc', 'host', 'text', { restart: true }),
+    f('misc', 'port', 'number', { restart: true }),
+    f('misc', 'enable_https', 'switch', { restart: true }),
+    f('misc', 'https_port', 'text', { restart: true }),
+    f('misc', 'https_cert', 'text', { restart: true }),
+    f('misc', 'https_key', 'text', { restart: true }),
+    f('misc', 'https_chain', 'text', { restart: true }),
+    f('misc', 'username', 'text', { restart: true }),
+    f('misc', 'password', 'secret', { restart: true }),
+  ] },
   { label: t('sab.g.webServer'), fields: [
     f('misc', 'web_color', 'select', { options: named('sab.color', 'Auto', 'Light', 'Night') }),
     f('misc', 'language', 'select', { options: languages() }),
@@ -293,12 +304,16 @@ const specialValues: [string, string][] = [
 ];
 
 const special = (): SabGroup[] => [
+  { label: t('sab.g.connection'), fields: [
+    f('misc', 'url_base', 'text', { label: 'url_base', restart: true }),
+    f('misc', 'host_whitelist', 'list', { label: 'host_whitelist', restart: true }),
+  ] },
   { label: t('section.switches'), fields: specialSwitches.map(([k, d]) => f('misc', k, 'switch', { label: k, help: t('sab.defaultIs', { value: t(d === 'on' ? 'sab.on' : 'sab.off') }) })) },
   { label: t('sab.g.values'), fields: specialValues.map(([k, d]) => f('misc', k, ['rss_odd_titles', 'quick_check_ext_ignore', 'xff_trusted_hosts', 'ext_rename_ignore'].includes(k) ? 'list' : 'text', { label: k, help: t('sab.defaultIs', { value: d || t('sab.empty') }) })) },
 ];
 
 export const sabAreas = (): SabArea[] => [
-  { key: 'general', label: t('section.general'), groups: general(), locked: ['host', 'port', 'enable_https', 'https_port', 'https_cert', 'https_key', 'https_chain', 'username', 'password', 'inet_exposure', 'api_key', 'nzb_key'] },
+  { key: 'general', label: t('section.general'), groups: general(), locked: ['inet_exposure', 'api_key', 'nzb_key'] },
   { key: 'folders', label: t('section.folders'), groups: folders() },
   { key: 'switches', label: t('section.switches'), groups: switches() },
   { key: 'notifications', label: t('section.notifications'), groups: notifications() },
@@ -306,7 +321,7 @@ export const sabAreas = (): SabArea[] => [
     key: 'special',
     label: t('section.special'),
     groups: special(),
-    locked: ['url_base', 'host_whitelist', 'local_ranges'],
+    locked: ['local_ranges'],
     note: t('sab.specialNote'),
   },
 ];
@@ -372,7 +387,7 @@ export const defaultsCall = (instance: string, group: SabGroup): Call => sabCall
 
 export const backupCall = (instance: string): Call => sabCall(instance, [['mode', 'config'], ['name', 'create_backup']]);
 
-export const setConfigCall = (instance: string, c: Change): Call => sabCall(instance, [['mode', 'set_config'], ['section', c.section], ['keyword', c.key], ['value', c.value]]);
+export const setConfigCall = (instance: string, c: Change): Call => ({ ...sabCall(instance, [['mode', 'set_config'], ['section', c.section], ['keyword', c.key], ['value', c.value]]), ...(isRisky(c.section, c.key) && { risky: true }) });
 
 export const restartNeeded = (fields: SabField[], changes: Change[]): boolean => changes.some((c) => fields.some((x) => x.restart && x.section === c.section && x.key === c.key));
 
@@ -521,7 +536,7 @@ export const daysText = (days: string): string => (days === '1234567' ? t('sab.d
 export const schedulesCall = (instance: string, lines: string[]): Call => sabCall(instance, [['mode', 'set_config'], ['section', 'misc'], ['keyword', 'schedlines'], ['value', lines.length ? `${lines.join(',')},` : '']]);
 
 export async function sabRun<T = unknown>(c: Call): Promise<T> {
-  const answer = await request<T>(c.method, c.path, c.body);
+  const answer = await request<T>(c.method, c.path, c.body, undefined, c.risky);
   const a = answer as { status?: unknown; error?: unknown } | null;
   if (a && typeof a === 'object' && a.status === false) throw new Error(typeof a.error === 'string' && a.error ? a.error : t('sab.refused'));
   return answer;
@@ -531,7 +546,6 @@ export const nzbPriorities = () => named('sab.prio', '-100', '-2', '-1', '0', '1
 
 export const processing = () => named('sab.pp', '', '0', '1', '2', '3');
 
-export const restartCall = (instance: string): Call => sabCall(instance, [['mode', 'restart']]);
 
 export const clearWarningsCall = (instance: string): Call => sabCall(instance, [['mode', 'warnings'], ['name', 'clear']]);
 

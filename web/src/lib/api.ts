@@ -86,8 +86,9 @@ function codeOf(contentType: string | null, body: string): { code?: string; args
   }
 }
 
-export async function request<T = void>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function request<T = void>(method: string, path: string, body?: unknown, signal?: AbortSignal, risky = false): Promise<T> {
   const headers: Record<string, string> = { 'X-Arrhub': '1' };
+  if (risky) headers['X-Arrhub-Confirm'] = 'risky';
   const form = body instanceof FormData;
   if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   let res: Response;

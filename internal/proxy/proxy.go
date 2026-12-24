@@ -271,6 +271,11 @@ const commandChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 
 const sabRoute = "arrhub passes on only the SABnzbd API and the few SABnzbd pages it uses itself: open this page in SABnzbd itself"
 
+const (
+	confirmHeader = "X-Arrhub-Confirm"
+	riskyRefused  = " can lock arrhub out of the app: change it in the app itself, or send the header " + confirmHeader + ": risky"
+)
+
 const keyChange = "the API key cannot be changed through arrhub: change it in the app itself, then enter the new key in the arrhub settings"
 
 const (
@@ -373,6 +378,10 @@ func oneObject(body []byte) (map[string]json.RawMessage, bool) {
 	return fields, true
 }
 
+func confirmed(r *http.Request) bool {
+	return r.Header.Get(confirmHeader) == "risky"
+}
+
 func hostLocked(key string) bool {
 	k := strings.ToLower(key)
 	return lockedHost[k] || strings.HasPrefix(k, "oidc")
@@ -393,13 +402,18 @@ func (p *Proxy) guardHost(r *http.Request, in config.Instance, rest string) (int
 		names[strings.ToLower(k)] = k
 	}
 	out := map[string]json.RawMessage{}
+	changed := map[string]bool{}
 	var refused []string
 	for k, v := range sent {
 		lk := strings.ToLower(k)
 		ck, known := names[lk]
 		switch {
 		case hostLocked(k):
-			if !keepsHostValue(lk, v, current[ck], known) {
+			switch {
+			case keepsHostValue(lk, v, current[ck], known):
+			case known && lk != "apikey" && confirmed(r):
+				out[ck], changed[lk] = v, true
+			default:
 				refused = append(refused, cmp.Or(ck, k))
 			}
 		case lk == "proxypassword" && known && placeholder(v):
@@ -410,10 +424,10 @@ func (p *Proxy) guardHost(r *http.Request, in config.Instance, rest string) (int
 	}
 	if len(refused) > 0 {
 		slices.Sort(refused)
-		return http.StatusForbidden, strings.Join(slices.Compact(refused), ", ") + " cannot be changed through arrhub: change it in the app itself"
+		return http.StatusForbidden, strings.Join(slices.Compact(refused), ", ") + riskyRefused
 	}
 	for k, v := range current {
-		if hostLocked(k) {
+		if hostLocked(k) && !changed[strings.ToLower(k)] {
 			out[k] = v
 		}
 	}
@@ -885,9 +899,20 @@ func (p *Proxy) keep(in config.Instance, body []byte, ctype string) {
 }
 
 func (p *Proxy) Get(ctx context.Context, in config.Instance, rest, query string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "?"+query, nil)
+	return p.send(ctx, in, http.MethodGet, rest, query, nil)
+}
+
+func (p *Proxy) Post(ctx context.Context, in config.Instance, rest, body string) (*http.Response, error) {
+	return p.send(ctx, in, http.MethodPost, rest, "", strings.NewReader(body))
+}
+
+func (p *Proxy) send(ctx context.Context, in config.Instance, method, rest, query string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, "?"+query, body)
 	if err != nil {
 		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	aim(req, in, rest)
 	return p.transport.RoundTrip(req)
@@ -935,6 +960,7 @@ func aim(out *http.Request, in config.Instance, rest string) {
 	out.Header.Del("Cookie")
 	out.Header.Del("Authorization")
 	out.Header.Del("X-Api-Key")
+	out.Header.Del(confirmHeader)
 	if in.Type == "sabnzbd" {
 		out.URL.RawQuery = strings.TrimPrefix(out.URL.RawQuery+"&apikey="+url.QueryEscape(in.APIKey), "&")
 	} else {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { safeLink } from '../lib/url.ts';
   import Notice from './Notice.svelte';
+  import PowerButton from './PowerButton.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import type { Health } from '../lib/health.ts';
@@ -50,7 +51,10 @@
   );
 </script>
 
-<div class="bar"><h2>{t('menu.system')}</h2></div>
+<div class="bar">
+  <h2>{t('menu.system')}</h2>
+  <div class="actions"><PowerButton {instance} /><PowerButton {instance} power="shutdown" /></div>
+</div>
 
 {#if error}
   <Notice>{t('sys.infoFailed', { error })}</Notice>

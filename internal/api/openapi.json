@@ -208,6 +208,80 @@
         }
       }
     },
+    "/api/instances/{id}/resetkey": {
+      "post": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Renew the API key of the app",
+        "description": "Tells Sonarr, Radarr, Prowlarr or SABnzbd to create a new API key; the old one stops working at once, also for every other program that uses it. arrhub stores the new key for instances from arrhub.json when the app hands it out (SABnzbd always, the others only without their own login). Otherwise adopted is false: read the key in the app and enter it in arrhub or in the environment variables. The key itself is never part of the answer.",
+        "x-arrhub-access": "full",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InstanceID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app has a new key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "adopted"
+                  ],
+                  "properties": {
+                    "adopted": {
+                      "type": "boolean",
+                      "description": "arrhub stored the new key and keeps working with it."
+                    }
+                  }
+                },
+                "example": {
+                  "adopted": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The app kept its key, it is probably set by an environment variable of its container.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "502": {
+            "description": "The app could not be reached or refused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/i/{id}/{path}": {
       "get": {
         "tags": [
@@ -253,7 +327,7 @@
           "Proxy"
         ],
         "summary": "Send to an instance",
-        "description": "The body (at most 10 MB) is passed on, except: config/host of Sonarr, Radarr and Prowlarr is checked against the current settings of the app and sent with its locked fields and the stored secrets (proxyPassword as (hidden) keeps the stored one); command is checked for key changes and its name; a POST to release of Sonarr and Radarr with a guid shown as hidden in the last 30 minutes reaches the app with the original guid.",
+        "description": "The body (at most 10 MB) is passed on, except: config/host of Sonarr, Radarr and Prowlarr is checked against the current settings of the app and sent with its locked fields and the stored secrets (proxyPassword as (hidden) keeps the stored one); command is checked for key changes and its name; a POST to release of Sonarr and Radarr with a guid shown as hidden in the last 30 minutes reaches the app with the original guid. Fields that can lock arrhub out (port, bind address, URL base, login, certificates) need the header X-Arrhub-Confirm: risky, otherwise they are refused with 403.",
         "x-arrhub-access": "full",
         "parameters": [
           {
@@ -314,7 +388,7 @@
           "Proxy"
         ],
         "summary": "Change on an instance",
-        "description": "The body (at most 10 MB) is passed on, except: config/host of Sonarr, Radarr and Prowlarr is checked against the current settings of the app and sent with its locked fields and the stored secrets (proxyPassword as (hidden) keeps the stored one); command is checked for key changes and its name; a POST to release of Sonarr and Radarr with a guid shown as hidden in the last 30 minutes reaches the app with the original guid.",
+        "description": "The body (at most 10 MB) is passed on, except: config/host of Sonarr, Radarr and Prowlarr is checked against the current settings of the app and sent with its locked fields and the stored secrets (proxyPassword as (hidden) keeps the stored one); command is checked for key changes and its name; a POST to release of Sonarr and Radarr with a guid shown as hidden in the last 30 minutes reaches the app with the original guid. Fields that can lock arrhub out (port, bind address, URL base, login, certificates) need the header X-Arrhub-Confirm: risky, otherwise they are refused with 403.",
         "x-arrhub-access": "full",
         "parameters": [
           {

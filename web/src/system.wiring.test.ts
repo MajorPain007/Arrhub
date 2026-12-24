@@ -30,7 +30,7 @@ test('the log page has Events and Log Files with the clear actions behind a conf
 
 test('the backup page restarts the app after a restore and only opens the restore through the dialog', () => {
   const src = read('components/Backups.svelte');
-  assert.match(src, /restartCall\(base\)/);
+  assert.match(src, /powerCall\(instance\.id, instance\.type, 'restart'\)/);
   assert.match(src, /\(restoring = b\), \(restoreOpen = true\)/);
   assert.doesNotMatch(src, /onclick=\{[^}]*\brestore\(/);
   assert.match(src, /uploadProblem\(file\)/);

@@ -1,6 +1,6 @@
 import { infoFor, rankOf } from './fieldinfo.ts';
 import { t, type Key } from './i18n.ts';
-import { hostLocked } from './host.ts';
+import { hostRisky } from './host.ts';
 
 export type Config = Record<string, unknown>;
 export type Option = { value: string | number; name: string };
@@ -9,7 +9,7 @@ export type CfgField = {
   label: string;
   kind: 'text' | 'number' | 'checkbox' | 'select' | 'secret';
   options?: Option[];
-  locked: boolean;
+  risky: boolean;
   help?: string;
   warn?: string;
   unit?: string;
@@ -63,7 +63,7 @@ function labelOf(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function fieldsOf(config: Config, type: string, lock: (key: string) => boolean = () => false, path = ''): CfgField[] {
+export function fieldsOf(config: Config, type: string, risk: (key: string) => boolean = () => false, path = ''): CfgField[] {
   return Object.keys(config)
     .filter((key) => key !== 'id')
     .map((key, order) => {
@@ -71,7 +71,7 @@ export function fieldsOf(config: Config, type: string, lock: (key: string) => bo
       const options = optionsFor(key, type, v);
       const kind = secrets.has(key) ? 'secret' : options ? 'select' : typeof v === 'boolean' ? 'checkbox' : typeof v === 'number' ? 'number' : 'text';
       const info = infoFor(path, key, type);
-      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, locked: lock(key), help: info?.help, warn: info?.warn, unit: info?.unit, advanced: info?.advanced ?? true, group: info?.group ?? t('fi.group.other') } as CfgField };
+      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, risky: risk(key), help: info?.help, warn: info?.warn, unit: info?.unit, advanced: info?.advanced ?? true, group: info?.group ?? t('fi.group.other') } as CfgField };
     })
     .sort((a, b) => a.rank - b.rank || a.order - b.order)
     .map((x) => x.field);
@@ -107,7 +107,7 @@ export function groupsOf(fields: CfgField[]): { title: string; fields: CfgField[
   return out.sort((a, b) => Number(a.title === t('fi.group.other')) - Number(b.title === t('fi.group.other')));
 }
 
-export const hostFieldsOf = (config: Config, type: string): CfgField[] => fieldsOf(config, type, hostLocked, 'host');
+export const hostFieldsOf = (config: Config, type: string): CfgField[] => fieldsOf(config, type, hostRisky, 'host');
 
 export const shownValue = (v: unknown): string => (v === '' || v === null || v === undefined ? '–' : typeof v === 'boolean' ? t(v ? 'arr.yes' : 'arr.no') : String(v));
 

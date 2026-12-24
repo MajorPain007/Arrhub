@@ -18,3 +18,10 @@ func SetClientLogRate(t *testing.T, n int) {
 	clientLogRate = n
 	t.Cleanup(func() { clientLogRate = old })
 }
+
+func SetResetTimeout(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := resetTimeout
+	resetTimeout = d
+	t.Cleanup(func() { resetTimeout = old })
+}

@@ -1,17 +1,19 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
   import Notice from './Notice.svelte';
-  import SabRestart from './SabRestart.svelte';
+  import PowerButton from './PowerButton.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { sizeText } from '../lib/format.ts';
+  import type { Instance } from '../lib/instances.ts';
   import { hrefFor } from '../lib/router.ts';
   import { queueCall, statsCall } from '../lib/sab.ts';
 
   type Stats = { total: number; month: number; week: number; day: number; servers: Record<string, { total: number; month: number; week: number; day: number }> };
   type Queue = { version: string; status: string; paused: boolean; speed: string; diskspace1_norm: string; diskspace2_norm: string; diskspacetotal1: string; diskspacetotal2: string; have_warnings: string; cache_size: string; quota: string; have_quota: boolean; left_quota: string };
 
-  let { instance }: { instance: string } = $props();
+  let { app }: { app: Instance } = $props();
+  let instance = $derived(app.id);
   let queue = $state<Queue | null>(null);
   let stats = $state<Stats | null>(null);
   let error = $state('');
@@ -31,7 +33,7 @@
 
 <div class="bar">
   <h2>{t('section.status')}</h2>
-  <div class="actions"><SabRestart {instance} /></div>
+  <div class="actions"><PowerButton instance={app} /><PowerButton instance={app} power="shutdown" /></div>
 </div>
 
 {#if error}

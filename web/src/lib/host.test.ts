@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hostLocked, hostPayload } from './host.ts';
+import { hostRisky, movesApp, riskyChanges } from './host.ts';
 
 const original = (): Record<string, unknown> => ({
   bindAddress: '*',
@@ -45,58 +45,42 @@ const original = (): Record<string, unknown> => ({
   id: 1,
 });
 
-test('port, bind, authentication, API key, SSL and the other protected keys are locked', () => {
+test('port, bind, authentication, API key, SSL and the other protected keys are risky', () => {
   for (const key of [
     'bindAddress', 'port', 'sslPort', 'enableSsl', 'sslCertPath', 'sslKeyPath', 'sslCertPassword',
     'authenticationMethod', 'authenticationRequired', 'username', 'password', 'passwordConfirmation',
     'apiKey', 'urlBase', 'trustedNetworks', 'allowedHosts', 'updateScriptPath',
   ]) {
-    assert.equal(hostLocked(key), true, key);
+    assert.equal(hostRisky(key), true, key);
   }
 });
 
-test('every key starting with oidc is locked', () => {
-  for (const key of ['oidc', 'oidcClientId', 'oidcAuthority', 'oidcScopes']) assert.equal(hostLocked(key), true, key);
+test('every key starting with oidc is risky', () => {
+  for (const key of ['oidc', 'oidcClientId', 'oidcAuthority', 'oidcScopes']) assert.equal(hostRisky(key), true, key);
 });
 
-test('the other settings are not locked', () => {
+test('the other settings are not risky', () => {
   for (const key of ['instanceName', 'logLevel', 'analyticsEnabled', 'proxyHostname', 'backupInterval', 'id', 'branch', 'applicationUrl']) {
-    assert.equal(hostLocked(key), false, key);
+    assert.equal(hostRisky(key), false, key);
   }
 });
 
-test('editable values are taken over', () => {
-  const out = hostPayload(original(), { ...original(), instanceName: 'Serien', logLevel: 'info', backupInterval: 3, analyticsEnabled: false });
-  assert.deepEqual(out, { ...original(), instanceName: 'Serien', logLevel: 'info', backupInterval: 3, analyticsEnabled: false });
+test('riskyChanges names only changed risky fields, null and empty are the same', () => {
+  assert.deepEqual(riskyChanges(original(), { ...original(), instanceName: 'Serien', logLevel: 'info' }), []);
+  assert.deepEqual(riskyChanges(original(), { ...original(), port: 1, urlBase: '/sonarr', instanceName: 'x' }).sort(), ['port', 'urlBase']);
+  assert.deepEqual(riskyChanges({ username: null, oidcClientId: 'a' }, { username: '', oidcClientId: 'b' }), ['oidcClientId']);
+  assert.deepEqual(riskyChanges({ port: 1 }, { port: 1, brandNew: 2, oidcNew: 'x' }), []);
 });
 
-test('locked values always keep the original, whether edited, removed or unknown', () => {
-  const edited: Record<string, unknown> = { ...original(), port: 1, bindAddress: '127.0.0.1', apiKey: 'x', authenticationMethod: 'none', enableSsl: true, oidcClientId: 'y', urlBase: '/sonarr' };
-  delete edited.username;
-  delete edited.trustedNetworks;
-  assert.deepEqual(hostPayload(original(), edited), original());
-  assert.deepEqual(hostPayload({ ...original(), oidcClientId: 'a' }, { ...original(), oidcClientId: 'b' }), { ...original(), oidcClientId: 'a' });
+test('movesApp is true for the fields that change the address', () => {
+  assert.equal(movesApp(['username', 'urlBase']), true);
+  assert.equal(movesApp(['username', 'password', 'sslCertPath']), false);
+  assert.equal(movesApp([]), false);
 });
 
-test('keys only in the edited object are ignored, keys missing there keep the original', () => {
-  const edited = { instanceName: 'Serien', brandNew: 1 };
-  const out = hostPayload(original(), edited);
-  assert.equal('brandNew' in out, false);
-  assert.deepEqual(out, { ...original(), instanceName: 'Serien' });
-});
-
-test('the inputs are not changed', () => {
-  const o = original();
-  const e = { ...original(), port: 5, logLevel: 'info' };
-  hostPayload(o, e);
-  assert.deepEqual(o, original());
-  assert.deepEqual(e, { ...original(), port: 5, logLevel: 'info' });
-});
-
-test('locking ignores the spelling of the key and covers the CGNAT trust switch', () => {
-  assert.equal(hostLocked('Port'), true);
-  assert.equal(hostLocked('APIKEY'), true);
-  assert.equal(hostLocked('OidcAuthority'), true);
-  assert.equal(hostLocked('trustCgnatIpAddresses'), true);
-  assert.deepEqual(hostPayload({ Port: 1, instanceName: 'a' }, { Port: 2, instanceName: 'b' }), { Port: 1, instanceName: 'b' });
+test('the check ignores the spelling of the key and covers the CGNAT trust switch', () => {
+  assert.equal(hostRisky('Port'), true);
+  assert.equal(hostRisky('APIKEY'), true);
+  assert.equal(hostRisky('OidcAuthority'), true);
+  assert.equal(hostRisky('trustCgnatIpAddresses'), true);
 });

@@ -1,10 +1,10 @@
 <script lang="ts">
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import PowerButton from '../components/PowerButton.svelte';
   import SabCategories from '../components/SabCategories.svelte';
   import SabForm from '../components/SabForm.svelte';
   import SabLog from '../components/SabLog.svelte';
   import SabRSS from '../components/SabRSS.svelte';
-  import SabRestart from '../components/SabRestart.svelte';
   import SabScheduling from '../components/SabScheduling.svelte';
   import SabServers from '../components/SabServers.svelte';
   import SabSorting from '../components/SabSorting.svelte';
@@ -37,7 +37,7 @@
 </nav>
 
 {#if group === 'settings'}
-  <div class="restart"><SabRestart instance={instance.id} /></div>
+  <div class="restart"><PowerButton {instance} /></div>
 {/if}
 
 {#key section.key}
@@ -45,7 +45,7 @@
     {#if section.key === 'logs'}
       <SabLog id={instance.id} />
     {:else}
-      <SabStatus instance={instance.id} />
+      <SabStatus app={instance} />
     {/if}
   {:else if section.key === 'servers'}
     <SabServers instance={instance.id} />
@@ -58,7 +58,7 @@
   {:else if section.key === 'rss'}
     <SabRSS instance={instance.id} />
   {:else}
-    <SabForm instance={instance.id} area={section.key} bind:dirty />
+    <SabForm app={instance} area={section.key} bind:dirty />
   {/if}
 {/key}
 
