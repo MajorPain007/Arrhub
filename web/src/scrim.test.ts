@@ -101,6 +101,7 @@ test('the table rows get the scrim on the phone only', () => {
 test('the facts, overview and season blocks of the detail page carry the scrim class', () => {
   const tags = scrimTags(markupOf(read('pages/Detail.svelte')));
   for (const t of ['dl', 'p', 'section']) assert.ok(tags.includes(t), t);
+  assert.match(read('pages/Detail.svelte'), /<section class="season scrim">/);
 });
 
 test('.list and the phone cards in app.css get the scrim', () => {

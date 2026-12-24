@@ -21,7 +21,7 @@
   import { onDashboard, typeLabels, type Instance } from '../lib/instances.ts';
   import { latestHead } from '../lib/library.ts';
   import { attention, freeText, latestStatus, overviewInterval, tilesOf, upcoming, upcomingUrl, type Overview } from '../lib/overview.ts';
-  import { canCustomize, defaultLayout, moveBy, moveByKey, moveTo, resolveLayout, same, toggle, visible, type Layout } from '../lib/layout.ts';
+  import { defaultLayout, moveBy, moveByKey, moveTo, resolveLayout, same, toggle, visible, type Layout } from '../lib/layout.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { poll } from '../lib/poll.ts';
   import { live, reloadQueue } from '../lib/queue.svelte.ts';
@@ -80,10 +80,14 @@
 
   let layoutFailed = $state(false);
 
+  let layoutLoading = $state(false);
+
   async function loadLayout() {
+    layoutLoading = true;
     const loaded = await resolveLayout(() => request('GET', '/api/overview/layout'));
     layout = loaded.layout;
     layoutFailed = loaded.failed;
+    layoutLoading = false;
   }
 
   async function done() {
@@ -159,11 +163,11 @@
         <span class="dim">{t('overview.dragHint')}</span>
         <button class="btn small ghost" onclick={() => (draft = defaultLayout())}>{t('overview.reset')}</button>
         <button class="btn small primary" disabled={saving} onclick={done}>{t('common.done')}</button>
-      {:else if canCustomize({ failed: layoutFailed })}
+      {:else if !layoutFailed}
         <button class="btn small ghost" onclick={() => { draft = layout; editing = true; }}><Icon name="settings" size={16} /> {t('overview.customize')}</button>
       {:else}
         <span class="dim">{t('overview.layoutLocked')}</span>
-        <button class="btn small ghost" onclick={loadLayout}>{t('overview.retry')}</button>
+        <button class="btn small ghost" disabled={layoutLoading} onclick={loadLayout}>{t('overview.retry')}</button>
       {/if}
     </div>
 

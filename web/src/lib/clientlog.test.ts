@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crashed, crashReport, limits, reportGate, reportOf, reportText, reportable, staleAfter, type Beat, type Entry } from './clientlog.ts';
+import { aborted, crashed, crashReport, limits, reportGate, reportOf, reportText, reportable, staleAfter, type Beat, type Entry } from './clientlog.ts';
 
 const minute = 60_000;
 
@@ -117,4 +117,11 @@ test('the copied report hides addresses', () => {
   for (const hidden of ['192.0.2.10', '192.0.2.3', 'arrhub.example.com', '2001:db8::1']) assert.ok(!text.includes(hidden), hidden);
   assert.ok(text.includes('/assets/index.js:1:2'));
   assert.ok(text.includes('2026-12-14T08:00:00Z'));
+});
+
+test('a request cut off by leaving the page is no error', () => {
+  assert.equal(aborted(0, 10_000, 12_000), true);
+  assert.equal(aborted(0, 10_000, 15_000), false);
+  assert.equal(aborted(0, 0, 1_800_000_000_000), false);
+  assert.equal(aborted(500, 10_000, 12_000), false);
 });

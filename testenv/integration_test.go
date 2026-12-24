@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
@@ -1027,15 +1028,20 @@ var testTitles = []testTitle{{"sonarr", "series", "seinfeld", "tvdbId"}, {"radar
 
 func (tc testTitle) base() string { return arrhub + "/api/i/" + tc.id + "/api/v3/" }
 
-func (tc testTitle) lookup(t *testing.T, c *http.Client) []map[string]any {
+func patientLookup(t *testing.T, c *http.Client, url string) answer {
 	t.Helper()
-	var found []map[string]any
-	url := tc.base() + tc.list + "/lookup?term=" + strings.ReplaceAll(tc.term, " ", "%20")
 	a := fetch(t, c, http.MethodGet, url, nil, nil)
 	for try := 1; a.status == http.StatusServiceUnavailable && try < 5; try++ {
 		time.Sleep(2 * time.Second)
 		a = fetch(t, c, http.MethodGet, url, nil, nil)
 	}
+	return a
+}
+
+func (tc testTitle) lookup(t *testing.T, c *http.Client) []map[string]any {
+	t.Helper()
+	var found []map[string]any
+	a := patientLookup(t, c, tc.base()+tc.list+"/lookup?term="+strings.ReplaceAll(tc.term, " ", "%20"))
 	if a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil {
 		t.Fatalf("%s lookup answered %d %.300s (503: the metadata server of the app, e.g. SkyHook, failed five times)", tc.id, a.status, a.body)
 	}
@@ -1254,7 +1260,7 @@ func TestLookupMarksTitlesThatAreAlreadyInTheLibrary(t *testing.T) {
 		}
 		var found []map[string]any
 		term := fmt.Sprintf("%s:%.0f", tc.prefix, library[0][tc.idField])
-		if a := fetch(t, c, http.MethodGet, base+tc.list+"/lookup?term="+term, nil, nil); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil || len(found) == 0 {
+		if a := patientLookup(t, c, base+tc.list+"/lookup?term="+term); a.status != http.StatusOK || json.Unmarshal(a.body, &found) != nil || len(found) == 0 {
 			t.Fatalf("%s lookup %s answered %d %s", tc.id, term, a.status, a.body)
 		}
 		if found[0]["id"] != library[0]["id"] {
@@ -2153,6 +2159,19 @@ func checkQualityGroupLifecycle(t *testing.T, app string) {
 		}
 	}
 	group := map[string]any{"id": groupID, "name": "Group " + name, "items": members, "allowed": true}
+	for why, wrong := range map[string]map[string]any{
+		"a group with one quality": {"id": groupID, "name": "Group", "items": members[:1], "allowed": true},
+		"a group without a name":   {"id": groupID, "name": "", "items": members, "allowed": true},
+	} {
+		refused := maps.Clone(stored)
+		refused["items"], refused["cutoff"] = append(slices.Clone(rest), wrong), groupID
+		if why == "a group with one quality" {
+			refused["items"] = append(refused["items"].([]any), members[1])
+		}
+		if a := fetch(t, c, http.MethodPut, url, refused, nil); a.status != http.StatusBadRequest {
+			t.Errorf("%s: %s answered %d %.300s, want 400", app, why, a.status, a.body)
+		}
+	}
 	stored["items"] = append(append(slices.Clone(rest[:a]), group), rest[a:]...)
 	stored["cutoff"] = groupID
 	send(t, c, http.MethodPut, url, stored)

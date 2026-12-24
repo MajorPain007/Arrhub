@@ -130,11 +130,13 @@ class FakeDoc {
   visibilityState = 'visible';
   listeners = new Set<() => void>();
   addEventListener(_type: 'visibilitychange', fn: () => void) {
+    this.added++;
     this.listeners.add(fn);
   }
   removeEventListener(_type: 'visibilitychange', fn: () => void) {
     this.listeners.delete(fn);
   }
+  added = 0;
   set(state: 'visible' | 'hidden') {
     this.visibilityState = state;
     for (const fn of [...this.listeners]) fn();
@@ -150,6 +152,25 @@ test('a command is followed until it completes', async () => {
   const result = await awaitCommand(async () => ({ status: states[calls++] }), 0, 10, live(), new FakeDoc());
   assert.deepEqual(result, { state: 'completed', message: '' });
   assert.equal(calls, 3);
+});
+
+test('waiting in a hidden tab leaves no listener behind, finished or aborted', async () => {
+  const doc = new FakeDoc();
+  doc.set('hidden');
+  let calls = 0;
+  const seen = awaitCommand(async () => (calls++, { status: 'completed' }), 0, 3, live(), doc);
+  await pause();
+  assert.deepEqual([calls, doc.listeners.size], [0, 1]);
+  doc.set('visible');
+  assert.equal((await seen).state, 'completed');
+  assert.equal(doc.listeners.size, 0);
+  doc.set('hidden');
+  const stop = new AbortController();
+  void awaitCommand(async () => (calls++, { status: 'completed' }), 0, 3, stop.signal, doc).catch(() => undefined);
+  await pause();
+  stop.abort();
+  await pause();
+  assert.deepEqual([calls, doc.listeners.size, doc.added], [1, 0, 2]);
 });
 
 test('a failed, aborted or cancelled command reports its message', async () => {

@@ -95,6 +95,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	level := slog.LevelDebug
 	switch {
+	case r.Context().Err() != nil && !write:
 	case rec.status >= 400:
 		level = slog.LevelWarn
 	case write:

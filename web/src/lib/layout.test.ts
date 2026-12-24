@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout, moveBy, moveByKey, moveTo, normalize, resolveLayout, canCustomize, same, sections, toggle, visible, type Layout } from './layout.ts';
+import { defaultLayout, moveBy, moveByKey, moveTo, normalize, resolveLayout, same, sections, toggle, visible, type Layout } from './layout.ts';
 
 const std = ['recent', 'coming', 'needs', 'stats', 'apps'];
 
@@ -187,9 +187,4 @@ test('resolveLayout normalizes what load returns and does not fail', async () =>
 test('resolveLayout reports a failed load with the default layout', async () => {
   const r = await resolveLayout(() => Promise.reject(new Error('offline')));
   assert.deepEqual(r, { layout: defaultLayout(), failed: true });
-});
-
-test('canCustomize is false only after a failed load', () => {
-  assert.equal(canCustomize({ failed: false }), true);
-  assert.equal(canCustomize({ failed: true }), false);
 });

@@ -55,5 +55,3 @@ export async function resolveLayout(load: () => Promise<unknown>): Promise<{ lay
     return { layout: defaultLayout(), failed: true };
   }
 }
-
-export const canCustomize = (state: { failed: boolean }): boolean => !state.failed;

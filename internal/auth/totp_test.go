@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"strings"
@@ -42,6 +43,8 @@ func TestTOTPWindowIsOneStepAndEachCodeCountsOnce(t *testing.T) {
 	})
 }
 
+const checkedQR = "290203c3e723c52a23e6465df9b8944bc77f2308de6681393fe1363658569798"
+
 func TestQRCodewordsCarryTheTextAndValidParity(t *testing.T) {
 	text := "otpauth://totp/arrhub?secret=" + strings.Repeat("A", 32) + "&issuer=arrhub"
 	words := qrCodewords(text)
@@ -65,6 +68,9 @@ func TestQRCodewordsCarryTheTextAndValidParity(t *testing.T) {
 	path, err := qrPath(text)
 	if err != nil || !strings.HasPrefix(path, "M0 0h1v1h-1z") {
 		t.Fatalf("path = %.40s, error %v", path, err)
+	}
+	if sum := fmt.Sprintf("%x", sha256.Sum256([]byte(path))); sum != checkedQR {
+		t.Errorf("the QR code changed (%s): write it with ARRHUB_QR_OUT, read it with a phone, then update checkedQR", sum)
 	}
 	if f := os.Getenv("ARRHUB_QR_OUT"); f != "" {
 		svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="410" height="410" viewBox="-4 -4 41 41"><path fill="#fff" d="M-4 -4h41v41h-41z"/><path d="%s"/></svg>`, path)

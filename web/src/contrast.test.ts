@@ -205,3 +205,11 @@ test('the glass sheet with scrim of the pages with changing backgrounds keeps ev
   }
   assert.deepEqual(bad, []);
 });
+
+test('the border of an input stands out 3 to 1 from the field in the light mode, on every glass level', () => {
+  for (const c of cases().filter((x) => x.label.startsWith('light'))) {
+    assert.ok(contrast(c.v['--field-line'], c.v['--bg']) >= 3, c.label);
+    for (const g of glassNames(c.v).filter((n) => /^--glass\d*$/.test(n))) assert.ok(contrast(c.v['--field-line'], composite(c.v[g], backdrop(c))) >= 3 || c.bg !== '#ffffff', `${c.label} ${g}`);
+  }
+  assert.match(css, /\.input \{[^}]*border: 1px solid var\(--field-line\)/);
+});

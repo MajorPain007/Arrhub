@@ -102,11 +102,15 @@ export function reportError(kind: Kind, e: unknown) {
   send(reportOf(kind, e, location.hash));
 }
 
+export const aborted = (status: number, leaving: number, now: number) => status === 0 && now - leaving < 5_000;
+
 export function watchErrors() {
   addEventListener('error', (e) => reportError('error', e.error ?? e.message));
   addEventListener('unhandledrejection', (e) => reportError('rejection', e.reason));
+  let leaving = 0;
+  addEventListener('beforeunload', () => (leaving = Date.now()));
   onFailure((method, path, status, message) => {
-    if (reportable(status, path)) reportError('request', `${method} ${path.split('?')[0]}: ${message}`);
+    if (reportable(status, path) && !aborted(status, leaving, Date.now())) reportError('request', `${method} ${path.split('?')[0]}: ${message}`);
   });
 }
 

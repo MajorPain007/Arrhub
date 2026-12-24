@@ -2150,6 +2150,7 @@ export const en = {
   'library.renameFiles': 'Rename Files…',
   'library.deleteDots': 'Delete…',
   'library.clear': 'Clear',
+  'library.unknownFilter': 'This filter uses a profile or tag that does not exist here',
   'library.noMatch': 'No {noun} match these filters',
   'library.refreshItem': 'Refresh {title}',
   'library.legend': 'Legend',

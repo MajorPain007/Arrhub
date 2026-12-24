@@ -334,7 +334,7 @@
         <div class="titles">
           <h2>
             <button class="mark" aria-pressed={item.monitored} disabled={busy} aria-label={item.monitored ? t('detail.monitoredClick') : t('detail.unmonitoredClick')} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}><Icon name="bookmark" size={28} /></button>
-            {item.title} <span class="dim">{item.year || ''}</span>
+            <span class="name">{item.title} <span class="dim">{item.year || ''}</span></span>
           </h2>
           <span class="chips">
             {#if movieLoad}
@@ -619,13 +619,28 @@
   }
 
   .titles h2 {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    flex-wrap: wrap;
     gap: var(--s2);
     margin: 0;
     font-size: var(--fs-xxl);
     overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 768px) {
+    .titles .mark {
+      border-radius: var(--radius);
+      background: var(--scrim);
+    }
+
+    .titles h2 .name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      overflow: hidden;
+    }
   }
 
   .titles .dim,

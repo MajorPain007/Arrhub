@@ -2150,6 +2150,7 @@ export const de: Partial<Record<Key, Text>> = {
   'library.renameFiles': 'Dateien umbenennen…',
   'library.deleteDots': 'Löschen…',
   'library.clear': 'Leeren',
+  'library.unknownFilter': 'Dieser Filter nutzt ein Profil oder einen Tag, den es hier nicht gibt',
   'library.noMatch': 'Keine {noun} passen zu diesen Filtern',
   'library.refreshItem': '{title} aktualisieren',
   'library.legend': 'Legende',

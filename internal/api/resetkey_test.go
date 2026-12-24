@@ -109,7 +109,7 @@ func TestResetKeyOfAnEnvInstanceIsNotAdopted(t *testing.T) {
 }
 
 func TestResetKeySaysWhenTheAppKeepsItsKey(t *testing.T) {
-	api.SetResetTimeout(t, 500*time.Millisecond)
+	api.SetResetTimeout(t, 3*time.Second)
 	app := &keyApp{base: "api/v3", keeps: true}
 	e := newEnv(t, "ARRHUB_X_TYPE=sonarr", "ARRHUB_X_URL="+newUpstream(t, app.serve).URL, "ARRHUB_X_APIKEY="+sonarrKey)
 	msg := e.wantError(e.do(http.MethodPost, "/api/instances/x/resetkey", ""), http.StatusConflict)

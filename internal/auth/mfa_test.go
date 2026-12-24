@@ -371,6 +371,14 @@ func TestPasskeyChallengeCountsOnceAndExpires(t *testing.T) {
 		e.wantCode(e.do(http.MethodPost, "/api/auth/mfa/passkeys", map[string]any{"name": "late", "credential": d.attest(rec.Body.Bytes())}, withCookie(c)), http.StatusBadRequest, "wrong_passkey")
 		e.want(d.register(e, c), http.StatusNoContent)
 
+		retry := e.halfLogin()
+		options := e.do(http.MethodPost, "/api/auth/login/passkey/start", nil, withCookie(retry)).Body.Bytes()
+		d.origin = "https://evil.example.com"
+		e.wantCode(e.do(http.MethodPost, "/api/auth/login/passkey", d.assert(options), withCookie(retry)), http.StatusUnauthorized, "wrong_passkey")
+		d.origin = publicURL
+		d.count++
+		e.wantCode(e.do(http.MethodPost, "/api/auth/login/passkey", d.assert(options), withCookie(retry)), http.StatusUnauthorized, "wrong_passkey")
+
 		h := e.halfLogin()
 		e.wantCode(e.do(http.MethodPost, "/api/auth/login/passkey", fields{}, withCookie(h)), http.StatusUnauthorized, "wrong_passkey")
 		e.mustSession(d.login(e, h), http.StatusNoContent)
@@ -403,6 +411,38 @@ func TestPasskeysNeedAnHTTPSPublicURL(t *testing.T) {
 		e.wantCode(rec, http.StatusConflict, "passkey_unavailable")
 		if sessionCookie(rec) != nil {
 			t.Error("a passkey that cannot be used must not open the login")
+		}
+	})
+}
+
+func TestTheStateSaysHowLongTheLoginCountsAsConfirmed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t)
+		c := e.mustSession(e.setup("admin", password), http.StatusNoContent)
+		confirmed := func() bool {
+			var state struct{ Confirmed bool }
+			_ = json.Unmarshal(e.get("/api/auth/mfa", c).Body.Bytes(), &state)
+			return state.Confirmed
+		}
+		if !confirmed() {
+			t.Error("a login that was just made is not confirmed")
+		}
+		time.Sleep(10 * time.Minute)
+		if confirmed() {
+			t.Error("the login still counts as confirmed after its time")
+		}
+	})
+}
+
+func TestTheHalfLoginCookieIsRemovedByTheSecondStep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t)
+		secret := e.enableTOTP(e.mustSession(e.setup("admin", password), http.StatusNoContent))
+		time.Sleep(time.Minute)
+		rec := e.do(http.MethodPost, "/api/auth/login/code", fields{"code": codeFor(t, secret)}, withCookie(e.halfLogin()))
+		e.want(rec, http.StatusNoContent)
+		if c := cookieOf(rec, "arrhub_login"); c == nil || c.MaxAge >= 0 {
+			t.Errorf("cookie after the login = %v", c)
 		}
 	})
 }

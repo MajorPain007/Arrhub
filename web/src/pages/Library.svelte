@@ -29,7 +29,7 @@
   import { read, write } from '../lib/pick.ts';
   import { cellText, columnsKey, columnsOf, infoKey, infoLines, infoOptions, moveColumn, storedColumns, storedInfo, toggleColumn } from '../lib/columns.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
-  import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter } from '../lib/filters.ts';
+  import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter, type StoredConditions } from '../lib/filters.ts';
   import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryOrder, orders, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { coverSet, monitorOptions } from '../lib/detail.ts';
   import { stateText } from '../lib/facts.ts';
@@ -66,6 +66,7 @@
   let naming = $state(false);
   let draftName = $state('');
   let draftId = $state<string | undefined>();
+  let draftFrom = $state<CustomFilter>();
   let draft = $state<Conditions>(conditionsOf(noFilter));
   let selecting = $state(false);
   let searchingAll = $state(false);
@@ -205,6 +206,7 @@
   }
 
   function askFilter(f?: CustomFilter) {
+    draftFrom = f ?? saved.find((s) => sameConditions(conditionsOf(filter), fromStored(s.conditions, profiles, tags)));
     draftId = f?.id;
     draftName = f?.name ?? '';
     draft = f ? fromStored(f.conditions, profiles, tags) : conditionsOf(filter);
@@ -212,7 +214,7 @@
   }
 
   async function keepFilter() {
-    persist(saveFilter(saved, draftName, toStored(draft, profiles, tags, saved.find((f) => f.id === draftId)?.conditions), draftId));
+    persist(saveFilter(saved, draftName, toStored(draft, profiles, tags, draftFrom?.conditions), draftId));
     toast(t('library.filterSaved'));
   }
 
@@ -459,7 +461,7 @@
   $effect(() => watchQueue());
 </script>
 
-{#snippet conditionFields(c: Conditions)}
+{#snippet conditionFields(c: Conditions, from?: StoredConditions)}
   <select class="input" aria-label={t('wanted.monitored')} bind:value={c.monitored}>
     <option value="all">{t('library.monitoredAll')}</option>
     <option value="yes">{t('wanted.monitored')}</option>
@@ -471,10 +473,12 @@
   </select>
   <select class="input" aria-label={t('lib.col.profile')} bind:value={c.profile}>
     <option value={0}>{t('library.profileAll')}</option>
+    {#if c.profile === -1}<option value={-1}>{from?.profile ?? t('lib.unknown')}</option>{/if}
     {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
   </select>
   <select class="input" aria-label={t('library.tag')} bind:value={c.tag}>
     <option value={0}>{t('library.tagAll')}</option>
+    {#if c.tag === -1}<option value={-1}>{from?.tag ?? t('lib.unknown')}</option>{/if}
     {#each tags as tag (tag.id)}<option value={tag.id}>{tag.label}</option>{/each}
   </select>
   <label class="check"><input type="checkbox" bind:checked={c.missing} />{t('library.missingOnly')}</label>
@@ -583,7 +587,7 @@
     {#if items.length === 0}
       <p class="dim">{t(`library.none.${type}`)}</p>
     {:else if shown.length === 0}
-      <p class="dim">{t('library.noMatch', { noun })}</p>
+      <p class="dim">{t(filter.profile === -1 || filter.tag === -1 ? 'library.unknownFilter' : 'library.noMatch', { noun })}</p>
     {:else if view === 'grid'}
       <div class="grid" use:zoom={sizer}>
         {#each visible as i (i.id)}
@@ -784,7 +788,7 @@
     <span>{t('common.name')}</span>
     <input class="input" bind:value={draftName} />
   </label>
-  {@render conditionFields(draft)}
+  {@render conditionFields(draft, draftFrom?.conditions)}
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={searchingAll} title={t('library.searchMissingAsk', { noun })} label={t('add.search')} onconfirm={searchAllMissing}>

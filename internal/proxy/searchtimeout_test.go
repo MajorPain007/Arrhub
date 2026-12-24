@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
@@ -230,41 +231,24 @@ func TestOrdinaryRequestKeepsItsConnectionOpen(t *testing.T) {
 	}
 }
 
-type collectHandler struct {
-	mu      *sync.Mutex
-	records *[]slog.Record
-}
-
-func (h collectHandler) Enabled(context.Context, slog.Level) bool { return true }
-func (h collectHandler) Handle(_ context.Context, r slog.Record) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	*h.records = append(*h.records, r)
-	return nil
-}
-func (h collectHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
-func (h collectHandler) WithGroup(string) slog.Handler      { return h }
-
-func loggedProxy(t *testing.T, url string) (*Proxy, func(msg string) []slog.Level) {
+func loggedProxy(t *testing.T, url string) (*Proxy, *bytes.Buffer) {
 	t.Helper()
 	cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir(), "ARRHUB_X_TYPE=sonarr", "ARRHUB_X_URL=" + url, "ARRHUB_X_APIKEY=key"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var mu sync.Mutex
-	var records []slog.Record
-	p := New(cfg, slog.New(collectHandler{mu: &mu, records: &records}))
-	return p, func(msg string) []slog.Level {
-		mu.Lock()
-		defer mu.Unlock()
-		var levels []slog.Level
-		for _, r := range records {
-			if r.Message == msg {
-				levels = append(levels, r.Level)
-			}
+	logs := &bytes.Buffer{}
+	return New(cfg, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))), logs
+}
+
+func levels(logs *bytes.Buffer, msg string) []string {
+	var found []string
+	for line := range strings.Lines(logs.String()) {
+		if strings.Contains(line, `msg="`+msg+`"`) {
+			found = append(found, strings.Fields(line[strings.Index(line, "level="):])[0])
 		}
-		return levels
 	}
+	return found
 }
 
 func TestBrowserAbortIsLoggedAtDebug(t *testing.T) {
@@ -277,7 +261,7 @@ func TestBrowserAbortIsLoggedAtDebug(t *testing.T) {
 	}))
 	defer up.Close()
 	defer close(release)
-	p, logged := loggedProxy(t, up.URL)
+	p, logs := loggedProxy(t, up.URL)
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest(http.MethodGet, "/api/i/x/api/v3/series", nil).WithContext(ctx)
 	done := make(chan struct{})
@@ -288,13 +272,32 @@ func TestBrowserAbortIsLoggedAtDebug(t *testing.T) {
 	<-started
 	cancel()
 	<-done
-	for _, l := range logged("instance unreachable") {
-		if l != slog.LevelDebug {
-			t.Errorf("aborted call logged at %v, want DEBUG", l)
+	for _, l := range levels(logs, "instance unreachable") {
+		if l != "level=DEBUG" {
+			t.Errorf("aborted call logged at %s, want DEBUG", l)
 		}
 	}
-	if len(logged("instance unreachable")) != 1 {
-		t.Errorf("logged %v, want one debug entry", logged("instance unreachable"))
+	if len(levels(logs, "instance unreachable")) != 1 {
+		t.Errorf("logged %v, want one debug entry", levels(logs, "instance unreachable"))
+	}
+}
+
+func TestAnAbortedReadIsNoWarningInTheLog(t *testing.T) {
+	started := make(chan struct{})
+	up := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+	}))
+	defer up.Close()
+	p, logs := loggedProxy(t, up.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		<-started
+		cancel()
+	}()
+	p.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/i/x/api/v3/series", nil).WithContext(ctx))
+	if strings.Contains(logs.String(), "level=WARN") {
+		t.Errorf("log of an aborted read: %s", logs)
 	}
 }
 
@@ -302,13 +305,13 @@ func TestRefusedConnectionIsLoggedAtWarn(t *testing.T) {
 	up := httptest.NewServer(http.NotFoundHandler())
 	url := up.URL
 	up.Close()
-	p, logged := loggedProxy(t, url)
+	p, logs := loggedProxy(t, url)
 	rec := httptest.NewRecorder()
 	p.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/i/x/api/v3/series", nil))
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d, want 502", rec.Code)
 	}
-	if got := logged("instance unreachable"); len(got) != 1 || got[0] != slog.LevelWarn {
+	if got := levels(logs, "instance unreachable"); len(got) != 1 || got[0] != "level=WARN" {
 		t.Errorf("logged %v, want one WARN", got)
 	}
 }
