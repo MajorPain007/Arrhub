@@ -13,6 +13,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, i
 ## Features
 
 - **Overview** dashboard: a tile per app, totals, what needs attention, recently added and coming up. Sections can be reordered and hidden.
+- **Media search** on the overview: find movies and series, pick instance, folder and quality profile, add them and start the search for releases.
 - **Library** of every Sonarr and Radarr instance: list and poster views, filters, detail pages, add, edit, delete, files, rename, interactive search, manual import, mass editing, Radarr collections and discover.
 - **Activity**: one merged queue and history of all Sonarr, Radarr and SABnzbd instances, with pause, resume, delete, priority, category and import of stuck downloads.
 - **Calendar** of all instances and **Wanted** (missing, cutoff unmet) per instance.

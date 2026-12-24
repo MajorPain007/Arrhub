@@ -5,6 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import Empty from '../components/Empty.svelte';
   import Backdrop from '../components/Backdrop.svelte';
+  import MediaSearch from '../components/MediaSearch.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -142,6 +143,8 @@
     <p class="eyebrow">{head.eyebrow}</p>
     <h2>{head.title}</h2>
   </Backdrop>
+
+  {#if hasArr && onBoard}<Guard><MediaSearch instances={onBoard} /></Guard>{/if}
 
   {#if error}
     <Notice>{t('overview.failed.load', { error })}</Notice>

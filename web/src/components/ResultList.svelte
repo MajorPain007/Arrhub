@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="R extends Result">
   import { t } from '../lib/i18n.ts';
   import Icon from './Icon.svelte';
   import Poster from './Poster.svelte';
@@ -10,13 +10,14 @@
     type,
     status,
     onadd,
-  }: { results: Result[]; type: ArrType; status: (r: Result) => { label: string; href?: string } | null; onadd: (r: Result) => void } = $props();
+    label = t('add.add'),
+  }: { results: R[]; type: ArrType | ((r: R) => ArrType); status: (r: R) => { label: string; href?: string } | null; onadd: (r: R) => void; label?: string } = $props();
 </script>
 
-{#snippet text(r: Result)}
+{#snippet text(r: R)}
   <div class="text">
     <strong>{r.title}</strong> <span class="dim">{r.year || ''}</span>
-    <p class="dim facts">{resultFacts(type, r).join(' · ')}</p>
+    <p class="dim facts">{(typeof type === 'function' ? [t(`media.${type(r)}`), ...resultFacts(type(r), r)] : resultFacts(type, r)).join(' · ')}</p>
     {#if r.overview}<p class="dim overview">{r.overview}</p>{/if}
   </div>
 {/snippet}
@@ -37,7 +38,7 @@
         {#if known}
           <span class="badge ok">{known.label}</span>
         {:else}
-          <button class="btn small primary" onclick={() => onadd(r)}><Icon name="plus" size={16} />{t('add.add')}</button>
+          <button class="btn small primary" onclick={() => onadd(r)}><Icon name="plus" size={16} />{label}</button>
         {/if}
       {/if}
     </li>
@@ -91,5 +92,21 @@
 
   .facts {
     margin: var(--s1) 0 0;
+  }
+
+  @media (max-width: 768px) {
+    .result,
+    .hit {
+      flex-wrap: wrap;
+    }
+
+    .text {
+      flex-basis: calc(100% - 64px - var(--s3));
+    }
+
+    .badge,
+    .btn {
+      margin-left: calc(64px + var(--s3));
+    }
   }
 </style>

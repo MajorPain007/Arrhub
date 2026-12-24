@@ -1,21 +1,24 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
+  import { untrack } from 'svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
   import { stateText } from '../lib/facts.ts';
   import { addCall, addUrls, availabilities, monitorLabel, monitorOptions, movieMonitors, newItems, seriesTypes, tagCall, tagLabel, type AddForm, type Folder, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
+  import { isAnime, type Choice } from '../lib/mediasearch.ts';
   import type { Named, Tag } from '../lib/library.ts';
   import { detailHref } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
-  let { open = $bindable(false), instance, result }: { open?: boolean; instance: Instance; result: Result | null } = $props();
+  let { open = $bindable(false), instance, result, choices, onchoice }: { open?: boolean; instance: Instance; result: Result | null; choices?: Choice[]; onchoice?: (c: Choice) => void } = $props();
   let type = $derived(instance.type as ArrType);
   const urls = $derived(addUrls(type, instance.id));
   let folders = $state<Folder[]>([]);
   let profiles = $state<Named[]>([]);
   let tags = $state<Tag[]>([]);
+  let loadedFor = $state('');
   let setupError = $state('');
   let newTag = $state('');
   let tagError = $state('');
@@ -39,19 +42,34 @@
     newTag = '';
     tagError = '';
     form.tags = [];
-    void load();
+    void load(instance.id);
   });
 
-  async function load() {
+  $effect(() => {
+    if (!open || !choices) return;
+    form.search = true;
+    form.seriesType = isAnime(choices[0].result.raw) ? 'anime' : 'standard';
+  });
+
+  async function load(id: string) {
+    if (untrack(() => loadedFor) !== id) {
+      folders = [];
+      profiles = [];
+      tags = [];
+      form.rootFolder = '';
+      form.profile = 0;
+    }
     try {
       const [f, p, t] = await Promise.all([request<Folder[]>('GET', urls.rootFolders), request<Named[]>('GET', urls.profiles), request<Tag[]>('GET', urls.tags)]);
+      if (instance.id !== id) return;
+      loadedFor = id;
       folders = f;
       profiles = p;
       tags = t;
       form.rootFolder ||= f[0]?.path ?? '';
       form.profile ||= p[0]?.id ?? 0;
     } catch (e) {
-      setupError = messageOf(e);
+      if (instance.id === id) setupError = messageOf(e);
     }
   }
 
@@ -84,8 +102,16 @@
 </script>
 
 <ConfirmDialog bind:open title={t('add.titleOf', { title: result?.title ?? '' })} label={type === 'sonarr' ? t('add.series') : t('add.movie')} onconfirm={add}>
+  {#if choices && choices.length > 1}
+    <label class="field">
+      <span>{t('media.instance')}</span>
+      <select class="input" value={instance.id} onchange={(e) => onchoice?.(choices.find((c) => c.instance.id === e.currentTarget.value)!)}>
+        {#each choices as c (c.instance.id)}<option value={c.instance.id}>{c.instance.name}</option>{/each}
+      </select>
+    </label>
+  {/if}
   {#if setupError}<Notice>{t('add.setupFailed', { error: setupError })}</Notice>{/if}
-  {#if !setupError && folders.length === 0}<Notice kind="info">{t('add.noRootFolderHint')}</Notice>{/if}
+  {#if !setupError && loadedFor === instance.id && folders.length === 0}<Notice kind="info">{t('add.noRootFolderHint')}</Notice>{/if}
   <label class="field">
     <span>{t('add.rootFolder')}</span>
     <select class="input" bind:value={form.rootFolder}>

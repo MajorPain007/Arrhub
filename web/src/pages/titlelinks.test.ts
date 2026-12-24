@@ -7,7 +7,7 @@ const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url)
 test('a search result that is in the library is one link with poster, title and the In library mark', () => {
   const list = read('components/ResultList.svelte');
   assert.match(list, /<a class="hit" href=\{known\.href\} aria-label="[^"]*">\s*<Poster[^>]*\/>\s*\{@render text\(r\)\}\s*<span class="badge ok">\{known\.label\}<\/span>\s*<\/a>/);
-  assert.match(list, /\{#snippet text\(r: Result\)\}[\s\S]*?<strong>\{r\.title\}<\/strong>[\s\S]*?\{\/snippet\}/);
+  assert.match(list, /\{#snippet text\(r: R\)\}[\s\S]*?<strong>\{r\.title\}<\/strong>[\s\S]*?\{\/snippet\}/);
   for (const f of ['pages/Add.svelte', 'pages/Discover.svelte']) assert.match(read(f), /label: t\('add\.inLibrary'\), href: detailHref\(/, f);
 });
 
