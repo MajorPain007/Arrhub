@@ -35,6 +35,7 @@
   let filter = $state('');
   let dragFrom = $state<number | null>(null);
   let dragTo = $state<number | null>(null);
+  let pointerY = 0;
   let moved = $state('');
   let list = $state<HTMLElement>();
 
@@ -175,14 +176,23 @@
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     dragFrom = i;
     dragTo = i;
+    pointerY = e.clientY;
+    requestAnimationFrame(scrollAtEdge);
   }
 
   function drag(e: PointerEvent) {
     if (dragFrom === null) return;
-    dragTo = rowAt(e.clientY);
+    pointerY = e.clientY;
+    dragTo = rowAt(pointerY);
+  }
+
+  function scrollAtEdge() {
+    if (dragFrom === null) return;
     const body = list?.closest<HTMLElement>('.body');
     const box = body?.getBoundingClientRect();
-    if (body && box) body.scrollTop += e.clientY < box.top + 48 ? -12 : e.clientY > box.bottom - 48 ? 12 : 0;
+    if (body && box) body.scrollTop += pointerY < box.top + 48 ? -6 : pointerY > box.bottom - 48 ? 6 : 0;
+    dragTo = rowAt(pointerY);
+    requestAnimationFrame(scrollAtEdge);
   }
 
   function stopDrag() {

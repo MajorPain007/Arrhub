@@ -88,16 +88,21 @@
     void restart(before);
   }
 
+  function outcome(kind: 'ok' | 'key' | 'lost', text: string) {
+    after = { kind, text };
+    if (gone) toast(`${instance.name}: ${text}`);
+  }
+
   async function restart(before: string) {
     after = { kind: 'wait', text: t('backup.wait') };
     try {
       const c = powerCall(instance.id, instance.type, 'restart');
       await request(c.method, c.path);
     } catch (e) {
-      after = { kind: 'lost', text: t('backup.noRestart', { error: messageOf(e) }) };
+      outcome('lost', t('backup.noRestart', { error: messageOf(e) }));
       return;
     }
-    for (let i = 0; i < 30 && !gone; i++) {
+    for (let i = 0; i < 30; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       let status = 200;
       let started = '';
@@ -106,19 +111,18 @@
       } catch (e) {
         status = e instanceof ApiError ? e.status : 0;
       }
-      if (gone) return;
       const verdict = restoreVerdict(status);
       if (verdict === 'ok' && started !== before) {
-        after = { kind: 'ok', text: t('backup.ok') };
+        outcome('ok', t('backup.ok'));
         await load();
         return;
       }
       if (verdict === 'key') {
-        after = { kind: 'key', text: t('backup.key') };
+        outcome('key', t('backup.key'));
         return;
       }
     }
-    if (!gone) after = { kind: 'lost', text: t('backup.lost') };
+    outcome('lost', t('backup.lost'));
   }
 
   async function remove() {

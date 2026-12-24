@@ -52,7 +52,7 @@ test('the queue status icon has a screen reader text even without messages', () 
   const tag = src.match(/<span class="alert"[^>]*>/);
   assert.ok(tag, 'no alert span');
   assert.match(tag[0], /role="img"/);
-  assert.match(tag[0], /aria-label=\{statusTip\(item, problem\)\}/);
+  assert.match(tag[0], /aria-label=\{tip\}/);
 });
 
 test('the title select renders the whole library list only while its row is being used', () => {

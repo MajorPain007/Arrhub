@@ -11,7 +11,7 @@
   import Notice from '../components/Notice.svelte';
   import TwoFactor from '../components/TwoFactor.svelte';
   import TokenDialog from '../components/TokenDialog.svelte';
-  import { messageOf, request } from '../lib/api.ts';
+  import { ApiError, messageOf, request } from '../lib/api.ts';
   import { applyGlass, GLASS_LEVELS, glassOf, saveGlass, supportsRefraction, type Glass } from '../lib/glass.ts';
   import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus, Mode, OidcInput, OidcSettings } from '../lib/auth.ts';
@@ -360,7 +360,7 @@
 
 <Dialog bind:open={createOpen} title={t('settings.enableLogin')}>
   <p class="gap">{t('settings.enableLoginText')}</p>
-  <CreateLogin ondone={created} oncancel={() => (createOpen = false)} />
+  <CreateLogin ondone={created} onerror={(e) => e instanceof ApiError && e.status === 409 && onstatus()} oncancel={() => (createOpen = false)} />
 </Dialog>
 
 <style>

@@ -23,7 +23,7 @@ test('Remove and Grab Selected act only on shown rows and the status symbol carr
   const src = read('pages/Activity.svelte');
   assert.match(src, /let chosen = \$derived\(queue\?\.items\.filter\(\(i\) => selected\[i\.key\]\) \?\? \[\]\);/);
   assert.match(src, /\{#each shown as item, i \(item\.key\)\}[\s\S]*<input type="checkbox" bind:checked=\{selected\[item\.key\]\} \{@attach \(\) => \(\) => delete selected\[item\.key\]\}/);
-  assert.match(src, /title=\{statusTip\(item, problem\)\}/);
+  assert.match(src, /@const tip = statusTip\(item, problem\)\}[\s\S]*?title=\{tip\}/);
   assert.match(src, /const statusTip = .*item\.warnings/);
 });
 

@@ -32,6 +32,7 @@ export function closeSearches() {
 }
 
 async function run(id: number, instance: string, target: ReleaseTarget, stop: AbortController) {
+  const started = Date.now();
   try {
     const [raw, scores] = await Promise.all([
       request<ReleaseRecord[]>('GET', releasesUrl(instance, target), undefined, stop.signal),
@@ -44,7 +45,7 @@ async function run(id: number, instance: string, target: ReleaseTarget, stop: Ab
     if (entry && searches.shown !== id) toast(doneText(entry), true, { label: t('search.open'), run: () => openSearch(id) });
   } catch (e) {
     if (stop.signal.aborted) return;
-    searches.list = failSearch(searches.list, id, searchError(e instanceof ApiError ? e : { message: messageOf(e) }));
+    searches.list = failSearch(searches.list, id, searchError(e instanceof ApiError ? e : { message: messageOf(e) }, Date.now() - started));
     if (searches.shown !== id) toast(t('search.failedToast'), false, { label: t('search.open'), run: () => openSearch(id) });
   } finally {
     stops.delete(id);

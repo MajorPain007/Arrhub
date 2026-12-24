@@ -14,6 +14,7 @@ export type SearchEntry = {
 };
 
 export const maxSearches = 5;
+const answerLimit = 14 * 60_000;
 
 export const canStart = (list: SearchEntry[]) => list.length < maxSearches || list.some((s) => s.state !== 'running');
 
@@ -32,8 +33,8 @@ export const failSearch = (list: SearchEntry[], id: number, error: string) => up
 
 export const removeSearch = (list: SearchEntry[], id: number) => list.filter((s) => s.id !== id);
 
-export function searchError(e: { status?: number; message: string }): string {
-  return e.status === 502 && /no answer in time/.test(e.message) ? t('search.timeout') : e.message;
+export function searchError(e: { status?: number; message: string }, took: number): string {
+  return took >= answerLimit && e.status === 502 && /no answer in time/.test(e.message) ? t('search.timeout') : e.message;
 }
 
 export const doneText = (s: SearchEntry) => t('search.done', { title: s.title, count: s.rows.length });

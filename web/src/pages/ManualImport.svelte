@@ -26,6 +26,7 @@
   let source = $state<Source | null>(null);
   let scanning = $state(false);
   let error = $state('');
+  let listError = $state('');
   let mode = $state<ImportMode>(defaultImportMode());
   let importing = $state(false);
   const leave = new AbortController();
@@ -57,7 +58,7 @@
       titles = list.map((t) => ({ id: t.id, title: t.title, path: t.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
       downloads = queueDownloads(queue.records);
     } catch (e) {
-      error = t('import.libraryFailed', { error: messageOf(e) });
+      listError = t('import.libraryFailed', { error: messageOf(e) });
     }
   }
 
@@ -67,7 +68,7 @@
       const list = await request<Episode[]>('GET', `${base(instance.id)}/episode?seriesId=${id}`);
       if (!leave.signal.aborted) episodes[id] = list.sort(newestFirst);
     } catch (e) {
-      error = t('import.episodesFailed', { error: messageOf(e) });
+      listError = t('import.episodesFailed', { error: messageOf(e) });
     }
   }
 
@@ -155,7 +156,9 @@
   {/if}
   {/if}
 
+  {#if listError}<Notice>{listError}</Notice>{/if}
   {#if error}<Notice>{error}</Notice>{/if}
+  {#if error && queued && !rows && !scanning}<button class="btn" onclick={() => scan({ downloadId: queued })}>{t('import.retry')}</button>{/if}
   {#if scanning}<Skeleton rows={3} label={t('import.scanning')} />{/if}
 
   {#if rows && !scanning}

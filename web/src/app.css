@@ -6,6 +6,7 @@
   --panel: #1f1f1f;
   --panel2: #262626;
   --line: #333333;
+  --field-line: #333333;
   --line2: #2a2a2a;
   --line3: #4a4a4a;
   --on-acc: #111111;
@@ -160,6 +161,7 @@ html[data-theme="light"] {
   --panel: #ffffff;
   --panel2: #f0f0f5;
   --line: #c7c7cc;
+  --field-line: #85858a;
   --line2: #d8d8dd;
   --line3: #aeaeb2;
   --on-acc: #ffffff;
@@ -398,7 +400,7 @@ a:focus-visible {
   width: 100%;
   min-height: var(--tap);
   padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--txt);

@@ -44,7 +44,7 @@ export function fileRows(raw: FileRecord[], season?: number, episodes: FileEpiso
       name: r.relativePath,
       path: r.path,
       episode: episodeLabel(episodes.filter((e) => e.episodeFileId === r.id)),
-      quality: r.quality?.quality?.name ?? t('lib.unknown'),
+      quality: qualityText(r.quality),
       languages: (r.languages ?? []).map((l) => l.name).join(', '),
       releaseGroup: r.releaseGroup ?? '',
       size: r.size,
@@ -73,6 +73,23 @@ export function qualityChoices(defs: { quality: { id: number; name: string; sour
   return defs
     .filter((d) => !seen.has(d.quality.id) && seen.add(d.quality.id))
     .map((d) => ({ key: String(d.quality.id), label: d.quality.name, value: { quality: d.quality, revision: { version: 1, real: 0, isRepack: false } } }));
+}
+
+const isProper = (q?: QualityValue) => (q?.revision?.version ?? 1) > 1;
+const isReal = (q?: QualityValue) => (q?.revision?.real ?? 0) > 0;
+
+function qualityText(q?: QualityValue): string {
+  return [q?.quality?.name ?? t('lib.unknown'), isProper(q) && t('files.proper'), isReal(q) && t('files.real')].filter(Boolean).join(' ');
+}
+
+export function presetOf(records: FileRecord[]): { languages: number[]; quality: string; proper: boolean; real: boolean } {
+  const same = <T>(values: T[], fallback: T) => (new Set(values.map((v) => JSON.stringify(v))).size === 1 ? values[0] : fallback);
+  return {
+    languages: same(records.map((r) => (r.languages ?? []).flatMap((l) => l.id ?? [])), []),
+    quality: same(records.map((r) => String(r.quality?.quality?.id ?? '')), ''),
+    proper: records.every((r) => isProper(r.quality)),
+    real: records.every((r) => isReal(r.quality)),
+  };
 }
 
 export const withRevision = (value: QualityValue, proper: boolean, real: boolean): QualityValue => ({ ...value, revision: { version: proper ? 2 : 1, real: real ? 1 : 0, isRepack: false } });

@@ -79,10 +79,11 @@ test('unknown id changes nothing', () => {
 });
 
 test('searchError rewrites only the 502 timeout', () => {
-  assert.equal(searchError({ status: 502, message: 'upstream: no answer in time' }), 'The indexers did not answer within 15 minutes');
-  assert.equal(searchError({ status: 500, message: 'no answer in time' }), 'no answer in time');
-  assert.equal(searchError({ status: 502, message: 'bad gateway' }), 'bad gateway');
-  assert.equal(searchError({ message: 'no answer in time' }), 'no answer in time');
+  assert.equal(searchError({ status: 502, message: 'upstream: no answer in time' }, 15 * 60_000), 'The indexers did not answer within 15 minutes');
+  assert.equal(searchError({ status: 502, message: 'upstream: no answer in time' }, 10_000), 'upstream: no answer in time');
+  assert.equal(searchError({ status: 500, message: 'no answer in time' }, 15 * 60_000), 'no answer in time');
+  assert.equal(searchError({ status: 502, message: 'bad gateway' }, 15 * 60_000), 'bad gateway');
+  assert.equal(searchError({ message: 'no answer in time' }, 15 * 60_000), 'no answer in time');
 });
 
 test('doneText', () => {

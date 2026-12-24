@@ -9,7 +9,7 @@
   import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { base } from '../lib/detail.ts';
-  import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, qualityChoices, sortByScore, withRevision, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
+  import { bulkFilesCall, deleteFileCall, fileRows, filesUrl, languageChoices, presetOf, qualityChoices, sortByScore, withRevision, type FileEdit, type FileEpisode, type FileRecord, type FileRow } from '../lib/files.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -75,11 +75,11 @@
       error = t('files.choicesFailed', { error: messageOf(e) });
       return;
     }
-    if (kind === 'language') pickedLanguages = [];
+    const preset = presetOf(picked.map((f) => f.record));
+    if (kind === 'language') pickedLanguages = preset.languages;
     if (kind === 'quality') {
-      pickedQuality = qualities[0]?.key ?? '';
-      proper = false;
-      real = false;
+      pickedQuality = (qualities.find((q) => q.key === preset.quality) ?? qualities[0])?.key ?? '';
+      ({ proper, real } = preset);
     }
     if (kind === 'group') group = '';
     editing = kind;
@@ -140,7 +140,7 @@
       <table class="list">
         <thead>
           <tr>
-            <th class="pick"></th>
+            <th class="pick" aria-label={t('files.selection')}></th>
             {#if type === 'sonarr'}<th>{t('files.episode')}</th>{/if}
             <th>{t('lib.col.path')}</th>
             <th>{t('files.language')}</th>

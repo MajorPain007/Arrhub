@@ -464,16 +464,17 @@
             <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: seasonLabel(g.number) })} onclick={() => search({ kind: 'season', season: g.number }, t('detail.searchOf', { name: seasonLabel(g.number) }))}><Icon name="search" size={16} /></button>
             <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: seasonLabel(g.number) })} onclick={() => interactive({ kind: 'season', seriesId: id, season: g.number }, seasonLabel(g.number))}><Icon name="user" size={16} /></button>
             <button class="btn small ghost" disabled={busy} title={t('detail.previewRename')} aria-label={t('detail.previewRenameOf', { name: seasonLabel(g.number) })} onclick={() => dialog('rename', g.number)}><Icon name="sitemap" size={16} /></button>
-            <button class="btn small ghost" disabled={busy} title={t('detail.manageFiles')} aria-label={t('detail.manageFilesOf', { name: seasonLabel(g.number) })} onclick={() => dialog('files', g.number)}><Icon name="file" size={16} /></button>
+            <button class="btn small ghost" disabled={busy} title={t('detail.manageEpisodes')} aria-label={t('detail.manageFilesOf', { name: seasonLabel(g.number) })} onclick={() => dialog('files', g.number)}><Icon name="file" size={16} /></button>
             <button class="btn small ghost" title={t('detail.history')} aria-label={t('detail.historyOfSeason', { name: seasonLabel(g.number) })} onclick={() => dialog('history', g.number)}><Icon name="history" size={16} /></button>
           </span>
         </div>
         {#if open.includes(g.number)}
           <div class="episodes">
             {#each g.episodes as e (e.id)}
+              {@const spoken = `${seasonLabel(g.number)} ${t('detail.episodeN', { n: e.episodeNumber })}`}
               {@const st = episodeState(e, now, downloads.get(episodeCode(e.seasonNumber, e.episodeNumber)))}
               <div class="episode" class:target={e.id === episode} aria-current={e.id === episode ? 'true' : undefined} use:reveal={e.id === episode}>
-                <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label={t(e.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: t('detail.episodeN', { n: e.episodeNumber }) })} onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button>
+                <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label={t(e.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: spoken })} onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button>
                 <span class="num dim">{e.episodeNumber}</span>
                 <span class="etitle"><button class="link" onclick={() => ((shown = e.id), (showEpisode = true))}>{e.title}</button>{#if episodeMarker(e)} <span class="badge marker">{episodeMarker(e)}</span>{/if}</span>
                 <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{dateText(e.airDateUtc ?? '')}</span>
@@ -485,8 +486,8 @@
                   {/if}
                 {/each}
                 <span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span>
-                <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: t('detail.episodeN', { n: e.episodeNumber }) })} onclick={() => search({ kind: 'episode', id: e.id }, t('detail.searchOf', { name: t('detail.episodeN', { n: e.episodeNumber }) }))}><Icon name="search" size={16} /></button>
-                <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: t('detail.episodeN', { n: e.episodeNumber }) })} onclick={() => interactive({ kind: 'episode', id: e.id }, `${seasonLabel(g.number)} ${t('detail.episodeN', { n: e.episodeNumber })}`)}><Icon name="user" size={16} /></button>
+                <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: spoken })} onclick={() => search({ kind: 'episode', id: e.id }, t('detail.searchOf', { name: spoken }))}><Icon name="search" size={16} /></button>
+                <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: spoken })} onclick={() => interactive({ kind: 'episode', id: e.id }, spoken)}><Icon name="user" size={16} /></button>
               </div>
             {:else}
               <p class="dim">{t('detail.noEpisodes')}</p>

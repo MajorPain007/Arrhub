@@ -408,6 +408,7 @@
       {#each shown as item, i (item.key)}
         {@const sab = item.sab}
         {@const problem = needsImport(item)}
+        {@const tip = statusTip(item, problem)}
         {@const route = itemRoute(item)}
         <div class="row scrim rise" class:problem style:--i={i}>
           {#if sab}
@@ -428,7 +429,7 @@
           {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
           <div class="meta">
             <span class="name">
-              <span class="alert" class:ok={!problem && !item.warnings.length} role="img" aria-label={statusTip(item, problem)} title={statusTip(item, problem)}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
+              <span class="alert" class:ok={!problem && !item.warnings.length} role="img" aria-label={tip} title={tip}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
               {#if item.instance !== only}<span class="badge">{name(item.instance)}</span>{/if}
               {#if sab && sab.instance !== item.instance && sab.instance !== only}<span class="badge">{name(sab.instance)}</span>{/if}
               {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
