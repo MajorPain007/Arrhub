@@ -24,6 +24,11 @@ const codes = [
   'rss_link_gone',
   'body_too_large',
   'unreachable',
+  'wrong_code',
+  'wrong_passkey',
+  'login_expired',
+  'confirm_login',
+  'passkey_unavailable',
 ];
 
 const originalFetch = globalThis.fetch;

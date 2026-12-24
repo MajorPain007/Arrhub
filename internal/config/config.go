@@ -78,6 +78,16 @@ type Auth struct {
 	Mode         string `json:"mode"`
 	Username     string `json:"username"`
 	PasswordHash string `json:"passwordHash"`
+	TOTPSecret   string `json:"totpSecret,omitempty"`
+
+	Passkeys []Passkey `json:"passkeys,omitempty"`
+}
+
+type Passkey struct {
+	ID         string          `json:"id"`
+	Name       string          `json:"name"`
+	Created    time.Time       `json:"created"`
+	Credential json.RawMessage `json:"credential"`
 }
 
 type OIDC struct {
@@ -465,7 +475,7 @@ func (c *Config) resetPassword() error {
 	if err := c.save(f); err != nil {
 		return err
 	}
-	c.Notices = append(c.Notices, "login deleted because ARRHUB_RESET_PASSWORD has a new value; set it up again in the web interface within 30 minutes after this start, then remove the variable (the same value does not reset again)")
+	c.Notices = append(c.Notices, "login and two-factor settings deleted because ARRHUB_RESET_PASSWORD has a new value; set it up again in the web interface within 30 minutes after this start, then remove the variable (the same value does not reset again)")
 	return nil
 }
 

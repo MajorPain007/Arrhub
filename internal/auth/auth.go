@@ -23,6 +23,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/go-webauthn/webauthn/webauthn"
+
 	"github.com/MajorPain007/arrhub/internal/config"
 	"github.com/MajorPain007/arrhub/internal/oidc"
 	"github.com/MajorPain007/arrhub/internal/respond"
@@ -45,8 +47,10 @@ const (
 )
 
 type session struct {
-	last time.Time
-	user string
+	last, confirmed time.Time
+	user            string
+	secret          string
+	ceremony        *webauthn.SessionData
 }
 
 type Auth struct {
@@ -54,10 +58,13 @@ type Auth struct {
 	log     *slog.Logger
 	csrf    *http.CrossOriginProtection
 	oidc    *oidc.Client
+	party   *webauthn.WebAuthn
 	started time.Time
 
 	mu       sync.Mutex
 	sessions map[string]session
+	halves   map[string]halfLogin
+	lastStep int64
 	pending  map[string]attempt
 	rejected map[string]bool
 
@@ -68,7 +75,7 @@ type Auth struct {
 
 func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{
-		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), oidc: oidc.New(), started: time.Now(), sessions: map[string]session{}, pending: map[string]attempt{}, rejected: map[string]bool{},
+		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), oidc: oidc.New(), started: time.Now(), party: newParty(cfg.PublicURL), sessions: map[string]session{}, halves: map[string]halfLogin{}, pending: map[string]attempt{}, rejected: map[string]bool{},
 		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
 	}
 	if cur := cfg.Auth(); cur.PasswordHash == "" && cur.Mode != config.ModeNone {
@@ -85,6 +92,17 @@ func (a *Auth) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/status", a.status)
 	mux.HandleFunc("POST /api/auth/setup", a.setup)
 	mux.HandleFunc("POST /api/auth/login", a.login)
+	mux.HandleFunc("POST /api/auth/login/code", a.loginCode)
+	mux.HandleFunc("POST /api/auth/login/passkey/start", a.loginPasskeyStart)
+	mux.HandleFunc("POST /api/auth/login/passkey", a.loginPasskey)
+	mux.HandleFunc("GET /api/auth/mfa", a.getMFA)
+	mux.HandleFunc("POST /api/auth/mfa/totp", a.startTOTP)
+	mux.HandleFunc("PUT /api/auth/mfa/totp", a.confirmTOTP)
+	mux.HandleFunc("DELETE /api/auth/mfa/totp", a.deleteTOTP)
+	mux.HandleFunc("POST /api/auth/mfa/passkeys/start", a.startPasskey)
+	mux.HandleFunc("POST /api/auth/mfa/passkeys", a.addPasskey)
+	mux.HandleFunc("PUT /api/auth/mfa/passkeys/{id}", a.renamePasskey)
+	mux.HandleFunc("DELETE /api/auth/mfa/passkeys/{id}", a.deletePasskey)
 	mux.HandleFunc("POST /api/auth/logout", a.logout)
 	mux.HandleFunc("POST /api/auth/password", a.password)
 	mux.HandleFunc("PUT /api/auth/mode", a.mode)
@@ -158,12 +176,13 @@ func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 		SetupModes    []string `json:"setupModes,omitempty"`
 		Authenticated bool     `json:"authenticated"`
 		Username      string   `json:"username,omitempty"`
+		TwoFactor     bool     `json:"twoFactor"`
 	}{Mode: cur.Mode, ModeLocked: a.cfg.AuthMode != "", OIDCLocked: a.cfg.OIDCLocked(), SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
 	if s.SetupRequired {
 		s.SetupOpen, s.SetupModes = cur.Mode != config.ModeNone && a.setupOpen(), a.setupModes()
 	}
 	if _, user, ok := a.session(w, r); ok {
-		s.Authenticated, s.Username = true, cmp.Or(user, cur.Username)
+		s.Authenticated, s.Username, s.TwoFactor = true, cmp.Or(user, cur.Username), hasFactor(cur)
 	}
 	respond.JSON(w, http.StatusOK, s)
 }
@@ -231,7 +250,7 @@ func (a *Auth) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.log.Info("login set up", "mode", req.Mode)
-	a.startSession(w, r, "")
+	a.startSession(w, r, "", true)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -288,19 +307,29 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	if !a.check(w, r, func() bool { return a.credentialsOK(req.Username, req.Password) }, http.StatusUnauthorized, "wrong_login", "wrong username or password") {
 		return
 	}
-	a.log.Info("login successful", "method", config.ModeLocal, "user", config.ModeLocal)
-	a.startSession(w, r, "")
-	w.WriteHeader(http.StatusNoContent)
+	if hasFactor(a.cfg.Auth()) {
+		a.startHalf(w, r)
+		return
+	}
+	a.finishLogin(w, r, config.ModeLocal)
 }
 
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(cookieName); err == nil {
-		a.mu.Lock()
-		delete(a.sessions, c.Value)
-		a.mu.Unlock()
-	}
+	a.dropSession(r)
 	setCookie(w, r, "", -1)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) dropSession(r *http.Request) string {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return ""
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	user := a.sessions[c.Value].user
+	delete(a.sessions, c.Value)
+	return user
 }
 
 func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
@@ -335,13 +364,14 @@ func (a *Auth) password(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	for t := range a.sessions {
-		if t != token {
-			delete(a.sessions, t)
-		}
-	}
+	a.endOthers(token)
 	a.log.Info("password changed, other sessions ended", "user", user)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Auth) endOthers(token string) {
+	maps.DeleteFunc(a.sessions, func(t string, _ session) bool { return t != token })
+	clear(a.halves)
 }
 
 func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
@@ -488,21 +518,26 @@ func (a *Auth) session(w http.ResponseWriter, r *http.Request) (string, string, 
 		delete(a.sessions, c.Value)
 		return "", "", false
 	}
-	a.sessions[c.Value] = session{now, s.user}
+	s.last = now
+	a.sessions[c.Value] = s
 	setCookie(w, r, c.Value, int(sessionIdle.Seconds()))
 	return c.Value, s.user, true
 }
 
-func (a *Auth) startSession(w http.ResponseWriter, r *http.Request, user string) {
+func (a *Auth) startSession(w http.ResponseWriter, r *http.Request, user string, confirmed bool) {
 	token := rand.Text()
 	now := time.Now()
+	s := session{last: now, user: user}
+	if confirmed {
+		s.confirmed = now
+	}
 	a.mu.Lock()
 	for t, s := range a.sessions {
 		if now.Sub(s.last) >= sessionIdle {
 			delete(a.sessions, t)
 		}
 	}
-	a.sessions[token] = session{now, user}
+	a.sessions[token] = s
 	a.mu.Unlock()
 	setCookie(w, r, token, int(sessionIdle.Seconds()))
 }

@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -92,7 +93,7 @@ func TestResetDeletesStoredMode(t *testing.T) {
 	dir := t.TempDir()
 	p := writeFixture(t, dir, authFixture("none"))
 	c := mustLoad(t, dir, resetEnv(resetValue))
-	if got := c.Auth(); got != (config.Auth{Mode: config.ModeLocal}) {
+	if got := c.Auth(); !reflect.DeepEqual(got, config.Auth{Mode: config.ModeLocal}) {
 		t.Errorf("Auth() after reset = %+v", got)
 	}
 	if a := rawAuth(t, p); a["mode"] == "none" {

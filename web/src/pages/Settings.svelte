@@ -9,6 +9,7 @@
   import LangPicker from '../components/LangPicker.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Notice from '../components/Notice.svelte';
+  import TwoFactor from '../components/TwoFactor.svelte';
   import TokenDialog from '../components/TokenDialog.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { applyGlass, GLASS_LEVELS, glassOf, saveGlass, supportsRefraction, type Glass } from '../lib/glass.ts';
@@ -286,6 +287,10 @@
   {:else}
     <p class="warn">{t('settings.loginOff')}</p>
   {/if}
+  {#if status.mode !== 'none' && !status.setupRequired}
+    <h3>{t('mfa.title')}</h3>
+    <div class="mfa"><TwoFactor enabled={!!status.twoFactor} onchange={onstatus} /></div>
+  {/if}
   <h3>OIDC</h3>
   <Notice kind="info">{t('settings.oidcLimit')}</Notice>
   {#if oidcError}
@@ -374,6 +379,10 @@
 
   h3 {
     margin: var(--s4) 0 var(--s2);
+  }
+
+  .mfa {
+    max-width: 640px;
   }
 
   .oidc {

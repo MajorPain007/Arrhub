@@ -11,9 +11,10 @@ export type AuthStatus = {
   setupModes?: Mode[];
   authenticated: boolean;
   username?: string;
+  twoFactor?: boolean;
 };
 
-export type SetupStep = 'lang' | 'choose' | Mode;
+export type SetupStep = 'lang' | 'choose' | 'mfa' | Mode;
 
 export function setupSteps(modes: Mode[]): SetupStep[] {
   return ['lang', modes.length === 1 ? modes[0] : 'choose'];

@@ -3,6 +3,7 @@ package config_test
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -48,7 +49,7 @@ func TestAuthConstants(t *testing.T) {
 
 func TestAuthDefaultsToLocal(t *testing.T) {
 	c := mustLoad(t, t.TempDir())
-	if got := c.Auth(); got != (config.Auth{Mode: config.ModeLocal}) {
+	if got := c.Auth(); !reflect.DeepEqual(got, config.Auth{Mode: config.ModeLocal}) {
 		t.Errorf("Auth() = %+v", got)
 	}
 }
@@ -69,10 +70,10 @@ func TestSetAuthPersistsAndReloads(t *testing.T) {
 	if err := c.SetAuth(want); err != nil {
 		t.Fatalf("SetAuth: %v", err)
 	}
-	if got := c.Auth(); got != want {
+	if got := c.Auth(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Auth() = %+v, want %+v", got, want)
 	}
-	if got := mustLoad(t, dir).Auth(); got != want {
+	if got := mustLoad(t, dir).Auth(); !reflect.DeepEqual(got, want) {
 		t.Errorf("after reload Auth() = %+v, want %+v", got, want)
 	}
 	raw := rawAuth(t, c.Path())
@@ -148,7 +149,7 @@ func TestAddKeepsAuth(t *testing.T) {
 	if err := c.Add(validInstance()); err != nil {
 		t.Fatal(err)
 	}
-	if got := mustLoad(t, dir).Auth(); got != want {
+	if got := mustLoad(t, dir).Auth(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Auth() after Add = %+v, want %+v", got, want)
 	}
 }
@@ -157,7 +158,7 @@ func TestAuthLoadedFromFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFixture(t, dir, authFixture("none"))
 	want := config.Auth{Mode: config.ModeNone, Username: "alice", PasswordHash: authHash}
-	if got := mustLoad(t, dir).Auth(); got != want {
+	if got := mustLoad(t, dir).Auth(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Auth() = %+v, want %+v", got, want)
 	}
 }
@@ -238,7 +239,7 @@ func TestWithoutResetNothingIsCleared(t *testing.T) {
 	p := writeFixture(t, dir, authFixture("local"))
 	c := mustLoad(t, dir)
 	want := config.Auth{Mode: config.ModeLocal, Username: "alice", PasswordHash: authHash}
-	if got := c.Auth(); got != want {
+	if got := c.Auth(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Auth() = %+v, want %+v", got, want)
 	}
 	if n := resetNotices(c); len(n) != 0 {

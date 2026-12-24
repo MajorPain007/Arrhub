@@ -3,7 +3,9 @@
   import ActivityBadge from './ActivityBadge.svelte';
   import Guard from './Guard.svelte';
   import Icon from './Icon.svelte';
+  import Dialog from './Dialog.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
+  import TwoFactor from './TwoFactor.svelte';
   import SearchBox from './SearchBox.svelte';
   import type { AuthStatus } from '../lib/auth.ts';
   import type { Instance } from '../lib/instances.ts';
@@ -13,9 +15,10 @@
   import { narrow } from '../lib/narrow.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
 
-  let { title, status, instances, onlogout, current }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void; current: string } = $props();
+  let { title, status, instances, onlogout, onstatus, current }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void; onstatus: () => Promise<void>; current: string } = $props();
   let userOpen = $state(false);
   let passwordOpen = $state(false);
+  let mfaOpen = $state(false);
   let banner = $state(false);
   let bar: HTMLElement | undefined = $state();
   let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
@@ -72,6 +75,7 @@
       {#if userOpen}
         <div class="dropdown" role="menu">
           <button role="menuitem" onclick={() => (passwordOpen = true)}>{t('header.changePassword')}</button>
+          {#if !status.twoFactor}<button role="menuitem" onclick={() => (mfaOpen = true)}>{t('mfa.enable')}</button>{/if}
           <button role="menuitem" onclick={onlogout}>{t('header.logout')}</button>
         </div>
       {/if}
@@ -86,6 +90,7 @@
 {/if}
 
 <PasswordDialog bind:open={passwordOpen} />
+<Dialog bind:open={mfaOpen} guard title={t('mfa.title')}><TwoFactor enabled={!!status.twoFactor} onchange={onstatus} /></Dialog>
 
 <style>
   header {

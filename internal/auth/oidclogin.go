@@ -104,7 +104,7 @@ func (a *Auth) callbackOIDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.log.Info("login successful", "method", "oidc", "user", user)
-	a.startSession(w, r, user)
+	a.startSession(w, r, user, false)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

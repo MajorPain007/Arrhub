@@ -117,7 +117,7 @@
     display: none;
   }
 
-  .toast span {
+  .toast > span:not(.tick) {
     flex: 1;
     overflow-wrap: anywhere;
   }

@@ -2,6 +2,7 @@
   import AuthCard from '../components/AuthCard.svelte';
   import CreateLogin from '../components/CreateLogin.svelte';
   import OidcForm from '../components/OidcForm.svelte';
+  import TwoFactor from '../components/TwoFactor.svelte';
   import ThemePicker from '../components/ThemePicker.svelte';
   import LangPicker from '../components/LangPicker.svelte';
   import Notice from '../components/Notice.svelte';
@@ -70,7 +71,13 @@
   <AuthCard title={t('setup.local.title')}>
     <ThemePicker />
     {#if status.modeLocked}<p class="dim hint">{t('setup.local.locked')}</p>{/if}
-    <CreateLogin {ondone} onerror={failed} oncancel={back} cancelLabel={t('common.back')} />
+    <CreateLogin ondone={() => (chosen = 'mfa')} onerror={failed} oncancel={back} cancelLabel={t('common.back')} />
+  </AuthCard>
+{:else if step === 'mfa'}
+  <AuthCard title={t('mfa.title')}>
+    <p class="hint">{t('mfa.optional')}</p>
+    <TwoFactor enabled={false} />
+    <div class="actions"><button class="btn primary" onclick={ondone}>{t('mfa.toArrhub')}</button></div>
   </AuthCard>
 {:else if step === 'oidc'}
   <AuthCard title={t('setup.oidc.title')}>

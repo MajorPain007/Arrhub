@@ -120,7 +120,7 @@
   <div class="main">
     <div class="top" bind:clientHeight={top}>
       <AppStrip {route} {instances} />
-      <Header {title} {status} {instances} {onlogout} current={route.page === 'app' ? route.id : ''} />
+      <Header {title} {status} {instances} {onlogout} {onstatus} current={route.page === 'app' ? route.id : ''} />
       {#if route.page === 'app' && instance && page}
         <PageTabs {instance} {route} />
       {/if}

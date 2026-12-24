@@ -59,6 +59,7 @@ The full list, including the variables of the example compose file: [docs/config
 - Use the login, or `none` only behind another authentication layer: with `none`, everyone who can reach arrhub controls all instances.
 - Sign-in with an OIDC provider such as Pocket ID is possible, with the local login as emergency access. See [OIDC](docs/configuration.md#oidc).
 - Put arrhub behind a reverse proxy with TLS, set `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES`, and do not expose it to the internet without login.
+- The login can ask for a second factor: a code from an authenticator app or a passkey. See [Two-factor login](docs/configuration.md#two-factor-login).
 - API tokens are shown once and stored as hashes. Give scripts a `read` token where possible.
 - `/config/arrhub.json` holds the API keys of instances added in the web interface and the password hash. Protect the folder and its backups.
 

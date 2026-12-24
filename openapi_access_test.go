@@ -27,14 +27,14 @@ func describedOperations(t *testing.T) []opDoc {
 				}
 				o.codes = append(o.codes, n)
 				if n/100 == 2 || n/100 == 3 {
-					if o.success != 0 {
-						t.Fatalf("%s %s describes more than one successful status", o.method, path)
-					}
-					o.success = n
+					o.success = append(o.success, n)
 				}
 			}
-			if o.success == 0 {
+			if len(o.success) == 0 {
 				t.Fatalf("%s %s describes no successful status", o.method, path)
+			}
+			if len(o.success) > 1 && path != "/api/auth/login" {
+				t.Fatalf("%s %s describes more than one successful status", o.method, path)
 			}
 			ops = append(ops, o)
 		}
@@ -46,7 +46,18 @@ func describedOperations(t *testing.T) []opDoc {
 type opDoc struct {
 	method, path, access string
 	codes                []int
-	success              int
+	success              []int
+}
+
+var needsState = map[string]int{
+	"POST /api/auth/login/code":          http.StatusUnauthorized,
+	"POST /api/auth/login/passkey":       http.StatusUnauthorized,
+	"POST /api/auth/login/passkey/start": http.StatusUnauthorized,
+	"PUT /api/auth/mfa/totp":             http.StatusConflict,
+	"POST /api/auth/mfa/passkeys":        http.StatusConflict,
+	"POST /api/auth/mfa/passkeys/start":  http.StatusConflict,
+	"PUT /api/auth/mfa/passkeys/{id}":    http.StatusNotFound,
+	"DELETE /api/auth/mfa/passkeys/{id}": http.StatusNotFound,
 }
 
 func TestOpenAPIAccessLevelsAndStatusCodes(t *testing.T) {
@@ -98,8 +109,12 @@ func TestOpenAPIAccessLevelsAndStatusCodes(t *testing.T) {
 				}
 				switch {
 				case pass && (op.access == "public" || cred == "session"):
-					if rec.Code != op.success {
-						t.Errorf("status = %d, described success is %d (body %q)", rec.Code, op.success, rec.Body.String())
+					want := op.success
+					if n, ok := needsState[op.method+" "+op.path]; ok {
+						want = []int{n}
+					}
+					if !slices.Contains(want, rec.Code) {
+						t.Errorf("status = %d, want one of %v (body %q)", rec.Code, want, rec.Body.String())
 					}
 				case pass:
 					if rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden || rec.Code == http.StatusTooManyRequests {
@@ -135,6 +150,10 @@ func requestBody(t *testing.T, e *tokenEnv, op opDoc, upURL string) string {
 		return `{"name":"x"}`
 	case "POST /api/tokens":
 		return `{"name":"new","scope":"read"}`
+	case "PUT /api/auth/mfa/totp":
+		return `{"code":"123456"}`
+	case "PUT /api/auth/mfa/passkeys/{id}":
+		return `{"name":"x"}`
 	case "POST /api/auth/setup":
 		return setupBody
 	case "POST /api/auth/login":

@@ -11,11 +11,22 @@ All settings are environment variables. Instances can also be added in the web i
 | `ARRHUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `TZ` | `UTC` | Time zone of the times in the log, e.g. `Europe/Berlin` |
 | `ARRHUB_AUTH_MODE` | – | `local` (login), `oidc` (sign-in with an OIDC provider, see [OIDC](#oidc)) or `none` (no login). Wins over the choice in the web interface. Without it, the first-run setup asks |
-| `ARRHUB_PUBLIC_URL` | – | Address you open arrhub with, e.g. `https://arrhub.example.com`, without path. arrhub builds the OIDC redirect URL from it, and its host name counts as in `ARRHUB_HOSTS` |
+| `ARRHUB_PUBLIC_URL` | – | Address you open arrhub with, e.g. `https://arrhub.example.com`, without path. arrhub builds the OIDC redirect URL from it, [passkeys](#two-factor-login) need it with `https`, and its host name counts as in `ARRHUB_HOSTS` |
 | `ARRHUB_OIDC_ISSUER`, `ARRHUB_OIDC_CLIENT_ID`, `ARRHUB_OIDC_CLIENT_SECRET` | – | OIDC provider, set all three or none. They lock the fields in Settings, see [OIDC](#oidc) |
 | `ARRHUB_RESET_PASSWORD` | – | A new value deletes the login on the next start, see [Password reset](advanced.md#password-reset) |
 | `ARRHUB_HOSTS` | – | Comma-separated host names under which arrhub is opened, without scheme and port, e.g. `arrhub.example.com,nas.local`. IP addresses and `localhost` always work, see [Host names](advanced.md#host-names) |
 | `ARRHUB_TRUSTED_PROXIES` | – | Comma-separated IP addresses or CIDR networks of reverse proxies whose `X-Forwarded-For` and `X-Real-IP` arrhub trusts, e.g. `172.18.0.0/16`, see [Reverse proxy](advanced.md#reverse-proxy) |
+
+## Two-factor login
+
+Settings → Login → Two-factor login adds a second step after the password. It is optional and protects the local login, also as emergency access with OIDC. Sign-ins through an OIDC provider and API tokens do not use it.
+
+- **Authenticator app**: scan the QR code with any app for time-based codes (TOTP) and confirm with a code. Each code works once.
+- **Passkeys**: fingerprint, face or a security key. They need `ARRHUB_PUBLIC_URL` with an `https` address and work only when you open arrhub at that address. If the address changes, add the passkeys again.
+
+Set up two ways. There are no recovery codes. Without any factor left, only a [password reset](advanced.md#password-reset) on the server helps.
+
+Changing the factors needs a login within the last 10 minutes and ends all other sessions.
 
 ## OIDC
 

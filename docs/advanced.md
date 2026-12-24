@@ -86,13 +86,14 @@ arrhub answers only to IP addresses, `localhost` and the names in `ARRHUB_HOSTS`
 
 ## Failed logins and wrong tokens
 
+- Wrong passwords, codes and passkeys count together.
 - Separate counters per client address (IPv6 per /64). 5 failures within 15 minutes block the address for 60 seconds (429), doubling up to 15 minutes.
 - 50 failed logins from all addresses within 15 minutes block all logins for 5 minutes. Tokens and sessions keep working.
 - Blocks are logged, listed on the diagnostics page and end with a restart.
 
 ## Password reset
 
-1. Set `ARRHUB_RESET_PASSWORD` to a random string (`openssl rand -hex 8`) and restart. The log confirms the reset.
+1. Set `ARRHUB_RESET_PASSWORD` to a random string (`openssl rand -hex 8`) and restart. This also removes the authenticator app and all passkeys. The log confirms the reset.
 2. Open arrhub within 30 minutes and set it up again.
 3. Remove the variable.
 
@@ -116,7 +117,7 @@ Below that, "Browser errors" lists what went wrong in the web interface on your 
 - The host, port, login, certificates and URL base of an app can lock arrhub out, so arrhub changes them only after a warning (API: header `X-Arrhub-Confirm: risky`, otherwise 403). API keys are renewed with `POST /api/instances/{id}/resetkey`, never through the proxy. Restoring a SABnzbd config backup is blocked, restoring Sonarr, Radarr or Prowlarr backups is not.
 - Backup ZIPs of Sonarr, Radarr and Prowlarr contain their API key and are passed on unchanged (session or `full` token only).
 - Requests to instances without a token need the header `X-Arrhub: 1` and must come from arrhub's own pages, so other web pages and links cannot trigger actions. CORS headers and `Set-Cookie` of the instances are removed.
-- `/config/arrhub.json` (mode 0600) holds the API keys of instances added in the web interface, the password hash (PBKDF2-SHA256) and token hashes. Protect it and its backups.
+- `/config/arrhub.json` (mode 0600) holds the API keys of instances added in the web interface, the password hash (PBKDF2-SHA256), the key of the authenticator app, the public keys of passkeys and token hashes. Protect it and its backups.
 - Sessions live in memory for 30 days of inactivity. No telemetry, no external fonts or scripts.
 
 ## Building from source
