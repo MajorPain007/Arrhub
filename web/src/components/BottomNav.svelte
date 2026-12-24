@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
+  import Dismiss from './Dismiss.svelte';
   import Icon from './Icon.svelte';
   import QueueCount from './QueueCount.svelte';
   import type { Instance } from '../lib/instances.ts';
@@ -14,9 +15,11 @@
   let bar = $derived(barOf(route, app));
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
+  let button: HTMLButtonElement | undefined = $state();
 </script>
 
-<svelte:window onclick={(e) => !root?.contains(e.target as Node) && (open = false)} onkeydown={(e) => e.key === 'Escape' && (open = false)} onhashchange={() => (open = false)} />
+<svelte:window onhashchange={() => (open = false)} />
+<Dismiss bind:open {root} {button} />
 
 <nav bind:this={root} aria-label={t('nav.main')} style="--app: var(--app-{app?.type ?? 'none'}, var(--acc))">
   {#if open}
@@ -31,7 +34,7 @@
       <a href={e.href} class:active={e.active} aria-current={e.active ? 'page' : undefined}><Icon name={e.icon} /><span>{e.label}</span>{#if e.queue !== undefined}<QueueCount id={e.queue} />{/if}</a>
     {/each}
     {#if bar.more.length}
-      <button class:active={bar.moreActive} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}><Icon name="view" /><span>{t('common.more')}</span></button>
+      <button bind:this={button} class:active={bar.moreActive} aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}><Icon name="view" /><span>{t('common.more')}</span></button>
     {/if}
   </div>
 </nav>

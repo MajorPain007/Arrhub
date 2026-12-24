@@ -28,8 +28,8 @@ test('names of unknown profiles and tags are migrated and kept in custom filters
 
 test('the import from the queue closes when done and hides the choice of the source', () => {
   const src = read('pages/ManualImport.svelte');
-  assert.match(src, /if \(queued\) ondone/);
-  assert.match(src, /\{#if !queued\}/);
+  assert.match(src, /if \(fixed\) ondone/);
+  assert.match(src, /\{#if !fixed\}/);
   assert.match(src, /\{#if listError\}[\s\S]*\{#if error\}/);
 });
 
@@ -48,7 +48,11 @@ test('the folded segment row is hidden from keyboard and screen reader and Escap
   const src = read('components/Segment.svelte');
   assert.match(src, /aria-hidden=\{collapsed \? 'true' : undefined\}/);
   assert.match(src, /tabindex=\{collapsed \? -1 : undefined\}/);
-  for (const f of ['components/Segment.svelte', 'components/Menu.svelte']) assert.match(read(f), /open = false;\s*button\?\.focus\(\);/, f);
+  assert.match(read('components/Dismiss.svelte'), /open = false;\s*button\?\.focus\(\);/);
+  for (const f of ['components/Segment.svelte', 'components/Menu.svelte', 'components/BottomNav.svelte']) {
+    assert.match(read(f), /<Dismiss bind:open \{root\} \{button\} \/>/, f);
+    assert.match(read(f), /<button[^>]*bind:this=\{button\}/, f);
+  }
 });
 
 test('the theme is applied before the browser bar reads its colour', () => {
@@ -61,4 +65,10 @@ test('deleting on the detail page is marked as dangerous and locked while a requ
   for (const name of ['deleting', 'deletingFile']) assert.match(src, new RegExp(`<ConfirmDialog bind:open=\\{${name}\\}.* danger onconfirm=`), name);
   assert.match(src, /danger: a\.key === 'delete', disabled: busy \|\| !item/);
   for (const line of read('pages/Wanted.svelte').split('\n').filter((l) => /=> searchOne\(row|onclick: searchChosen|allOpen = true/.test(l))) assert.match(line, /disabled(=\{busy\}|: busy)/, line);
+});
+
+test('after assigning files the episodes are loaded before the list of files opens again', () => {
+  const src = read('pages/Detail.svelte');
+  assert.match(src, /onassign=\{\(\) => \(\(showFiles = false\), \(assigning = true\)\)\}/);
+  assert.match(src, /<ImportDialog bind:open=\{assigning\} \{instance\} item=\{id\}[^\n]*ondone=\{\(\) => void load\(\)\.then\(\(\) => \(showFiles = true\)\)\}/);
 });

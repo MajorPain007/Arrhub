@@ -23,7 +23,7 @@ test('the poster shelves let the browser pick the size by the column width', () 
     assert.ok(lifts.length > 0, n);
     for (const t of lifts) {
       assert.match(t, /srcset=\{coverSet\(a\.instance, a\.id, 'poster', a\.posterVersion\)\}/, n);
-      assert.match(t, /sizes="\(max-width: 768px\) 30vw, 15vw"/, n);
+      assert.match(t, /sizes="\(max-width: 768px\) 30vw, (min\(15vw, 220px\)|15vw)"/, n);
     }
     assert.match(s, /<Backdrop src=\{added\[0\] \? heroUrl\(added\[0\]\.instance, added\[0\]\.id, added\[0\]\.fanartVersion\) : ''\} narrow=\{added\[0\] \? fanartUrl\(added\[0\]\.instance, added\[0\]\.id, added\[0\]\.fanartVersion\) : ''\}>/, n);
   }

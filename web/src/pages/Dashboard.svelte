@@ -264,7 +264,7 @@
           <div class="rise" style:--i={i}>
             {#if a}
               <a class="cover" href={detailHref(a.instance, a.id)}>
-                <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id, posterVersion: a.posterVersion })} srcset={coverSet(a.instance, a.id, 'poster', a.posterVersion)} sizes="(max-width: 768px) 30vw, 15vw" title={a.title} />
+                <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id, posterVersion: a.posterVersion })} srcset={coverSet(a.instance, a.id, 'poster', a.posterVersion)} sizes="(max-width: 768px) 30vw, min(15vw, 220px)" title={a.title} />
                 <span class="caption">{a.title}</span>
               </a>
             {:else}
@@ -567,7 +567,7 @@
 
   .posters {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 220px));
     gap: var(--s3);
   }
 

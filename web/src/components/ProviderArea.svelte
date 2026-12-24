@@ -285,7 +285,7 @@
     return optionsOf(await request('POST', `${base}/action/${action}`, current()));
   }
 
-  let general = $derived(editing ? otherFailures(failures, editing.fields) : []);
+  let general = $derived(editing ? otherFailures(failures, editing.fields.map((f) => f.name)) : []);
 </script>
 
 <div class="bar">

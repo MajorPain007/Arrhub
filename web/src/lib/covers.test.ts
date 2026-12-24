@@ -54,5 +54,5 @@ test('library items keep the versions of their covers for every artwork view', (
 
 test('the dashboard backdrop uses the fanart version of the newest title', () => {
   const latest = [{ instance: 's', type: 'sonarr', id: 4, title: 'X', added: '', fanartVersion: 'lastWrite=9' }];
-  assert.equal(ambientFor({ page: 'overview' } as Route, [] as Instance[], latest, 0).src, '/api/i/s/MediaCover/4/fanart-1280.jpg?lastWrite=9');
+  assert.equal(ambientFor({ page: 'overview' } as Route, [] as Instance[], latest, 0).src, '/api/i/s/MediaCover/4/fanart.jpg?lastWrite=9');
 });

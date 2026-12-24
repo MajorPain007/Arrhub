@@ -7,7 +7,7 @@
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { draftOfRecord, recordDef, toRecord, usageOf } from '../lib/records.ts';
-  import { failuresFor, type Failure } from '../lib/schema.ts';
+  import { failuresFor, otherFailures, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
@@ -98,7 +98,7 @@
     draft.tags = on ? [...list, id] : list.filter((t) => t !== id);
   }
 
-  let general = $derived(def ? failures.filter((f) => !def!.fields.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())) : []);
+  let general = $derived(def ? otherFailures(failures, def.fields.map((f) => f.key)) : []);
 </script>
 
 {#if def}

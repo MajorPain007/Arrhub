@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveTarget } from './leave.ts';
+import { holdNavigation, leaveTarget, navigationHeld } from './leave.ts';
 
 const click = (href: string | null, over: Partial<{ button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; defaultPrevented: boolean }> = {}) => ({
   button: 0,
@@ -34,4 +34,16 @@ test('a link to the page that is already open is not held back', () => {
 
 test('a link that leaves the app is not held back', () => {
   assert.equal(leaveTarget(click('https://www.thetvdb.com'), true, '#/x'), null);
+});
+
+test('the page that is open decides whether a navigation is held back, an old page no longer does', () => {
+  assert.equal(navigationHeld(), false);
+  const first = holdNavigation(() => true);
+  assert.equal(navigationHeld(), true);
+  const second = holdNavigation(() => false);
+  first();
+  assert.equal(navigationHeld(), false);
+  holdNavigation(() => true);
+  second();
+  assert.equal(navigationHeld(), true);
 });

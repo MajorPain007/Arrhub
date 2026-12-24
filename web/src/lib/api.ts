@@ -109,5 +109,6 @@ export async function request<T = void>(method: string, path: string, body?: unk
     throw new ApiError(res.status, message, failuresOf(type, body), code, args);
   }
   if (res.status === 204) return undefined as T;
+  if (type?.startsWith('text/html')) throw new ApiError(res.status, t('api.html'));
   return (type?.includes('json') ? res.json() : res.text()) as Promise<T>;
 }

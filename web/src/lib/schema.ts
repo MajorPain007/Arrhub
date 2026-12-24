@@ -119,9 +119,8 @@ export function failuresFor(failures: Failure[], name: string): Failure[] {
   return failures.filter((f) => (f.propertyName ?? '').toLowerCase() === name.toLowerCase());
 }
 
-export function otherFailures(failures: Failure[], fields: Field[]): Failure[] {
-  const names = new Set(fields.map((f) => f.name.toLowerCase()));
-  return failures.filter((f) => !names.has((f.propertyName ?? '').toLowerCase()));
+export function otherFailures(failures: Failure[], names: string[]): Failure[] {
+  return failures.filter((f) => !names.some((n) => n.toLowerCase() === (f.propertyName ?? '').toLowerCase()));
 }
 
 export function optionsOf(answer: unknown): SelectOption[] {

@@ -174,7 +174,7 @@ test('failures are matched to a field by name ignoring case, the rest are genera
   assert.deepEqual(failuresFor(failures, 'host').map((f) => f.errorMessage), ["'Host' must not be empty."]);
   assert.deepEqual(failuresFor(failures, 'useSsl').map((f) => f.errorMessage), ['ssl']);
   assert.deepEqual(failuresFor(failures, 'port'), []);
-  assert.deepEqual(otherFailures(failures, list).map((f) => f.errorMessage), ['Test was aborted', 'No name at all', 'Nobody owns this']);
+  assert.deepEqual(otherFailures(failures, list.map((f) => f.name)).map((f) => f.errorMessage), ['Test was aborted', 'No name at all', 'Nobody owns this']);
 });
 
 test('options of a provider action answer are read, missing ones give an empty list', () => {

@@ -24,7 +24,8 @@
     preselect,
     scores = new Map(),
     onchanged,
-  }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; episodes?: FileEpisode[]; preselect?: number; scores?: Map<number, number>; onchanged: () => void } = $props();
+    onassign,
+  }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; episodes?: FileEpisode[]; preselect?: number; scores?: Map<number, number>; onchanged: () => void; onassign: () => void } = $props();
   let files = $state<FileRow[] | null>(null);
   let chosen = $state<number[]>([]);
   let error = $state('');
@@ -132,6 +133,7 @@
   {:else if files}
     {#if files.length === 0}
       <p class="dim">{t('files.none')}</p>
+      {#if season === undefined}<div class="actions"><button class="btn" onclick={onassign}>{t('files.unassigned')}</button></div>{/if}
     {:else}
       <div class="selectall">
         <label class="check"><input type="checkbox" checked={all} onchange={toggleAll} />{t('files.selectAll')}</label>
@@ -167,6 +169,7 @@
       </table>
       <div class="actions">
         <span class="dim count" role="status">{t('files.selected', { n: chosen.length, count: files.length })}</span>
+        {#if season === undefined}<button class="btn" onclick={onassign}>{t('files.unassigned')}</button>{/if}
         <button class="btn" disabled={!chosen.length} onclick={() => edit('language')}>{t('files.language')}</button>
         <button class="btn" disabled={!chosen.length} onclick={() => edit('quality')}>{t('act.col.quality')}</button>
         <button class="btn" disabled={!chosen.length} onclick={() => edit('group')}>{t('act.col.group')}</button>

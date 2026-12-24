@@ -62,6 +62,17 @@ export function createGroup(profile: Profile, qualityIds: number[], name: string
   return { ...profile, cutoff, items: [...rest.slice(0, first), group, ...rest.slice(first)] };
 }
 
+export function putInto(profile: Profile, qualityId: number, groupId: number): Profile {
+  const from = profile.items.findIndex((i) => i.items.length === 0 && itemId(i) === qualityId);
+  const at = profile.items.findIndex((i) => isGroup(i, groupId));
+  if (from < 0 || at < 0) return profile;
+  const group = profile.items[at];
+  const member = { ...profile.items[from], allowed: group.allowed };
+  const joined = { ...group, items: from < at ? [member, ...group.items] : [...group.items, member] };
+  const cutoff = profile.cutoff === qualityId ? groupId : profile.cutoff;
+  return { ...profile, cutoff, items: profile.items.flatMap((i, n) => (n === from ? [] : n === at ? [joined] : [i])) };
+}
+
 export const renameGroup = (profile: Profile, groupId: number, name: string): Profile => ({
   ...profile,
   items: profile.items.map((i) => (isGroup(i, groupId) ? { ...i, name } : i)),

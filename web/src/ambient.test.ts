@@ -120,7 +120,7 @@ test('the changing background steps only on its pages, at a calm pace, through t
   assert.match(body, /if \(!changing \|\| matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\) return;/);
   assert.match(body, /return poll\(.*rotateEvery\)/);
   assert.match(shell, /let changing = \$derived\(rotates\(route, instances\)\)/);
-  assert.match(shell, /ambientFor\(route, instances, latest, rand, step\)/);
+  assert.match(shell, /ambientFor\(route, instances, latest, rand, step, art\.title\)/);
 });
 
 test('pages with a changing background put their content on a glass sheet with scrim', () => {

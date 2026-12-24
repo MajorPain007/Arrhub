@@ -31,11 +31,13 @@
   import ProwlarrStats from './pages/ProwlarrStats.svelte';
   import Wanted from './pages/Wanted.svelte';
   import { ambientFor, latestOf, rotateEvery, rotates } from './lib/ambient.ts';
+  import { art } from './lib/art.svelte.ts';
   import { messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
   import { typeLabels, type Instance } from './lib/instances.ts';
   import { pageOf } from './lib/apps.ts';
   import type { Latest, Overview } from './lib/overview.ts';
+  import { navigationHeld } from './lib/leave.ts';
   import { poll } from './lib/poll.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
   import { keepScroll } from './lib/scroll.ts';
@@ -72,7 +74,7 @@
   let step = $state(0);
   let changing = $derived(rotates(route, instances));
   let sheet = $derived(changing && page !== 'queue' && page !== 'history');
-  let backdrop = $derived(ambientFor(route, instances, latest, rand, step));
+  let backdrop = $derived(ambientFor(route, instances, latest, rand, step, art.title));
 
   $effect(() => {
     if (!changing || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -100,6 +102,7 @@
   });
 
   function navigated() {
+    if (navigationHeld()) return;
     const moved = legacyTarget(location.hash);
     if (moved) history.replaceState(history.state, '', moved);
     route = parseHash(location.hash);

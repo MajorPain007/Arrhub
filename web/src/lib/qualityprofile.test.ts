@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGroup, cutoffChoices, groupError, itemId, itemKey, itemName, moveTo, nextGroupId, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Profile, type QItem } from './qualityprofile.ts';
+import { createGroup, cutoffChoices, groupError, itemId, itemKey, itemName, moveTo, nextGroupId, putInto, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Profile, type QItem } from './qualityprofile.ts';
 
 const single = (id: number, name: string, allowed: boolean): QItem => ({
   quality: { id, name },
@@ -227,4 +227,23 @@ test('a group and a quality with the same number get different keys, also after 
   assert.notEqual(itemKey(low), itemKey(single(3, 'WEBDL-1080p', true)));
   const keys = takeOut(p, 3, 3).items.map(itemKey);
   assert.equal(new Set(keys).size, keys.length);
+});
+
+test('a quality put into a group leaves the list, joins on its side and takes over whether the group is allowed', () => {
+  const low = putInto(profile(), 0, 1000);
+  assert.deepEqual(low.items.map(itemId), [1, 1000, 2, 13]);
+  assert.deepEqual(low.items[1].items.map(itemId), [0, 12, 8]);
+  assert.equal(low.items[1].items[0].allowed, true);
+  const high = putInto(profile(), 13, 1000);
+  assert.deepEqual(high.items.map(itemId), [0, 1, 1000, 2]);
+  assert.deepEqual(high.items[2].items.map(itemId), [12, 8, 13]);
+});
+
+test('the cutoff follows its quality into the group', () => {
+  assert.equal(putInto(profile(), 1, 1000).cutoff, 1000);
+  assert.equal(putInto(profile(), 2, 1000).cutoff, 1);
+});
+
+test('only a single quality of the list goes into a group that exists', () => {
+  for (const [quality, group] of [[1000, 1000], [12, 1000], [99, 1000], [1, 2], [1, 999]]) assert.deepEqual(putInto(profile(), quality, group), profile());
 });

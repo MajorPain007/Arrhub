@@ -6,6 +6,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import ScoreCell from '../components/ScoreCell.svelte';
   import FilesDialog from '../components/FilesDialog.svelte';
+  import ImportDialog from '../components/ImportDialog.svelte';
   import HistoryDialog from '../components/HistoryDialog.svelte';
   import Guard from '../components/Guard.svelte';
   import Icon from '../components/Icon.svelte';
@@ -22,6 +23,7 @@
   import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { messageOf, request } from '../lib/api.ts';
+  import { art } from '../lib/art.svelte.ts';
   import {
     awaitCommand,
     commandStatusUrl,
@@ -104,6 +106,7 @@
   let moveFiles = $state(editDefaults().moveFiles);
   let renaming = $state(false);
   let showFiles = $state(false);
+  let assigning = $state(false);
   let showHistory = $state(false);
   let monitoring = $state(false);
   let scope = $state<number | undefined>(undefined);
@@ -139,6 +142,10 @@
   }
 
   onDestroy(() => leave.abort());
+
+  $effect(() => {
+    if (item) art.title = { instance: instance.id, id, version: versions.fanart ?? '' };
+  });
 
   $effect(() => watchQueue());
 
@@ -502,7 +509,8 @@
 </div>
 
 <RenameDialog bind:open={renaming} {type} instance={instance.id} {id} season={scope} title={scopeTitle} onrenamed={load} />
-<FilesDialog bind:open={showFiles} preselect={fileEdit} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} {scores} onchanged={load} />
+<FilesDialog bind:open={showFiles} preselect={fileEdit} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} {scores} onchanged={load} onassign={() => ((showFiles = false), (assigning = true))} />
+<ImportDialog bind:open={assigning} {instance} item={id} title={item?.title} ondone={() => void load().then(() => (showFiles = true))} />
 <HistoryDialog bind:open={showHistory} {type} instance={instance.id} {id} season={scope} {episodes} title={scopeTitle} />
 <EpisodeDialog
   bind:open={showEpisode}

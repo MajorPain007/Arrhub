@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -134,11 +135,23 @@ func TestSabLockedSettingsAreRefusedThroughTheProxy(t *testing.T) {
 
 func TestSabServerCategorySorterAndScheduleLifecycleThroughTheProxy(t *testing.T) {
 	c := session(t)
+	schedule := func() []any {
+		lines, _ := sabSection(t, "misc")["misc"].(map[string]any)["schedlines"].([]any)
+		return lines
+	}
+	previous := ""
+	for _, line := range schedule() {
+		previous += fmt.Sprint(line) + ","
+	}
+	servers := func() []any {
+		list, _ := sabSection(t, "servers")["servers"].([]any)
+		return slices.DeleteFunc(list, func(s any) bool { return s.(map[string]any)["name"] != "arrhubtest-server" })
+	}
 	t.Cleanup(func() {
 		direct(t, "mode", "del_config", "section", "servers", "keyword", "arrhubtest-server")
 		direct(t, "mode", "del_config", "section", "categories", "keyword", "arrhubtestcat")
 		direct(t, "mode", "del_config", "section", "sorters", "keyword", "arrhubtestsorter")
-		direct(t, "mode", "set_config", "section", "misc", "keyword", "schedlines", "value", "")
+		direct(t, "mode", "set_config", "section", "misc", "keyword", "schedlines", "value", previous)
 	})
 
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "servers", "name", "arrhubtest-server", "displayname", "arrhubtest-server", "host", "news.invalid", "port", "563", "username", "u", "connections", "1", "ssl", "1", "enable", "0", "password", "Serverpw-arrhubtest"))
@@ -147,16 +160,16 @@ func TestSabServerCategorySorterAndScheduleLifecycleThroughTheProxy(t *testing.T
 		t.Errorf("server password through arrhub: %s", shown.body)
 	}
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "servers", "name", "arrhubtest-server", "connections", "2", "notes", "x"))
-	if srv := sabSection(t, "servers")["servers"].([]any)[0].(map[string]any); srv["connections"] != 2.0 || srv["host"] != "news.invalid" {
-		t.Errorf("server after the edit: %v", srv)
+	if list := servers(); len(list) != 1 || list[0].(map[string]any)["connections"] != 2.0 || list[0].(map[string]any)["host"] != "news.invalid" {
+		t.Errorf("server after the edit: %v", list)
 	}
 	test := mustOK(t, viaProxy(t, c, "mode", "config", "name", "test_server", "server", "arrhubtest-server", "host", "news.invalid", "port", "563", "username", "u", "password", "**********", "connections", "1", "ssl", "1", "ssl_verify", "3", "timeout", "5"))
 	if v, _ := test["value"].(map[string]any); v == nil || v["result"] != false || v["message"] == "" {
 		t.Errorf("test_server answer: %v", test)
 	}
 	mustOK(t, viaProxy(t, c, "mode", "del_config", "section", "servers", "keyword", "arrhubtest-server"))
-	if n := len(sabSection(t, "servers")["servers"].([]any)); n != 0 {
-		t.Errorf("%d servers left", n)
+	if left := servers(); len(left) != 0 {
+		t.Errorf("servers left: %v", left)
 	}
 
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "categories", "name", "arrhubtestcat", "pp", "2", "script", "Default", "dir", "arrhubtest", "priority", "-100", "newzbin", ""))
@@ -176,12 +189,12 @@ func TestSabServerCategorySorterAndScheduleLifecycleThroughTheProxy(t *testing.T
 	mustOK(t, viaProxy(t, c, "mode", "del_config", "section", "sorters", "keyword", "arrhubtestsorter"))
 
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "misc", "keyword", "schedlines", "value", "1 0 6 1234567 resume,0 0 7 67 pause_all,"))
-	lines, _ := sabSection(t, "misc")["misc"].(map[string]any)["schedlines"].([]any)
+	lines := schedule()
 	if len(lines) != 2 || lines[0] != "1 0 6 1234567 resume" {
 		t.Errorf("schedlines: %v", lines)
 	}
 	mustOK(t, viaProxy(t, c, "mode", "set_config", "section", "misc", "keyword", "schedlines", "value", ""))
-	if lines, _ := sabSection(t, "misc")["misc"].(map[string]any)["schedlines"].([]any); len(lines) != 0 {
+	if lines := schedule(); len(lines) != 0 {
 		t.Errorf("schedlines after clearing: %v", lines)
 	}
 }
@@ -574,4 +587,48 @@ func TestSabRSSFeedResultsHideTheIndexerKeyAndDownloadWithTheRealLink(t *testing
 	if rss, _ := sabSection(t, "rss")["rss"].([]any); strings.Contains(toJSON(rss), feed) {
 		t.Errorf("feeds after deleting: %v", rss)
 	}
+}
+
+func TestSabWarningsAreClearedAndSabRestartsThroughTheProxy(t *testing.T) {
+	c := session(t)
+	const id = "arrhubtest-sabspare"
+	remove := func() { fetch(t, c, http.MethodDelete, arrhub+"/api/instances/"+id, nil, nil) }
+	remove()
+	t.Cleanup(remove)
+	spare := map[string]any{"id": id, "type": "sabnzbd", "name": "Spare", "url": "http://sabspare:8080", "apiKey": strings.Repeat("a", 32)}
+	if a := fetch(t, c, http.MethodPost, arrhub+"/api/instances", spare, nil); a.status >= 300 {
+		t.Fatalf("adding the spare SABnzbd answered %d %s (is the service sabspare running?)", a.status, a.body)
+	}
+	call := func(pairs ...string) answer {
+		return fetch(t, c, http.MethodGet, arrhub+"/api/i/"+id+"/api?"+sabQuery(pairs...), nil, nil)
+	}
+	warnings := func() []any {
+		t.Helper()
+		list, ok := mustOK(t, call("mode", "warnings"))["warnings"].([]any)
+		if !ok {
+			t.Fatal("no list of warnings")
+		}
+		return list
+	}
+	warn := func() {
+		t.Helper()
+		inContainer(t, "arrhubtest-sabspare-1", "curl -s 'http://localhost:8080/api?mode=queue&apikey=wrong'")
+		if len(warnings()) == 0 {
+			t.Fatal("a wrong key leaves no warning, the test needs one")
+		}
+	}
+	warn()
+	mustOK(t, call("mode", "warnings", "name", "clear"))
+	if left := warnings(); len(left) != 0 {
+		t.Errorf("warnings after clearing: %v", left)
+	}
+	warn()
+	mustOK(t, call("mode", "restart"))
+	for deadline := time.Now().Add(60 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		var out struct{ Warnings []any }
+		if a := call("mode", "warnings"); a.status == http.StatusOK && json.Unmarshal(a.body, &out) == nil && out.Warnings != nil && len(out.Warnings) == 0 {
+			return
+		}
+	}
+	t.Error("SABnzbd is not back without its old warnings 60 seconds after the restart")
 }

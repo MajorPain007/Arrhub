@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ManualRecord, type ManualRow } from './manualimport.ts';
+import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, unassignedRows, type ManualRecord, type ManualRow } from './manualimport.ts';
 
 const Q = { quality: { id: 7, name: 'Bluray-1080p' }, revision: { version: 1 } };
 const L = [{ id: 1, name: 'English' }];
@@ -13,9 +13,11 @@ function row(over: Partial<ManualRow> = {}): ManualRow {
   return { path: '/dl/x.mkv', name: 'x.mkv', size: 1, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'G', downloadId: 'D', indexerFlags: 0, releaseType: 'unknown', itemId: 5, title: 'Show', season: 1, episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true, ...over };
 }
 
-test('manualUrl asks for a folder or a download id and encodes both', () => {
+test('manualUrl asks for a folder, a download or a title and encodes the value', () => {
   assert.equal(manualUrl('s', { folder: '/dl/My Show' }), '/api/i/s/api/v3/manualimport?folder=%2Fdl%2FMy%20Show');
   assert.equal(manualUrl('s', { downloadId: 'AB 1/2' }), '/api/i/s/api/v3/manualimport?downloadId=AB%201%2F2');
+  assert.equal(manualUrl('s', { seriesId: 5 }), '/api/i/s/api/v3/manualimport?seriesId=5');
+  assert.equal(manualUrl('r', { movieId: 4 }), '/api/i/r/api/v3/manualimport?movieId=4');
   assert.equal(manualUrl('a b/c', { folder: '/x' }), '/api/i/a%20b%2Fc/api/v3/manualimport?folder=%2Fx');
 });
 
@@ -220,4 +222,11 @@ test('selectAll marks only importable rows and clears all', () => {
 
 test('importCall passes auto through so the app decides like its own queue import', () => {
   assert.equal((importCall('sonarr', 's', [row()], 'auto').body as { importMode: string }).importMode, 'auto');
+});
+
+test('files of a title that already belong to it are left out and nothing is chosen beforehand', () => {
+  const movie = { id: 4, title: 'Dune' };
+  const rows = unassignedRows('radarr', [{ path: '/m/a.mkv', size: 1, movie, movieFileId: 7 }, { path: '/m/b.mkv', size: 1, movie, movieFileId: 0 }, { path: '/m/c.mkv', size: 1, movie }]);
+  assert.deepEqual(rows.map((r) => [r.path, r.itemId, r.selected]), [['/m/b.mkv', 4, false], ['/m/c.mkv', 4, false]]);
+  assert.deepEqual(unassignedRows('sonarr', [{ path: '/s/a.mkv', size: 1, series: { id: 1, title: 'X' }, episodeFileId: 3 }]), []);
 });

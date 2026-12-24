@@ -59,3 +59,19 @@ test('both settings pages guard every link of the page with a capturing click ha
   assert.match(code('components/SectionNav.svelte'), /<svelte:window onclickcapture=\{leave\} \/>/);
   for (const p of ['ArrSettings', 'SabSettings']) assert.match(code(`pages/${p}.svelte`), /<SectionNav [^\n]*bind:dirty \/>/);
 });
+
+test('going back with unsaved changes stays on the page and asks before the page is switched', () => {
+  const src = code('components/SectionNav.svelte');
+  assert.match(code('Shell.svelte'), /function navigated\(\) \{\s*if \(navigationHeld\(\)\) return;/);
+  assert.match(src, /\$effect\(\(\) => holdNavigation\(stay\)\);/);
+  assert.match(src, /if \(!dirty \|\| location\.hash === here\.hash\) return false;\s*history\.pushState\(here\.state, '', here\.hash\);\s*ask\(''\);\s*return true;/);
+  assert.match(src, /dirty = false;\s*if \(leaving\) location\.hash = leaving;\s*else history\.back\(\);/);
+});
+
+test('the naming examples take only the newest answer', () => {
+  assert.match(code('components/ConfigArea.svelte'), /if \(mine !== latest\) return;\s*examples = fresh;/);
+});
+
+test('switching a quality off moves the cutoff at once', () => {
+  assert.match(code('components/QualityProfiles.svelte'), /withValidCutoff\(\{ \.\.\.p, items: setAllowed\(/);
+});

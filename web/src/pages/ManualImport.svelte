@@ -8,14 +8,15 @@
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, base, commandStatusUrl, newestFirst, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
+  import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, unassignedRows, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   type Title = { id: number; title: string; path: string };
 
-  let { instance, queued, ondone, footer = $bindable() }: { instance: Instance; queued?: string; ondone: () => void; footer?: Snippet } = $props();
+  let { instance, queued, item, ondone, footer = $bindable() }: { instance: Instance; queued?: string; item?: number; ondone: () => void; footer?: Snippet } = $props();
   let type = $derived(instance.type as ArrType);
+  let fixed = $derived<Source | null>(queued ? { downloadId: queued } : item === undefined ? null : type === 'sonarr' ? { seriesId: item } : { movieId: item });
   let folder = $state('');
   let download = $state('');
   let downloads = $state<{ id: string; title: string }[]>([]);
@@ -48,12 +49,12 @@
 
   $effect(() => {
     void prepare();
-    if (queued) void scan({ downloadId: queued });
+    if (fixed) void scan(fixed);
   });
 
   async function prepare() {
     try {
-      const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), queued ? { records: [] } : request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
+      const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), fixed ? { records: [] } : request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
       if (leave.signal.aborted) return;
       titles = list.map((t) => ({ id: t.id, title: t.title, path: t.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
       downloads = queueDownloads(queue.records);
@@ -80,7 +81,7 @@
     try {
       const raw = await request<ManualRecord[]>('GET', manualUrl(instance.id, next));
       if (mine !== latest) return;
-      rows = manualRows(type, raw);
+      rows = item === undefined ? manualRows(type, raw) : unassignedRows(type, raw);
       for (const id of new Set(rows.map((r) => r.itemId))) void loadEpisodes(id);
     } catch (e) {
       if (mine === latest) {
@@ -116,14 +117,14 @@
     importing = true;
     error = '';
     try {
-      const call = importCall(type, instance.id, chosen, queued ? 'auto' : mode);
+      const call = importCall(type, instance.id, chosen, fixed ? 'auto' : mode);
       const started = await request<{ id: number }>(call.method, call.path, call.body);
       const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120, leave.signal);
       if (end.state === 'stopped') return;
       if (end.state === 'failed') throw new Error(t('import.failed', { error: end.message }));
       toast(end.state === 'completed' ? t('import.done', { count: chosen.length }) : t('import.running'), end.state === 'completed');
       mode = defaultImportMode();
-      if (queued) ondone();
+      if (fixed) ondone();
       else await scan(source!);
     } catch (e) {
       error = messageOf(e);
@@ -134,7 +135,7 @@
 </script>
 
 <div class="page">
-  {#if !queued}
+  {#if !fixed}
   <form class="source" onsubmit={(e) => (e.preventDefault(), scanFolder())}>
     <label class="field grow">
       <span>{t('import.folderIn', { name: instance.name || instance.id })}</span>
@@ -158,12 +159,12 @@
 
   {#if listError}<Notice>{listError}</Notice>{/if}
   {#if error}<Notice>{error}</Notice>{/if}
-  {#if error && queued && !rows && !scanning}<button class="btn" onclick={() => scan({ downloadId: queued })}>{t('import.retry')}</button>{/if}
+  {#if error && fixed && !rows && !scanning}<button class="btn" onclick={() => scan(fixed)}>{t('import.retry')}</button>{/if}
   {#if scanning}<Skeleton rows={3} label={t('import.scanning')} />{/if}
 
   {#if rows && !scanning}
     {#if rows.length === 0}
-      <p class="dim">{t('import.none')}</p>
+      <p class="dim">{t(item === undefined ? 'import.none' : 'import.noUnassigned')}</p>
     {:else}
       <table class="list">
         <thead><tr><th></th><th>{t('lib.file')}</th><th>{itemLabel}</th>{#if type === 'sonarr'}<th>{t('lib.season')}</th><th>{t('files.episode')}</th>{/if}<th>{t('act.col.quality')}</th><th>{t('files.language')}</th><th>{t('act.col.score')}</th></tr></thead>
@@ -212,7 +213,7 @@
       {t('act.selectAll')}
     </label>
     <div class="go">
-      {#if !queued}
+      {#if !fixed}
         <label class="field">
           <span>{t('import.mode')}</span>
           <select class="input" bind:value={mode}>

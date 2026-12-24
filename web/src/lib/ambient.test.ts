@@ -15,7 +15,7 @@ const latest: Latest[] = [
   { instance: 'sonarr', type: 'sonarr', id: 23, title: 'S3', added: '2026-11-02' },
   { instance: 'radarr', type: 'radarr', id: 12, title: 'M2', added: '2026-11-01' },
 ];
-const fan = (i: string, id: number) => coverUrl(i, id, 'fanart-1280.jpg');
+const fan = (i: string, id: number) => coverUrl(i, id, 'fanart.jpg');
 const plain = { src: '', tint: '' };
 
 test('overview, activity and calendar show the newest fanart', () => {
@@ -91,8 +91,15 @@ test('an unknown instance has no picture and no tint', () => {
 });
 
 test('a detail page shows exactly that title in the tint of its instance', () => {
-  assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area: 'library', item: 99 }, instances, latest, 0.9), { src: fan('sonarr', 99), tint: 'sonarr' });
-  assert.deepEqual(ambientFor({ page: 'app', id: 'radarr', area: 'library', item: 5 }, instances, [], 0), { src: fan('radarr', 5), tint: 'radarr' });
+  assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area: 'library', item: 99 }, instances, latest, 0.9, 0, { instance: 'sonarr', id: 99, version: 'lastWrite=7' }), { src: fan('sonarr', 99) + '?lastWrite=7', tint: 'sonarr' });
+  assert.deepEqual(ambientFor({ page: 'app', id: 'radarr', area: 'library', item: 5 }, instances, [], 0, 0, { instance: 'radarr', id: 5, version: '' }), { src: fan('radarr', 5), tint: 'radarr' });
+});
+
+test('a detail page keeps the picture that is shown until its own title is loaded', () => {
+  const route: Route = { page: 'app', id: 'sonarr', area: 'library', item: 99 };
+  for (const art of [null, { instance: 'sonarr', id: 98, version: '' }, { instance: 'radarr', id: 99, version: '' }]) {
+    assert.deepEqual(ambientFor(route, instances, latest, 0, 0, art), { src: null, tint: 'sonarr' });
+  }
 });
 
 test('settings and system pages of an instance pick among its own latest and carry the tint', () => {

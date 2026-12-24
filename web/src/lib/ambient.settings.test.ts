@@ -13,7 +13,7 @@ const latest: Latest[] = [
   { instance: 'sonarr', type: 'sonarr', id: 21, title: 'S1', added: '2026-11-04' },
   { instance: 'sonarr', type: 'sonarr', id: 22, title: 'S2', added: '2026-11-03' },
 ];
-const fan = (i: string, id: number) => coverUrl(i, id, 'fanart-1280.jpg');
+const fan = (i: string, id: number) => coverUrl(i, id, 'fanart.jpg');
 
 test('settings and system of an app pick by rand among its own latest', () => {
   for (const area of ['settings', 'system'] as const) {
@@ -49,8 +49,4 @@ test('own pages start at a random fanart of any visible instance with empty tint
 
 test('notfound stays without a picture', () => {
   assert.deepEqual(ambientFor({ page: 'notfound' }, instances, latest, 0), { src: '', tint: '' });
-});
-
-test('a detail page is unchanged', () => {
-  assert.deepEqual(ambientFor({ page: 'app', id: 'sonarr', area: 'library', item: 99 }, instances, latest, 0.5), { src: fan('sonarr', 99), tint: 'sonarr' });
 });

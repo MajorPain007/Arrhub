@@ -1,17 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Dismiss from './Dismiss.svelte';
   import Icon from './Icon.svelte';
 
   let { label, icon, align = 'right', iconly = false, children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'more'; align?: 'left' | 'right'; iconly?: boolean; children: Snippet } = $props();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
-
-  function escape(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || !open) return;
-    open = false;
-    button?.focus();
-  }
 
   function fit(panel: HTMLElement) {
     panel.style.maxHeight = `${Math.max(160, innerHeight - panel.getBoundingClientRect().top - 96)}px`;
@@ -22,7 +17,7 @@
   }
 </script>
 
-<svelte:window onclick={(e) => !root?.contains(e.target as Node) && (open = false)} onkeydown={escape} />
+<Dismiss bind:open {root} {button} />
 
 <div class="menu" bind:this={root}>
   <button class="btn tool" class:iconly bind:this={button} aria-expanded={open} title={label} onclick={() => (open = !open)}>

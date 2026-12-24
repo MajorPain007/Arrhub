@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dismiss from './Dismiss.svelte';
   import Icon from './Icon.svelte';
   import QueueCount from './QueueCount.svelte';
   import type { SideLink } from '../lib/menu.ts';
@@ -9,15 +10,9 @@
   let button: HTMLButtonElement | undefined = $state();
   let current = $derived(segments.find((s) => s.active)?.label ?? segments[0]?.label ?? '');
   let queued = $derived(segments.find((s) => s.queue !== undefined));
-
-  function escape(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || !open) return;
-    open = false;
-    button?.focus();
-  }
 </script>
 
-<svelte:window onclick={(e) => !root?.contains(e.target as Node) && (open = false)} onkeydown={escape} />
+<Dismiss bind:open {root} {button} />
 
 {#if segments.length > 1}
   <div class="wrap" bind:this={root}>
@@ -27,7 +22,7 @@
       {/each}
     </nav>
     {#if collapsed}
-      <button class="btn pick" aria-haspopup="menu" aria-expanded={open} aria-label="{label}: {current}" onclick={() => (open = !open)}>
+      <button class="btn pick" bind:this={button} aria-haspopup="menu" aria-expanded={open} aria-label="{label}: {current}" onclick={() => (open = !open)}>
         <span>{current}</span>{#if queued}<QueueCount id={queued.queue} />{/if}<Icon name="chevron" size={16} />
       </button>
       {#if open}

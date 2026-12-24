@@ -1,59 +1,69 @@
 <script lang="ts">
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { t } from '../lib/i18n.ts';
-  import { leaveTarget } from '../lib/leave.ts';
+  import { holdNavigation, leaveTarget } from '../lib/leave.ts';
   import { hrefFor } from '../lib/router.ts';
   import { sectionLabel, type SettingsSection } from '../lib/settings.ts';
 
   let { id, group, list, current, dirty = $bindable(false) }: { id: string; group: 'settings' | 'system'; list: SettingsSection[]; current: string; dirty?: boolean } = $props();
+  const here = { hash: location.hash, state: history.state };
   let leaving = $state('');
   let leaveOpen = $state(false);
 
-  function leave(e: MouseEvent) {
-    const href = leaveTarget(e, dirty, location.hash);
-    if (!href) return;
-    e.preventDefault();
-    leaving = href;
+  const href = (key: string) => hrefFor({ page: 'app', id, area: group, sub: key });
+
+  function ask(target: string) {
+    leaving = target;
     leaveOpen = true;
   }
+
+  function leave(e: MouseEvent) {
+    const target = leaveTarget(e, dirty, location.hash);
+    if (!target) return;
+    e.preventDefault();
+    ask(target);
+  }
+
+  function stay(): boolean {
+    if (!dirty || location.hash === here.hash) return false;
+    history.pushState(here.state, '', here.hash);
+    ask('');
+    return true;
+  }
+
+  function choose(select: HTMLSelectElement) {
+    const target = href(select.value);
+    if (!dirty) {
+      location.hash = target;
+      return;
+    }
+    select.value = current;
+    ask(target);
+  }
+
+  async function discard() {
+    dirty = false;
+    if (leaving) location.hash = leaving;
+    else history.back();
+  }
+
+  $effect(() => holdNavigation(stay));
 </script>
 
 <svelte:window onclickcapture={leave} />
 
-<nav class="sections" aria-label={t('nav.sections', { name: t(group === 'system' ? 'menu.system' : 'menu.settings') })}>
-  {#each list as a (a.key)}
-    <a class="chip" href={hrefFor({ page: 'app', id, area: group, sub: a.key })} aria-current={a.key === current ? 'page' : undefined}>{sectionLabel(a)}</a>
-  {/each}
-</nav>
+<select class="input sections" aria-label={t('nav.sections', { name: t(group === 'system' ? 'menu.system' : 'menu.settings') })} value={current} onchange={(e) => choose(e.currentTarget)}>
+  {#each list as a (a.key)}<option value={a.key}>{sectionLabel(a)}</option>{/each}
+</select>
 
-<ConfirmDialog bind:open={leaveOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => {
-    dirty = false;
-    location.hash = leaving;
-  }}>
+<ConfirmDialog bind:open={leaveOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={discard}>
   <p>{t('arr.leaveText')}</p>
 </ConfirmDialog>
 
 <style>
   .sections {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
+    width: 100%;
     margin-bottom: var(--s4);
-  }
-
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-    padding: 0 var(--s3);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    color: var(--dim);
-  }
-
-  .chip[aria-current='page'] {
-    border-color: var(--acc);
-    color: var(--txt);
   }
 
   @media (min-width: 769px) {

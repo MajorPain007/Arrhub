@@ -207,3 +207,8 @@ test('every failed request reaches the failure handler with method, path and sta
   onFailure(() => {});
   assert.deepEqual(seen, ['GET /api/overview?x=1 500 server broke', 'POST /api/instances 0 Failed to fetch', 'PUT /api/instances/a 400 name is missing']);
 });
+
+test('a web page with status 200 is an error, not data', async () => {
+  reply = async () => new Response('<!doctype html><title>Login</title>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  await assert.rejects(request('GET', '/api/overview/layout'), (e: ApiError) => e instanceof ApiError && e.status === 200 && /web page/.test(e.message));
+});

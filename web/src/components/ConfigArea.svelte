@@ -13,7 +13,7 @@
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
   import { has, t } from '../lib/i18n.ts';
-  import { failuresFor, type Failure } from '../lib/schema.ts';
+  import { failuresFor, otherFailures, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -30,6 +30,7 @@
   let busy = $state(false);
   let examples = $state<Record<string, unknown>>({});
   let exampleError = $state('');
+  let latest = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   let fields = $derived(config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)) : []);
@@ -46,7 +47,7 @@
   let askOpen = $state(false);
   let restart = $state(false);
   let moved = $state(false);
-  let general = $derived(failures.filter((f) => !editable.some((x) => x.key.toLowerCase() === (f.propertyName ?? '').toLowerCase())));
+  let general = $derived(otherFailures(failures, editable.map((f) => f.key)));
 
   async function load() {
     try {
@@ -64,11 +65,14 @@
 
   async function preview() {
     if (!config) return;
+    const mine = ++latest;
     try {
-      examples = await request<Record<string, unknown>>('GET', examplesPath(base, toConfig(config, $state.snapshot(draft))));
+      const fresh = await request<Record<string, unknown>>('GET', examplesPath(base, toConfig(config, $state.snapshot(draft))));
+      if (mine !== latest) return;
+      examples = fresh;
       exampleError = '';
     } catch (e) {
-      exampleError = messageOf(e);
+      if (mine === latest) exampleError = messageOf(e);
     }
   }
 

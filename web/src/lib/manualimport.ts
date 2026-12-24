@@ -16,6 +16,8 @@ export type ManualRecord = {
   downloadId?: string;
   indexerFlags?: number;
   releaseType?: string;
+  episodeFileId?: number;
+  movieFileId?: number;
   series?: { id: number; title: string };
   movie?: { id: number; title: string };
   seasonNumber?: number;
@@ -48,12 +50,12 @@ export type ManualRow = {
   selected: boolean;
 };
 
-export type Source = { folder: string } | { downloadId: string };
+export type Source = { folder: string } | { downloadId: string } | { seriesId: number } | { movieId: number };
 export type ImportMode = 'auto' | 'move' | 'copy';
 
 export function manualUrl(instance: string, source: Source): string {
-  const query = 'folder' in source ? `folder=${encodeURIComponent(source.folder)}` : `downloadId=${encodeURIComponent(source.downloadId)}`;
-  return `${base(instance)}/manualimport?${query}`;
+  const [[key, value]] = Object.entries(source);
+  return `${base(instance)}/manualimport?${key}=${encodeURIComponent(value)}`;
 }
 
 export const queueUrl = (instance: string) => `${base(instance)}/queue?pageSize=1000`;
@@ -104,6 +106,9 @@ export function manualRows(type: ArrType, raw: ManualRecord[]): ManualRow[] {
     return { ...row, selected: canImport(type, row) && row.rejections.length === 0 };
   });
 }
+
+export const unassignedRows = (type: ArrType, raw: ManualRecord[]): ManualRow[] =>
+  manualRows(type, raw.filter((r) => !r.episodeFileId && !r.movieFileId)).map((r) => ({ ...r, selected: false }));
 
 export const assignItem = (row: ManualRow, item: { id: number; title: string }): ManualRow => ({ ...row, itemId: item.id, title: item.title, season: null, episodeIds: [], episode: '', selected: false });
 

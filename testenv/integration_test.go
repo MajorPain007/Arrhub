@@ -1087,6 +1087,7 @@ func (tc testTitle) add(t *testing.T, c *http.Client) (id int, path, root string
 	if json.Unmarshal(a.body, &created) != nil || a.status >= 300 || created.ID == 0 {
 		t.Fatalf("%s add answered %d %s", tc.id, a.status, a.body)
 	}
+	t.Cleanup(func() { tc.remove(t, c, created.ID, false) })
 	tc.waitForRefresh(t, c, created.ID)
 	return created.ID, created.Path, roots[0].Path
 }
@@ -1504,12 +1505,13 @@ type importCase struct {
 	name      string
 }
 
+var importCases = []importCase{
+	{testTitles[1], "arrhubtest-radarr-1", "Casablanca.1942.1080p.BluRay.x264-TEST.mkv"},
+	{testTitles[0], "arrhubtest-sonarr-1", "Seinfeld.S01E02.720p.HDTV.x264-TEST.mkv"},
+}
+
 func TestManualImportCopiesAndMovesADummyFileThroughTheProxy(t *testing.T) {
-	cases := []importCase{
-		{testTitles[1], "arrhubtest-radarr-1", "Casablanca.1942.1080p.BluRay.x264-TEST.mkv"},
-		{testTitles[0], "arrhubtest-sonarr-1", "Seinfeld.S01E02.720p.HDTV.x264-TEST.mkv"},
-	}
-	for _, ic := range cases {
+	for _, ic := range importCases {
 		for _, mode := range []string{"copy", "move"} {
 			t.Run(ic.title.id+"/"+mode, func(t *testing.T) { checkManualImport(t, ic, mode) })
 		}
@@ -1569,6 +1571,49 @@ func checkManualImport(t *testing.T, ic importCase, mode string) {
 	}
 	if got := exists(source); got != (mode == "copy") {
 		t.Errorf("%s: source exists is %v", mode, got)
+	}
+}
+
+func TestUnassignedFilesOfATitleAreListedAndAssignedInPlace(t *testing.T) {
+	for _, ic := range importCases {
+		t.Run(ic.title.id, func(t *testing.T) {
+			c := session(t)
+			base := ic.title.base()
+			id, path, _ := ic.title.add(t, c)
+			t.Cleanup(func() { inContainer(t, ic.container, "rm -rf '"+path+"'") })
+			source := path + "/arrhubtest-odd-name.mkv"
+			inContainer(t, ic.container, "mkdir -p '"+path+"' && echo dummy > '"+source+"'")
+
+			key, list, own := "movieId", "moviefile", "movieFileId"
+			if ic.title.id == "sonarr" {
+				key, list, own = "seriesId", "episodefile", "episodeFileId"
+			}
+			unassigned := func() []map[string]any {
+				return slices.DeleteFunc(listOf(t, c, fmt.Sprintf("%smanualimport?%s=%d", base, key, id)), func(r map[string]any) bool {
+					n, _ := r[own].(float64)
+					return n > 0
+				})
+			}
+			found := unassigned()
+			if len(found) != 1 || found[0]["path"] != source {
+				t.Fatalf("unassigned files %v, want only %s", found, source)
+			}
+			rec := found[0]
+			file := map[string]any{"path": source, "quality": rec["quality"], "languages": rec["languages"], "releaseGroup": "", "downloadId": "", "indexerFlags": 0, key: id}
+			if ic.title.id == "sonarr" {
+				file["episodeIds"], file["releaseType"] = []int{episodeOf(t, c, base, id, 1, 2)}, "singleEpisode"
+			}
+			runCommand(t, c, base, map[string]any{"name": "ManualImport", "files": []any{file}, "importMode": "auto"})
+			if files := listOf(t, c, fmt.Sprintf("%s%s?%s=%d", base, list, key, id)); len(files) != 1 || files[0]["path"] != source {
+				t.Errorf("files of the title after assigning: %v", files)
+			}
+			if left := unassigned(); len(left) != 0 {
+				t.Errorf("still unassigned: %v", left)
+			}
+			if got := strings.TrimSpace(inContainer(t, ic.container, "find '"+path+"' -type f")); got != source {
+				t.Errorf("files on disk %q, want %q untouched", got, source)
+			}
+		})
 	}
 }
 
@@ -2565,6 +2610,12 @@ func TestSystemEndpointsAnswerThroughTheProxy(t *testing.T) {
 			for _, path := range []string{"blocklist?page=1&pageSize=50", "log?page=1&pageSize=5"} {
 				if page := sendMap(t, c, http.MethodGet, base+path, nil); page["records"] == nil {
 					t.Errorf("%s has no records: %v", path, page)
+				}
+			}
+			if a := fetch(t, c, http.MethodGet, base+"update", nil, nil); a.status < 500 {
+				var updates []struct{ Version string }
+				if a.status != http.StatusOK || json.Unmarshal(a.body, &updates) != nil {
+					t.Errorf("update answered %d %.200s", a.status, a.body)
 				}
 			}
 			found := false

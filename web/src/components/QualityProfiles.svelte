@@ -8,7 +8,7 @@
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { createGroup, cutoffChoices, groupError, itemId, itemKey, itemName, moveTo, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Language, type Profile, type QItem } from '../lib/qualityprofile.ts';
+  import { createGroup, cutoffChoices, groupError, itemId, itemKey, itemName, moveTo, putInto, renameGroup, setAllowed, setScore, takeOut, ungroup, withValidCutoff, type Language, type Profile, type QItem } from '../lib/qualityprofile.ts';
   import type { Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
@@ -35,6 +35,7 @@
   let filter = $state('');
   let dragFrom = $state<number | null>(null);
   let dragTo = $state<number | null>(null);
+  let into = $state(false);
   let pointerY = 0;
   let moved = $state('');
   let list = $state<HTMLElement>();
@@ -148,13 +149,25 @@
     return cutoffChoices(p.items.map((i) => ({ ...i, allowed: true }))).find((c) => c.id === p.cutoff)?.name ?? '–';
   }
 
-  async function move(from: number, to: number) {
+  async function focusGrip(item: QItem) {
+    await tick();
+    list?.querySelector<HTMLElement>(`[data-key="${itemKey(item)}"] .grip`)?.focus();
+  }
+
+  function move(from: number, to: number) {
     if (!editing || to < 0 || to >= editing.items.length || from === to) return;
     const item = editing.items[from];
     editing.items = moveTo(editing.items, from, to);
     moved = t('qp.moved', { name: itemName(item), place: editing.items.length - to, count: editing.items.length });
-    await tick();
-    list?.querySelector<HTMLElement>(`[data-key="${itemKey(item)}"] .grip`)?.focus();
+    void focusGrip(item);
+  }
+
+  function join(from: number, to: number) {
+    const [item, group] = [editing!.items[from], editing!.items[to]];
+    change((p) => putInto(p, itemId(item), itemId(group)));
+    picked = picked.filter((id) => id !== itemId(item));
+    moved = t('qp.joined', { name: itemName(item), group: itemName(group) });
+    void focusGrip(group);
   }
 
   function keyMove(e: KeyboardEvent, i: number) {
@@ -164,10 +177,13 @@
     move(i, to);
   }
 
-  function rowAt(y: number): number | null {
+  function aim() {
     const rows = [...(list?.querySelectorAll<HTMLElement>('[data-index]') ?? [])];
-    const hit = rows.find((r) => y < r.getBoundingClientRect().bottom) ?? rows.at(-1);
-    return hit ? Number(hit.dataset.index) : null;
+    const hit = rows.find((r) => pointerY < r.getBoundingClientRect().bottom) ?? rows.at(-1);
+    dragTo = hit ? Number(hit.dataset.index) : null;
+    const box = hit?.getBoundingClientRect();
+    const middle = !!box && Math.abs(pointerY - box.top - box.height / 2) < box.height / 4;
+    into = grouping && middle && dragFrom !== null && dragTo !== null && !groupOf(editing!.items[dragFrom]) && groupOf(editing!.items[dragTo]);
   }
 
   function grab(e: PointerEvent, i: number) {
@@ -183,7 +199,7 @@
   function drag(e: PointerEvent) {
     if (dragFrom === null) return;
     pointerY = e.clientY;
-    dragTo = rowAt(pointerY);
+    aim();
   }
 
   function scrollAtEdge() {
@@ -191,17 +207,18 @@
     const body = list?.closest<HTMLElement>('.body');
     const box = body?.getBoundingClientRect();
     if (body && box) body.scrollTop += pointerY < box.top + 48 ? -6 : pointerY > box.bottom - 48 ? 6 : 0;
-    dragTo = rowAt(pointerY);
+    aim();
     requestAnimationFrame(scrollAtEdge);
   }
 
   function stopDrag() {
     dragFrom = null;
     dragTo = null;
+    into = false;
   }
 
   function drop() {
-    if (dragFrom !== null && dragTo !== null) move(dragFrom, dragTo);
+    if (dragFrom !== null && dragTo !== null) (into ? join : move)(dragFrom, dragTo);
     stopDrag();
   }
 
@@ -277,7 +294,7 @@
             <h3 id="qp-qualities">{t('qp.qualities')}</h3>
             <button type="button" class="btn small" aria-pressed={grouping} onclick={() => (grouping ? stopGrouping() : (grouping = true))}>{grouping ? t('common.done') : t('qp.editGroups')}</button>
           </div>
-          <p class="dim hint">{t('qp.hint')}</p>
+          <p class="dim hint">{t('qp.hint')}{#if grouping} {t('qp.hintGroups')}{/if}</p>
           {#if grouping}
             <div class="newgroup">
               <input class="input" aria-label={t('qp.newGroupName')} placeholder={t('qp.groupNamePlaceholder')} bind:value={groupName} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), makeGroup())} />
@@ -288,9 +305,9 @@
           <ul class="qualities card" bind:this={list} onpointermove={drag} onpointerup={drop} onpointercancel={stopDrag}>
             {#each order as i (itemKey(editing.items[i]))}
               {@const item = editing.items[i]}
-              <li class="row" class:group={groupOf(item)} class:lifted={dragFrom === i} class:target={dragTo === i && dragFrom !== i} data-index={i} data-key={itemKey(item)}>
+              <li class="row" class:group={groupOf(item)} class:lifted={dragFrom === i} class:target={dragTo === i && dragFrom !== i && !into} class:into={into && dragTo === i} data-index={i} data-key={itemKey(item)}>
                 <button type="button" class="grip" aria-label={t('qp.move', { name: itemName(item), place: editing.items.length - i, count: editing.items.length })} onpointerdown={(e) => grab(e, i)} onkeydown={(e) => keyMove(e, i)}><Icon name="grip" /></button>
-                <label class="hit"><input type="checkbox" aria-label={t('qp.allow', { name: itemName(item) })} checked={item.allowed} onchange={(e) => editing && (editing.items = setAllowed(editing.items, i, e.currentTarget.checked))} /></label>
+                <label class="hit"><input type="checkbox" aria-label={t('qp.allow', { name: itemName(item) })} checked={item.allowed} onchange={(e) => change((p) => withValidCutoff({ ...p, items: setAllowed(p.items, i, e.currentTarget.checked) }))} /></label>
                 {#if groupOf(item) && grouping}
                   <input class="input name" aria-label={t('qp.groupNameOf', { name: itemName(item) })} value={itemName(item)} oninput={(e) => change((p) => renameGroup(p, itemId(item), e.currentTarget.value))} />
                   <button type="button" class="btn small ghost" onclick={() => change((p) => ungroup(p, itemId(item)))}>{t('qp.ungroup')}</button>
@@ -427,6 +444,11 @@
   .row.target {
     background: var(--hover);
     box-shadow: inset 0 2px 0 var(--acc);
+  }
+
+  .row.into {
+    background: var(--hover);
+    box-shadow: inset 0 0 0 2px var(--acc);
   }
 
   .label {

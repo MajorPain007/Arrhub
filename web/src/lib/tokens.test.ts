@@ -18,7 +18,16 @@ test('a timestamp is shown as local date and time', () => {
 });
 
 test('a date without time shows no clock time and the same day in every time zone', () => {
-  assert.equal(when('2026-12-01'), dateText(new Date(2026, 11, 1)));
+  const home = process.env.TZ;
+  try {
+    for (const zone of ['America/Los_Angeles', 'UTC', 'Pacific/Auckland']) {
+      process.env.TZ = zone;
+      assert.equal(when('2026-12-01'), dateText(new Date(2026, 11, 1)), zone);
+    }
+  } finally {
+    if (home === undefined) delete process.env.TZ;
+    else process.env.TZ = home;
+  }
   assert.notEqual(when('2026-12-01'), when('2026-12-01T10:30:00Z'));
 });
 

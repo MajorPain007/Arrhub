@@ -2,20 +2,23 @@
   import { untrack } from 'svelte';
   import { drop, mark, settle, want, type Layer } from '../lib/layers.ts';
 
-  let { src = '', tint = '' }: { src?: string; tint?: string } = $props();
+  let { src = '', tint = '' }: { src?: string | null; tint?: string } = $props();
   let layers = $state<Layer[]>([]);
 
+  let wanted = $state('');
+
   $effect(() => {
-    const wanted = src;
-    layers = settle(want(untrack(() => layers), wanted), wanted);
+    if (src === null) return;
+    wanted = src;
+    layers = settle(want(untrack(() => layers), src), src);
   });
 
   function shown(s: string) {
-    layers = settle(mark(layers, s), src);
+    layers = settle(mark(layers, s), wanted);
   }
 
   function failed(s: string) {
-    layers = settle(drop(layers, s), src);
+    layers = settle(drop(layers, s), wanted);
   }
 </script>
 
