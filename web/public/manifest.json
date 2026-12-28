@@ -1,7 +1,7 @@
 {
   "name": "arrhub",
   "short_name": "arrhub",
-  "description": "One web interface for Sonarr, Radarr, SABnzbd, Prowlarr and Seerr",
+  "description": "One web interface for Sonarr, Radarr, SABnzbd and Prowlarr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

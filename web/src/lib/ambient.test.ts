@@ -69,9 +69,9 @@ test('the changing backgrounds wait for the instances and the overview before sh
   assert.deepEqual(ambientFor({ page: 'app', id: 'sab', area: 'settings' }, instances, null, 0), { src: '', tint: 'sabnzbd' });
 });
 
-test('every page of SABnzbd, Prowlarr and Seerr steps through all visible fanart in its own tint', () => {
-  const more = [...instances, inst('prowlarr', 'prowlarr'), inst('seerr', 'seerr')];
-  for (const [id, area] of [['sab', undefined], ['sab', 'activity'], ['sab', 'settings'], ['sab', 'system'], ['prowlarr', undefined], ['prowlarr', 'system'], ['seerr', undefined]] as const) {
+test('every page of SABnzbd and Prowlarr steps through all visible fanart in its own tint', () => {
+  const more = [...instances, inst('prowlarr', 'prowlarr')];
+  for (const [id, area] of [['sab', undefined], ['sab', 'activity'], ['sab', 'settings'], ['sab', 'system'], ['prowlarr', undefined], ['prowlarr', 'system']] as const) {
     const route = { page: 'app', id, area } as Route;
     assert.equal(rotates(route, more), true, `${id}/${area}`);
     assert.deepEqual(ambientFor(route, more, latest, 0, 3), { src: pool[3], tint: more.find((i) => i.id === id)!.type }, `${id}/${area}`);

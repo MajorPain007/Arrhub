@@ -29,7 +29,7 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
   return null;
 }
 
-export const appIcons = { sonarr: 'tv', radarr: 'film', prowlarr: 'search', sabnzbd: 'download', seerr: 'inbox' } as const;
+export const appIcons = { sonarr: 'tv', radarr: 'film', prowlarr: 'search', sabnzbd: 'download' } as const;
 
 export function shortOf(i: { id: string; name: string; short: string }): string {
   if (i.short) return i.short;

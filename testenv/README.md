@@ -76,6 +76,6 @@ The test creates the Pocket ID user `arrhub-oidc-test` and recreates the client 
 
 `sabspare` is a second SABnzbd that keeps nothing. The tests register it in arrhub for a moment to clear warnings and to restart it, so the other one is left alone.
 
-SABnzbd accepts the host names `sabnzbd` and `localhost` and IP addresses. Seerr needs a Plex or Jellyfin login and is not part of this environment.
+SABnzbd accepts the host names `sabnzbd` and `localhost` and IP addresses.
 
 With Lima, run the compose commands through `limactl shell <vm> docker compose …`. Lima forwards the ports to `127.0.0.1` on the host.

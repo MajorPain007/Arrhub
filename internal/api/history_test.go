@@ -462,16 +462,11 @@ func TestHistoryRejectsInvalidParameters(t *testing.T) {
 	}
 }
 
-func TestHistoryIgnoresProwlarrAndSeerr(t *testing.T) {
+func TestHistoryIgnoresProwlarr(t *testing.T) {
 	s := newHistorySetup(t)
-	seerr := newUpstream(t, jsonHandler(`{}`))
-	addInstance(t, s.e, "req", "seerr", "Seerr", seerr.URL, seerrKey)
 	getHistory(t, s.e, "")
 	if n := len(s.prowlr.reqs); n != 0 {
 		t.Errorf("prowlarr received %d requests, want 0", n)
-	}
-	if n := len(seerr.reqs); n != 0 {
-		t.Errorf("seerr received %d requests, want 0", n)
 	}
 }
 

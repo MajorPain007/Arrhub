@@ -115,7 +115,7 @@ const (
 type wgSetup struct {
 	e                                         *env
 	tv, anime, quiet, movies, sab, sab2, sabX *upstream
-	idx, seerr                                *upstream
+	idx                                       *upstream
 }
 
 func newWidgetSetup(t *testing.T) wgSetup {
@@ -140,7 +140,6 @@ func newWidgetSetup(t *testing.T) wgSetup {
 		"/api/v1/system/status": `{"version":"1.0"}`,
 		"/api/v1/health":        "[" + wgWarning + "]",
 	}))
-	s.seerr = newUpstream(t, ovRoutes(map[string]string{"/api/v1/status": `{"version":"2.0"}`}))
 
 	add := func(in config.Instance) {
 		t.Helper()
@@ -157,7 +156,6 @@ func newWidgetSetup(t *testing.T) wgSetup {
 	add(config.Instance{ID: "sab2", Type: "sabnzbd", Name: "SAB2", URL: s.sab2.URL})
 	add(config.Instance{ID: "sabx", Type: "sabnzbd", Name: "SABX", URL: s.sabX.URL, HideDashboard: true})
 	add(config.Instance{ID: "idx", Type: "prowlarr", Name: "Prowlarr", URL: s.idx.URL})
-	add(config.Instance{ID: "req", Type: "seerr", Name: "Seerr", URL: s.seerr.URL})
 	add(config.Instance{ID: "dead", Type: "sonarr", Name: "Dead", URL: closedURL(t)})
 	return s
 }
@@ -168,7 +166,7 @@ func TestWidgetSumsOnlyInstancesThatAreShownOnTheDashboard(t *testing.T) {
 	want := wgReply{
 		DownloadsActive: 3, DownloadsTotal: 8, DownloadSpeed: 1572864, DownloadTimeLeft: 3600,
 		Series: 5, Episodes: 121, EpisodesMissing: 9, Movies: 2, MoviesMissing: 4,
-		HealthWarnings: 3, HealthErrors: 1, InstancesOnline: 7, InstancesTotal: 8,
+		HealthWarnings: 3, HealthErrors: 1, InstancesOnline: 6, InstancesTotal: 7,
 	}
 	got.NextTitle, got.NextDate = "", ""
 	if got != want {
@@ -343,7 +341,7 @@ func TestWidgetNeverShowsUrlsOrKeys(t *testing.T) {
 	rec := s.e.do(http.MethodGet, "/api/widget", "")
 	s.e.want(rec, http.StatusOK)
 	body := rec.Body.String()
-	for _, u := range []*upstream{s.tv, s.anime, s.quiet, s.movies, s.sab, s.sab2, s.sabX, s.idx, s.seerr} {
+	for _, u := range []*upstream{s.tv, s.anime, s.quiet, s.movies, s.sab, s.sab2, s.sabX, s.idx} {
 		parsed, _ := url.Parse(u.URL)
 		for _, bad := range []string{u.URL, parsed.Host, "http://"} {
 			if strings.Contains(body, bad) {
@@ -382,7 +380,6 @@ func TestOverviewInstancesCarryMissingDownloadingAndTimeLeft(t *testing.T) {
 		"sab2":   {0, 1, 3600},
 		"sabx":   {0, 3, 32400},
 		"idx":    {0, 0, 0},
-		"req":    {0, 0, 0},
 		"dead":   {0, 0, 0},
 	}
 	if len(raw.Instances) != len(want) {

@@ -29,12 +29,11 @@ test('the tooltip names errors first, in singular or plural', () => {
   assert.equal(healthTitle({ errors: 0, warnings: 1 }), '1 warning');
 });
 
-test('health is read from Sonarr, Radarr and Prowlarr, SABnzbd and Seerr are only asked for their version', () => {
+test('health is read from Sonarr, Radarr and Prowlarr, SABnzbd is only asked for its version', () => {
   assert.equal(healthPath('sonarr', 'a'), '/api/i/a/api/v3/health');
   assert.equal(healthPath('radarr', 'b'), '/api/i/b/api/v3/health');
   assert.equal(healthPath('prowlarr', 'c'), '/api/i/c/api/v1/health');
   assert.equal(healthPath('sabnzbd', 'd'), '/api/i/d/api?mode=version&output=json');
-  assert.equal(healthPath('seerr', 'e'), '/api/i/e/api/v1/status');
   assert.equal(healthPath('other', 'f'), null);
 });
 

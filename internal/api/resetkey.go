@@ -27,10 +27,6 @@ func (a *api) resetKey(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, http.StatusNotFound, "instance "+r.PathValue("id")+" not found")
 		return
 	}
-	if in.Type == "seerr" {
-		respond.Error(w, http.StatusBadRequest, "arrhub cannot renew the API key of Seerr: renew it in Seerr itself")
-		return
-	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), resetTimeout)
 	defer cancel()
 	key, err := a.renewKey(ctx, in)

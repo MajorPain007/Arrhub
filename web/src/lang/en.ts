@@ -898,7 +898,7 @@ export const en = {
   'settings.instances': 'Instances',
   'settings.addInstance': 'Add instance',
   'settings.instancesFailed': 'Instances could not be loaded: {error}',
-  'settings.noInstances': 'No instances yet. Add Sonarr, Radarr, SABnzbd, Prowlarr or Seerr with “Add instance”.',
+  'settings.noInstances': 'No instances yet. Add Sonarr, Radarr, SABnzbd or Prowlarr with “Add instance”.',
   'settings.col.id': 'ID',
   'settings.col.type': 'Type',
   'settings.col.url': 'URL',

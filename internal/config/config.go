@@ -42,7 +42,7 @@ const (
 
 var modes = []string{ModeLocal, ModeNone, ModeOIDC}
 
-var Types = []string{"sonarr", "radarr", "sabnzbd", "prowlarr", "seerr"}
+var Types = []string{"sonarr", "radarr", "sabnzbd", "prowlarr"}
 
 var (
 	ErrNotFound = errors.New("instance not found")
@@ -391,6 +391,9 @@ func checkShort(s string) error {
 }
 
 func checkType(t string) error {
+	if t == "seerr" {
+		return errors.New("arrhub no longer supports Seerr, remove this instance")
+	}
 	if !slices.Contains(Types, t) {
 		return fmt.Errorf("type %q is unknown, allowed: %s", t, strings.Join(Types, ", "))
 	}

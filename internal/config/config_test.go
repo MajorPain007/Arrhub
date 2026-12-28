@@ -68,7 +68,7 @@ func TestConstants(t *testing.T) {
 	if config.FileName != "arrhub.json" {
 		t.Errorf("FileName = %q", config.FileName)
 	}
-	want := []string{"sonarr", "radarr", "sabnzbd", "prowlarr", "seerr"}
+	want := []string{"sonarr", "radarr", "sabnzbd", "prowlarr"}
 	if strings.Join(config.Types, ",") != strings.Join(want, ",") {
 		t.Errorf("Types = %v", config.Types)
 	}
@@ -280,7 +280,7 @@ func TestInstancesSortedByID(t *testing.T) {
 }
 
 func TestEnvInstanceErrors(t *testing.T) {
-	allTypes := []string{"sonarr", "radarr", "sabnzbd", "prowlarr", "seerr"}
+	allTypes := []string{"sonarr", "radarr", "sabnzbd", "prowlarr"}
 	tests := []struct {
 		name string
 		env  []string
@@ -289,6 +289,7 @@ func TestEnvInstanceErrors(t *testing.T) {
 		{"missing url", []string{"ARRHUB_SONARR_TYPE=sonarr", "ARRHUB_SONARR_APIKEY=k"}, []string{"ARRHUB_SONARR_URL"}},
 		{"missing apikey", []string{"ARRHUB_SONARR_TYPE=sonarr", "ARRHUB_SONARR_URL=http://x:1"}, []string{"ARRHUB_SONARR_APIKEY"}},
 		{"unknown type", []string{"ARRHUB_SONARR_TYPE=lidarr", "ARRHUB_SONARR_URL=http://x:1", "ARRHUB_SONARR_APIKEY=k"}, append([]string{"ARRHUB_SONARR_TYPE"}, allTypes...)},
+		{"dropped type", []string{"ARRHUB_REQ_TYPE=seerr", "ARRHUB_REQ_URL=http://x:1", "ARRHUB_REQ_APIKEY=k"}, []string{"ARRHUB_REQ_TYPE", "remove this instance"}},
 		{"empty type", []string{"ARRHUB_SONARR_TYPE=", "ARRHUB_SONARR_URL=http://x:1", "ARRHUB_SONARR_APIKEY=k"}, append([]string{"ARRHUB_SONARR_TYPE"}, allTypes...)},
 		{"url without type", []string{"ARRHUB_SONARR_URL=http://x:1", "ARRHUB_SONARR_APIKEY=k"}, []string{"ARRHUB_SONARR_TYPE"}},
 		{"ftp url", []string{"ARRHUB_SONARR_TYPE=sonarr", "ARRHUB_SONARR_URL=ftp://x", "ARRHUB_SONARR_APIKEY=k"}, []string{"ARRHUB_SONARR_URL"}},

@@ -5,7 +5,7 @@ import { pageOf } from './apps.ts';
 import { appMenu, barOf, isActive, overviewSidebar, place, routeOf } from './menu.ts';
 import { hrefFor, parseHash } from './router.ts';
 
-const types = ['sonarr', 'radarr', 'sabnzbd', 'prowlarr', 'seerr'];
+const types = ['sonarr', 'radarr', 'sabnzbd', 'prowlarr'];
 
 test('Sonarr and Radarr have the structure of the original apps', () => {
   const labels = (type: string) => appMenu(type).map((m) => m.label);
@@ -24,10 +24,10 @@ test('Sonarr and Radarr have the structure of the original apps', () => {
   assert.ok(settings.includes('Metadata Source'));
 });
 
-test('SABnzbd and Prowlarr show only what exists, Seerr nothing', () => {
+test('SABnzbd and Prowlarr show only what exists, an unknown type nothing', () => {
   assert.deepEqual(appMenu('sabnzbd').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Activity', ['Queue', 'History']], ['Settings', ['General', 'Folders', 'Servers', 'Categories', 'Switches', 'Sorting', 'Notifications', 'Scheduling', 'RSS', 'Special']], ['System', ['Status', 'Logs']]]);
   assert.deepEqual(appMenu('prowlarr').map((m) => [m.label, m.children?.map((c) => c.label)]), [['Indexers', undefined], ['Stats', undefined], ['Search', undefined], ['History', undefined], ['Settings', ['Indexer Proxies', 'Apps', 'Sync Profiles', 'Download Clients', 'Notifications', 'Tags', 'General', 'UI']], ['System', ['Status', 'Tasks', 'Backup', 'Updates', 'Logs']]]);
-  assert.deepEqual(appMenu('seerr'), []);
+  assert.deepEqual(appMenu('other'), []);
 });
 
 test('every menu point of every app leads to an existing page', () => {
@@ -95,7 +95,7 @@ test('an app with up to five points shows all of them and no More', () => {
   const bar = barOf(parseHash('#/app/x'), { id: 'x', type: 'sabnzbd' });
   assert.deepEqual(bar.items.map((e) => e.label), ['Activity', 'Settings', 'System']);
   assert.deepEqual(bar.more, []);
-  assert.deepEqual(barOf(parseHash('#/app/x'), { id: 'x', type: 'seerr' }).items, []);
+  assert.deepEqual(barOf(parseHash('#/app/x'), { id: 'x', type: 'other' }).items, []);
 });
 
 test('More is active when the page belongs to one of its points', () => {

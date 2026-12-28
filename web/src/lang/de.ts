@@ -898,7 +898,7 @@ export const de: Partial<Record<Key, Text>> = {
   'settings.instances': 'Instanzen',
   'settings.addInstance': 'Instanz hinzufügen',
   'settings.instancesFailed': 'Die Instanzen konnten nicht geladen werden: {error}',
-  'settings.noInstances': 'Noch keine Instanzen. Füge Sonarr, Radarr, SABnzbd, Prowlarr oder Seerr mit „Instanz hinzufügen“ hinzu.',
+  'settings.noInstances': 'Noch keine Instanzen. Füge Sonarr, Radarr, SABnzbd oder Prowlarr mit „Instanz hinzufügen“ hinzu.',
   'settings.col.id': 'ID',
   'settings.col.type': 'Typ',
   'settings.col.url': 'URL',

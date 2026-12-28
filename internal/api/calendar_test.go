@@ -419,10 +419,8 @@ func TestCalendarAsksAppsWithTheDocumentedRequests(t *testing.T) {
 
 func TestCalendarAsksOnlySonarrAndRadarr(t *testing.T) {
 	s := newCalendarSetup(t)
-	seerr := newUpstream(t, jsonHandler(`{}`))
-	addInstance(t, s.e, "req", "seerr", "Seerr", seerr.URL, seerrKey)
 	getCalendar(t, s.e, calendarNovember)
-	for name, u := range map[string]*upstream{"prowlarr": s.prowlr, "sabnzbd": s.sab, "seerr": seerr} {
+	for name, u := range map[string]*upstream{"prowlarr": s.prowlr, "sabnzbd": s.sab} {
 		if n := len(u.reqs); n != 0 {
 			t.Errorf("%s received %d requests, want 0", name, n)
 		}

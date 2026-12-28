@@ -33,7 +33,6 @@ var (
 		"sonarr":   arrReadPaths,
 		"radarr":   arrReadPaths,
 		"prowlarr": {"api/v1/indexer", "api/v1/indexerstats", "api/v1/history", "api/v1/health", "api/v1/system/status"},
-		"seerr":    {"api/v1/request", "api/v1/issue", "api/v1/status", "api/v1/movie", "api/v1/tv"},
 	}
 	arrReadPaths = []string{
 		"api/v3/queue", "api/v3/history", "api/v3/calendar", "api/v3/wanted", "api/v3/series", "api/v3/movie",

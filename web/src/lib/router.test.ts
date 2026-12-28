@@ -128,7 +128,7 @@ test('each app type opens on its home page, other types have no pages yet', () =
     if (r.area !== 'settings') assert.equal(pageOf('sabnzbd', { page: 'app', id: 'sab', ...r }), null, JSON.stringify(r));
     if (r.area !== 'system' && r.area !== 'settings') assert.equal(pageOf('prowlarr', { page: 'app', id: 'p', ...r }), null, JSON.stringify(r));
   }
-  assert.equal(pageOf('seerr', { page: 'app', id: 'seerr' }), null);
+  assert.equal(pageOf('other', { page: 'app', id: 'x' }), null);
 });
 
 test('detailHref leads to the detail page of a title in the library', () => {

@@ -311,16 +311,11 @@ func TestQueueAsksAppsWithTheDocumentedRequests(t *testing.T) {
 	}
 }
 
-func TestQueueIgnoresProwlarrAndSeerr(t *testing.T) {
+func TestQueueIgnoresProwlarr(t *testing.T) {
 	s := newQueueSetup(t)
-	seerr := newUpstream(t, jsonHandler(`{}`))
-	addInstance(t, s.e, "req", "seerr", "Seerr", seerr.URL, seerrKey)
 	getQueue(t, s.e)
 	if n := len(s.prowlr.reqs); n != 0 {
 		t.Errorf("prowlarr received %d requests, want 0", n)
-	}
-	if n := len(seerr.reqs); n != 0 {
-		t.Errorf("seerr received %d requests, want 0", n)
 	}
 }
 

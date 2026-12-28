@@ -138,9 +138,8 @@ func TestResetKeyOfSabnzbdUsesTheAnswer(t *testing.T) {
 func TestResetKeyFailures(t *testing.T) {
 	e := newEnv(t, "ARRHUB_GONE_TYPE=sonarr", "ARRHUB_GONE_URL="+closedURL(t), "ARRHUB_GONE_APIKEY="+sonarrKey,
 		"ARRHUB_NO_TYPE=radarr", "ARRHUB_NO_URL="+newUpstream(t, unauthorizedHandler).URL, "ARRHUB_NO_APIKEY="+radarrKey,
-		"ARRHUB_SAB_TYPE=sabnzbd", "ARRHUB_SAB_URL="+newUpstream(t, versionHandler).URL, "ARRHUB_SAB_APIKEY="+sabKey,
-		"ARRHUB_SEERR_TYPE=seerr", "ARRHUB_SEERR_URL="+closedURL(t), "ARRHUB_SEERR_APIKEY="+seerrKey)
-	for id, want := range map[string]int{"gone": http.StatusBadGateway, "no": http.StatusBadGateway, "sab": http.StatusBadGateway, "seerr": http.StatusBadRequest, "nope": http.StatusNotFound} {
+		"ARRHUB_SAB_TYPE=sabnzbd", "ARRHUB_SAB_URL="+newUpstream(t, versionHandler).URL, "ARRHUB_SAB_APIKEY="+sabKey)
+	for id, want := range map[string]int{"gone": http.StatusBadGateway, "no": http.StatusBadGateway, "sab": http.StatusBadGateway, "nope": http.StatusNotFound} {
 		e.wantError(e.do(http.MethodPost, "/api/instances/"+id+"/resetkey", ""), want)
 	}
 }

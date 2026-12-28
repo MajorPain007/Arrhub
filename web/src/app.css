@@ -34,7 +34,6 @@
   --app-radarr: #ffc230;
   --app-prowlarr: #f1a671;
   --app-sabnzbd: #71cb7e;
-  --app-seerr: #c0abfb;
   --track: #2a2a2a;
   --ambient-shade: rgba(14, 16, 22, 0.58);
   --scrim: rgba(0, 0, 0, 0.24);
@@ -189,7 +188,6 @@ html[data-theme="light"] {
   --app-radarr: #6b4a00;
   --app-prowlarr: #7d3400;
   --app-sabnzbd: #0b5e1d;
-  --app-seerr: #4f28b0;
   --track: #d8d8de;
   --ambient-shade: rgba(255, 255, 255, 0.62);
   --scrim: rgba(255, 255, 255, 0.26);

@@ -378,27 +378,9 @@ func TestOverviewProwlarrHasVersionAndHealthButNoQueueOrDisks(t *testing.T) {
 	}
 }
 
-func TestOverviewSeerrHasVersionOnly(t *testing.T) {
-	e := newEnv(t)
-	seerr := newUpstream(t, ovRoutes(map[string]string{"/api/v1/status": `{"version":"2.0.0"}`}))
-	addInstance(t, e, "req", "seerr", "Seerr", seerr.URL, seerrKey)
-
-	r, _ := ovGet(t, e)
-	in := ovFind(t, r, "req")
-	if in.Type != "seerr" || !in.Reachable || in.Version != "2.0.0" || len(in.Errors) != 0 {
-		t.Errorf("seerr = %+v", in)
-	}
-	if in.Queue != 0 || len(in.Health) != 0 || len(in.Disks) != 0 || in.Series != 0 || in.Movies != 0 {
-		t.Errorf("seerr has numbers it should not have: %+v", in)
-	}
-	if got := ovPaths(seerr); !slices.Equal(got, []string{"GET /api/v1/status"}) {
-		t.Errorf("seerr requests = %v, want only GET /api/v1/status", got)
-	}
-}
-
 func TestOverviewIncludesShortLabelOfEachInstance(t *testing.T) {
-	e := newEnv(t, append(envInstance("alpha", "seerr", "http://127.0.0.1:1", seerrKey), "ARRHUB_ALPHA_SHORT=Ani")...)
-	if err := e.cfg.Add(config.Instance{ID: "beta", Type: "seerr", Name: "Beta", URL: "http://127.0.0.1:1", APIKey: otherKey, Short: "Be"}); err != nil {
+	e := newEnv(t, append(envInstance("alpha", "prowlarr", "http://127.0.0.1:1", prowlarrKey), "ARRHUB_ALPHA_SHORT=Ani")...)
+	if err := e.cfg.Add(config.Instance{ID: "beta", Type: "prowlarr", Name: "Beta", URL: "http://127.0.0.1:1", APIKey: otherKey, Short: "Be"}); err != nil {
 		t.Fatal(err)
 	}
 	r, _ := ovGet(t, e)

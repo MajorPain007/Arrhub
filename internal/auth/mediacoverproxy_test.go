@@ -35,7 +35,6 @@ func TestProxyMediaCoverProxyExemptionIsNarrow(t *testing.T) {
 	cases := []guardCase{
 		{"sab", http.MethodGet, "/api/i/sab/MediaCoverProxy/abc123/poster.jpg", img, http.StatusForbidden},
 		{"prowlarr", http.MethodGet, "/api/i/prowlarr/MediaCoverProxy/abc123/poster.jpg", img, http.StatusForbidden},
-		{"seerr", http.MethodGet, "/api/i/seerr/MediaCoverProxy/abc123/poster.jpg", img, http.StatusForbidden},
 		{"POST", http.MethodPost, good, img, http.StatusForbidden},
 		{"PUT", http.MethodPut, good, img, http.StatusForbidden},
 		{"DELETE", http.MethodDelete, good, img, http.StatusForbidden},

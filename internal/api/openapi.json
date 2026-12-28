@@ -288,7 +288,7 @@
           "Proxy"
         ],
         "summary": "Read from an instance",
-        "description": "Sonarr, Radarr, Prowlarr and Seerr get the header X-Api-Key, SABnzbd gets apikey in the query (for example api?mode=queue&output=json). Read tokens may only use a fixed list of paths, see the README; every answer to a read token has its secrets hidden.",
+        "description": "Sonarr, Radarr and Prowlarr get the header X-Api-Key, SABnzbd gets apikey in the query (for example api?mode=queue&output=json). Read tokens may only use a fixed list of paths, see the README; every answer to a read token has its secrets hidden.",
         "x-arrhub-access": "read",
         "parameters": [
           {
@@ -2312,8 +2312,7 @@
               "sonarr",
               "radarr",
               "sabnzbd",
-              "prowlarr",
-              "seerr"
+              "prowlarr"
             ]
           },
           "name": {
@@ -2369,8 +2368,7 @@
               "sonarr",
               "radarr",
               "sabnzbd",
-              "prowlarr",
-              "seerr"
+              "prowlarr"
             ]
           },
           "name": {
@@ -2419,8 +2417,7 @@
               "sonarr",
               "radarr",
               "sabnzbd",
-              "prowlarr",
-              "seerr"
+              "prowlarr"
             ]
           },
           "name": {
@@ -3542,8 +3539,7 @@
               "sonarr",
               "radarr",
               "sabnzbd",
-              "prowlarr",
-              "seerr"
+              "prowlarr"
             ]
           },
           "name": {
@@ -3572,7 +3568,7 @@
             "items": {
               "$ref": "#/components/schemas/OverviewHealth"
             },
-            "description": "Health messages of Sonarr, Radarr and Prowlarr; empty for SABnzbd and Seerr."
+            "description": "Health messages of Sonarr, Radarr and Prowlarr; empty for SABnzbd."
           },
           "latest": {
             "type": "array",

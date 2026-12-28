@@ -24,7 +24,6 @@ const (
 	sonarrKey   = "sk-sonarr-0123456789abcdef"
 	radarrKey   = "sk-radarr-fedcba9876543210"
 	prowlarrKey = "sk-prowlarr-a1b2c3d4e5f6a7b8"
-	seerrKey    = "sk-seerr-00ff11ee22dd33cc"
 	sabKey      = "sk-sabnzbd-9f8e7d6c5b4a3921"
 
 	browserCookie = "arrhub_session=browsersessionvalue123"
@@ -121,7 +120,7 @@ func newEnvCfg(t *testing.T, cfg *config.Config) *env {
 		p:    proxy.New(cfg, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))),
 		logs: logs,
 		secrets: []string{
-			sonarrKey, radarrKey, prowlarrKey, seerrKey, sabKey,
+			sonarrKey, radarrKey, prowlarrKey, sabKey,
 			browserCookie, browserAuth, browserKey, browserQuery,
 			"browsersessionvalue123", "browsertokenvalue456",
 		},
@@ -218,7 +217,6 @@ func TestForwardsPathQueryAndAPIKey(t *testing.T) {
 		{"sonarr", "sonarr", sonarrKey, "/api/v3/series"},
 		{"radarr", "radarr", radarrKey, "/api/v3/movie"},
 		{"prowlarr", "prowlarr", prowlarrKey, "/api/v1/indexer"},
-		{"seerr", "seerr", seerrKey, "/api/v1/status"},
 	}
 	bases := map[string]string{"plain": "", "subpath": "/base", "subpath with trailing slash": "/base/"}
 	for _, c := range cases {
@@ -364,7 +362,6 @@ func TestBrowserCredentialsAreStripped(t *testing.T) {
 		id, typ, key string
 	}{
 		{"sonarr", "sonarr", sonarrKey},
-		{"seerr", "seerr", seerrKey},
 		{"sab", "sabnzbd", sabKey},
 	} {
 		t.Run(c.typ, func(t *testing.T) {

@@ -28,13 +28,12 @@ const (
 	sonarrKey   = "sk-sonarr-0123456789abcdef"
 	radarrKey   = "sk-radarr-fedcba9876543210"
 	prowlarrKey = "sk-prowlarr-a1b2c3d4e5f6a7b8"
-	seerrKey    = "sk-seerr-00ff11ee22dd33cc"
 	sabKey      = "sk-sabnzbd-9f8e7d6c5b4a3921"
 	newKey      = "sk-new-instance-55aa66bb77cc"
 	otherKey    = "sk-replaced-key-88dd99ee00ff"
 )
 
-var allKeys = []string{sonarrKey, radarrKey, prowlarrKey, seerrKey, sabKey, newKey, otherKey}
+var allKeys = []string{sonarrKey, radarrKey, prowlarrKey, sabKey, newKey, otherKey}
 
 type seen struct {
 	method string
@@ -532,7 +531,6 @@ func diagCases(prefix string) []diagCase {
 		{"sonarr", sonarrKey, headerKey(sonarrKey, prefix+"/api/v3/system/status")},
 		{"radarr", radarrKey, headerKey(radarrKey, prefix+"/api/v3/system/status")},
 		{"prowlarr", prowlarrKey, headerKey(prowlarrKey, prefix+"/api/v1/system/status")},
-		{"seerr", seerrKey, headerKey(seerrKey, prefix+"/api/v1/status")},
 		{"sabnzbd", sabKey, func(t *testing.T, s seen) {
 			t.Helper()
 			if s.path != prefix+"/api" {

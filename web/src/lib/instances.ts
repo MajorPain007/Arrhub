@@ -43,7 +43,6 @@ export const typeLabels: Record<string, string> = {
   radarr: 'Radarr',
   sabnzbd: 'SABnzbd',
   prowlarr: 'Prowlarr',
-  seerr: 'Seerr',
 };
 
 export function groupByType(list: Instance[]): Group[] {
@@ -56,7 +55,7 @@ export function groupByType(list: Instance[]): Group[] {
     .filter((g) => g.instances.length > 0);
 }
 
-const defaultPorts: Record<string, number> = { sonarr: 8989, radarr: 7878, sabnzbd: 8080, prowlarr: 9696, seerr: 5055 };
+const defaultPorts: Record<string, number> = { sonarr: 8989, radarr: 7878, sabnzbd: 8080, prowlarr: 9696 };
 
 export function urlExample(type: string): string {
   return `http://${type}:${defaultPorts[type]}`;

@@ -33,7 +33,7 @@ export function healthPath(type: string, id: string): string | null {
   if (type === 'sonarr' || type === 'radarr') return `/api/i/${id}/api/v3/health`;
   if (type === 'prowlarr') return `/api/i/${id}/api/v1/health`;
   if (type === 'sabnzbd') return `/api/i/${id}/api?mode=version&output=json`;
-  return type === 'seerr' ? `/api/i/${id}/api/v1/status` : null;
+  return null;
 }
 
 export function countsOf(body: unknown): Counts {

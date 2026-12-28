@@ -8,14 +8,13 @@ function inst(id: string, type: string, name: string): Instance {
 
 test('instances are grouped by type in a fixed order and sorted by name', () => {
   const groups = groupByType([
-    inst('seerr', 'seerr', 'Seerr'),
     inst('aaa', 'sonarr', 'TV 4K'),
     inst('sab', 'sabnzbd', 'SABnzbd'),
     inst('zzz', 'sonarr', 'Anime'),
     inst('movies', 'radarr', 'Movies'),
     inst('idx', 'prowlarr', 'Prowlarr'),
   ]);
-  assert.deepEqual(groups.map((g) => g.label), ['Sonarr', 'Radarr', 'SABnzbd', 'Prowlarr', 'Seerr']);
+  assert.deepEqual(groups.map((g) => g.label), ['Sonarr', 'Radarr', 'SABnzbd', 'Prowlarr']);
   assert.deepEqual(groups[0].instances.map((i) => i.id), ['zzz', 'aaa']);
   assert.equal(groups[0].type, 'sonarr');
 });
@@ -44,5 +43,4 @@ test('every type has an example URL with its default port', () => {
   assert.equal(urlExample('radarr'), 'http://radarr:7878');
   assert.equal(urlExample('sabnzbd'), 'http://sabnzbd:8080');
   assert.equal(urlExample('prowlarr'), 'http://prowlarr:9696');
-  assert.equal(urlExample('seerr'), 'http://seerr:5055');
 });

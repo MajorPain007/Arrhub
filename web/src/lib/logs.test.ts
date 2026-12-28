@@ -5,7 +5,7 @@ import { filterRows, logKind, pickInstance, sabLogPath, sabRows } from './logs.t
 test('the arr apps have logs of their own, SABnzbd uses warnings, others have none', () => {
   for (const t of ['sonarr', 'radarr', 'prowlarr']) assert.equal(logKind(t), 'arr', t);
   assert.equal(logKind('sabnzbd'), 'sab');
-  for (const t of ['seerr', 'unknown', '', 'Sonarr']) assert.equal(logKind(t), 'none', t);
+  for (const t of ['unknown', '', 'Sonarr']) assert.equal(logKind(t), 'none', t);
 });
 
 test('pickInstance keeps the stored id when it exists, else the first one, else empty', () => {

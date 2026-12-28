@@ -180,7 +180,7 @@ test('the app colours stay readable as text on every glass frame in both modes o
         const peak = composite(v['--ambient-shade'], bg);
         for (const frame of FRAMES) {
           const surface = composite(v[frame], peak);
-          for (const name of ['--app-sonarr', '--app-radarr', '--app-prowlarr', '--app-sabnzbd', '--app-seerr']) {
+          for (const name of ['--app-sonarr', '--app-radarr', '--app-prowlarr', '--app-sabnzbd']) {
             const c = contrast(v[name], surface);
             if (c < 4.5) bad.push(`${mode}/${level}/${bg}: ${name} on ${frame} is ${c.toFixed(2)}`);
           }

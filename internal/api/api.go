@@ -42,7 +42,6 @@ var statusRequests = map[string]struct{ path, query string }{
 	"sonarr":   {"api/v3/system/status", ""},
 	"radarr":   {"api/v3/system/status", ""},
 	"prowlarr": {"api/v1/system/status", ""},
-	"seerr":    {"api/v1/status", ""},
 	"sabnzbd":  {"api", "mode=version&output=json"},
 }
 

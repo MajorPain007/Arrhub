@@ -145,7 +145,6 @@ func TestTokenReadScopeAllowList(t *testing.T) {
 		{http.MethodGet, "/api/i/prowlarr/api/v1/indexerstats"},
 		{http.MethodGet, "/api/i/sab/api?mode=queue"},
 		{http.MethodGet, "/api/i/sab/api?mode=server_stats&output=json"},
-		{http.MethodGet, "/api/i/seerr/api/v1/movie/603"},
 	}
 	for _, rest := range []string{
 		"api/v3/queue", "api/v3/history", "api/v3/calendar", "api/v3/wanted/missing", "api/v3/series", "api/v3/movie",
@@ -158,9 +157,6 @@ func TestTokenReadScopeAllowList(t *testing.T) {
 	}
 	for _, rest := range []string{"indexer", "indexerstats", "history", "health", "system/status"} {
 		allowed = append(allowed, struct{ method, path string }{http.MethodGet, "/api/i/prowlarr/api/v1/" + rest})
-	}
-	for _, rest := range []string{"request", "issue/4", "status", "movie", "tv/1399"} {
-		allowed = append(allowed, struct{ method, path string }{http.MethodGet, "/api/i/seerr/api/v1/" + rest})
 	}
 	for _, mode := range []string{"queue", "history", "version", "warnings", "server_stats"} {
 		allowed = append(allowed, struct{ method, path string }{http.MethodGet, "/api/i/sab/api?output=json&mode=" + mode})
@@ -181,7 +177,6 @@ func TestTokenReadScopeAllowList(t *testing.T) {
 		{http.MethodGet, "/api/i/unknown/api/v3/queue"},
 		{http.MethodGet, "/api/i/prowlarr/api/v1/indexerproxy"},
 		{http.MethodGet, "/api/i/prowlarr/api/v3/queue"},
-		{http.MethodGet, "/api/i/seerr/api/v1/settings/main"},
 		{http.MethodGet, "/api/i/sab/sabnzbd/api?mode=queue"},
 		{http.MethodGet, "/api/i/sab/api/x?mode=queue"},
 		{http.MethodPost, "/api/i/sonarr/api/v3/queue"},
