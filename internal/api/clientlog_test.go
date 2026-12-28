@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MajorPain007/arrhub/internal/api"
 )
@@ -255,6 +256,9 @@ func TestClientLogAcceptsTheLimits(t *testing.T) {
 
 func TestClientLogLimitsEntriesPerMinute(t *testing.T) {
 	e := newEnv(t)
+	if now := time.Now(); now.Second() >= 50 {
+		time.Sleep(time.Until(now.Truncate(time.Minute).Add(time.Minute)))
+	}
 	for i := range 30 {
 		e.want(e.post(entryBody("error", "#/", fmt.Sprintf("loop %d", i), ""), ""), http.StatusNoContent)
 	}
