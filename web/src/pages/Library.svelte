@@ -1694,6 +1694,11 @@
       padding: 0;
     }
 
+    .nw[data-label] {
+      white-space: normal;
+      hyphens: auto;
+    }
+
     .tablewrap td[data-label]::before {
       display: block;
       flex: none;
