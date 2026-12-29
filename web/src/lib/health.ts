@@ -15,7 +15,7 @@ export function healthLabel(c: Counts): string {
 }
 
 export function healthTitle(c: Counts): string {
-  const parts = [c.errors ? t('health.errors', { count: c.errors }) : '', c.warnings ? t('health.warnings', { count: c.warnings }) : ''];
+  const parts = [c.errors ? `${t('diag.error')}: ${c.errors}` : '', c.warnings ? `${t('health.warn')}: ${c.warnings}` : ''];
   return parts.filter(Boolean).join(', ');
 }
 

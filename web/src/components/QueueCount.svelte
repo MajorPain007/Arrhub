@@ -9,7 +9,7 @@
   $effect(() => watchQueue());
 </script>
 
-{#if n > 0}<b class="qc" role="img" aria-label={t('overview.queued', { count: n })}>{n > 99 ? '99+' : n}</b>{/if}
+{#if n > 0}<b class="qc" role="img" aria-label={`${t('menu.queue')}: ${n}`}>{n > 99 ? '99+' : n}</b>{/if}
 
 <style>
   .qc {

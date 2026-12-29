@@ -82,7 +82,7 @@ test('in an app the queue shows only its rows and its downloader, with the SAB p
 
 test('the overview sidebar has the global pages on top and the system pages below', () => {
   const side = overviewSidebar(parseHash('#/'));
-  assert.deepEqual(side.top.map((e) => [e.label, e.href]), [['Dashboard', '#/'], ['Activity', '#/activity'], ['Calendar', '#/calendar'], ['Logs', '#/logs']]);
+  assert.deepEqual(side.top.map((e) => [e.label, e.href]), [['Overview', '#/'], ['Activity', '#/activity'], ['Calendar', '#/calendar'], ['Logs', '#/logs']]);
   assert.deepEqual(side.bottom.map((e) => [e.label, e.href]), [['Settings', hrefFor({ page: 'settings' })], ['Diagnostics', hrefFor({ page: 'diagnostics' })], ['API', hrefFor({ page: 'api' })]]);
 });
 
@@ -91,7 +91,7 @@ test('exactly one sidebar entry is active on a global page, none in an app', () 
     const side = overviewSidebar(parseHash(hash));
     return [...side.top, ...side.bottom].filter((e) => e.active).map((e) => e.label);
   };
-  assert.deepEqual(activeOf('#/'), ['Dashboard']);
+  assert.deepEqual(activeOf('#/'), ['Overview']);
   assert.deepEqual(activeOf('#/calendar'), ['Calendar']);
   assert.deepEqual(activeOf('#/activity/history'), ['Activity']);
   assert.deepEqual(activeOf('#/logs'), ['Logs']);

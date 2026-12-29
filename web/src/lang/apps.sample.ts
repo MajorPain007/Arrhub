@@ -767,5 +767,6 @@ export const germanApps: AppTexts = {
     SslPort: 'SSL-Portnummer',
     OidcAuthority: 'OIDC-Anbieter (Issuer-URL)',
     OidcUserIdentifier: 'OIDC-Benutzerkennung',
+    ConnectionLost: 'Verbindung unterbrochen',
   },
 };

@@ -84,8 +84,8 @@
     <input
       class="input"
       type="search"
-      placeholder={t('search.all')}
-      aria-label={t('search.all')}
+      placeholder={t('search.label')}
+      aria-label={t('search.label')}
       autocomplete="off"
       bind:this={input}
       bind:value={term}
@@ -95,9 +95,9 @@
       aria-activedescendant={active >= 0 ? optionId(active) : undefined}
       onkeydown={keydown}
     />
-    <button class="btn ghost close" aria-label={t('search.close')} onclick={close}>{t('common.close')}</button>
+    <button class="btn ghost close" aria-label={t('common.close')} onclick={close}>{t('common.close')}</button>
     {#if showing}
-      <div class="results" id="search-results" role="listbox" aria-label={t('search.results')}>
+      <div class="results" id="search-results" role="listbox" aria-label={t('search.label')}>
         {#if failure}
           <p class="dim note">{failure}</p>
         {:else if lists === null}
@@ -114,8 +114,8 @@
           {/each}
         {:else}
           {#if note}<p class="dim note">{note}</p>{/if}
-          <p class="dim note">{t('search.noMatch', { term: term.trim() })}</p>
-          <p class="note">{t('search.addTo', { term: term.trim() })}</p>
+          <p class="dim note">{t('add.noResults')}</p>
+          <p class="note">{t('menu.addNew')}</p>
           {#each targets as target (target.instance)}
             <a class="hit" href={target.href} onclick={close}><Icon name="plus" size={16} /><span class="name">{target.name}</span></a>
           {/each}

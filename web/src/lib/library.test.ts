@@ -98,10 +98,10 @@ test('statuses lists each status once, sorted', () => {
 });
 
 test('the header shows the latest title, else a loading, error or empty text', () => {
-  assert.deepEqual(latestHead('ready', 'Show'), { eyebrow: 'Latest addition', title: 'Show' });
+  assert.deepEqual(latestHead('ready', 'Show'), { eyebrow: 'Added', title: 'Show' });
   assert.equal(latestHead('loading').title, 'Loading');
-  assert.equal(latestHead('unreachable').title, 'The libraries could not be loaded');
-  assert.equal(latestHead('ready').title, 'Nothing yet');
+  assert.equal(latestHead('unreachable').title, 'Connection Lost');
+  assert.equal(latestHead('ready').title, 'No results found');
 });
 
 const edit = (type: 'sonarr' | 'radarr', ids: number[], change: BulkChange) => bulkEditCall(type, 'i1', ids, change);

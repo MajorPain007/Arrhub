@@ -44,7 +44,7 @@
           [t('overview.episodes'), o.totals.episodes, String],
           [t('overview.movies'), o.totals.movies, String],
           [t('overview.size'), o.totals.size, sizeText],
-          [t('overview.inQueue'), o.totals.queue, String],
+          [t('menu.queue'), o.totals.queue, String],
           [t('overview.speed'), o.totals.speed, rate],
         ]
       : [];
@@ -98,7 +98,7 @@
         await request('PUT', '/api/overview/layout', draft);
         layout = draft;
       } catch (e) {
-        toast(t('overview.layoutFailed', { error: messageOf(e) }));
+        toast(messageOf(e));
         saving = false;
         return;
       }
@@ -151,7 +151,7 @@
   {#if hasArr && onBoard}<Guard><MediaSearch instances={onBoard} /></Guard>{/if}
 
   {#if error}
-    <Notice>{t('overview.failed.load', { error })}</Notice>
+    <Notice>{error}</Notice>
   {/if}
   {#if instances?.length === 0}
     <Notice kind="info">{t('overview.noInstances')} <a href={hrefFor({ page: 'settings' })}>{t('title.settings')}</a>.</Notice>
@@ -160,9 +160,8 @@
   {#if layout}
     <div class="customize">
       {#if editing}
-        <span class="dim">{t('overview.dragHint')}</span>
         <button class="btn small ghost" onclick={() => (draft = defaultLayout())}>{t('overview.reset')}</button>
-        <button class="btn small primary" disabled={saving} onclick={done}>{t('common.done')}</button>
+        <button class="btn small primary" disabled={saving} onclick={done}>{t('arr.save')}</button>
       {:else if !layoutFailed}
         <button class="btn small ghost" onclick={() => { draft = layout; editing = true; }}><Icon name="settings" size={16} /> {t('overview.customize')}</button>
       {:else}
@@ -172,14 +171,13 @@
     </div>
 
     {#if editing && draft}
-      <ul class="edit" aria-label={t('overview.sections')}>
+      <ul class="edit" aria-label={t('overview.customize')}>
         {#each draft.order as id, n (id)}
           <li class:off={draft.hidden.includes(id)} class:over={overId === id} ondragover={(e) => { e.preventDefault(); overId = id; }} ondrop={() => drop(id)} ondragleave={() => (overId = '')}>
-            <button class="grip" data-id={id} data-act="grip" draggable="true" ondragstart={() => (dragId = id)} ondragend={() => { dragId = ''; overId = ''; }} onkeydown={(e) => key(e, id)} aria-label={t('overview.move', { name: titleOf(id) })}>⋮⋮</button>
-            <span class="what">{titleOf(id)}</span>
-            <button class="btn small ghost" data-id={id} data-act="up" aria-label={t('overview.moveUp', { name: titleOf(id) })} disabled={n === 0} onclick={() => step(id, -1, 'up')}>↑</button>
-            <button class="btn small ghost" data-id={id} data-act="down" aria-label={t('overview.moveDown', { name: titleOf(id) })} disabled={n === draft.order.length - 1} onclick={() => step(id, 1, 'down')}>↓</button>
-            <label class="show"><input type="checkbox" aria-label={t('overview.show', { name: titleOf(id) })} checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> {t('common.show')}</label>
+            <button class="grip" data-id={id} data-act="grip" draggable="true" ondragstart={() => (dragId = id)} ondragend={() => { dragId = ''; overId = ''; }} onkeydown={(e) => key(e, id)} aria-label={titleOf(id)}>⋮⋮</button>
+            <label class="what"><input type="checkbox" checked={!draft.hidden.includes(id)} onchange={() => (draft = toggle(draft!, id))} /> {titleOf(id)}</label>
+            <button class="btn small ghost" data-id={id} data-act="up" aria-label={`${titleOf(id)} ↑`} disabled={n === 0} onclick={() => step(id, -1, 'up')}>↑</button>
+            <button class="btn small ghost" data-id={id} data-act="down" aria-label={`${titleOf(id)} ↓`} disabled={n === draft.order.length - 1} onclick={() => step(id, 1, 'down')}>↓</button>
           </li>
         {/each}
       </ul>
@@ -199,7 +197,7 @@
     <section>
       <h2 class="title">{t('overview.section.stats')}</h2>
       {#if !data && !error}
-        <Skeleton rows={2} label={t('overview.loadingTotals')} />
+        <Skeleton rows={2} label={t('common.loading')} />
       {/if}
       <div class="stats">
         {#each stats as [label, value, format], n (label)}
@@ -208,7 +206,7 @@
       </div>
       {#if roots.length}
         <ul class="roots">
-          {#each roots as r (r.key)}<li><span class="badge">{r.instance}</span> <span class="path">{r.name}</span> <span class="dim">{t('overview.free', { size: sizeText(r.free) })}</span></li>{/each}
+          {#each roots as r (r.key)}<li><span class="badge">{r.instance}</span> <span class="path">{r.name}</span> <span class="dim">{t('overview.free', { freeSpace: sizeText(r.free) })}</span></li>{/each}
         </ul>
       {/if}
     </section>
@@ -221,16 +219,16 @@
           <a class="tile rise lift" style:--i={n} style="--app: var(--app-{i.type})" href={hrefFor({ page: 'app', id: i.id })}>
             <span class="head"><b class="dot {state}" class:breathe={breathes(state)}></b><span class="name">{i.name || i.id}</span><span class="dim">{typeLabels[i.type] ?? i.type}</span></span>
             {#if !ready}
-              <span class="facts dim">{error ? t('overview.notLoaded') : t('common.loading')}</span>
+              <span class="facts dim">{error ? t('health.err') : t('common.loading')}</span>
             {:else if i.reachable}
               <span class="facts dim">
                 <span>{t('overview.version', { version: i.version })}</span>
                 {#if i.type === 'sabnzbd'}<span>{i.paused ? t('overview.paused') : rate(i.speed)}</span>{/if}
-                {#if i.type !== 'prowlarr'}<span>{t('overview.queued', { count: i.queue })}</span>{/if}
-                {#if freeText(i.disks)}<span>{t('overview.free', { size: freeText(i.disks) })}</span>{/if}
+                {#if i.type !== 'prowlarr'}<span>{t('menu.queue')}: {i.queue}</span>{/if}
+                {#if freeText(i.disks)}<span>{t('overview.free', { freeSpace: freeText(i.disks) })}</span>{/if}
               </span>
               {#each i.health.slice(0, 2) as h, k (k)}<span class="problem {h.type.toLowerCase() === 'error' ? 'err' : 'warn'}">{h.message}</span>{/each}
-              {#if i.health.length > 2}<span class="dim">{t('overview.andMore', { count: i.health.length - 2 })}</span>{/if}
+              {#if i.health.length > 2}<span class="dim">+{i.health.length - 2}</span>{/if}
             {:else}
               <span class="problem err">{i.errors[0] ?? t('health.err')}</span>
             {/if}
@@ -244,9 +242,9 @@
     <section>
       <h2 class="title">{t('overview.section.needs')}</h2>
       {#if !data}
-        {#if !error}<Skeleton rows={1} label={t('overview.checking')} />{/if}
+        {#if !error}<Skeleton rows={1} label={t('common.loading')} />{/if}
       {:else if needs.length === 0}
-        <Empty icon="check" text={t('overview.noNeeds')} />
+        <Empty icon="check" text={t('sys.noIssues')} />
       {:else}
         <ul class="needs">
           {#each needs as a, n (a.key)}
@@ -279,9 +277,9 @@
     <section>
       <h2 class="title">{t('overview.section.coming')}</h2>
       {#if soonError}
-        <Notice>{t('calendar.failed', { error: soonError })}</Notice>
+        <Notice>{`${t('calendar.failed')}: ${soonError}`}</Notice>
       {:else if soon === null}
-        <Skeleton rows={2} label={t('calendar.loading')} />
+        <Skeleton rows={2} label={t('common.loading')} />
       {:else if coming.length === 0}
         <Empty icon="calendar" text={t('overview.noComing')} />
       {:else}
@@ -362,14 +360,10 @@
   }
 
   .edit .what {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .show {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: var(--s1);
+    gap: var(--s2);
+    min-width: 0;
     cursor: pointer;
   }
 

@@ -162,8 +162,8 @@ test('libraryCache passes errors on and does not remember them', async () => {
 
 test('partialNote stays quiet when every library answered and counts the missing ones otherwise', () => {
   assert.equal(partialNote(0, 3), '');
-  assert.equal(partialNote(1, 3), '1 of 3 libraries did not answer, results may be incomplete');
-  assert.equal(partialNote(1, 1), '1 of 1 library did not answer, results may be incomplete');
+  assert.equal(partialNote(1, 3), 'Connection Lost (1/3)');
+  assert.equal(partialNote(1, 1), 'Connection Lost (1/1)');
 });
 
 test('hits of the current app come first, each group still sorted as before', () => {
@@ -179,6 +179,6 @@ test('hits of the current app come first, each group still sorted as before', ()
 
 test('partialNote speaks German with a German interface', () => {
   useLang('de', germanApps);
-  assert.equal(partialNote(1, 3), '1 von 3 Bibliotheken ohne Antwort, die Treffer sind vielleicht unvollständig');
+  assert.equal(partialNote(1, 3), 'Verbindung unterbrochen (1/3)');
   useLang('en');
 });

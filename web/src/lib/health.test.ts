@@ -23,11 +23,11 @@ test('the badge shows the sum, nothing when all is well', () => {
   assert.equal(healthLabel({ errors: 0, warnings: 1 }), '1');
 });
 
-test('the tooltip names errors first, in singular or plural', () => {
+test('the tooltip names errors first, each with its number', () => {
   assert.equal(healthTitle({ errors: 0, warnings: 0 }), '');
-  assert.equal(healthTitle({ errors: 1, warnings: 2 }), '1 error, 2 warnings');
-  assert.equal(healthTitle({ errors: 2, warnings: 0 }), '2 errors');
-  assert.equal(healthTitle({ errors: 0, warnings: 1 }), '1 warning');
+  assert.equal(healthTitle({ errors: 1, warnings: 2 }), 'Error: 1, Warning: 2');
+  assert.equal(healthTitle({ errors: 2, warnings: 0 }), 'Error: 2');
+  assert.equal(healthTitle({ errors: 0, warnings: 1 }), 'Warning: 1');
 });
 
 test('health is read from Sonarr, Radarr and Prowlarr, SABnzbd is only asked for its version', () => {
@@ -54,9 +54,9 @@ test('the dot is green without messages, yellow with a warning, red with an erro
 
 test('health titles and state labels follow the language', () => {
   useLang('de', germanApps);
-  assert.equal(healthTitle({ errors: 1, warnings: 2 }), '1 Fehler, 2 Warnungen');
-  assert.equal(healthTitle({ errors: 0, warnings: 1 }), '1 Warnung');
-  assert.equal(tipOf('TV', null), 'TV · Nicht erreichbar');
+  assert.equal(healthTitle({ errors: 1, warnings: 2 }), 'Fehler: 1, Warnung: 2');
+  assert.equal(healthTitle({ errors: 0, warnings: 1 }), 'Warnung: 1');
+  assert.equal(tipOf('TV', null), 'TV · Verbindung unterbrochen');
   useLang('en');
-  assert.equal(tipOf('TV', undefined), 'TV · Checking…');
+  assert.equal(tipOf('TV', undefined), 'TV · Loading');
 });

@@ -99,7 +99,7 @@
     {/if}
     <div class="actions">
       <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{check ? t('common.close') : t('common.cancel')}</button>
-      <button type="button" class="btn" disabled={busy} onclick={() => save(true)}>{busy ? t('common.working') : t('instance.saveTest')}</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => save(true)}>{busy ? t('common.loading') : t('instance.saveTest')}</button>
       <button class="btn primary" disabled={busy}>{t('instance.save')}</button>
     </div>
   </form>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { maxSearches, canStart, addSearch, finishSearch, failSearch, removeSearch, searchError, doneText, pillText, type SearchEntry } from './searches.ts';
+import { maxSearches, canStart, addSearch, finishSearch, failSearch, removeSearch, searchError, pillText, type SearchEntry } from './searches.ts';
 import type { ReleaseRow } from './releases.ts';
 
 const entry = (id: number, state: SearchEntry['state'] = 'running', title = `T${id}`): SearchEntry => ({
@@ -86,15 +86,8 @@ test('searchError rewrites only the 502 timeout', () => {
   assert.equal(searchError({ message: 'no answer in time' }, 15 * 60_000), 'no answer in time');
 });
 
-test('doneText', () => {
-  const d = (n: number) => ({ ...entry(1, 'done', 'Show'), rows: Array.from({ length: n }, (_, i) => release(String(i))) });
-  assert.equal(doneText(d(0)), 'Search for Show done – 0 releases');
-  assert.equal(doneText(d(1)), 'Search for Show done – 1 release');
-  assert.equal(doneText(d(12)), 'Search for Show done – 12 releases');
-});
-
 test('pillText', () => {
   assert.equal(pillText(entry(1, 'running', 'Show')), 'Show');
   assert.equal(pillText({ ...entry(1, 'done', 'Show'), rows: [release('a'), release('b')] }), 'Show · 2');
-  assert.equal(pillText(entry(1, 'error', 'Show')), 'Show · failed');
+  assert.equal(pillText(entry(1, 'error', 'Show')), 'Show · Failed');
 });

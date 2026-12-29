@@ -412,9 +412,9 @@ export async function loadLists(instances: { id: string; type: string; name: str
 export type AddedStatus = 'loading' | 'ready' | 'unreachable';
 
 export function latestHead(status: AddedStatus, latest?: string): { eyebrow: string; title: string } {
-  if (latest) return { eyebrow: t('overview.latest'), title: latest };
-  const title = status === 'loading' ? t('common.loading') : status === 'unreachable' ? t('overview.librariesFailed') : t('overview.nothingYet');
-  return { eyebrow: t('overview.justAdded'), title };
+  if (latest) return { eyebrow: t('overview.section.recent'), title: latest };
+  const title = status === 'loading' ? t('common.loading') : status === 'unreachable' ? t('health.err') : t('add.noResults');
+  return { eyebrow: t('overview.section.recent'), title };
 }
 
 export type BulkChange = {

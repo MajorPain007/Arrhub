@@ -8,7 +8,7 @@
   import Notice from './Notice.svelte';
   import Popover from './Popover.svelte';
   import ScoreCell from './ScoreCell.svelte';
-  import Skeleton from './Skeleton.svelte';
+  import Loading from './Loading.svelte';
   import SortHead from './SortHead.svelte';
   import { sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
@@ -113,8 +113,7 @@
     {/if}
     {#if failure}<Notice>{failure}</Notice>{/if}
     {#if entry.state === 'running'}
-      <Skeleton rows={3} label={t('release.asking')} />
-      <p class="dim">{t('release.longHint')}</p>
+      <Loading ripple />
     {:else if entry.state === 'error'}
       <Notice>{t('release.failed', { error: entry.error })}</Notice>
     {:else if !shownRows.length}

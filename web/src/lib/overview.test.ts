@@ -18,7 +18,7 @@ test('an unreachable app needs attention and leads to the app', () => {
   assert.equal(list[0].level, 'err');
   assert.equal(list[0].href, '#/app/x');
   assert.equal(list[0].text, 'Kids unreachable: connection refused');
-  assert.equal(attention(overview([inst({ name: 'Kids', reachable: false })]), [])[0].text, 'Kids is not reachable');
+  assert.equal(attention(overview([inst({ name: 'Kids', reachable: false })]), [])[0].text, 'Unable to connect to Kids');
 });
 
 test('health warnings and errors are listed with the errors first and link to the status page', () => {
@@ -91,7 +91,7 @@ test('the newest titles are loading, ready or unreachable when every library app
 
 test('failed downloads of an app that is not in the overview are not listed', () => {
   const list = attention(overview([inst({ id: 'shown' })]), [download({ instance: 'hidden', title: 'Bad', status: 'failed' }), download({ key: 'j', instance: 'shown', title: 'Worse', status: 'failed' })]);
-  assert.deepEqual(list.map((a) => a.text), ['Sonarr: download failed, Worse']);
+  assert.deepEqual(list.map((a) => a.text), ['Sonarr: Download Failed – Worse']);
 });
 
 const lat = (instance: string, id: number): Latest => ({ instance, type: 'sonarr', id, title: `T${id}`, added: '2026-01-01T00:00:00Z' });

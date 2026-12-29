@@ -74,7 +74,7 @@
       {#if error}<Notice>{error}</Notice>{/if}
       <div class="actions">
         <button type="button" class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
-        <button class="btn primary" disabled={busy || !name}>{busy ? t('common.working') : t('settings.createToken')}</button>
+        <button class="btn primary" disabled={busy || !name}>{busy ? t('common.loading') : t('settings.createToken')}</button>
       </div>
     </form>
   {/if}

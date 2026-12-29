@@ -86,7 +86,7 @@
 <ConfirmDialog bind:open title={t('add.titleOf', { title: result?.title ?? '' })} label={type === 'sonarr' ? t('add.series') : t('add.movie')} onconfirm={add}>
   {#if choices && choices.length > 1}
     <label class="field">
-      <span>{t('media.instance')}</span>
+      <span>{t('logs.instance')}</span>
       <select class="input" value={instance.id} onchange={(e) => onchoice?.(choices.find((c) => c.instance.id === e.currentTarget.value)!)}>
         {#each choices as c (c.instance.id)}<option value={c.instance.id}>{c.instance.name}</option>{/each}
       </select>

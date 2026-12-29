@@ -72,7 +72,7 @@
 
 <header class="float" class:squeeze bind:this={bar}>
   <a class="brand" href={hrefFor({ page: 'overview' })}><img src="/icon.svg" alt="" width="32" height="32" /><span>arrhub</span></a>
-  <button class="btn ghost burger" aria-label={t('nav.main')} aria-expanded={look.menu} onclick={(e) => { e.stopPropagation(); look.menu = !look.menu; }}><Icon name="menu" size={22} /></button>
+  <button class="btn ghost burger" aria-label={t('header.menu')} aria-expanded={look.menu} onclick={(e) => { e.stopPropagation(); look.menu = !look.menu; }}><Icon name="menu" size={22} /></button>
 
   <h1>{title}</h1>
   <Guard small><SearchBox {instances} {current} {compact} {mid} /></Guard>
@@ -100,7 +100,7 @@
 {#if status.mode === 'none' && banner}
   <div class="nologin" role="alert">
     <span>{t('header.loginOff')} <a href={hrefFor({ page: 'settings' })}>{t('menu.settings')}</a></span>
-    <button class="btn ghost" aria-label={t('common.dismiss')} onclick={dismiss}><Icon name="close" size={20} /></button>
+    <button class="btn ghost" aria-label={t('common.close')} onclick={dismiss}><Icon name="close" size={20} /></button>
   </div>
 {/if}
 

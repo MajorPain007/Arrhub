@@ -1,6 +1,6 @@
 import { request, ApiError, messageOf } from './api.ts';
 import { profileScores, releaseRows, releasesUrl, type ReleaseRecord, type ReleaseTarget } from './releases.ts';
-import { addSearch, canStart, doneText, failSearch, finishSearch, removeSearch, searchError, type SearchEntry } from './searches.ts';
+import { addSearch, canStart, failSearch, finishSearch, pillText, removeSearch, searchError, type SearchEntry } from './searches.ts';
 import { toast } from './toast.svelte.ts';
 import type { ArrType } from './wanted.ts';
 import { t } from './i18n.ts';
@@ -42,11 +42,12 @@ async function run(id: number, instance: string, target: ReleaseTarget, stop: Ab
     if (stop.signal.aborted) return;
     searches.list = finishSearch(searches.list, id, rows);
     const entry = searches.list.find((s) => s.id === id);
-    if (entry && searches.shown !== id) toast(doneText(entry), true, { label: t('search.open'), run: () => openSearch(id) });
+    if (entry && searches.shown !== id) toast(pillText(entry), true, { label: t('search.open'), run: () => openSearch(id) });
   } catch (e) {
     if (stop.signal.aborted) return;
     searches.list = failSearch(searches.list, id, searchError(e instanceof ApiError ? e : { message: messageOf(e) }, Date.now() - started));
-    if (searches.shown !== id) toast(t('search.failedToast'), false, { label: t('search.open'), run: () => openSearch(id) });
+    const entry = searches.list.find((s) => s.id === id);
+    if (entry && searches.shown !== id) toast(pillText(entry), false, { label: t('search.open'), run: () => openSearch(id) });
   } finally {
     stops.delete(id);
   }

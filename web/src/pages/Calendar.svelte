@@ -288,14 +288,14 @@
   </div>
 
   {#if error}
-    <Notice>{t('calendar.failed', { error })}</Notice>
+    <Notice>{`${t('calendar.failed')}: ${error}`}</Notice>
   {/if}
   {#each data?.errors ?? [] as e (e.instance)}
     <Notice>{e.error}</Notice>
   {/each}
 
   {#if data === null && !error}
-    <Skeleton rows={3} label={t('calendar.loading')} />
+    <Skeleton rows={3} label={t('common.loading')} />
   {:else if view === 'month' && narrow.on}
     <div class="grid" role="grid" aria-label={title}>
       {#each weekdays as w (w)}<div class="weekday" role="columnheader">{w}</div>{/each}

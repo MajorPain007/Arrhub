@@ -5,7 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import ResultList from '../components/ResultList.svelte';
-  import Skeleton from '../components/Skeleton.svelte';
+  import Loading from '../components/Loading.svelte';
   import { addUrls, lookupResults, searchable, searchDelay, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
@@ -94,7 +94,7 @@
   {/if}
 
   {#if searchError}<Notice>{t('release.failed', { error: searchError })}</Notice>{/if}
-  {#if searching}<Skeleton rows={3} label={t('add.searching')} />{/if}
+  {#if searching}<Loading ripple />{/if}
 
   {#if results && !searching}
     {#if results.length === 0}

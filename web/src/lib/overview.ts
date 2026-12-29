@@ -61,7 +61,7 @@ export function attention(o: Overview, queue: QueueItem[]): Attention[] {
   for (const i of o.instances) {
     const name = i.name || i.id;
     if (!i.reachable) {
-      list.push({ key: `${i.id}/down`, level: 'err', text: i.errors[0] ?? t('overview.unreachable', { name }), href: hrefFor({ page: 'app', id: i.id }) });
+      list.push({ key: `${i.id}/down`, level: 'err', text: i.errors[0] ?? t('overview.unreachable', { clientName: name }), href: hrefFor({ page: 'app', id: i.id }) });
       continue;
     }
     i.health.forEach((h, n) => {
@@ -69,7 +69,7 @@ export function attention(o: Overview, queue: QueueItem[]): Attention[] {
     });
   }
   for (const d of queue.filter((q) => failed(q) && names.has(q.instance))) {
-    list.push({ key: `${d.key}/failed`, level: 'err', text: t('overview.failed', { name: names.get(d.instance) ?? '', title: d.title }), href: hrefFor({ page: 'app', id: d.instance, area: 'activity' }) });
+    list.push({ key: `${d.key}/failed`, level: 'err', text: `${names.get(d.instance)}: ${t('overview.failed')} – ${d.title}`, href: hrefFor({ page: 'app', id: d.instance, area: 'activity' }) });
   }
   return list.sort((a, b) => (a.level === b.level ? 0 : a.level === 'err' ? -1 : 1));
 }

@@ -22,7 +22,7 @@ export async function reloadQueue() {
     const left = new Set(fresh.items.map((i) => i.key));
     for (const key of removed) if (!left.has(key)) removed.delete(key);
     live.queue = fresh;
-    if (done.length) toast(done.length === 1 ? t('queue.finishedOne', { title: done[0].title }) : t('queue.finished', { count: done.length }), true);
+    if (done.length) toast(`${t('queue.finished')}: ${done.length === 1 ? done[0].title : done.length}`, true);
     live.error = '';
   } catch (e) {
     if (mine === latest) live.error = messageOf(e);

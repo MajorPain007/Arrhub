@@ -37,6 +37,4 @@ export function searchError(e: { status?: number; message: string }, took: numbe
   return took >= answerLimit && e.status === 502 && /no answer in time/.test(e.message) ? t('search.timeout') : e.message;
 }
 
-export const doneText = (s: SearchEntry) => t('search.done', { title: s.title, count: s.rows.length });
-
-export const pillText = (s: SearchEntry) => (s.state === 'running' ? s.title : s.state === 'done' ? `${s.title} · ${s.rows.length}` : t('search.failedPill', { title: s.title }));
+export const pillText = (s: SearchEntry) => (s.state === 'running' ? s.title : s.state === 'done' ? `${s.title} · ${s.rows.length}` : `${s.title} · ${t('search.failed')}`);

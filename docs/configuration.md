@@ -72,8 +72,8 @@ Notes:
 | `ARRHUB_<ID>_APIKEY` | – | API key of the instance |
 | `ARRHUB_<ID>_NAME` | ID | Display name |
 | `ARRHUB_<ID>_SHORT` | from the name | Short label in the app bar, up to 3 letters or digits |
-| `ARRHUB_<ID>_CALENDAR` | `true` | `false` hides the instance in the mixed calendar and in Coming up |
-| `ARRHUB_<ID>_DASHBOARD` | `true` | `false` hides the instance on the dashboard, its own pages stay |
+| `ARRHUB_<ID>_CALENDAR` | `true` | `false` hides the instance in the mixed calendar and in the calendar of the overview |
+| `ARRHUB_<ID>_DASHBOARD` | `true` | `false` hides the instance on the overview, its own pages stay |
 
 `<ID>` becomes the instance ID in lower case: `ARRHUB_SONARR_4K_TYPE` defines `sonarr_4k`. IDs may contain `a-z`, `0-9`, `_` and `-`, up to 32 characters.
 

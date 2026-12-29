@@ -9,7 +9,7 @@
   import Notice from '../components/Notice.svelte';
   import OptionsHead from '../components/OptionsHead.svelte';
   import SortHead from '../components/SortHead.svelte';
-  import Skeleton from '../components/Skeleton.svelte';
+  import Loading from '../components/Loading.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { sizeText } from '../lib/format.ts';
@@ -160,7 +160,7 @@
 {#if error}
   <Notice>{t('psearch.failed', { error })}</Notice>
 {:else if busy && !asksMore}
-  <Skeleton rows={4} label={t('psearch.running')} />
+  <Loading ripple />
 {:else if ready && !loadError && indexers.length === 0}
   <div class="first"><p>{t('prowlarr.noIndexers')}</p><a class="btn primary" href="#/app/{instance.id}">{t('prowlarr.addNew')}</a></div>
 {:else if rows?.length === 0}

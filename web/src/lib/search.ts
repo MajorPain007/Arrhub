@@ -52,5 +52,5 @@ export function libraryCache<T>(load: () => Promise<T>, ttlMs: number, now: () =
 
 export function partialNote(failed: number, total: number): string {
   if (failed === 0) return '';
-  return t('search.partial', { failed, count: total });
+  return `${t('health.err')} (${failed}/${total})`;
 }

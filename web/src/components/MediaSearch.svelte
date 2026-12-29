@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
   import ResultList from './ResultList.svelte';
-  import Skeleton from './Skeleton.svelte';
+  import Loading from './Loading.svelte';
   import { searchable, searchDelay } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
@@ -55,19 +55,19 @@
 
   function status(f: Found) {
     const known = inLibrary(f);
-    return known ? { label: t('media.inLibrary', { name: known.instance.name }), href: detailHref(known.instance.id, known.result.id) } : null;
+    return known ? { label: `${t('media.inLibrary')} (${known.instance.name})`, href: detailHref(known.instance.id, known.result.id) } : null;
   }
 </script>
 
-<section aria-label={t('media.title')}>
+<section aria-label={t('search.label')}>
   <form role="search" onsubmit={(e) => (e.preventDefault(), void lookup())}>
-    <input class="input" type="search" autocomplete="off" placeholder={t('media.find')} aria-label={t('media.find')} bind:value={term} oninput={typing} />
+    <input class="input" type="search" autocomplete="off" placeholder={`${t('overview.movies')} / ${t('overview.series')}`} aria-label={`${t('overview.movies')} / ${t('overview.series')}`} bind:value={term} oninput={typing} />
     <button class="btn primary" type="submit" disabled={!searchable(term)}><Icon name="search" size={16} />{t('add.search')}</button>
   </form>
   {#if searching}
-    <Skeleton rows={3} label={t('add.searching')} />
+    <Loading ripple />
   {:else if answer}
-    {#each answer.failed as f (f)}<Notice>{t('media.failed', { name: f.name, error: messageOf(f.reason) })}</Notice>{/each}
+    {#each answer.failed as f (f)}<Notice>{f.name}: {messageOf(f.reason)}</Notice>{/each}
     {#if answer.found.length}
       <ResultList results={answer.found} type={(f) => f.type} {status} onadd={choose} />
     {:else if !answer.failed.length}

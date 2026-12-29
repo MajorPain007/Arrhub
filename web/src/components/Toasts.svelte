@@ -19,7 +19,7 @@
       <span class="tick"><Icon name="check" />{#if item.burst}<span class="burst" aria-hidden="true">{#each pieces as n (n)}<i style:--n={n}></i>{/each}</span>{/if}</span>
       <span>{item.text}</span>
       {#if item.action}<button class="btn small" onclick={() => (item.action?.run(), dismiss(item.id))}>{item.action.label}</button>{/if}
-      <button class="btn ghost small dismiss" aria-label={t('common.dismiss')} onclick={() => dismiss(item.id)}><Icon name="close" size={16} /></button>
+      <button class="btn ghost small dismiss" aria-label={t('common.close')} onclick={() => dismiss(item.id)}><Icon name="close" size={16} /></button>
     </div>
   {/each}
 </div>

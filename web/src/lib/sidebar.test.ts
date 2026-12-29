@@ -15,7 +15,7 @@ const labels = (list: { label: string }[]) => list.map((e) => e.label);
 
 test('fixed entries of the sidebar come in the specified order', () => {
   const s = sidebarOf({ page: 'overview' }, apps);
-  assert.deepEqual(labels(s.arrhub), ['Dashboard', 'Activity', 'Calendar', 'Logs']);
+  assert.deepEqual(labels(s.arrhub), ['Overview', 'Activity', 'Calendar', 'Logs']);
   assert.deepEqual(labels(s.bottom), ['Settings', 'Diagnostics', 'API']);
   assert.deepEqual(s.arrhub.map((e) => e.href), ['#/', '#/activity', '#/calendar', '#/logs']);
   assert.deepEqual(s.bottom.map((e) => e.href), ['#/settings', '#/diagnostics', '#/api']);
@@ -23,7 +23,7 @@ test('fixed entries of the sidebar come in the specified order', () => {
 
 test('the active fixed entry follows the page', () => {
   const pages: [Route, string][] = [
-    [{ page: 'overview' }, 'Dashboard'],
+    [{ page: 'overview' }, 'Overview'],
     [{ page: 'activity' }, 'Activity'],
     [{ page: 'calendar' }, 'Calendar'],
     [{ page: 'logs' }, 'Logs'],

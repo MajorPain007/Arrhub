@@ -71,7 +71,7 @@
 <div class="toolbar" class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={dock.slot}>
   <div class="lead">
     {#if lead}<span class="pages" bind:this={head}>{@render lead()}</span>{/if}
-    <span class="segments" class:phone bind:this={seg}><Segment segments={tabs} label={t('nav.sections', { name: label })} /></span>
+    <span class="segments" class:phone bind:this={seg}><Segment segments={tabs} label={label} /></span>
     {#each shown as a, i}
       {@render tool(a, i > 0 && groupOf(a) !== groupOf(shown[i - 1]))}
     {/each}

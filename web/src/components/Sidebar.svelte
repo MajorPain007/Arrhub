@@ -32,7 +32,7 @@
 
 <svelte:window onclick={(e) => look.menu && !root?.contains(e.target as Node) && (look.menu = false)} onkeydown={(e) => e.key === 'Escape' && (look.menu = false)} />
 
-<nav class="side float" class:drawn={look.menu} bind:this={root} aria-label={t('nav.main')}>
+<nav class="side float" class:drawn={look.menu} bind:this={root} aria-label={t('header.menu')}>
   <div class="scroll">
     {#each side.arrhub as e (e.href)}{@render entry(e)}{/each}
     {#each side.apps as a (a.id)}
@@ -44,7 +44,7 @@
           <b class="dot {stateOf(health[a.id])}" class:breathe={breathes(stateOf(health[a.id]))}></b>
         </a>
         {#if a.open}
-          <div class="outline" aria-label={t('nav.appMenu', { name: a.name })}>
+          <div class="outline" aria-label={a.name}>
             {#each a.items as m}
               {@const ill = m.area === 'system' ? health[a.id] : undefined}
               <a class="sub" href={m.href} aria-current={m.active && !m.children.some((c) => c.active) ? 'page' : undefined} class:on={m.active}><Icon name={m.icon} size={16} />{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}{#if ill && healthLabel(ill)}<b class="ill" class:err={ill.errors > 0} title={healthTitle(ill)}>{healthLabel(ill)}</b>{/if}</a>

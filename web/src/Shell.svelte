@@ -176,7 +176,7 @@
         {:else if instance}
           <Placeholder text="{typeLabels[instance.type]} · {instance.url}" />
         {:else if instances}
-          <Dashboard {instances} notice={t('shell.noInstance', { id: route.id })} />
+          <Dashboard {instances} notice={t('shell.notFound')} />
         {/if}
       {:else if route.page === 'logs'}
         <Logs {instances} {error} />

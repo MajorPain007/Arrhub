@@ -27,7 +27,7 @@
   let columns = $derived(queueFields.filter((f) => fields.includes(f.key) && (series || f.key !== 'episodeTitle')));
   const name = (id: string) => instances?.find((i) => i.id === id)?.name ?? id;
   const paused = (item: QueueItem) => item.sab?.status.toLowerCase() === 'paused';
-  const tipOf = (item: QueueItem, problem: boolean) => [problem ? t('overview.section.needs') : statusText(item.sab?.status ?? item.status), ...item.warnings].join('\n');
+  const tipOf = (item: QueueItem, problem: boolean) => [problem ? t('health.warn') : statusText(item.sab?.status ?? item.status), ...item.warnings].join('\n');
 
   function toggleAll() {
     const all = items.every((i) => selected[i.key]);
