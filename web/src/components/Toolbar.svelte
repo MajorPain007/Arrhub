@@ -25,8 +25,9 @@
   let trail: HTMLElement | undefined = $state();
   let fit = $state(Number.MAX_SAFE_INTEGER);
   let cut = $derived(menuOnly && narrow.on ? 0 : fit);
+  const groupOf = (a: Tool) => (look.arr ? a.part : undefined) ?? a.group ?? 0;
   let ends = $derived(look.arr ? actions.filter((a) => a.end) : []);
-  let main = $derived(ends.length ? actions.filter((a) => !a.end) : actions);
+  let main = $derived(look.arr ? actions.filter((a) => !a.end).sort((a, b) => groupOf(a) - groupOf(b)) : actions);
   let shown = $derived(main.slice(0, cut));
   let rest = $derived(main.slice(cut));
 
@@ -87,7 +88,7 @@
   <div class="lead">
     <span class="segments" class:phone bind:this={seg}><Segment segments={tabs} {collapsed} label={t('nav.sections', { name: label })} /></span>
     {#each shown as a, i (a.label)}
-      {@render tool(a, i > 0 && a.group !== shown[i - 1].group)}
+      {@render tool(a, i > 0 && groupOf(a) !== groupOf(shown[i - 1]))}
     {/each}
     {#if rest.length}
       <Menu label={t('common.more')} icon="more" align="left" iconly>

@@ -31,8 +31,8 @@ test('Activity removes from the client only by default and locks a row while its
     'for (const i of removeSabItems) await send(sabDelete(i.sab!.instance, i.sab!.nzoId, deleteFiles));',
     'busy.grab = true;',
     'delete busy.grab;',
-    "{ label: t('act.grabSelected'), icon: 'download', group: 1, disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },",
-    "{ label: t('act.removeSelected'), icon: 'trash', group: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },",
+    "{ label: t('act.grabSelected'), icon: 'download', part: 1, disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },",
+    "{ label: t('act.removeSelected'), icon: 'trash', part: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },",
     'disabled={busy[key]}',
     'disabled={busy[item.key]}',
     'disabled={busy[item.key]}',
@@ -193,7 +193,7 @@ test('Wanted locks both search buttons while a search starts', () => {
     'busy = false;',
     "...(!look.arr || selected.length ? [{ label: t('lib.searchSelected'), icon: look.arr ? ('search' as const) : ('check' as const), disabled: busy || selected.length === 0, onclick: searchChosen }] : []),",
     "...(!look.arr || !selected.length ? [{ label: t('lib.searchAll'), icon: 'search' as const, disabled: busy, onclick: () => (allOpen = true) }] : []),",
-    "{ label: t('wanted.unmonitorSelected'), icon: 'bookmark', group: 1, disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },",
+    "{ label: t('wanted.unmonitorSelected'), icon: 'bookmark', part: 1, disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },",
     'disabled={busy}',
   ], why);
 });
@@ -267,7 +267,7 @@ test('SABnzbd history moves to the archive and keeps files by default, every del
     'permanent = purgeDefaults().permanent;',
     'function askPurge() {',
     '({ what: purgeWhat, deleteFiles: purgeFiles, permanent } = purgeDefaults());',
-    "{ label: t('hist.purgeMenu'), icon: 'trash' as const, group: 1, onclick: askPurge },",
+    "{ label: t('hist.purgeMenu'), icon: 'trash' as const, part: 1, onclick: askPurge },",
     'onclick={askPurge}',
     'onclick={() => askDelete(chosen)}',
     'onclick={() => askDelete([item])}',

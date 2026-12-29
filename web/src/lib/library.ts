@@ -326,6 +326,14 @@ export function statsText(type: ArrType, s: ReturnType<typeof libraryStats>): st
   return [t('lib.stats.series', { count: s.titles }), t('lib.stats.ended', { count: s.ended }), t('lib.stats.continuing', { count: s.continuing }), ...tail, t('lib.stats.episodes', { count: s.episodes }), t('lib.stats.files', { count: s.files }), sizeText(s.size)].join(' · ');
 }
 
+export function statsColumns(type: ArrType, s: ReturnType<typeof libraryStats>): { label: string; value: string }[][] {
+  const count = (key: 'series' | 'ended' | 'continuing' | 'monitored' | 'unmonitored' | 'episodes' | 'files' | 'movies' | 'movieFiles', n: number) => ({ label: t(`lib.count.${key}`), value: String(n) });
+  const watched = [count('monitored', s.monitored), count('unmonitored', s.unmonitored)];
+  const size = [{ label: t('lib.count.size'), value: sizeText(s.size) }];
+  if (type === 'radarr') return [[count('movies', s.titles), count('movieFiles', s.files)], watched, size];
+  return [[count('series', s.titles), count('ended', s.ended), count('continuing', s.continuing)], watched, [count('episodes', s.episodes), count('files', s.files)], size];
+}
+
 type QueuedRow = { instance: string; seriesId?: number; movieId?: number; episodes?: string[]; status: string };
 export type LibDownload = { queued: number; status: string };
 
@@ -523,7 +531,7 @@ export const views = (['table', 'grid', 'overview', 'fanart', 'banner', 'glass',
   },
 }));
 
-export const storedView = (raw: string | null): View => views.find((v) => v.key === raw)?.key ?? 'table';
+export const storedView = (raw: string | null, fallback: View = 'table'): View => views.find((v) => v.key === raw)?.key ?? fallback;
 
 export const fanartUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'fanart-360.jpg', version);
 

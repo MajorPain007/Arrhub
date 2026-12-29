@@ -308,8 +308,8 @@
       ? [
           ...(inSab ? [{ label: t('act.addNzb'), icon: 'plus' as const, onclick: () => (adding = true) }] : []),
           { label: t('act.refresh'), icon: 'refresh', onclick: () => void reloadQueue() },
-          { label: t('act.grabSelected'), icon: 'download', group: 1, disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
-          { label: t('act.removeSelected'), icon: 'trash', group: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
+          { label: t('act.grabSelected'), icon: 'download', part: 1, disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
+          { label: t('act.removeSelected'), icon: 'trash', part: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
           { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
         ]
       : []}

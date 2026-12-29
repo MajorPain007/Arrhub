@@ -61,7 +61,14 @@ export const defaultInfo = (_type: ArrType): string[] => ['year'];
 
 export const infoKey = (type: ArrType) => `arrhub.library.info.${type}`;
 
-export const storedInfo = (type: ArrType, raw: string | null): string[] => known(info[type], raw, defaultInfo(type));
+export const arrInfoOptions = (): { key: string; label: string }[] => [
+  { key: 'title', label: t('lib.col.title') },
+  { key: 'monitored', label: t('wanted.monitored') },
+];
+
+export const arrInfo = (type: ArrType): string[] => (type === 'sonarr' ? ['monitored', 'profile', 'next'] : ['monitored', 'profile']);
+
+export const storedInfo = (type: ArrType, raw: string | null, fallback = defaultInfo(type)): string[] => known(['title', 'monitored', ...info[type]], raw, fallback);
 
 const yesNo = (b: boolean): string => (b ? t('lib.yes') : t('lib.no'));
 const number = (n: number): string => (n ? String(n) : '');

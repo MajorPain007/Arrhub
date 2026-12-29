@@ -154,8 +154,8 @@
       { label: t('act.refresh'), icon: 'refresh', onclick: () => void load(true) },
       ...(inSab && !archive
         ? [
-            { label: t('hist.retryAllFailed'), icon: 'refresh' as const, group: 1, onclick: () => (retryAllOpen = true) },
-            { label: t('hist.purgeMenu'), icon: 'trash' as const, group: 1, onclick: askPurge },
+            { label: t('hist.retryAllFailed'), icon: 'refresh' as const, part: 1, onclick: () => (retryAllOpen = true) },
+            { label: t('hist.purgeMenu'), icon: 'trash' as const, part: 1, onclick: askPurge },
           ]
         : []),
       { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },

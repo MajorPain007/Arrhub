@@ -768,3 +768,59 @@ html[data-look="arr"] .list td.progress {
     display: none;
   }
 }
+
+html[data-look="arr"] .lib .grid:not(.fan):not(.gl) {
+  justify-content: start;
+  gap: 20px;
+}
+
+html[data-look="arr"] .lib .grid .card {
+  gap: 0;
+  background: var(--card);
+  text-align: center;
+}
+
+html[data-look="arr"] .lib .grid .card > span,
+html[data-look="arr"] .lib .grid .card > .title {
+  padding: 2px 6px;
+  color: var(--txt);
+  font-weight: 400;
+}
+
+html[data-look="arr"] .lib .card :is(.poster, img) {
+  border-radius: 0;
+}
+
+html[data-look="arr"] .lib .counts {
+  display: flex;
+  flex-wrap: wrap;
+  order: 2;
+  gap: 12px 60px;
+}
+
+html[data-look="arr"] .lib .counts dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: 2px 20px;
+  margin: 0;
+}
+
+html[data-look="arr"] .lib .counts dd {
+  margin: 0;
+  text-align: right;
+}
+
+html[data-look="arr"] .lib .legend {
+  flex-direction: column;
+  order: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+html[data-look="arr"] .lib .legend .swatch {
+  width: 30px;
+  height: 16px;
+  border-radius: 4px;
+}

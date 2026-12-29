@@ -172,8 +172,8 @@
   actions={[
     ...(!look.arr || selected.length ? [{ label: t('lib.searchSelected'), icon: look.arr ? ('search' as const) : ('check' as const), disabled: busy || selected.length === 0, onclick: searchChosen }] : []),
     ...(!look.arr || !selected.length ? [{ label: t('lib.searchAll'), icon: 'search' as const, disabled: busy, onclick: () => (allOpen = true) }] : []),
-    { label: t('wanted.unmonitorSelected'), icon: 'bookmark', group: 1, disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },
-    ...(kind === 'missing' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, group: 2, onclick: () => (importOpen = true) }] : []),
+    { label: t('wanted.unmonitorSelected'), icon: 'bookmark', part: 1, disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },
+    ...(kind === 'missing' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, part: 2, onclick: () => (importOpen = true) }] : []),
     { label: t('wanted.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
   ]}
 >

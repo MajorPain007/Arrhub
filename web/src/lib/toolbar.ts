@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'svelte';
 import type Icon from '../components/Icon.svelte';
 
-export type Tool = { label: string; icon: ComponentProps<typeof Icon>['name']; onclick: () => void; pressed?: boolean; disabled?: boolean; group?: number; danger?: boolean; end?: boolean };
+export type Tool = { label: string; icon: ComponentProps<typeof Icon>['name']; onclick: () => void; pressed?: boolean; disabled?: boolean; group?: number; danger?: boolean; part?: number; end?: boolean };
 
 export function fitCount(widths: number[], available: number, gap: number, more: number): number {
   const total = (n: number) => widths.slice(0, n).reduce((sum, w) => sum + w, 0) + gap * Math.max(0, n - 1);
