@@ -2,6 +2,7 @@
   import { t } from '../lib/i18n.ts';
   import AddDialog from '../components/AddDialog.svelte';
   import Empty from '../components/Empty.svelte';
+  import Menu from '../components/Menu.svelte';
   import Notice from '../components/Notice.svelte';
   import ResultList from '../components/ResultList.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -12,8 +13,7 @@
   import { discoverFilters, discoverRaw, discoverState, discoverUrl, type DiscoverFilter } from '../lib/discover.ts';
   import type { Instance } from '../lib/instances.ts';
   import { libraryByTmdb } from '../lib/collections.ts';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { detailHref, parseHash } from '../lib/router.ts';
+  import { detailHref } from '../lib/router.ts';
 
   let { instance }: { instance: Instance } = $props();
   let raw = $state<Record<string, unknown>[] | null>(null);
@@ -30,10 +30,9 @@
       return id ? { ...r, poster: posterUrl({ instance: instance.id, movieId: id }) } : r;
     }),
   );
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
   const states = $derived(new Map(shown.map((r) => [String(r.tmdbId), discoverState(r)])));
 
-  $effect(() => {
+  function load() {
     const base = `/api/i/${encodeURIComponent(instance.id)}/api/v3`;
     Promise.all([request<Record<string, unknown>[]>('GET', discoverUrl(instance.id)), request<{ id: number; tmdbId: number }[]>('GET', `${base}/movie`)])
       .then(([found, library]) => {
@@ -42,7 +41,9 @@
         error = '';
       })
       .catch((e) => (error = messageOf(e)));
-  });
+  }
+
+  $effect(load);
 
   function status(r: Result) {
     const state = states.get(r.key);
@@ -59,14 +60,15 @@
   }
 </script>
 
-<Toolbar label={t('menu.library')} {segments} />
+<Toolbar label={t('menu.discover')} actions={[{ label: t('discover.refresh'), icon: 'refresh', onclick: load }]}>
+  <Menu label={t('wanted.filter')} icon="filter" iconly>
+    {#each discoverFilters as f (f.key)}
+      <button class="btn" class:primary={filter === f.key} aria-pressed={filter === f.key} onclick={() => (filter = f.key)}>{f.label}</button>
+    {/each}
+  </Menu>
+</Toolbar>
 
 <div class="page">
-  <div class="filters" role="group" aria-label={t('discover.show')}>
-    {#each discoverFilters as f (f.key)}
-      <button class="btn small" class:primary={filter === f.key} aria-pressed={filter === f.key} onclick={() => (filter = f.key)}>{f.label}</button>
-    {/each}
-  </div>
   {#if error}<Notice>{t('discover.failed', { error })}</Notice>{/if}
   {#if raw === null && !error}<Skeleton rows={3} label={t('discover.loading')} />{/if}
   {#if raw && results.length === 0}<Empty icon="inbox" text={t('discover.empty')} />{/if}
@@ -81,11 +83,5 @@
     flex-direction: column;
     gap: var(--s3);
     max-width: 900px;
-  }
-
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
   }
 </style>

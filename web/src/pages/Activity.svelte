@@ -39,7 +39,7 @@
     type BlocklistMode,
     type RemovalMethod,
     arrOwned,
-    arrQueueFields,
+
     itemRoute,
     sabControls,
     attentionCount,
@@ -86,15 +86,13 @@
   });
   let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
   let inSab = $derived(instances?.some((i) => i.id === only && i.type === 'sabnzbd') ?? false);
-  let library = $derived(!look.arr && (!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr'))));
+  let library = $derived(!(!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr'))));
   let error = $derived(live.error);
   let actionError = $state('');
   let errorKey = '';
   let busy = $state<Record<string, boolean>>({});
   let onlyAttention = $state(false);
-  const fieldsKey = look.arr ? `${queueFieldsKey}.arr` : queueFieldsKey;
-  const startFields = look.arr ? arrQueueFields() : undefined;
-  let fields = $state(storedQueueFields(read(fieldsKey), startFields));
+  let fields = $state(storedQueueFields(read(queueFieldsKey)));
   let showUnknown = $state(storedShowUnknown(read(queueUnknownKey)));
   let optioning = $state(false);
   let importing = $state<QueueItem | null>(null);
@@ -232,7 +230,7 @@
 
   function setFields(next: string[]) {
     fields = storedQueueFields(JSON.stringify(next));
-    write(fieldsKey, fields);
+    write(queueFieldsKey, fields);
   }
 
   function setUnknown(on: boolean) {
@@ -396,69 +394,13 @@
       </div>
     {/if}
 
-    {#if shown.length > 0 && !look.arr}
-      <div class="selectbar">
-        <label class="check"><input type="checkbox" checked={shown.every((i) => selected[i.key])} onchange={() => toggleShown(shown)} aria-label={t('act.selectAllShown')} />{t('act.selectAll')}</label>
-        {#if chosen.length}<span class="dim">{t('act.selected', { count: chosen.length })}</span>{/if}
-      </div>
-    {/if}
-
     {#if queue === null && !error}
       <Skeleton rows={2} label={t('act.queueLoading')} />
     {:else if queue?.items.length === 0}
       <Empty icon="download" text={t('act.queueEmpty')} />
     {/if}
-    {#if look.arr}
-      {#if shown.length}<QueueTable items={shown} {instances} {only} {fields} bind:selected {hold} {controls} />{/if}
-    {:else}
-    <Guard>
-    <div class="queue">
-      {#each shown as item, i (item.key)}
-        {@const sab = item.sab}
-        {@const problem = needsImport(item)}
-        {@const tip = statusTip(item, problem)}
-        {@const route = itemRoute(item)}
-        <div class="row scrim rise" class:problem style:--i={i}>
-          {#if sab}
-            {@render hold(item, sab)}
-          {:else}
-            <span class="lead" aria-hidden="true"></span>
-          {/if}
-          <label class="pick"><input type="checkbox" bind:checked={selected[item.key]} {@attach () => () => delete selected[item.key]} aria-label={t('act.selectItem', { name: item.title })} /></label>
-          {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
-          <div class="meta">
-            <span class="name">
-              <span class="alert" class:ok={!problem && !item.warnings.length} role="img" aria-label={tip} title={tip}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={16} /></span>
-              {#if item.instance !== only}<span class="badge">{name(item.instance)}</span>{/if}
-              {#if sab && sab.instance !== item.instance && sab.instance !== only}<span class="badge">{name(sab.instance)}</span>{/if}
-              {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
-              {#if item.episodes}<span class="dim">{item.episodes.join(', ')}</span>{/if}
-            </span>
-            <span class="facts dim">
-              {#each queueFields.filter((f) => fields.includes(f.key)) as f (f.key)}
-                {@const text = fieldText(item, f.key)}
-                {#if f.key === 'timeLeft' && item.timeLeft > 0}<span title={f.label}><Count value={item.timeLeft} format={duration} /> {t('act.left')}</span>
-                {:else if text}<span title={f.label} class:path={f.key === 'outputPath' || f.key === 'release'}>{text}</span>{/if}
-              {/each}
-            </span>
-            <Progress value={item.progress} shine={shines(item)} label={t('act.progressOf', { name: item.title })} />
-            {#if problem && item.warnings.length}
-              <details class="messages">
-                <summary>{t('act.importProblem', { count: item.warnings.length })}</summary>
-                {#each item.warnings as w, n (n)}<span class="warning">{w}</span>{/each}
-              </details>
-            {:else}
-              {#each item.warnings as w, n (n)}<span class="warning">{w}</span>{/each}
-            {/if}
-          </div>
-          <div class="buttons">
-            {@render controls(item)}
-          </div>
-        </div>
-      {/each}
-    </div>
-    </Guard>
-    {/if}
+    {#if shown.length}<QueueTable items={shown} {instances} {only} {fields} bind:selected {hold} {controls} />{/if}
+  
     </Guard>
   </section>
   {/if}
@@ -631,15 +573,13 @@
     gap: var(--s2);
   }
 
-  .downloaders,
-  .queue {
+  .downloaders {
     display: flex;
     flex-direction: column;
     gap: var(--s2);
   }
 
-  .downloader,
-  .row {
+  .downloader {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -651,10 +591,6 @@
     box-shadow: var(--lg-edge);
   }
 
-  .row {
-    flex-wrap: nowrap;
-  }
-
   .buttons {
     display: flex;
     flex: none;
@@ -662,52 +598,6 @@
     align-items: center;
     gap: var(--s2);
     margin-left: auto;
-  }
-
-  .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .link {
-    color: inherit;
-  }
-
-  .link:hover {
-    color: var(--acc-hover);
-    text-decoration: underline;
-  }
-
-  .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s1) var(--s3);
-    font-size: var(--fs-s);
-  }
-
-  .row.problem {
-    border-color: var(--warn);
-  }
-
-  .alert {
-    display: inline-flex;
-    vertical-align: middle;
-    color: var(--warn);
-  }
-
-  .alert.ok {
-    color: var(--dim);
-  }
-
-  .path {
-    overflow-wrap: anywhere;
-  }
-
-  .selectbar {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
   }
 
   .group {
@@ -733,32 +623,6 @@
     color: var(--warn);
   }
 
-  .messages {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s1);
-    font-size: var(--fs-s);
-  }
-
-  .messages summary {
-    color: var(--warn);
-    cursor: pointer;
-  }
-
-  .warning {
-    color: var(--warn);
-    font-size: var(--fs-s);
-    overflow-wrap: anywhere;
-  }
-
-  .meta {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: var(--s1);
-    min-width: 0;
-  }
-
   .priority {
     width: auto;
     min-height: var(--tap-small);
@@ -771,21 +635,6 @@
     min-height: var(--tap);
     padding: 0;
     justify-content: center;
-  }
-
-  .pick {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: var(--tap);
-    height: var(--tap);
-  }
-
-  .pick input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--acc);
   }
 
   .limit {
@@ -801,24 +650,6 @@
 
     .posters > :nth-child(n + 4) {
       display: none;
-    }
-
-    .row {
-      flex-wrap: wrap;
-      align-items: flex-start;
-    }
-
-    .meta {
-      flex-basis: calc(100% - 40px - var(--s3));
-    }
-
-    .name {
-      white-space: normal;
-    }
-
-    .row .buttons {
-      width: 100%;
-      justify-content: flex-end;
     }
 
     .downloader {

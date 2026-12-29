@@ -188,7 +188,7 @@ export function calendarOptions(raw: string | null): CalendarOptions {
 
 export function storedView(raw: string | null): CalendarView {
   const v = raw?.replaceAll('"', '');
-  return calendarViews.find((c) => c === v) ?? 'month';
+  return calendarViews.find((c) => c === v) ?? 'week';
 }
 
 export const storedMonitoredOnly = (raw: string | null): boolean => raw !== 'false';

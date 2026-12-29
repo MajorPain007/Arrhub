@@ -3,7 +3,7 @@
   import Dismiss from './Dismiss.svelte';
   import Icon from './Icon.svelte';
 
-  let { label, icon, align = 'right', iconly = false, children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'more'; align?: 'left' | 'right'; iconly?: boolean; children: Snippet } = $props();
+  let { label, icon, align = 'right', iconly = false, children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'settings' | 'more'; align?: 'left' | 'right'; iconly?: boolean; children: Snippet } = $props();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();

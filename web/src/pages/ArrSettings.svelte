@@ -21,13 +21,13 @@
   import { parts } from '../lib/pagetools.svelte.ts';
 
   let { instance, group, area }: { instance: Instance; group: 'settings' | 'system'; area?: string } = $props();
-  let list = $derived(pagesOf(instance.type, group, look.arr));
+  let list = $derived(pagesOf(instance.type, group));
   let dirty = $derived([...parts].some((part) => part().dirty));
   let page = $derived(list.find((p) => p.parts.some((s) => s.key === area)) ?? list[0]);
 </script>
 
 <SectionNav id={instance.id} {group} {list} current={page.key} bind:dirty />
-{#if look.arr}<PageTools label={page.label} settings={group === 'settings'} />{/if}
+<PageTools label={page.label} settings={group === 'settings'} />
 
 {#each page.parts as section (section.key)}
   {#if section.kind === 'provider'}
@@ -49,7 +49,7 @@
   {:else if section.kind === 'tasks'}
     <Tasks {instance} />
   {:else if section.kind === 'logs'}
-    <LogView {instance} only={!look.arr ? undefined : section.key === 'logfiles' ? 'files' : 'table'} />
+    <LogView {instance} only={section.key === 'logfiles' ? 'files' : 'table'} />
   {:else if section.kind === 'backups'}
     <Backups {instance} />
   {:else if section.kind === 'updates'}

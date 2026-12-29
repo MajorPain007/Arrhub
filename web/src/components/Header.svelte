@@ -10,8 +10,7 @@
   import type { AuthStatus } from '../lib/auth.ts';
   import type { Instance } from '../lib/instances.ts';
   import { bannerShown, dismissBanner } from '../lib/banner.ts';
-  import { dock } from '../lib/dock.svelte.ts';
-  import { barMode, slotNeed } from '../lib/toolbar.ts';
+  import { barMode } from '../lib/toolbar.ts';
   import { look } from '../lib/look.svelte.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
@@ -22,12 +21,12 @@
   let mfaOpen = $state(false);
   let banner = $state(false);
   let bar: HTMLElement | undefined = $state();
-  let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
+  let barWidth = $state(0);
+  let mode = $derived(barMode(barWidth));
   let compact = $derived(mode.search === 'icon');
   let mid = $derived(!narrow.on && mode.search !== 'full');
   let tiny = $derived(!narrow.on && mode.tiny);
   let squeeze = $derived(!narrow.on && mode.squeeze);
-  let slotMin = $derived(slotNeed(mode, dock.seg, dock.rest));
 
   $effect(() => {
     if (!bar) return;
@@ -35,7 +34,7 @@
     let frame = 0;
     const watch = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => (dock.barWidth = el.clientWidth));
+      frame = requestAnimationFrame(() => (barWidth = el.clientWidth));
     });
     watch.observe(el);
     return () => {
@@ -66,12 +65,10 @@
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
 
 <header class="float" class:squeeze bind:this={bar}>
-  {#if look.arr}
-    <a class="brand" href={hrefFor({ page: 'overview' })}><img src="/icon.svg" alt="" width="32" height="32" /><span>arrhub</span></a>
-    <button class="btn ghost burger" aria-label={t('nav.main')} aria-expanded={look.menu} onclick={(e) => { e.stopPropagation(); look.menu = !look.menu; }}><Icon name="menu" size={22} /></button>
-  {/if}
+  <a class="brand" href={hrefFor({ page: 'overview' })}><img src="/icon.svg" alt="" width="32" height="32" /><span>arrhub</span></a>
+  <button class="btn ghost burger" aria-label={t('nav.main')} aria-expanded={look.menu} onclick={(e) => { e.stopPropagation(); look.menu = !look.menu; }}><Icon name="menu" size={22} /></button>
+
   <h1>{title}</h1>
-  {#if !look.arr}<div class="slot" style:min-width="{slotMin}px" bind:this={dock.slot}></div>{/if}
   <Guard small><SearchBox {instances} {current} {compact} {mid} /></Guard>
   <Guard small><ActivityBadge tight={mid} {tiny} /></Guard>
   {#if status.mode !== 'none' && status.username}
@@ -110,12 +107,6 @@
     height: var(--header);
     margin: calc(var(--float-gap) + var(--safe-top)) calc(var(--float-gap) + var(--safe-right)) 0 var(--float-gap);
     padding: 0 var(--s4);
-  }
-
-  .slot {
-    display: flex;
-    flex: 1;
-    min-width: 0;
   }
 
   h1 {

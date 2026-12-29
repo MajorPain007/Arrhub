@@ -228,17 +228,12 @@
 <Toolbar
   label={t('title.calendar')}
   actions={[
-    { label: t('calendar.ical'), icon: 'calendar', onclick: () => (ical = true) },
-    { label: t('calendar.rssSync'), icon: 'rss', disabled: ids.length === 0, onclick: syncAll },
-    { label: t('calendar.searchMissing'), icon: 'search', disabled: missingCount === 0, onclick: () => (searching = true) },
-    { label: t('calendar.options'), icon: 'settings', onclick: () => (optioning = true) },
+    { label: t('calendar.ical'), icon: 'calendar', group: 0, onclick: () => (ical = true) },
+    { label: t('calendar.rssSync'), icon: 'rss', group: 1, disabled: ids.length === 0, onclick: syncAll },
+    { label: t('calendar.searchMissing'), icon: 'search', group: 1, disabled: missingCount === 0, onclick: () => (searching = true) },
+    { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
   ]}
 >
-  <Menu label={t('calendar.view')} icon="view" iconly>
-    {#each calendarViews as v (v)}
-      <button class="btn" class:primary={view === v} aria-pressed={view === v} onclick={() => showView(v)}>{t(`calendar.view.${v}`)}</button>
-    {/each}
-  </Menu>
   <Menu label={t('calendar.filter')} icon="filter" iconly>
     <button class="btn" class:primary={!monitoredOnly} aria-pressed={!monitoredOnly} onclick={() => showMonitored(false)}>{t('calendar.all')}</button>
     <button class="btn" class:primary={monitoredOnly} aria-pressed={monitoredOnly} onclick={() => showMonitored(true)}>{t('calendar.monitoredOnly')}</button>
@@ -247,10 +242,17 @@
 
 <div class="page">
   <div class="bar">
-    <button class="btn small" aria-label={t('calendar.previous')} onclick={() => step(-1)}><Icon name="chevron" size={16} /></button>
+    <div class="steps">
+      <button class="btn" aria-label={t('calendar.previous')} onclick={() => step(-1)}><Icon name="chevron" size={16} /></button>
+      <button class="btn" aria-label={t('calendar.next')} onclick={() => step(1)}><Icon name="chevron" size={16} /></button>
+      <button class="btn" onclick={goToday}>{t('calendar.today')}</button>
+    </div>
     <h2>{title}</h2>
-    <button class="btn small" aria-label={t('calendar.next')} onclick={() => step(1)}><Icon name="chevron" size={16} /></button>
-    <button class="btn small" onclick={goToday}>{t('calendar.today')}</button>
+    <div class="steps" role="group" aria-label={t('calendar.view')}>
+      {#each calendarViews as v (v)}
+        <button class="btn" class:primary={view === v} aria-pressed={view === v} onclick={() => showView(v)}>{t(`calendar.view.${v}`)}</button>
+      {/each}
+    </div>
   </div>
 
   {#if error}
@@ -328,7 +330,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--s3);
-    max-width: 1100px;
   }
 
   .bar {
@@ -339,8 +340,35 @@
   }
 
   .bar h2 {
+    flex: 1;
     min-width: 10ch;
+    margin: 0;
+    font-size: var(--fs-xl);
+    font-weight: 400;
     text-align: center;
+  }
+
+  .steps {
+    display: flex;
+  }
+
+  .steps .btn {
+    border-radius: 0;
+  }
+
+  .steps .btn + .btn {
+    margin-left: -1px;
+  }
+
+  @media (max-width: 768px) {
+    .bar h2 {
+      flex: 1 1 100%;
+      order: -1;
+    }
+
+    .steps .btn {
+      padding: 0 var(--s2);
+    }
   }
 
   .bar :global(svg) {

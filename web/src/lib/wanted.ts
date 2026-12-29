@@ -82,7 +82,7 @@ export function wantedSortKey(type: ArrType, field: string): string | undefined 
   return wantedSorts(type).some((s) => s.key === key) ? key : undefined;
 }
 
-export const arrWantedFields = (type: ArrType, kind: Kind): string[] =>
+export const defaultWantedFields = (type: ArrType, kind: Kind): string[] =>
   type === 'sonarr' ? ['airDate', 'status'] : kind === 'missing' ? ['status', 'inCinemas', 'digital', 'physical'] : ['status', 'quality'];
 
 export const defaultWantedView = (type: ArrType): WantedView =>
@@ -108,9 +108,9 @@ export function wantedFields(type: ArrType, kind: Kind): { key: string; label: s
 
 export const wantedFieldsKey = (type: ArrType) => `arrhub.wanted.fields.${type}`;
 
-export function storedWantedFields(type: ArrType, kind: Kind, raw: string | null, fallback?: string[]): string[] {
+export function storedWantedFields(type: ArrType, kind: Kind, raw: string | null): string[] {
   const all = wantedFields(type, kind).map((f) => f.key);
-  const list = known(all, raw, fallback ?? all);
+  const list = known(all, raw, defaultWantedFields(type, kind));
   return all.filter((k) => list.includes(k));
 }
 

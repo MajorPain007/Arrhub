@@ -28,23 +28,21 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { read, write } from '../lib/pick.ts';
-  import { arrInfo, arrInfoOptions, cellText, columnsKey, columnsOf, infoKey, infoLines, infoOptions, moveColumn, storedColumns, storedInfo, toggleColumn } from '../lib/columns.ts';
+  import { cellText, columnsKey, columnsOf, infoKey, infoLines, infoOptions, moveColumn, storedColumns, storedInfo, toggleColumn } from '../lib/columns.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter, type StoredConditions } from '../lib/filters.ts';
   import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryOrder, orders, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsColumns, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { coverSet, monitorOptions } from '../lib/detail.ts';
   import { stateText } from '../lib/facts.ts';
   import { zoom } from '../lib/zoom.ts';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, hrefFor } from '../lib/router.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { statusBar } from '../lib/status.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { searchAll, type ArrType } from '../lib/wanted.ts';
   import { rowStep } from '../lib/releases.ts';
 
-  const viewKey = look.arr ? 'arrhub.library.view.arr' : 'arrhub.library.view';
-  const startView = look.arr ? 'grid' : 'table';
+  const viewKey = 'arrhub.library.view';
   const tileKey = 'arrhub.library.tile';
 
   let { instance }: { instance: Instance } = $props();
@@ -130,7 +128,6 @@
   });
 
   let busy = $state(false);
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 
   async function run(call: Call, label: string, done: string) {
     busy = true;
@@ -342,10 +339,8 @@
     return storedColumns(type, read(columnsKey(type)));
   }
 
-  const infoStore = () => infoKey(type) + (look.arr ? '.arr' : '');
-
   function startInfo() {
-    return storedInfo(type, read(infoStore()), look.arr ? arrInfo(type) : undefined);
+    return storedInfo(type, read(infoKey(type)));
   }
 
   function sortBy(key: SortKey) {
@@ -371,7 +366,7 @@
 
   function setInfos(next: string[]) {
     infos = next;
-    write(infoStore(), next);
+    write(infoKey(type), next);
   }
 
   function readTile() {
@@ -384,9 +379,9 @@
 
   function stored(): View {
     try {
-      return storedView(localStorage.getItem(viewKey), startView);
+      return storedView(localStorage.getItem(viewKey));
     } catch {
-      return startView;
+      return 'grid';
     }
   }
 
@@ -501,7 +496,6 @@
 <div class="lib">
 <Toolbar
   label={t('menu.library')}
-  {segments}
   actions={[
     { label: refreshLabel(selected.length), icon: 'refresh', disabled: busy, onclick: updateTitles },
     { label: t('library.rss'), icon: 'rss', disabled: busy, onclick: () => run(rssSyncCall(instance.id), t('library.rss'), t('library.rssStarted')) },
@@ -509,12 +503,9 @@
     ...(type === 'radarr' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, part: 1, onclick: () => (importOpen = true) }] : []),
     { label: t('library.selectMode'), icon: 'select', part: 2, pressed: selecting, onclick: toggleSelecting },
     ...(type === 'sonarr' ? [{ label: t('parse.title'), icon: 'logs' as const, part: 3, onclick: () => (parsing = true) }] : []),
-    ...(look.arr ? [{ label: t('wanted.options'), icon: 'settings' as const, end: true, onclick: () => (optioning = true) }] : []),
+    { label: t('wanted.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
   ]}
 >
-  {#if sized && !narrow.on && !look.arr}<input class="sizer" type="range" min={tileRange.min} max={tileRange.max} aria-label={t('library.tileSize')} title={t('library.tileSize')} bind:value={tile} />{/if}
-  {#if !narrow.on && !look.arr}<input class="input search" type="search" placeholder={t('add.search')} aria-label={t('library.searchTitle')} bind:value={filter.query} />{/if}
-  {#if !look.arr}<button class="btn tool optbtn" title={t('wanted.options')} aria-label={t('wanted.options')} onclick={() => (optioning = true)}><Icon name="settings" size={18} /></button>{/if}
   <Menu label={t('library.view')} icon="view" iconly>
     {#each views as v (v.key)}
       <button class="btn" class:primary={view === v.key} aria-pressed={view === v.key} onclick={() => show(v.key)}>{v.label}</button>
@@ -574,9 +565,6 @@
   {/if}
 
   {#if items}
-    {#if narrow.on && !look.arr}
-      <input class="input search" type="search" placeholder={t('library.searchTitle')} aria-label={t('library.searchTitle')} bind:value={filter.query} />
-    {/if}
     {#if selecting}
       <div class="bulk" role="group" aria-label={t('library.selection')}>
         <label class="check"><input type="checkbox" aria-label={t('library.selectShown')} checked={allShown} disabled={shown.length === 0} onchange={toggleAll} /><strong>{t('library.selected', { count: selected.length })}</strong></label>
@@ -603,10 +591,9 @@
               {#if selecting}<label class="pick"><span class="disc"><input type="checkbox" aria-label={t('files.select', { name: i.title })} checked={selected.includes(i.id)} onchange={() => toggle(i.id)} /></span></label>{/if}
             </div>
             <StatusBar kind={st.kind} pct={st.pct} label={`${i.title}: ${type === 'sonarr' ? t('lib.progress', { have: i.files, count: i.episodes }) : st.kind === 'running' ? t('lib.unreleased') : i.info}${i.monitored ? '' : ', ' + t('detail.notMonitored')}`} />
-            {#if !look.arr || infos.includes('title')}<a class="title" href={href(i)}>{i.title}</a>{/if}
-            {#if look.arr && infos.includes('monitored')}<span class="small">{t(i.monitored ? 'wanted.monitored' : 'detail.notMonitored')}</span>{/if}
+            {#if infos.includes('title')}<a class="title" href={href(i)}>{i.title}</a>{/if}
+            {#if infos.includes('monitored')}<span class="small">{t(i.monitored ? 'wanted.monitored' : 'detail.notMonitored')}</span>{/if}
             {#each infoLines(type, infos, i, cellCtx) as line, n (n)}<span class="dim small">{line}</span>{/each}
-            {#if !i.monitored && !look.arr}<span class="dim small">{t('detail.notMonitored')}</span>{/if}
             {#if downloads.has(i.id)}<span class="small dl">{cellText(type, 'status', i, cellCtx)}{type === 'sonarr' ? ` · ${cellText(type, 'episodes', i, cellCtx)}` : ''}</span>{/if}
             {#if infos.includes('progress')}<span class="dim small" aria-hidden="true">{progressOf(type, i, downloads.get(i.id)?.queued)}</span>{/if}
           </div>
@@ -751,17 +738,15 @@
     {#if shown.length > limit}
       {#key limit}<div class="more" use:more></div>{/key}
     {/if}
-    {#if look.arr}
-      <div class="counts">
-        {#each statsColumns(type, libraryStats(shown)) as column, n (n)}
-          <dl>{#each column as c (c.label)}<dt>{c.label}</dt><dd>{c.value}</dd>{/each}</dl>
-        {/each}
-      </div>
-    {/if}
+    <div class="counts">
+      {#each statsColumns(type, libraryStats(shown)) as column, n (n)}
+        <dl>{#each column as c (c.label)}<dt>{c.label}</dt><dd>{c.value}</dd>{/each}</dl>
+      {/each}
+    </div>
+  
     <ul class="legend scrim" aria-label={t('library.legend')}>
       {#each legendOf(type) as l (l.label)}<li><span class="swatch {l.kind}"></span>{l.label}</li>{/each}
     </ul>
-    {#if !look.arr}<footer class="foot float"><span>{t('library.shown', { n: shown.length, count: items.length, noun })}</span><span class="dim">{statsText(type, libraryStats(shown))}</span></footer>{/if}
   {/if}
 </div>
 </div>
@@ -788,7 +773,7 @@
   {:else}
     <p class="dim">{t('library.infoHint')}</p>
     <ul class="colpick">
-      {#each look.arr ? [...arrInfoOptions(), ...infoOptions(type)] : infoOptions(type) as o (o.key)}
+      {#each infoOptions(type) as o (o.key)}
         <li><label class="check"><input type="checkbox" checked={infos.includes(o.key)} onchange={() => setInfos(infos.includes(o.key) ? infos.filter((k) => k !== o.key) : [...infos, o.key])} />{o.label}</label></li>
       {/each}
     </ul>
@@ -1063,29 +1048,32 @@
   }
 
   .swatch.complete {
-    background: var(--ok);
+    background: var(--fill-ok);
   }
 
   .swatch.running {
-    background: var(--acc);
+    background: var(--fill-acc);
   }
 
   .swatch.missing {
-    background: var(--err);
+    background: var(--fill-err);
   }
 
-  .swatch.unmonitored,
+  .swatch.unmonitored {
+    background: var(--fill-warn);
+  }
+
   .swatch.unmonitoredDone {
     background: var(--dim);
     opacity: 0.6;
   }
 
   .swatch.downloading {
-    background: var(--dl);
+    background: var(--fill-dl);
   }
 
   .swatch.unreleased {
-    background: var(--acc);
+    background: var(--fill-acc);
   }
 
   .colpick {

@@ -246,12 +246,8 @@
       {#each items as p (p.id)}
         <tr>
           <td data-label={t('common.name')}>{p.name}</td>
-          {#if look.arr}
-            <td class="qualities">{#each p.items.filter((i) => i.allowed).reverse() as q (itemKey(q))}<span class="badge" class:cutoff={p.upgradeAllowed && itemId(q) === p.cutoff}>{itemName(q)}</span> {/each}</td>
-          {:else}
-            <td data-label={t('qp.cutoff')}>{cutoffName(p)}</td>
-            <td data-label={t('qp.upgrades')}>{t(p.upgradeAllowed ? 'arr.yes' : 'arr.no')}</td>
-          {/if}
+          <td class="qualities">{#each p.items.filter((i) => i.allowed).reverse() as q (itemKey(q))}<span class="badge" class:cutoff={p.upgradeAllowed && itemId(q) === p.cutoff}>{itemName(q)}</span> {/each}</td>
+        
           <td class="end">
             <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
             <button class="btn small" onclick={() => clone(p)}>{t('qp.clone')}</button>

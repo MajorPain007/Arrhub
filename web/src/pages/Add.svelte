@@ -6,12 +6,10 @@
   import Notice from '../components/Notice.svelte';
   import ResultList from '../components/ResultList.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import Toolbar from '../components/Toolbar.svelte';
   import { addUrls, lookupResults, searchable, searchDelay, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, hrefFor } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   let { instance, term: initial = '' }: { instance: Instance; term?: string } = $props();
@@ -69,23 +67,28 @@
     timer = setTimeout(() => void lookup(), searchDelay);
   }
 
+  function clear() {
+    clearTimeout(timer);
+    term = '';
+    void lookup();
+  }
+
   function submit(e: Event) {
     e.preventDefault();
     clearTimeout(timer);
     void lookup();
   }
-
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
-
-<Toolbar label={t('menu.library')} {segments} />
 
 <div class="page">
   <form class="searchbar" onsubmit={submit}>
+    <button class="btn" type="submit" title={t('add.search')} aria-label={t('add.search')} disabled={!searchable(term)}><Icon name="search" size={20} /></button>
     <input class="input" type="search" placeholder={type === 'sonarr' ? t('add.findSeries') : t('add.findMovie')} aria-label={type === 'sonarr' ? t('add.findSeries') : t('add.findMovie')} bind:value={term} oninput={typing} />
-    <button class="btn primary" type="submit" disabled={!searchable(term)}><Icon name="search" size={16} />{t('add.search')}</button>
+    <button class="btn" type="button" title={t('library.clear')} aria-label={t('library.clear')} disabled={!term} onclick={clear}><Icon name="close" size={20} /></button>
   </form>
-  <p class="dim">{t('add.hint')} <a href={hrefFor({ page: 'app', id: instance.id, area: 'library', sub: 'import' })}>{t('add.importExisting')}</a></p>
+  {#if !results && !searching && !searchError}
+    <p class="intro">{t('add.hint')} <a href={hrefFor({ page: 'app', id: instance.id, area: 'library', sub: 'import' })}>{t('add.importExisting')}</a></p>
+  {/if}
 
   {#if searchError}<Notice>{t('release.failed', { error: searchError })}</Notice>{/if}
   {#if searching}<Skeleton rows={3} label={t('add.searching')} />{/if}
@@ -106,11 +109,39 @@
     display: flex;
     flex-direction: column;
     gap: var(--s3);
-    max-width: 900px;
   }
 
   .searchbar {
     display: flex;
-    gap: var(--s2);
+  }
+
+  .searchbar .input {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    border-radius: 0;
+    font-size: var(--fs-xl);
+  }
+
+  .searchbar .btn {
+    width: 46px;
+    height: 46px;
+    padding: 0;
+  }
+
+  .searchbar .btn:first-child {
+    border-right: 0;
+    border-radius: var(--radius) 0 0 var(--radius);
+  }
+
+  .searchbar .btn:last-child {
+    border-left: 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+
+  .intro {
+    margin: var(--s4) 0;
+    font-size: var(--fs-xl);
+    text-align: center;
   }
 </style>

@@ -17,11 +17,11 @@
   }
 
   .track.missing {
-    background: color-mix(in srgb, var(--err) 35%, var(--track));
+    background: color-mix(in srgb, var(--fill-err) 35%, var(--track));
   }
 
   .track.running {
-    background: color-mix(in srgb, var(--acc) 35%, var(--track));
+    background: color-mix(in srgb, var(--fill-acc) 35%, var(--track));
   }
 
   .fill {
@@ -31,27 +31,26 @@
   }
 
   .track.downloading {
-    background: color-mix(in srgb, var(--dl) 35%, var(--track));
+    background: color-mix(in srgb, var(--fill-dl) 35%, var(--track));
   }
 
   .downloading {
-    background: var(--dl);
+    background: var(--fill-dl);
   }
 
   .complete {
-    background: var(--ok);
+    background: var(--fill-ok);
   }
 
   .running {
-    background: var(--acc);
+    background: var(--fill-acc);
   }
 
   .missing {
-    background: var(--err);
+    background: var(--fill-err);
   }
 
   .unmonitored {
-    background: var(--dim);
-    opacity: 0.6;
+    background: var(--fill-warn);
   }
 </style>

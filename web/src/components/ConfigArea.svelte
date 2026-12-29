@@ -123,9 +123,8 @@
 </script>
 
 {#if !(embedded && config && groups.length === 0)}
-{#if !look.arr || (groups.length === 1 && !titled)}<div class="bar">
+{#if (groups.length === 1 && !titled)}<div class="bar">
   {#if embedded}<h3>{label}</h3>{:else}<h2>{label}</h2>{/if}
-  {#if !embedded && !look.arr}<AdvancedToggle />{/if}
 </div>{/if}
 
 {#if error}
@@ -193,7 +192,6 @@
     {#if message}<Notice>{message}</Notice>{/if}
     {#if restart}<Notice kind="info">{t('risky.restart', { app: instance.name })} <PowerButton {instance} primary /></Notice>{/if}
     {#if moved}<Notice kind="info">{t('risky.moved', { app: instance.name })}</Notice>{/if}
-    {#if !look.arr}<div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>{/if}
   </form>
   <RiskyDialog bind:open={askOpen} app={instance.name} names={fields.filter((f) => risky.includes(f.key)).map((f) => f.label)} moves={movesApp(risky)} onconfirm={save} />
   <NamingTokens bind:open={tokensOpen} type={instance.type} input={inputs[tokenKey] ?? null} />

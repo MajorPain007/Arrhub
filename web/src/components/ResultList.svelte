@@ -28,12 +28,12 @@
     <li class="result">
       {#if known?.href}
         <a class="hit" href={known.href} aria-label="{r.title}{r.year ? ` ${r.year}` : ''}, {known.label}">
-          <Poster src={r.poster} title={r.title} width="64px" caption />
+          <Poster src={r.poster} title={r.title} width="clamp(64px, 12vw, 130px)" caption />
           {@render text(r)}
           <span class="badge ok">{known.label}</span>
         </a>
       {:else}
-        <Poster src={r.poster} title={r.title} width="64px" caption />
+        <Poster src={r.poster} title={r.title} width="clamp(64px, 12vw, 130px)" caption />
         {@render text(r)}
         {#if known}
           <span class="badge ok">{known.label}</span>
@@ -58,8 +58,18 @@
   .result,
   .hit {
     display: flex;
-    align-items: center;
-    gap: var(--s3);
+    align-items: flex-start;
+    gap: var(--s4);
+  }
+
+  .result {
+    padding: var(--s3) 0;
+    border-bottom: 1px solid var(--line2);
+  }
+
+  .text strong {
+    font-size: var(--fs-xxl);
+    font-weight: 300;
   }
 
   .hit {
@@ -85,8 +95,8 @@
     display: -webkit-box;
     margin: var(--s1) 0 0;
     overflow: hidden;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
     -webkit-box-orient: vertical;
   }
 
@@ -101,12 +111,12 @@
     }
 
     .text {
-      flex-basis: calc(100% - 64px - var(--s3));
+      flex-basis: calc(100% - clamp(64px, 12vw, 130px) - var(--s3));
     }
 
     .badge,
     .btn {
-      margin-left: calc(64px + var(--s3));
+      margin-left: calc(clamp(64px, 12vw, 130px) + var(--s3));
     }
   }
 </style>

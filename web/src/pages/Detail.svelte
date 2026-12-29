@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
+  import { narrow } from '../lib/narrow.svelte.ts';
   import { onDestroy } from 'svelte';
   import EpisodeDialog from '../components/EpisodeDialog.svelte';
   import Backdrop from '../components/Backdrop.svelte';
@@ -323,8 +324,6 @@
 <Toolbar label={t('episode.tab.details')} {actions} menuOnly />
 
 <div class="page">
-  <a class="back scrim" href={back}>← {t('menu.library')}</a>
-
   {#if error}
     <Notice>{t('detail.loadFailed', { error })}</Notice>
   {:else if !item}
@@ -335,31 +334,44 @@
   {/if}
 
   {#if item}
+    <div class="hero">
     <Backdrop src={heroUrl(instance.id, id, versions.fanart)} narrow={fanartUrl(instance.id, id, versions.fanart)} height="auto">
       <div class="head">
-        <Poster src={coverUrl(instance.id, id, 'poster-500.jpg', versions.poster)} title={item.title} width="clamp(80px, 14vw, 130px)" />
+        <div class="cover"><Poster src={coverUrl(instance.id, id, 'poster-500.jpg', versions.poster)} title={item.title} /></div>
         <div class="titles">
           <h2>
-            <button class="mark" aria-pressed={item.monitored} disabled={busy} aria-label={item.monitored ? t('detail.monitoredClick') : t('detail.unmonitoredClick')} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}><Icon name="bookmark" size={28} /></button>
-            <span class="name">{item.title} <span class="dim">{item.year || ''}</span></span>
+            <button class="mark" aria-pressed={item.monitored} disabled={busy} aria-label={item.monitored ? t('detail.monitoredClick') : t('detail.unmonitoredClick')} onclick={() => change(monitorItem(type, instance.id, item!, !item!.monitored))}><Icon name="bookmark" size={36} /></button>
+            <span class="name">{item.title}</span>
           </h2>
-          <span class="chips">
-            {#if movieLoad}
-              <span class="badge tone info">{downloadLabel(movieLoad)} {Math.round(movieLoad.progress)}%</span>
-            {:else}
-              <span class="badge">{stateText(item.status)}</span>
-            {/if}
-            {#if item.certification}<span class="badge">{item.certification}</span>{/if}
-            {#if item.network || item.studio}<span class="badge">{item.network ?? item.studio}</span>{/if}
-            {#if !item.monitored}<span class="badge">{t('detail.notMonitored')}</span>{/if}
-          </span>
           <span class="line">
+            {#if item.certification}<span class="cert">{item.certification}</span>{/if}
+            {#if type === 'radarr' && item.year}<span>{item.year}</span>{/if}
             {#if runtimeText(item.runtime)}<span>{runtimeText(item.runtime)}</span>{/if}
             {#if type === 'sonarr' && seriesRating(item.ratings as { value?: number })}<span>{seriesRating(item.ratings as { value?: number })}</span>{/if}
             {#each ratings as r (r.name)}<span title={r.name}>{r.name} {r.text}</span>{/each}
-            {#if item.genres?.length}<span>{item.genres.join(', ')}</span>{/if}
+            {#if type === 'sonarr' && item.genres?.length}<span>{item.genres.join(', ')}</span>{/if}
             {#if type === 'sonarr' && yearSpan(item)}<span>{yearSpan(item)}</span>{/if}
           </span>
+          <dl class="facts {type}">
+            {@render fact(t('lib.col.path'), item.path)}
+            {#if type === 'radarr'}{@render fact(t('lib.col.status'), movieLoad ? `${downloadLabel(movieLoad)} ${Math.round(movieLoad.progress)}%` : stateText(item.status))}{/if}
+            {#if type === 'sonarr'}{@render fact(t('act.col.size'), sizeText(total))}{/if}
+            {@render fact(t('detail.profile'), profile)}
+            {#if type === 'radarr'}{@render fact(t('act.col.size'), sizeText(total))}{/if}
+            {#if type === 'sonarr'}
+              {@render fact(t('wanted.monitored'), t(item.monitored ? 'wanted.monitored' : 'detail.notMonitored'))}
+              {@render fact(t('lib.col.status'), stateText(item.status))}
+            {/if}
+            {@render fact(t('lib.col.collection'), item.collection?.title)}
+            {@render fact(t('lib.col.language'), item.originalLanguage?.name)}
+            {@render fact(t(type === 'sonarr' ? 'lib.col.network' : 'lib.col.studio'), item.network ?? item.studio)}
+            {#if type === 'radarr'}{@render fact(t('lib.col.genres'), item.genres?.join(', '))}{/if}
+            {@render fact(t('lib.col.tags'), tagNames)}
+            {#if links.length}
+              <div><dt>{t('detail.links')}</dt><dd class="links">{#each links as l (l.name)}<a href={l.url} target="_blank" rel="noopener noreferrer">{l.name}</a>{/each}</dd></div>
+            {/if}
+          </dl>
+          {#if item.overview}<p class="overview">{item.overview}</p>{/if}
         </div>
         {#if around.prev !== undefined && around.next !== undefined}
           <nav class="steps" aria-label={t('menu.library')}>
@@ -369,30 +381,11 @@
         {/if}
       </div>
     </Backdrop>
-
-    <dl class="facts scrim">
-      <dt>{t('lib.col.path')}</dt><dd>{item.path}</dd>
-      <dt>{t('detail.profile')}</dt><dd>{profile}</dd>
-      <dt>{t('act.col.size')}</dt><dd>{sizeText(total)}</dd>
-      {#if item.originalLanguage?.name}<dt>{t('lib.col.language')}</dt><dd>{item.originalLanguage.name}</dd>{/if}
-      {#if item.collection?.title}<dt>{t('lib.col.collection')}</dt><dd>{item.collection.title}</dd>{/if}
-      {#if links.length}
-        <dt>{t('detail.links')}</dt>
-        <dd class="links">{#each links as l (l.name)}<a href={l.url} target="_blank" rel="noopener noreferrer">{l.name}</a>{/each}</dd>
-      {/if}
-      {#if tagNames}<dt>{t('lib.col.tags')}</dt><dd>{tagNames}</dd>{/if}
-    </dl>
-    {#if item.overview}<p class="overview scrim">{item.overview}</p>{/if}
-    {#if item.alternateTitles?.length}
-      <details class="alt scrim">
-        <summary>{t('detail.altTitles', { count: item.alternateTitles.length })}</summary>
-        <ul>{#each [...new Set(item.alternateTitles.map((a) => a.title))] as alt (alt)}<li>{alt}</li>{/each}</ul>
-      </details>
-    {/if}
+    </div>
 
     {#if type === 'radarr'}
       <Guard>
-      <section class="block scrim">
+      <section class="block">
         <h3>{t('detail.files')}</h3>
         {#if fileList.length}
           <table class="list">
@@ -432,7 +425,7 @@
       </Guard>
       {#if people.cast.length || people.crew.length}
         <Guard>
-        <section class="block scrim">
+        <section class="block">
           <h3>{t('detail.cast')}</h3>
           <ul class="people">
             {#each people.cast as c, i (i)}<li><span>{c.name}</span><span class="dim">{c.role}</span></li>{/each}
@@ -448,25 +441,16 @@
 
     <Guard>
     {@const groups = item?.seasons ? groupSeasons(item.seasons, episodes, downloads) : []}
-    {#if groups.length}
-      <div class="colbar">
-        <Menu label={t('detail.columns')} icon="view">
-          {#each episodeColumns as c (c.key)}
-            <label class="check"><input type="checkbox" checked={columns.includes(c.key)} onchange={() => setColumns(toggleEpisodeColumn(columns, c.key))} />{c.label}</label>
-          {/each}
-        </Menu>
-      </div>
-    {/if}
+    {#if groups.length && narrow.on}<div class="colbar">{@render picker()}</div>{/if}
     {#each groups as g (g.number)}
       <Guard>
-      <section class="season scrim">
+      <section class="season">
         <div class="season-head">
           <span class="lead">
             <button class="btn ghost small mark" aria-pressed={g.monitored} disabled={busy} aria-label={t(g.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: seasonLabel(g.number) })} onclick={() => change(monitorSeason(instance.id, { ...item!, seasons: item!.seasons ?? [] }, g.number, !g.monitored))}><Icon name="bookmark" size={18} /></button>
-            <button class="btn ghost toggle" aria-expanded={open.includes(g.number)} onclick={() => toggle(g.number)}>
-              <Icon name="chevron" size={16} />{seasonLabel(g.number)} <span class="badge tone {g.tone}">{g.summary}</span>{#if g.size}<span class="dim size">{sizeText(g.size)}</span>{/if}
-            </button>
+            <span class="sname">{seasonLabel(g.number)}</span> <span class="badge tone {g.tone}">{g.summary}</span>{#if g.size}<span class="dim size">{sizeText(g.size)}</span>{/if}
           </span>
+          <button class="btn ghost toggle" aria-expanded={open.includes(g.number)} aria-label={seasonLabel(g.number)} onclick={() => toggle(g.number)}><Icon name="chevron" size={22} /></button>
           <span class="icons">
             <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: seasonLabel(g.number) })} onclick={() => search({ kind: 'season', season: g.number }, t('detail.searchOf', { name: seasonLabel(g.number) }))}><Icon name="search" size={16} /></button>
             <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: seasonLabel(g.number) })} onclick={() => interactive({ kind: 'season', seriesId: id, season: g.number }, seasonLabel(g.number))}><Icon name="user" size={16} /></button>
@@ -476,37 +460,70 @@
           </span>
         </div>
         {#if open.includes(g.number)}
-          <div class="episodes">
-            {#each g.episodes as e (e.id)}
-              {@const spoken = `${seasonLabel(g.number)} ${t('detail.episodeN', { n: e.episodeNumber })}`}
-              {@const st = episodeState(e, now, downloads.get(episodeCode(e.seasonNumber, e.episodeNumber)))}
-              <div class="episode" class:target={e.id === episode} aria-current={e.id === episode ? 'true' : undefined} use:reveal={e.id === episode}>
-                <button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label={t(e.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: spoken })} onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button>
-                <span class="num dim">{e.episodeNumber}</span>
-                <span class="etitle"><button class="link" onclick={() => ((shown = e.id), (showEpisode = true))}>{e.title}</button>{#if episodeMarker(e)} <span class="badge marker">{episodeMarker(e)}</span>{/if}</span>
-                <span class="dim date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{dateText(e.airDateUtc ?? '')}</span>
-                {#each columns as k (k)}
-                  {@const text = episodeCell(k, e)}
-                  {#if text}
+          {#if g.episodes.length === 0}
+            <p class="none">{t('detail.noEpisodes')}</p>
+          {:else}
+          <table class="list episodes">
+            <thead>
+              <tr>
+                <th aria-label={t('wanted.monitored')}></th>
+                <th class="num">#</th>
+                <th>{t('lib.col.title')}</th>
+                <th>{t('wanted.airDate')}</th>
+                {#each columns as k (k)}<th>{episodeColumns.find((c) => c.key === k)?.label}</th>{/each}
+                <th>{t('lib.col.status')}</th>
+                <th class="acts">{#if !narrow.on}{@render picker()}{/if}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each g.episodes as e (e.id)}
+                {@const spoken = `${seasonLabel(g.number)} ${t('detail.episodeN', { n: e.episodeNumber })}`}
+                {@const st = episodeState(e, now, downloads.get(episodeCode(e.seasonNumber, e.episodeNumber)))}
+                <tr class="episode" class:target={e.id === episode} aria-current={e.id === episode ? 'true' : undefined} use:reveal={e.id === episode}>
+                  <td class="flag"><button class="btn small ghost mark" aria-pressed={e.monitored} disabled={busy} aria-label={t(e.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: spoken })} onclick={(ev) => markEpisode(e, g.episodes.map((x) => x.id), ev.shiftKey)}><Icon name="bookmark" size={16} /></button></td>
+                  <td class="num">{e.episodeNumber}</td>
+                  <td class="etitle"><button class="link" onclick={() => ((shown = e.id), (showEpisode = true))}>{e.title}</button>{#if episodeMarker(e)} <span class="badge marker">{episodeMarker(e)}</span>{/if}</td>
+                  <td class="date" title={e.airDateUtc ? when(e.airDateUtc) : undefined}>{dateText(e.airDateUtc ?? '')}</td>
+                  {#each columns as k (k)}
                     {@const label = episodeColumns.find((c) => c.key === k)?.label}
-                    <span class="dim cell" class:long={k === 'path' || k === 'relativePath'} title={k === 'score' ? undefined : label} data-label={label}>{#if k === 'score'}<ScoreCell score={e.episodeFile?.customFormatScore ?? 0} formats={formatRows(e.episodeFile?.customFormats, scores)} />{:else}{text}{/if}</span>
-                  {/if}
-                {/each}
-                <span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span>
-                <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: spoken })} onclick={() => search({ kind: 'episode', id: e.id }, t('detail.searchOf', { name: spoken }))}><Icon name="search" size={16} /></button>
-                <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: spoken })} onclick={() => interactive({ kind: 'episode', id: e.id }, spoken)}><Icon name="user" size={16} /></button>
-              </div>
-            {:else}
-              <p class="dim">{t('detail.noEpisodes')}</p>
-            {/each}
-          </div>
+                    {@const text = episodeCell(k, e)}
+                    <td class="cell" class:long={k === 'path' || k === 'relativePath'} data-label={label}>{#if text}{#if k === 'score'}<ScoreCell score={e.episodeFile?.customFormatScore ?? 0} formats={formatRows(e.episodeFile?.customFormats, scores)} />{:else}{text}{/if}{/if}</td>
+                  {/each}
+                  <td class="state"><span class="badge" class:ok={st.kind === 'downloaded'} class:err={st.kind === 'missing'} class:tone={st.kind === 'downloading'} class:info={st.kind === 'downloading'}>{st.label}{#if st.kind === 'downloading'} {Math.round(st.progress ?? 0)}%{/if}</span></td>
+                  <td class="acts">
+                    <button class="btn small ghost" disabled={busy} title={t('add.search')} aria-label={t('detail.searchOf', { name: spoken })} onclick={() => search({ kind: 'episode', id: e.id }, t('detail.searchOf', { name: spoken }))}><Icon name="search" size={16} /></button>
+                    <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: spoken })} onclick={() => interactive({ kind: 'episode', id: e.id }, spoken)}><Icon name="user" size={16} /></button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          {/if}
         {/if}
       </section>
       </Guard>
     {/each}
     </Guard>
+    {#if item.alternateTitles?.length}
+      <details class="alt">
+        <summary>{t('detail.altTitles', { count: item.alternateTitles.length })}</summary>
+        <ul>{#each [...new Set(item.alternateTitles.map((a) => a.title))] as alt (alt)}<li>{alt}</li>{/each}</ul>
+      </details>
+    {/if}
   {/if}
 </div>
+
+{#snippet fact(label: string, value?: string)}
+  {#if value}<div><dt>{label}</dt><dd>{value}</dd></div>{/if}
+{/snippet}
+
+{#snippet picker()}
+  <Menu label={t('detail.columns')} icon="settings" iconly>
+    {#each episodeColumns as c (c.key)}
+      <label class="check"><input type="checkbox" checked={columns.includes(c.key)} onchange={() => setColumns(toggleEpisodeColumn(columns, c.key))} />{c.label}</label>
+    {/each}
+  </Menu>
+{/snippet}
 
 <RenameDialog bind:open={renaming} {type} instance={instance.id} {id} season={scope} title={scopeTitle} onrenamed={load} />
 <FilesDialog bind:open={showFiles} preselect={fileEdit} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} {scores} onchanged={load} onassign={() => ((showFiles = false), (assigning = true))} />
@@ -594,35 +611,37 @@
 </ConfirmDialog>
 
 <style>
+  .hero :global(.backdrop::after) {
+    background: var(--hero-shade);
+  }
+
+  .hero {
+    --radius-lg: 0;
+    margin: calc(var(--pad) * -1) calc((var(--pad) + var(--safe-right)) * -1) var(--s3) calc((var(--pad) + var(--safe-left)) * -1);
+  }
+
   .page {
     display: flex;
     flex-direction: column;
     gap: var(--s3);
   }
 
-  .back {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-    padding: 0 var(--s3);
-    border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--lg-filter);
-  }
-
   .head {
     display: flex;
-    align-items: flex-end;
-    gap: var(--s4);
-    min-height: clamp(240px, 36vw, 380px);
+    gap: var(--s5);
     position: relative;
+  }
+
+  .cover {
+    flex: none;
+    width: clamp(90px, 20vw, 250px);
   }
 
   .titles {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: var(--s2);
+    gap: var(--s3);
     min-width: 0;
   }
 
@@ -632,7 +651,10 @@
     align-items: center;
     gap: var(--s2);
     margin: 0;
-    font-size: var(--fs-xxl);
+    padding-right: 90px;
+    font-size: clamp(24px, 4vw, 48px);
+    font-weight: 300;
+    line-height: 1.15;
     overflow-wrap: anywhere;
   }
 
@@ -669,7 +691,15 @@
   .line {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s1) var(--s3);
+    align-items: center;
+    gap: var(--s1) var(--s4);
+    font-size: 20px;
+  }
+
+  .cert {
+    padding: 0 var(--s1);
+    border: 1px solid currentColor;
+    border-radius: var(--radius);
   }
 
   .steps {
@@ -707,17 +737,17 @@
 
   .tone.ok {
     border-color: var(--ok);
-    color: var(--ok);
+    background: var(--ok);
   }
 
   .tone.err {
     border-color: var(--err);
-    color: var(--err);
+    background: var(--err);
   }
 
   .tone.warn {
     border-color: var(--warn);
-    color: var(--warn);
+    background: var(--warn);
   }
 
   .colbar {
@@ -738,7 +768,7 @@
 
   .tone.info {
     border-color: var(--acc);
-    color: var(--acc);
+    background: var(--acc);
   }
 
   .size {
@@ -746,18 +776,12 @@
     font-size: var(--fs-s);
   }
 
-  .block {
-    padding: var(--s3) var(--s4);
-    border: 1px solid var(--line2);
-    border-radius: var(--radius-lg);
-    background: var(--glass);
-    backdrop-filter: var(--lg-filter);
-    box-shadow: var(--lg-edge);
-  }
-
   .block h3 {
-    margin: var(--s2) 0;
-    font-size: var(--fs-m);
+    margin: var(--s4) 0;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--line3);
+    font-size: 21px;
+    font-weight: 400;
   }
 
   .path {
@@ -826,25 +850,15 @@
     fill: currentColor;
   }
 
-  .facts,
-  .overview {
-    padding: var(--s3) var(--s4);
-    border: 1px solid var(--line2);
-    border-radius: var(--radius-lg);
-    background: var(--glass);
-    backdrop-filter: var(--lg-filter);
-    box-shadow: var(--lg-edge);
-  }
-
   .facts {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--s1) var(--s4);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
     margin: 0;
   }
 
-  .facts dt {
-    color: var(--dim);
+  .facts div {
+    min-width: 0;
   }
 
   .facts dd {
@@ -852,24 +866,67 @@
     overflow-wrap: anywhere;
   }
 
+  .facts.sonarr div {
+    display: flex;
+    padding: 2px var(--s2);
+    border-radius: var(--radius);
+    background: var(--shade);
+    font-size: 16px;
+  }
+
+  .facts.sonarr dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .facts.radarr {
+    gap: var(--s2) var(--s5);
+  }
+
+  .facts.radarr dt {
+    font-size: var(--fs-s);
+  }
+
+  .facts.radarr dd {
+    font-size: 17px;
+  }
+
   .overview {
     margin: 0;
   }
 
   .season {
-    border: 1px solid var(--line2);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--glass);
-    box-shadow: var(--lg-edge);
   }
 
   .season-head {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
     gap: var(--s2);
-    padding: var(--s1) var(--s3);
+    padding: var(--s2) var(--s3);
+  }
+
+  .season-head .icons {
+    justify-content: flex-end;
+  }
+
+  .sname {
+    margin-right: var(--s1);
+    font-size: var(--fs-xxl);
+    font-weight: 300;
+  }
+
+  .none {
+    margin: 0;
+    padding: var(--s3);
+    border-top: 1px solid var(--line2);
+    color: var(--dim);
   }
 
   .lead,
@@ -888,18 +945,7 @@
   }
 
   .episodes {
-    display: flex;
-    flex-direction: column;
     border-top: 1px solid var(--line2);
-  }
-
-  .episode {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s3);
-    padding: var(--s1) var(--s3);
-    border-bottom: 1px solid var(--line2);
   }
 
   .episode.target {
@@ -913,14 +959,40 @@
   }
 
   .num {
-    flex: none;
-    min-width: 2ch;
+    width: 50px;
     text-align: right;
   }
 
+  .flag {
+    width: 40px;
+  }
+
+  @media (max-width: 768px) {
+    .head {
+      flex-wrap: wrap;
+      gap: var(--s3);
+    }
+
+    .cover {
+      display: none;
+    }
+
+    .line,
+    .facts.sonarr div {
+      font-size: var(--fs);
+    }
+
+    .season-head {
+      grid-template-columns: 1fr auto;
+    }
+
+    .season-head .icons {
+      grid-column: 1 / -1;
+      justify-content: space-between;
+    }
+  }
+
   .etitle {
-    flex: 1 1 12rem;
-    min-width: 0;
     overflow-wrap: anywhere;
   }
 

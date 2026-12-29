@@ -189,7 +189,7 @@
     {#each failures as f, i (i)}<Notice kind={f.isWarning ? 'info' : 'error'}>{f.errorMessage}</Notice>{/each}
     {#if message}<Notice>{message}</Notice>{/if}
     <div class="actions">
-      {#if look.arr && editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+      {#if editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
       <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
       <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
     </div>

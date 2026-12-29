@@ -110,14 +110,12 @@ export const historyFields = [
   field('category', 'act.col.category'),
 ];
 
-export const defaultHistoryFields = (): string[] => ['episodeTitle', 'languages', 'quality', 'release', 'category'];
-
 export const historyFieldsKey = 'arrhub.history.fields';
 
-export const arrHistoryFields = (): string[] => ['episodeTitle', 'quality', 'formats'];
+export const defaultHistoryFields = (): string[] => ['episodeTitle', 'quality', 'formats'];
 
-export function storedHistoryFields(raw: string | null, fallback = defaultHistoryFields()): string[] {
-  const list = known(historyFields.map((f) => f.key), raw, fallback);
+export function storedHistoryFields(raw: string | null): string[] {
+  const list = known(historyFields.map((f) => f.key), raw, defaultHistoryFields());
   return historyFields.map((f) => f.key).filter((k) => list.includes(k));
 }
 
@@ -268,15 +266,13 @@ export const queueFields = [
   field('added', 'act.col.added'),
 ];
 
-export const defaultQueueFields = (): string[] => ['episodeTitle', 'languages', 'quality', 'size', 'status', 'timeLeft', 'category'];
-
 export const queueFieldsKey = 'arrhub.queue.fields';
 export const queueUnknownKey = 'arrhub.queue.unknown';
 
-export const arrQueueFields = (): string[] => ['episodeTitle', 'quality', 'formats', 'timeLeft'];
+export const defaultQueueFields = (): string[] => ['episodeTitle', 'quality', 'formats', 'timeLeft'];
 
-export function storedQueueFields(raw: string | null, fallback = defaultQueueFields()): string[] {
-  const list = known(queueFields.map((f) => f.key), raw, fallback);
+export function storedQueueFields(raw: string | null): string[] {
+  const list = known(queueFields.map((f) => f.key), raw, defaultQueueFields());
   return queueFields.map((f) => f.key).filter((k) => list.includes(k));
 }
 

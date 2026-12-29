@@ -40,7 +40,7 @@
 
   @media (max-width: 768px) {
     .pills {
-      bottom: calc(var(--bottom-nav) + var(--s3) + var(--safe-bottom));
+      bottom: calc(var(--s3) + var(--safe-bottom));
     }
   }
 

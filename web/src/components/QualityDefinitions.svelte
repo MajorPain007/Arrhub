@@ -84,6 +84,5 @@
       </tbody>
     </table>
     {#if message}<Notice>{message}</Notice>{/if}
-    {#if !look.arr}<div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>{/if}
   </form>
 {/if}

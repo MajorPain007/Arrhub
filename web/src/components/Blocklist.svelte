@@ -30,8 +30,6 @@
     type Direction,
   } from '../lib/blocklist.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { parseHash } from '../lib/router.ts';
   import { apiBase, blocklistRemove, whenText } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
@@ -111,13 +109,10 @@
     chosen = on ? [...chosen, id] : chosen.filter((x) => x !== id);
   }
 
-  load();
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
-</script>
+  load();</script>
 
 <Toolbar
   label={t('menu.activity')}
-  {segments}
   actions={[
     { label: t('act.refresh'), icon: 'refresh', onclick: () => void load() },
     { label: t('act.removeSelected'), icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
@@ -146,14 +141,14 @@
     <thead>
       <tr>
         <th><span class="sr">{t('act.select')}</span></th>
-        <SortHead label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')} by={look.arr ? sorts[1].key : undefined} {...sort} />
+        <SortHead label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')} by={sorts[1].key} {...sort} />
         {#if type === 'sonarr'}<th>{t('act.col.episode')}</th>{/if}
-        <SortHead label={t('act.col.sourceTitle')} by={look.arr ? 'sourceTitle' : undefined} {...sort} />
-        <SortHead label={t('act.col.languages')} by={look.arr ? 'languages' : undefined} {...sort} />
-        <SortHead label={t('act.col.quality')} by={look.arr ? 'quality' : undefined} {...sort} />
+        <SortHead label={t('act.col.sourceTitle')} by={'sourceTitle'} {...sort} />
+        <SortHead label={t('act.col.languages')} by={'languages'} {...sort} />
+        <SortHead label={t('act.col.quality')} by={'quality'} {...sort} />
         <th>{t('act.col.customFormats')}</th>
-        <SortHead label={t('act.col.indexer')} by={look.arr ? 'indexer' : undefined} {...sort} />
-        <SortHead label={t('act.col.date')} by={look.arr ? 'date' : undefined} {...sort} />
+        <SortHead label={t('act.col.indexer')} by={'indexer'} {...sort} />
+        <SortHead label={t('act.col.date')} by={'date'} {...sort} />
         <th><span class="sr">{t('act.actions')}</span></th>
       </tr>
     </thead>

@@ -224,14 +224,6 @@
   <h2>{t('settings.appearance')}</h2>
   <LangPicker />
   <ThemePicker />
-  {#if !look.arr}
-    <fieldset class="optionrow">
-      <legend class="dim">{t('settings.glass')}</legend>
-      {#each GLASS_LEVELS as g (g)}
-        <button class="btn" class:primary={glass === g} aria-pressed={glass === g} onclick={() => pickGlass(g)}>{t(`settings.glass.${g}`)}</button>
-      {/each}
-    </fieldset>
-  {/if}
   <p class="dim">{t('settings.browserOnly')}</p>
 </section>
 

@@ -531,7 +531,7 @@ export const views = (['table', 'grid', 'overview', 'fanart', 'banner', 'glass',
   },
 }));
 
-export const storedView = (raw: string | null, fallback: View = 'table'): View => views.find((v) => v.key === raw)?.key ?? fallback;
+export const storedView = (raw: string | null): View => views.find((v) => v.key === raw)?.key ?? 'grid';
 
 export const fanartUrl = (instance: string, id: number, version = ''): string => coverUrl(instance, id, 'fanart-360.jpg', version);
 

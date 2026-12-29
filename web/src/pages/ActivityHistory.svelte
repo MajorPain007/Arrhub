@@ -17,7 +17,7 @@
   import Menu from '../components/Menu.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
-  import { archiveShown, arrHistoryFields, eventLabel, hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
+  import { archiveShown, eventLabel, hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
   import { look } from '../lib/look.svelte.ts';
@@ -40,9 +40,7 @@
   let event = $state('');
   let failing = $state<HistoryItem | null>(null);
   let failOpen = $state(false);
-  const fieldsKey = look.arr ? `${historyFieldsKey}.arr` : historyFieldsKey;
-  const startFields = look.arr ? arrHistoryFields() : undefined;
-  let fields = $state(storedHistoryFields(read(fieldsKey), startFields));
+  let fields = $state(storedHistoryFields(read(historyFieldsKey)));
   let optioning = $state(false);
   let info = $state<HistoryItem | null>(null);
   let infoOpen = $state(false);
@@ -108,7 +106,7 @@
 
   function setFields(next: string[]) {
     fields = storedHistoryFields(JSON.stringify(next));
-    write(fieldsKey, fields);
+    write(historyFieldsKey, fields);
   }
 
   async function many(call: Call, done: string) {
@@ -146,37 +144,24 @@
   }
 </script>
 
-{#if look.arr}
-  <Toolbar
-    label={t('menu.history')}
-    phone
-    actions={[
-      { label: t('act.refresh'), icon: 'refresh', onclick: () => void load(true) },
-      ...(inSab && !archive
-        ? [
-            { label: t('hist.retryAllFailed'), icon: 'refresh' as const, part: 1, onclick: () => (retryAllOpen = true) },
-            { label: t('hist.purgeMenu'), icon: 'trash' as const, part: 1, onclick: askPurge },
-          ]
-        : []),
-      { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
-    ]}
-  >
-    <Menu label={t('wanted.filter')} icon="filter" iconly>{@render choices()}</Menu>
-  </Toolbar>
-{/if}
+<Toolbar
+  label={t('menu.history')}
+  phone
+  actions={[
+    { label: t('act.refresh'), icon: 'refresh', onclick: () => void load(true) },
+    ...(inSab && !archive
+      ? [
+          { label: t('hist.retryAllFailed'), icon: 'refresh' as const, part: 1, onclick: () => (retryAllOpen = true) },
+          { label: t('hist.purgeMenu'), icon: 'trash' as const, part: 1, onclick: askPurge },
+        ]
+      : []),
+    { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
+  ]}
+>
+  <Menu label={t('wanted.filter')} icon="filter" iconly>{@render choices()}</Menu>
+</Toolbar>
 
 <section>
-  {#if !look.arr}<div class="filters">
-    {@render choices()}
-    <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />{t('act.refresh')}</button>
-    <button class="btn small" onclick={() => (optioning = true)}><Icon name="settings" size={16} />{t('calendar.options')}</button>
-    {#if inSab && only}
-      {#if !archive}
-        <button class="btn small" onclick={() => (retryAllOpen = true)}><Icon name="refresh" size={16} />{t('hist.retryAllFailed')}</button>
-        <button class="btn small danger" onclick={askPurge}><Icon name="trash" size={16} />{t('hist.purgeMenu')}</button>
-      {/if}
-    {/if}
-  </div>{/if}
 
   {#if inSab && only && chosen.length}
     <div class="selection">
@@ -206,38 +191,7 @@
     <Empty icon="inbox" text={t('hist.empty')} />
   {/if}
 
-  {#if look.arr}
-    {#if history?.items.length}<HistoryTable items={history.items} {instances} {only} {fields} pick={!!inSab} bind:selected {controls} />{/if}
-  {:else}
-  <div class="list">
-    {#each history?.items ?? [] as item, i (item.key)}
-      {@const route = historyRoute(item)}
-      <div class="row scrim rise" style:--i={i}>
-        {#if inSab && item.nzoId}<input type="checkbox" aria-label={t('act.selectItem', { name: item.title })} bind:checked={selected[item.key]} />{/if}
-        {#if route}<a class="thumb" href={hrefFor(route)} tabindex="-1" aria-hidden="true"><Poster src={posterUrl(item)} title={item.title} width="40px" /></a>{:else}<Poster src={posterUrl(item)} title={item.title} width="40px" />{/if}
-        <div class="meta">
-          <span class="name">
-            <span class="badge">{name(item.instance)}</span>
-            <span class="badge" class:err={item.event === 'failed'} class:ok={item.event === 'imported' || item.event === 'completed'}>{eventLabel(item.event)}</span>
-            {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
-            {#if item.episode}<span class="dim">{item.episode}</span>{/if}
-          </span>
-          <span class="facts dim">
-            <span>{when(item.time)}</span>
-            {#each historyFields.filter((f) => fields.includes(f.key)) as f (f.key)}
-              {@const text = historyFieldText(item, f.key)}
-              {#if text}<span title={f.label} class:release={f.key === 'release'}>{text}</span>{/if}
-            {/each}
-          </span>
-          {#if item.message}<span class="warning">{item.message}</span>{/if}
-        </div>
-        <div class="buttons">
-          {@render controls(item)}
-        </div>
-      </div>
-    {/each}
-  </div>
-  {/if}
+  {#if history?.items.length}<HistoryTable items={history.items} {instances} {only} {fields} pick={!!inSab} bind:selected {controls} />{/if}
 
   {#if history && historyPages(history) > 1}
     <div class="pager">
@@ -350,60 +304,10 @@
     border: 0;
   }
 
-  section,
-  .list {
+  section {
     display: flex;
     flex-direction: column;
     gap: var(--s2);
-  }
-
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--s3);
-  }
-
-  .filters .field {
-    margin: 0;
-  }
-
-  .filters .btn {
-    min-height: var(--tap);
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
-    padding: var(--s2) var(--s3);
-    border: 1px solid var(--line2);
-    border-radius: var(--radius);
-    background: var(--glass);
-    box-shadow: var(--lg-edge);
-  }
-
-  .meta {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: var(--s1);
-    min-width: 0;
-  }
-
-  .name {
-    overflow-wrap: anywhere;
-  }
-
-  .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s1) var(--s3);
-    font-size: var(--fs-s);
-  }
-
-  .release {
-    overflow-wrap: anywhere;
   }
 
   .details {
@@ -422,41 +326,10 @@
     overflow-wrap: anywhere;
   }
 
-  .warning {
-    color: var(--warn);
-    font-size: var(--fs-s);
-    overflow-wrap: anywhere;
-  }
-
-  .buttons {
-    flex: none;
-    margin-left: auto;
-  }
-
   .pager {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--s3);
-  }
-
-  @media (max-width: 768px) {
-    .row {
-      flex-wrap: wrap;
-      align-items: flex-start;
-    }
-
-    .meta {
-      flex-basis: calc(100% - 40px - var(--s3));
-    }
-
-    .buttons {
-      width: 100%;
-      text-align: right;
-    }
-
-    .filters > .field {
-      flex: 1 1 140px;
-    }
   }
 </style>

@@ -4,19 +4,21 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Empty from '../components/Empty.svelte';
   import Icon from '../components/Icon.svelte';
+  import Menu from '../components/Menu.svelte';
   import Notice from '../components/Notice.svelte';
+  import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
-  import { send } from '../lib/activity.ts';
+  import { posterUrl, send } from '../lib/activity.ts';
   import { stateText } from '../lib/facts.ts';
   import { addUrls, availabilities, lookupResults, type Folder, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { collectionEditCall, collectionRows, collectionSearchCall, collectionsUrl, libraryByTmdb, type CollectionMovie, type CollectionRow } from '../lib/collections.ts';
   import type { Instance } from '../lib/instances.ts';
   import type { Named } from '../lib/library.ts';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { detailHref, parseHash } from '../lib/router.ts';
+  import { detailHref } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
+  import { command } from '../lib/wanted.ts';
 
   type Movie = { id: number; tmdbId: number; monitored: boolean; hasFile: boolean };
 
@@ -35,11 +37,11 @@
   let addOpen = $state(false);
 
   let ids = $derived(libraryByTmdb(library));
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 
   async function load() {
     try {
-      const [raw, movies] = await Promise.all([request<Record<string, unknown>[]>('GET', collectionsUrl(instance.id)), request<Movie[]>('GET', `/api/i/${encodeURIComponent(instance.id)}/api/v3/movie`)]);
+      const [raw, movies, names] = await Promise.all([request<Record<string, unknown>[]>('GET', collectionsUrl(instance.id)), request<Movie[]>('GET', `/api/i/${encodeURIComponent(instance.id)}/api/v3/movie`), request<Named[]>('GET', urls.profiles)]);
+      profiles = names;
       rows = collectionRows(raw);
       library = movies;
       error = '';
@@ -81,7 +83,7 @@
     draft = { monitored: row.monitored, qualityProfileId: row.qualityProfileId, rootFolderPath: row.rootFolderPath, minimumAvailability: row.minimumAvailability || 'announced', searchOnAdd: row.searchOnAdd };
     editOpen = true;
     try {
-      [profiles, folders] = await Promise.all([request<Named[]>('GET', urls.profiles), request<Folder[]>('GET', urls.rootFolders)]);
+      folders = await request<Folder[]>('GET', urls.rootFolders);
     } catch (e) {
       toast(messageOf(e));
     }
@@ -94,43 +96,58 @@
     await load();
   }
 
+  const refresh = () => act(() => send(command(instance.id, { name: 'RefreshCollections' })), t('collection.refreshStarted'));
+
+  const only = { all: () => true, missing: (r: CollectionRow) => r.missing > 0, complete: (r: CollectionRow) => r.missing === 0 };
+  let filter = $state<keyof typeof only>('all');
+  let shown = $derived((rows ?? []).filter(only[filter]));
+  let states = $derived(new Map(library.map((m) => [m.tmdbId, m])));
+  const posterOf = (m: CollectionMovie, id?: number) => id ? posterUrl({ instance: instance.id, movieId: id }) : lookupResults('radarr', [m.raw], instance.id)[0]?.poster ?? '';
+
   function add(m: CollectionMovie) {
     picked = lookupResults('radarr', [m.raw], instance.id)[0] ?? null;
     addOpen = picked !== null;
   }
 </script>
 
-<Toolbar label={t('menu.library')} {segments} />
+<Toolbar label={t('menu.collections')} actions={[{ label: t('collection.refresh'), icon: 'refresh', disabled: busy, onclick: refresh }]}>
+  <Menu label={t('wanted.filter')} icon="filter" iconly>
+    <button class="btn" class:primary={filter === 'all'} aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>{t('lib.quick.all')}</button>
+    <button class="btn" class:primary={filter === 'missing'} aria-pressed={filter === 'missing'} onclick={() => (filter = 'missing')}>{t('calendar.status.missing')}</button>
+    <button class="btn" class:primary={filter === 'complete'} aria-pressed={filter === 'complete'} onclick={() => (filter = 'complete')}>{t('collection.complete')}</button>
+  </Menu>
+</Toolbar>
 
 <div class="page">
   {#if error}<Notice>{t('collection.failed', { error })}</Notice>{/if}
   {#if rows === null && !error}<Skeleton rows={3} label={t('collection.loading')} />{/if}
   {#if rows && rows.length === 0}<Empty icon="inbox" text={t('collection.empty')} />{/if}
 
-  {#each rows ?? [] as row (row.id)}
+  {#each shown as row (row.id)}
     {@const find = collectionSearchCall(instance.id, row, library)}
-    <section class="card scrim">
-      <header>
-        <div class="head">
-          <h3>{row.title}</h3>
-          <p class="dim">{t('collection.owned', { n: row.owned, count: row.total })}{#if row.missing > 0}{' · '}{t('collection.missing', { count: row.missing })}{/if}</p>
-        </div>
-        <div class="buttons">
-          <button class="btn small" aria-pressed={row.monitored} disabled={busy} onclick={() => toggle(row)}><Icon name="bookmark" size={16} />{row.monitored ? t('wanted.monitored') : t('calendar.status.unmonitored')}</button>
-          <button class="btn small" disabled={busy || !find} title={t('collection.searchHint')} onclick={() => searchFor(row)}><Icon name="search" size={16} />{t('add.search')}</button>
-          <button class="btn small" disabled={busy} onclick={() => edit(row)}><Icon name="edit" size={16} />{t('common.edit')}</button>
-        </div>
-      </header>
-      {#if row.overview}<p class="dim overview">{row.overview}</p>{/if}
+    <section class="collection">
+      <h3>
+        <button class="mark" aria-pressed={row.monitored} aria-label={t(row.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: row.title })} disabled={busy} onclick={() => toggle(row)}><Icon name="bookmark" size={24} /></button>
+        <span>{row.title}</span>
+        <button class="mark" title={t('common.edit')} aria-label={t('collection.editOf', { title: row.title })} disabled={busy} onclick={() => edit(row)}><Icon name="edit" size={16} /></button>
+        <button class="mark" title={t('collection.searchHint')} aria-label={t('detail.searchOf', { name: row.title })} disabled={busy || !find} onclick={() => searchFor(row)}><Icon name="search" size={16} /></button>
+      </h3>
+      <p class="chips">
+        <span class="chip"><Icon name="film" size={14} />{row.missing > 0 ? t('collection.missing', { count: row.missing }) : t('collection.owned', { n: row.owned, count: row.total })}</span>
+        <span class="chip"><Icon name="user" size={14} />{profiles.find((p) => p.id === row.qualityProfileId)?.name ?? ''}</span>
+        <span class="chip"><Icon name="file" size={14} />{row.rootFolderPath}</span>
+      </p>
+      {#if row.overview}<p class="overview">{row.overview}</p>{/if}
       <ul class="movies">
         {#each row.movies as m, n (n)}
           {@const id = m.isExisting ? ids.get(m.tmdbId) : undefined}
+          {@const label = `${m.title}${m.year ? ` (${m.year})` : ''}`}
           <li>
-            <span>{#if id}<a class="link" href={detailHref(instance.id, id)}>{m.title}</a>{:else}{m.title}{/if} <span class="dim">{m.year || ''}</span></span>
-            {#if m.isExisting}
-              <span class="badge ok">{t('add.inLibrary')}</span>
+            {#if id}
+              <a href={detailHref(instance.id, id)} title={label} aria-label={label}><Poster src={posterOf(m, id)} title={m.title} caption /></a>
+              <span class="state" class:ok={states.get(m.tmdbId)?.hasFile}>{t(states.get(m.tmdbId)?.hasFile ? 'calendar.status.downloaded' : 'calendar.status.missing')}</span>
             {:else}
-              <button class="btn small primary" disabled={busy} onclick={() => add(m)}><Icon name="plus" size={16} />{t('add.add')}</button>
+              <button class="absent" disabled={busy || m.isExisting} title={label} aria-label="{t('add.add')}: {label}" onclick={() => add(m)}><Poster src={posterOf(m)} title={m.title} caption /></button>
             {/if}
           </li>
         {/each}
@@ -169,46 +186,70 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--s3);
-    max-width: 900px;
+    gap: var(--s5);
   }
 
-  .card {
+  .collection {
     display: flex;
     flex-direction: column;
     gap: var(--s2);
-    padding: var(--s3);
-    border: 1px solid var(--line2);
-    border-radius: var(--radius);
-    background: var(--glass);
-    box-shadow: var(--lg-edge);
   }
 
-  header {
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    margin: 0;
+    font-size: var(--fs-xxl);
+    font-weight: 300;
+    overflow-wrap: anywhere;
+  }
+
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap);
+    min-height: var(--tap);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .mark:hover {
+    color: var(--acc);
+  }
+
+  .mark:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .mark[aria-pressed='true'] :global(svg) {
+    fill: currentColor;
+  }
+
+  .chips {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
     gap: var(--s2);
-  }
-
-  .head {
-    min-width: 0;
-  }
-
-  h3,
-  p {
     margin: 0;
   }
 
-  .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    padding: 2px var(--s2);
+    border-radius: var(--radius);
+    background: var(--hover);
   }
 
   .overview {
     display: -webkit-box;
+    margin: 0;
     overflow: hidden;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -217,17 +258,46 @@
 
   .movies {
     display: flex;
-    flex-direction: column;
-    gap: var(--s1);
+    flex-wrap: wrap;
+    gap: var(--s3);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .movies li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s2);
+    width: 124px;
+  }
+
+  .movies a,
+  .absent {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .absent :global(img) {
+    opacity: 0.45;
+  }
+
+  .absent:hover :global(img) {
+    opacity: 1;
+  }
+
+  .state {
+    display: block;
+    background: var(--err);
+    color: var(--on-acc);
+    font-size: var(--fs-s);
+    text-align: center;
+  }
+
+  .state.ok {
+    background: var(--ok);
   }
 </style>

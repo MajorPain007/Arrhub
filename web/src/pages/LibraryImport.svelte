@@ -6,15 +6,12 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import Toolbar from '../components/Toolbar.svelte';
   import { lookupResults, monitorLabel, monitorOptions, movieMonitors, availabilities, seriesTypes } from '../lib/add.ts';
   import { stateText } from '../lib/facts.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyDefaults, canImport, doubled, importCall, folderTerm, importRow, importUrls, unmappedOf, type ImportDefaults, type ImportRow, type RootFolderRecord } from '../lib/libimport.ts';
   import type { Named } from '../lib/library.ts';
-  import { segmentsOf } from '../lib/menu.ts';
-  import { parseHash } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -121,11 +118,7 @@
     toast(t(`libimport.done.${type}`, { count: chosen.length }), true);
     await load();
   }
-
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 </script>
-
-<Toolbar label={t('menu.library')} {segments} />
 
 <div class="page">
   {#if error}<Notice>{error}</Notice>{/if}

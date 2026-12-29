@@ -52,12 +52,6 @@
   );
 </script>
 
-{#if !look.arr}
-<div class="bar">
-  <h2>{t('menu.system')}</h2>
-  <div class="actions"><PowerButton {instance} /><PowerButton {instance} power="shutdown" /></div>
-</div>
-{/if}
 
 {#if error}
   <Notice>{t('sys.infoFailed', { error })}</Notice>
@@ -79,22 +73,18 @@
     </ul>
   {/if}
 
-  {#if look.arr}
-    {@render diskList()}
-    {@render about()}
-    <h3>{t('sys.moreInfo')}</h3>
-    <dl class="facts">
-      {#each appLinks(instance.type) as [k, url] (k)}<dt>{t(`sys.link.${k}`)}</dt><dd><AppLink href={url} text={url.replace('https://', '')} /></dd>{/each}
-    </dl>
-    <div class="actions"><PowerButton {instance} /><PowerButton {instance} power="shutdown" /></div>
-  {:else}
-    {@render about()}
-    {@render diskList()}
-  {/if}
+  {@render diskList()}
+  {@render about()}
+  <h3>{t('sys.moreInfo')}</h3>
+  <dl class="facts">
+    {#each appLinks(instance.type) as [k, url] (k)}<dt>{t(`sys.link.${k}`)}</dt><dd><AppLink href={url} text={url.replace('https://', '')} /></dd>{/each}
+  </dl>
+  <div class="actions"><PowerButton {instance} /><PowerButton {instance} power="shutdown" /></div>
+
 {/if}
 
 {#snippet about()}
-  <h3>{t(look.arr ? 'sys.about' : 'arr.status')}</h3>
+  <h3>{t('sys.about')}</h3>
   <dl class="facts">
     {#each rows as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
   </dl>
@@ -107,14 +97,14 @@
       <p class="dim">{t('sys.noDisks')}</p>
     {:else}
       <table class="list">
-        <thead><tr><th>{t('rec.path')}</th><th>{t('sys.free')}</th><th>{t('sys.total')}</th>{#if look.arr}<th class="used"><span class="sr">{t('sys.used')}</span></th>{/if}</tr></thead>
+        <thead><tr><th>{t('rec.path')}</th><th>{t('sys.free')}</th><th>{t('sys.total')}</th><th class="used"><span class="sr">{t('sys.used')}</span></th></tr></thead>
         <tbody>
           {#each disks as d, n (n)}
             <tr>
               <td data-label={t('rec.path')}>{d.path}{d.label ? ` (${d.label})` : ''}</td>
               <td data-label={t('sys.free')}>{sizeText(d.freeSpace)}</td>
               <td data-label={t('sys.total')}>{sizeText(d.totalSpace)}</td>
-              {#if look.arr}<td class="used"><progress max={d.totalSpace} value={d.totalSpace - d.freeSpace} aria-label={t('sys.used')}></progress></td>{/if}
+<td class="used"><progress max={d.totalSpace} value={d.totalSpace - d.freeSpace} aria-label={t('sys.used')}></progress></td>
             </tr>
           {/each}
         </tbody>

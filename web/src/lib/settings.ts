@@ -61,11 +61,10 @@ export type SettingsPage = { key: string; label: string; parts: SettingsSection[
 
 const single = (s: SettingsSection): SettingsPage => ({ key: s.key, label: sectionLabel(s), parts: [s] });
 
-export function pagesOf(type: string, group: 'settings' | 'system', merged = false): SettingsPage[] {
+export function pagesOf(type: string, group: 'settings' | 'system'): SettingsPage[] {
   if (type === 'sabnzbd') return (group === 'system' ? sabSystem : sabSections).map(single);
-  if (group === 'system') return (merged ? arrSystem : systemSections).map(single);
+  if (group === 'system') return systemSections.map(single);
   const list = sectionsFor(type);
-  if (!merged) return list.map(single);
   return (type === 'prowlarr' ? prowlarrOrder : arrOrder).flatMap((key) => {
     const first = list.find((s) => s.key === key);
     if (!first) return [];

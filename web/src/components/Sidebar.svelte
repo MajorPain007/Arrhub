@@ -14,30 +14,10 @@
 
   let { route, instances }: { route: Route; instances: Instance[] | null } = $props();
   let list = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
-  let side = $derived(sidebarOf(route, list.map((i) => ({ id: i.id, type: i.type, name: i.name || i.id })), look.arr));
+  let side = $derived(sidebarOf(route, list.map((i) => ({ id: i.id, type: i.type, name: i.name || i.id }))));
   let types = $derived(new Map(list.map((i) => [i.id, i.type])));
 
-  const storeKey = 'arrhub.side.shut';
-  let wanted = $state(read());
-  let shut = $derived(wanted && !look.arr);
   let root: HTMLElement | undefined = $state();
-
-  function read(): boolean {
-    try {
-      return localStorage.getItem(storeKey) === '1';
-    } catch {
-      return false;
-    }
-  }
-
-  function toggle() {
-    wanted = !wanted;
-    try {
-      localStorage.setItem(storeKey, wanted ? '1' : '0');
-    } catch {
-      return;
-    }
-  }
 
   $effect(() => watchHealth($state.snapshot(instances ?? [])));
 </script>
@@ -52,11 +32,9 @@
 
 <svelte:window onclick={(e) => look.menu && !root?.contains(e.target as Node) && (look.menu = false)} onkeydown={(e) => e.key === 'Escape' && (look.menu = false)} />
 
-<nav class="side float" class:shut class:drawn={look.menu} bind:this={root} aria-label={t('nav.main')}>
+<nav class="side float" class:drawn={look.menu} bind:this={root} aria-label={t('nav.main')}>
   <div class="scroll">
-    <p class="head">arrhub</p>
     {#each side.arrhub as e (e.href)}{@render entry(e)}{/each}
-    <p class="head">{t('nav.apps')}</p>
     {#each side.apps as a (a.id)}
       <Guard small>
       <div class="app" style="--app: var(--app-{a.type})">
@@ -65,11 +43,11 @@
           <span class="label">{a.name}</span>
           <b class="dot {stateOf(health[a.id])}" class:breathe={breathes(stateOf(health[a.id]))}></b>
         </a>
-        {#if a.open && !shut}
+        {#if a.open}
           <div class="outline" aria-label={t('nav.appMenu', { name: a.name })}>
             {#each a.items as m (m.label)}
-              {@const ill = look.arr && m.area === 'system' ? health[a.id] : undefined}
-              <a class="sub" href={m.href} aria-current={m.active && !m.children.some((c) => c.active) ? 'page' : undefined} class:on={m.active}>{#if look.arr}<Icon name={m.icon} size={16} />{/if}{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}{#if ill && healthLabel(ill)}<b class="ill" class:err={ill.errors > 0} title={healthTitle(ill)}>{healthLabel(ill)}</b>{/if}</a>
+              {@const ill = m.area === 'system' ? health[a.id] : undefined}
+              <a class="sub" href={m.href} aria-current={m.active && !m.children.some((c) => c.active) ? 'page' : undefined} class:on={m.active}><Icon name={m.icon} size={16} />{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}{#if ill && healthLabel(ill)}<b class="ill" class:err={ill.errors > 0} title={healthTitle(ill)}>{healthLabel(ill)}</b>{/if}</a>
               {#each m.children as c (c.label)}
                 <a class="sub deep" href={c.href} aria-current={c.active ? 'page' : undefined}>{c.label}{#if c.queue !== undefined}<QueueCount id={c.queue} />{/if}</a>
               {/each}
@@ -83,10 +61,6 @@
   </div>
   <div class="foot">
     {#each side.bottom as e (e.href)}{@render entry(e)}{/each}
-    <button class="row toggle" aria-expanded={!shut} aria-label={shut ? t('nav.expandSidebar') : t('nav.collapseSidebar')} title={shut ? t('nav.expand') : t('nav.collapse')} onclick={toggle}>
-      <span class="icon"><Icon name="panel" size={18} /></span>
-      <span class="label">{shut ? t('nav.expand') : t('nav.collapse')}</span>
-    </button>
   </div>
 </nav>
 
@@ -133,14 +107,6 @@
     color: var(--dim);
     font-size: var(--fs-s);
     font-weight: 600;
-  }
-
-  .shut .head {
-    height: 1px;
-    margin: var(--s2) var(--s3);
-    overflow: hidden;
-    background: var(--line2);
-    font-size: 0;
   }
 
   .row {
@@ -198,15 +164,6 @@
     white-space: nowrap;
   }
 
-  .shut .label {
-    display: none;
-  }
-
-  .shut .row {
-    justify-content: center;
-    padding: 0;
-  }
-
   .dot {
     flex: none;
     width: 9px;
@@ -225,13 +182,6 @@
     position: absolute;
     top: 2px;
     right: 6px;
-  }
-
-  .shut .dot {
-    position: absolute;
-    top: 4px;
-    right: 10px;
-    border: 2px solid var(--bg);
   }
 
   .outline {

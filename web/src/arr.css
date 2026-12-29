@@ -18,6 +18,12 @@ html[data-look="arr"][data-theme][data-theme] {
   --warn: #ffb648;
   --card-shadow: #111111;
   --bar: #262626;
+  --card: var(--panel2);
+  --fill-ok: #27a045;
+  --fill-err: #e8504c;
+  --fill-warn: #f59f1e;
+  --fill-dl: #7447b8;
+  --fill-acc: #5b8fe0;
   --app-sonarr: #35c5f4;
   --app-radarr: #ffc230;
   --app-prowlarr: #f1a671;
@@ -64,21 +70,49 @@ html[data-look="arr"][data-theme="light"][data-theme] {
   --app-sabnzbd: #705600;
 }
 
-html[data-look="arr"] {
+html[data-look] {
+  --pad: 20px;
   --side-open: 210px;
   --header: 60px;
 }
 
-html[data-look="arr"] .shell > nav:not(.side),
-html[data-look="arr"] .top > nav {
+html[data-look] .shell > nav:not(.side),
+html[data-look] .top > nav {
   display: none;
+}
+
+html[data-look="glass"] {
+  --bar: var(--glass-bar);
+  --card: var(--glass);
+  --card-shadow: transparent;
+  --float-gap: 0px;
+}
+
+html[data-look="glass"] .pagebar {
+  backdrop-filter: var(--lg-filter);
+}
+
+html[data-look="glass"] :is(.cards tbody tr, .cards .bar .btn.primary, .lib .grid .card, .season, .block) {
+  backdrop-filter: var(--lg-filter);
+  box-shadow: var(--lg-edge);
+}
+
+html[data-look="glass"] table.list {
+  border-radius: var(--radius);
+  background: var(--glass);
+}
+
+html[data-look="glass"] .block {
+  padding: 1px var(--s4) var(--s4);
+  border-radius: var(--radius);
+  background: var(--glass);
 }
 
 html[data-look="arr"] .ambient {
   display: none;
 }
 
-html[data-look="arr"] .top > header {
+html[data-look] .top > header {
   position: fixed;
   top: 0;
   right: 0;
@@ -88,14 +122,16 @@ html[data-look="arr"] .top > header {
   margin: 0;
   padding: var(--safe-top) calc(20px + var(--safe-right)) 0 0;
   border: 0;
-  background: var(--panel);
+  border-radius: 0;
+  background: var(--glass-bar);
+  box-shadow: none;
 }
 
-html[data-look="arr"] .top {
+html[data-look] .top {
   padding-top: calc(var(--header) + var(--safe-top));
 }
 
-html[data-look="arr"] .top h1 {
+html[data-look] .top h1 {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -103,7 +139,7 @@ html[data-look="arr"] .top h1 {
   clip-path: inset(50%);
 }
 
-html[data-look="arr"] .brand {
+html[data-look] .brand {
   display: flex;
   flex: none;
   align-items: center;
@@ -114,37 +150,37 @@ html[data-look="arr"] .brand {
   font-size: 18px;
 }
 
-html[data-look="arr"] .burger {
+html[data-look] .burger {
   display: none;
 }
 
-html[data-look="arr"] .search {
+html[data-look] .search {
   flex: 0 1 240px;
   margin-right: auto;
 }
 
-html[data-look="arr"] .search .input {
+html[data-look] .search .input {
   border-width: 0 0 1px;
   border-radius: 0;
   background: transparent;
 }
 
-html[data-look="arr"] .search .results {
+html[data-look] .search .results {
   right: auto;
   left: 0;
 }
 
-html[data-look="arr"] .pagebar {
+html[data-look] .pagebar {
   min-height: 60px;
   padding: 0 calc(20px + var(--safe-right)) 0 calc(10px + var(--safe-left));
   background: var(--bar);
 }
 
-html[data-look="arr"] .pagebar:not(:has(.toolbar:not(.quiet))) {
+html[data-look] .pagebar:not(:has(.toolbar:not(.quiet))) {
   display: none;
 }
 
-html[data-look="arr"] .pagebar .toolbar {
+html[data-look] .pagebar .toolbar {
   --tap: 60px;
   height: 60px;
   margin: 0;
@@ -152,13 +188,13 @@ html[data-look="arr"] .pagebar .toolbar {
   gap: 0;
 }
 
-html[data-look="arr"] .pagebar .lead,
-html[data-look="arr"] .pagebar .trail {
+html[data-look] .pagebar .lead,
+html[data-look] .pagebar .trail {
   height: 60px;
   gap: 0;
 }
 
-html[data-look="arr"] .pagebar .tool {
+html[data-look] .pagebar .tool {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -174,18 +210,18 @@ html[data-look="arr"] .pagebar .tool {
   font-weight: 400;
 }
 
-html[data-look="arr"] .pagebar .tool:hover,
-html[data-look="arr"] .pagebar .tool.on {
+html[data-look] .pagebar .tool:hover,
+html[data-look] .pagebar .tool.on {
   color: var(--app);
 }
 
-html[data-look="arr"] .pagebar .tool svg {
+html[data-look] .pagebar .tool svg {
   width: 21px;
   height: 21px;
 }
 
-html[data-look="arr"] .pagebar .tool .caption,
-html[data-look="arr"] .pagebar .tool .label {
+html[data-look] .pagebar .tool .caption,
+html[data-look] .pagebar .tool .label {
   position: static;
   display: -webkit-box;
   width: 100%;
@@ -201,11 +237,11 @@ html[data-look="arr"] .pagebar .tool .label {
   -webkit-line-clamp: 2;
 }
 
-html[data-look="arr"] .pagebar .tool.sep {
+html[data-look] .pagebar .tool.sep {
   margin-left: 21px;
 }
 
-html[data-look="arr"] .pagebar .tool.sep::before {
+html[data-look] .pagebar .tool.sep::before {
   position: absolute;
   top: 10px;
   bottom: 10px;
@@ -214,52 +250,54 @@ html[data-look="arr"] .pagebar .tool.sep::before {
   content: "";
 }
 
-html[data-look="arr"] .pagebar .tool.sep {
+html[data-look] .pagebar .tool.sep {
   position: relative;
 }
 
-html[data-look="arr"] .pagebar .panel,
-html[data-look="arr"] .pagebar .segments {
+html[data-look] .pagebar .panel,
+html[data-look] .pagebar .segments {
   --tap: 35px;
 }
 
-html[data-look="arr"] .side {
+html[data-look] .side {
   top: calc(var(--header) + var(--safe-top));
   z-index: 15;
   height: calc(100dvh - var(--header) - var(--safe-top));
   margin: calc(var(--header) + var(--safe-top)) 0 0;
   padding: 0;
   border: 0;
-  background: var(--panel);
+  border-radius: 0;
+  background: var(--glass-side);
+  box-shadow: none;
 }
 
-html[data-look="arr"] .side {
+html[data-look] .side {
   overflow-y: auto;
 }
 
-html[data-look="arr"] .side .scroll {
+html[data-look] .side .scroll {
   flex: none;
   gap: 0;
   overflow: visible;
 }
 
-html[data-look="arr"] .side .foot {
+html[data-look] .side .foot {
   gap: 0;
   padding: 0;
 }
 
-html[data-look="arr"] .pagebar .input {
+html[data-look] .pagebar .input {
   height: 32px;
   min-height: 32px;
 }
 
-html[data-look="arr"] .side .head,
-html[data-look="arr"] .side .toggle {
+html[data-look] .side .head,
+html[data-look] .side .toggle {
   display: none;
 }
 
-html[data-look="arr"] .side .row,
-html[data-look="arr"] .side .sub {
+html[data-look] .side .row,
+html[data-look] .side .sub {
   gap: 10px;
   min-height: 42px;
   padding: 0 18px 0 15px;
@@ -270,58 +308,58 @@ html[data-look="arr"] .side .sub {
   font-weight: 400;
 }
 
-html[data-look="arr"] .side .row .icon {
+html[data-look] .side .row .icon {
   width: 18px;
   color: inherit;
 }
 
-html[data-look="arr"] .side .row .icon.tinted {
+html[data-look] .side .row .icon.tinted {
   color: var(--app);
 }
 
-html[data-look="arr"] .side .row:hover,
-html[data-look="arr"] .side .sub:hover {
+html[data-look] .side .row:hover,
+html[data-look] .side .sub:hover {
   background: none;
   color: var(--app, var(--acc));
 }
 
-html[data-look="arr"] .side .row[aria-current='page'],
-html[data-look="arr"] .side .row.open {
+html[data-look] .side .row[aria-current='page'],
+html[data-look] .side .row.open {
   border-left-color: var(--app, var(--acc));
   background: var(--panel2);
   color: var(--app, var(--acc));
 }
 
-html[data-look="arr"] .side .outline {
+html[data-look] .side .outline {
   gap: 0;
   margin: 0;
   border-left: 3px solid var(--app);
 }
 
-html[data-look="arr"] .side .sub {
+html[data-look] .side .sub {
   padding-left: 24px;
   border-left: 0;
 }
 
-html[data-look="arr"] .side .sub.deep {
+html[data-look] .side .sub.deep {
   min-height: 38px;
   padding-left: 50px;
 }
 
-html[data-look="arr"] .side .sub.on {
+html[data-look] .side .sub.on {
   background: var(--panel2);
 }
 
-html[data-look="arr"] .side .sub[aria-current='page'] {
+html[data-look] .side .sub[aria-current='page'] {
   color: var(--app);
 }
 
-html[data-look="arr"] .side .sub.deep[aria-current='page'] {
+html[data-look] .side .sub.deep[aria-current='page'] {
   background: none;
 }
 
-html[data-look="arr"] .side .ill,
-html[data-look="arr"] .side .qc {
+html[data-look] .side .ill,
+html[data-look] .side .qc {
   min-width: 18px;
   margin-left: auto;
   padding: 0 5px;
@@ -334,50 +372,50 @@ html[data-look="arr"] .side .qc {
   text-align: center;
 }
 
-html[data-look="arr"] .side .qc {
+html[data-look] .side .qc {
   background: var(--acc);
 }
 
-html[data-look="arr"] .side .ill.err {
+html[data-look] .side .ill.err {
   background: var(--err);
 }
 
-html[data-look="arr"] main.content {
-  padding: 20px calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+html[data-look] main.content {
+  padding: var(--pad) calc(var(--pad) + var(--safe-right)) calc(var(--pad) + var(--safe-bottom)) calc(var(--pad) + var(--safe-left));
 }
 
-html[data-look="arr"] .enter,
-html[data-look="arr"] .list tbody tr {
+html[data-look] .enter,
+html[data-look] .list tbody tr {
   animation: none;
 }
 
-html[data-look="arr"] .sheet {
+html[data-look] .sheet {
   padding: 0;
   border: 0;
   background: none;
 }
 
 @media (max-width: 768px) {
-  html[data-look="arr"] {
-    --bottom-nav: 0px;
+  html[data-look] {
+    --pad: 10px;
   }
 
-  html[data-look="arr"] .brand {
+  html[data-look] .brand {
     width: auto;
     padding-left: 14px;
   }
 
-  html[data-look="arr"] .brand span {
+  html[data-look] .brand span {
     display: none;
   }
 
-  html[data-look="arr"] .burger {
+  html[data-look] .burger {
     display: inline-flex;
     width: 44px;
     padding: 0;
   }
 
-  html[data-look="arr"] .side {
+  html[data-look] .side {
     position: fixed;
     left: 0;
     z-index: 24;
@@ -385,27 +423,22 @@ html[data-look="arr"] .sheet {
     margin: 0;
   }
 
-  html[data-look="arr"] .side.drawn {
+  html[data-look] .side.drawn {
     display: flex;
     box-shadow: 0 0 0 100vmax var(--shade);
   }
 
-  html[data-look="arr"] .pagebar .lead > .segments {
+  html[data-look] .pagebar .lead > .segments {
     display: inline-flex;
-  }
-
-  html[data-look="arr"] main.content {
-    padding-right: calc(10px + var(--safe-right));
-    padding-left: calc(10px + var(--safe-left));
   }
 }
 
-html[data-look="arr"] .sections,
-html[data-look="arr"] .bar.tools {
+html[data-look] .sections,
+html[data-look] .bar.tools {
   display: none;
 }
 
-html[data-look="arr"] main.content .sheet :is(.bar > h2, .bar > h3, section > h3, form > h3, h3) {
+html[data-look] main.content .sheet :is(.bar > h2, .bar > h3, section > h3, form > h3, h3) {
   flex: 1 1 100%;
   margin: 0 0 20px;
   padding-bottom: 5px;
@@ -414,49 +447,49 @@ html[data-look="arr"] main.content .sheet :is(.bar > h2, .bar > h3, section > h3
   font-weight: 400;
 }
 
-html[data-look="arr"] main.content .sheet .bar {
+html[data-look] main.content .sheet .bar {
   margin: 0 0 20px;
 }
 
-html[data-look="arr"] main.content .sheet .bar > :is(h2, h3) {
+html[data-look] main.content .sheet .bar > :is(h2, h3) {
   margin: 0;
 }
 
-html[data-look="arr"] .cards {
+html[data-look] .cards {
   margin-bottom: 40px;
 }
 
-html[data-look="arr"] .cards .kind {
+html[data-look] .cards .kind {
   display: none;
 }
 
-html[data-look="arr"] .side {
+html[data-look] .side {
   scrollbar-width: thin;
 }
 
-html[data-look="arr"] main.content .sheet :is(form, dl, table, ul, section, p) + :is(h3, .bar, section, form) {
+html[data-look] main.content .sheet :is(form, dl, table, ul, section, p) + :is(h3, .bar, section, form) {
   margin-top: 30px;
 }
 
-html[data-look="arr"] main.content .sheet form > .field + h3 {
+html[data-look] main.content .sheet form > .field + h3 {
   margin-top: 30px;
 }
 
-html[data-look="arr"] main.content form {
+html[data-look] main.content form {
   max-width: none;
 }
 
-html[data-look="arr"] table.list {
+html[data-look] table.list {
   border: 0;
   border-radius: 0;
   background: none;
 }
 
-html[data-look="arr"] table.list::before {
+html[data-look] table.list::before {
   display: none;
 }
 
-html[data-look="arr"] .list th {
+html[data-look] .list th {
   padding: 8px;
   border-bottom: 0;
   background: none;
@@ -467,16 +500,16 @@ html[data-look="arr"] .list th {
   text-transform: none;
 }
 
-html[data-look="arr"] .list td {
+html[data-look] .list td {
   padding: 8px;
   border-top: 1px solid var(--line);
 }
 
-html[data-look="arr"] .list tbody tr:hover {
+html[data-look] .list tbody tr:hover {
   background: var(--panel2);
 }
 
-html[data-look="arr"] .badge {
+html[data-look] .badge {
   padding: 1px 5px;
   border: 1px solid var(--acc);
   border-radius: 2px;
@@ -485,47 +518,47 @@ html[data-look="arr"] .badge {
   font-size: 11px;
 }
 
-html[data-look="arr"] .badge.ok {
+html[data-look] .badge.ok {
   border-color: var(--ok);
   background: var(--ok);
 }
 
-html[data-look="arr"] .badge.err {
+html[data-look] .badge.err {
   border-color: var(--err);
   background: var(--err);
 }
 
-html[data-look="arr"] .cards {
+html[data-look] .cards {
   display: flex;
   flex-wrap: wrap;
   gap: 20px;
 }
 
-html[data-look="arr"] .cards > :is(.bar, table),
-html[data-look="arr"] .cards > div:not(.bar):not(.notice),
-html[data-look="arr"] .cards tbody {
+html[data-look] .cards > :is(.bar, table),
+html[data-look] .cards > div:not(.bar):not(.notice),
+html[data-look] .cards tbody {
   display: contents;
 }
 
-html[data-look="arr"] .cards > .bar > h2,
-html[data-look="arr"] .cards > .bar > h3 {
+html[data-look] .cards > .bar > h2,
+html[data-look] .cards > .bar > h3 {
   margin: 0 !important;
 }
 
-html[data-look="arr"] .cards thead,
-html[data-look="arr"] .cards .bar .btn:not(.primary),
-html[data-look="arr"] .cards td .btn.danger,
-html[data-look="arr"] .rows td .btn.twin,
-html[data-look="arr"] .cards td::before {
+html[data-look] .cards thead,
+html[data-look] .cards .bar .btn:not(.primary),
+html[data-look] .cards td .btn.danger,
+html[data-look] .rows td .btn.twin,
+html[data-look] .cards td::before {
   display: none;
 }
 
-html[data-look="arr"] .cards .bar .group {
+html[data-look] .cards .bar .group {
   display: contents;
 }
 
-html[data-look="arr"] .cards tbody tr,
-html[data-look="arr"] .cards .bar .btn.primary {
+html[data-look] .cards tbody tr,
+html[data-look] .cards .bar .btn.primary {
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -538,16 +571,16 @@ html[data-look="arr"] .cards .bar .btn.primary {
   padding: 10px 14px;
   border: 0;
   border-radius: 3px;
-  background: var(--panel2);
+  background: var(--card);
   box-shadow: 0 0 10px 1px var(--card-shadow);
 }
 
-html[data-look="arr"] .cards tbody tr:hover,
-html[data-look="arr"] .cards .bar .btn.primary:hover {
+html[data-look] .cards tbody tr:hover,
+html[data-look] .cards .bar .btn.primary:hover {
   background: var(--hover);
 }
 
-html[data-look="arr"] .cards td {
+html[data-look] .cards td {
   display: block;
   width: auto;
   padding: 0;
@@ -555,7 +588,7 @@ html[data-look="arr"] .cards td {
   text-align: left;
 }
 
-html[data-look="arr"] .cards td:first-child {
+html[data-look] .cards td:first-child {
   flex: 0 0 100%;
   overflow: hidden;
   font-size: 20px;
@@ -564,17 +597,17 @@ html[data-look="arr"] .cards td:first-child {
   white-space: nowrap;
 }
 
-html[data-look="arr"] .cards td.end {
+html[data-look] .cards td.end {
   position: static;
   margin-left: auto;
 }
 
-html[data-look="arr"] .cards td.end .btn {
+html[data-look] .cards td.end .btn {
   position: relative;
   z-index: 1;
 }
 
-html[data-look="arr"] .cards td.end .btn:first-child {
+html[data-look] .cards td.end .btn:first-child {
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -584,7 +617,7 @@ html[data-look="arr"] .cards td.end .btn:first-child {
   font-size: 0;
 }
 
-html[data-look="arr"] .cards .bar .btn.primary {
+html[data-look] .cards .bar .btn.primary {
   order: 1;
   align-items: center;
   align-content: center;
@@ -593,29 +626,29 @@ html[data-look="arr"] .cards .bar .btn.primary {
   font-size: 0;
 }
 
-html[data-look="arr"] .cards .bar .btn.primary::before,
-html[data-look="arr"] .rows .bar .btn.primary::before {
+html[data-look] .cards .bar .btn.primary::before,
+html[data-look] .rows .bar .btn.primary::before {
   content: "+";
   font-size: 44px;
   font-weight: 300;
   line-height: 1;
 }
 
-html[data-look="arr"] .rows {
+html[data-look] .rows {
   display: flex;
   flex-direction: column;
 }
 
-html[data-look="arr"] .rows > .bar {
+html[data-look] .rows > .bar {
   display: contents;
 }
 
-html[data-look="arr"] .rows > .bar > h2 {
+html[data-look] .rows > .bar > h2 {
   flex: none !important;
   margin-bottom: 10px !important;
 }
 
-html[data-look="arr"] .rows .bar .btn.primary {
+html[data-look] .rows .bar .btn.primary {
   order: 1;
   align-self: flex-end;
   width: 44px;
@@ -627,47 +660,47 @@ html[data-look="arr"] .rows .bar .btn.primary {
   font-size: 0;
 }
 
-html[data-look="arr"] .rows .bar .btn.primary::before {
+html[data-look] .rows .bar .btn.primary::before {
   font-size: 28px;
 }
 
-html[data-look="arr"] dialog {
+html[data-look] dialog {
   background: var(--panel);
 }
 
-html[data-look="arr"] dialog::after {
+html[data-look] dialog::after {
   display: none;
 }
 
-html[data-look="arr"] dialog header {
+html[data-look] dialog header {
   padding: 15px 20px 15px 30px;
   border-bottom: 1px solid var(--line3);
 }
 
-html[data-look="arr"] dialog header h2 {
+html[data-look] dialog header h2 {
   font-size: 18px;
   font-weight: 400;
 }
 
-html[data-look="arr"] dialog .body {
+html[data-look] dialog .body {
   padding-top: 20px;
 }
 
-html[data-look="arr"] dialog .body .actions {
+html[data-look] dialog .body .actions {
   background: var(--panel);
 }
 
-html[data-look="arr"] .actions .left {
+html[data-look] .actions .left {
   margin-right: auto;
 }
 
 @media (min-width: 769px) {
-  html[data-look="arr"] dialog:has(form):not(.wide) {
+  html[data-look] dialog:has(form):not(.wide) {
     width: min(720px, calc(100vw - 40px));
   }
 
-  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *),
-  html[data-look="arr"] :is(main.content, dialog) form > .check {
+  html[data-look] :is(main.content, dialog) form .field:not(.general *),
+  html[data-look] :is(main.content, dialog) form > .check {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
     gap: 4px 20px;
@@ -676,70 +709,70 @@ html[data-look="arr"] .actions .left {
     margin-bottom: 15px;
   }
 
-  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *) > * {
+  html[data-look] :is(main.content, dialog) form .field:not(.general *) > * {
     grid-column: 2;
   }
 
-  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *) > :is(label, span):first-child {
+  html[data-look] :is(main.content, dialog) form .field:not(.general *) > :is(label, span):first-child {
     grid-column: 1;
     color: var(--txt);
     font-size: var(--fs);
     font-weight: 700;
   }
 
-  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *) > .check:first-child {
+  html[data-look] :is(main.content, dialog) form .field:not(.general *) > .check:first-child {
     display: contents;
   }
 
-  html[data-look="arr"] :is(main.content, dialog) form .field > .check:first-child > input,
-  html[data-look="arr"] :is(main.content, dialog) form > .check > input {
+  html[data-look] :is(main.content, dialog) form .field > .check:first-child > input,
+  html[data-look] :is(main.content, dialog) form > .check > input {
     order: 1;
     grid-column: 2;
   }
 
-  html[data-look="arr"] :is(main.content, dialog) form > .check {
+  html[data-look] :is(main.content, dialog) form > .check {
     font-weight: 700;
   }
 
-  html[data-look="arr"] :is(main.content, dialog) form .field > small {
+  html[data-look] :is(main.content, dialog) form .field > small {
     order: 2;
   }
 }
 
 @media (max-width: 768px) {
-  html[data-look="arr"] .cards tbody tr,
-  html[data-look="arr"] .cards .bar .btn.primary {
+  html[data-look] .cards tbody tr,
+  html[data-look] .cards .bar .btn.primary {
     width: 100%;
   }
 }
 
-html[data-look="arr"] .cards .qualities {
+html[data-look] .cards .qualities {
   flex: 1;
 }
 
-html[data-look="arr"] .badge.cutoff {
+html[data-look] .badge.cutoff {
   border-color: var(--ok);
   background: var(--ok);
 }
 
-html[data-look="arr"] .pagebar {
+html[data-look] .pagebar {
   display: flex;
 }
 
-html[data-look="arr"] .pagebar .toolbar {
+html[data-look] .pagebar .toolbar {
   flex: 1;
 }
 
-html[data-look="arr"] .pagebar .toolbar:has(+ .toolbar:not(.quiet)) {
+html[data-look] .pagebar .toolbar:has(+ .toolbar:not(.quiet)) {
   flex: none;
 }
 
-html[data-look="arr"] .list .acts {
+html[data-look] .list .acts {
   text-align: right;
   white-space: nowrap;
 }
 
-html[data-look="arr"] .list .acts .btn {
+html[data-look] .list .acts .btn {
   min-width: 30px;
   min-height: 30px;
   padding: 0 6px;
@@ -748,57 +781,57 @@ html[data-look="arr"] .list .acts .btn {
   color: var(--txt);
 }
 
-html[data-look="arr"] .list .acts .btn:hover {
+html[data-look] .list .acts .btn:hover {
   color: var(--acc);
 }
 
 
-html[data-look="arr"] .list td.progress {
+html[data-look] .list td.progress {
   width: 130px;
   min-width: 90px;
 }
 
 @media (max-width: 768px) {
-  html[data-look="arr"] .list td {
+  html[data-look] .list td {
     padding: 4px 8px;
     border-top: 0;
   }
 
-  html[data-look="arr"] .list td:empty {
+  html[data-look] .list td:empty {
     display: none;
   }
 }
 
-html[data-look="arr"] .lib .grid:not(.fan):not(.gl) {
+html[data-look] .lib .grid:not(.fan):not(.gl) {
   justify-content: start;
   gap: 20px;
 }
 
-html[data-look="arr"] .lib .grid .card {
+html[data-look] .lib .grid .card {
   gap: 0;
   background: var(--card);
   text-align: center;
 }
 
-html[data-look="arr"] .lib .grid .card > span,
-html[data-look="arr"] .lib .grid .card > .title {
+html[data-look] .lib .grid .card > span,
+html[data-look] .lib .grid .card > .title {
   padding: 2px 6px;
   color: var(--txt);
   font-weight: 400;
 }
 
-html[data-look="arr"] .lib .card :is(.poster, img) {
+html[data-look] .lib .card :is(.poster, img) {
   border-radius: 0;
 }
 
-html[data-look="arr"] .lib .counts {
+html[data-look] .lib .counts {
   display: flex;
   flex-wrap: wrap;
   order: 2;
   gap: 12px 60px;
 }
 
-html[data-look="arr"] .lib .counts dl {
+html[data-look] .lib .counts dl {
   display: grid;
   grid-template-columns: auto auto;
   align-content: start;
@@ -806,12 +839,12 @@ html[data-look="arr"] .lib .counts dl {
   margin: 0;
 }
 
-html[data-look="arr"] .lib .counts dd {
+html[data-look] .lib .counts dd {
   margin: 0;
   text-align: right;
 }
 
-html[data-look="arr"] .lib .legend {
+html[data-look] .lib .legend {
   flex-direction: column;
   order: 1;
   padding: 0;
@@ -819,7 +852,7 @@ html[data-look="arr"] .lib .legend {
   background: none;
 }
 
-html[data-look="arr"] .lib .legend .swatch {
+html[data-look] .lib .legend .swatch {
   width: 30px;
   height: 16px;
   border-radius: 4px;

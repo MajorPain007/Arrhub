@@ -177,7 +177,7 @@
       {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
-        {#if look.arr && current.id && !def.protect?.(current)}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = current), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+        {#if current.id && !def.protect?.(current)}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = current), (removeOpen = true))}>{t('common.delete')}</button>{/if}
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
         <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>

@@ -7,9 +7,8 @@
   import { dock } from '../lib/dock.svelte.ts';
   import type { SideLink } from '../lib/menu.ts';
   import { parseHash } from '../lib/router.ts';
-  import { look } from '../lib/look.svelte.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
-  import { barMode, fitCount, roomFor, type Tool } from '../lib/toolbar.ts';
+  import { fitCount, roomFor, type Tool } from '../lib/toolbar.ts';
 
   let { label, segments = [], actions = [], phone = false, menuOnly = false, children }: { label: string; segments?: SideLink[]; actions?: Tool[]; phone?: boolean; menuOnly?: boolean; children?: Snippet } = $props();
 
@@ -18,21 +17,18 @@
     return { update: (next: HTMLElement | null) => next?.append(node), destroy: () => node.remove() };
   }
 
-  let docked = $derived(look.arr || !narrow.on);
-  let tabs = $derived(look.arr && parseHash(location.hash).page === 'app' ? [] : segments);
+  let tabs = $derived(parseHash(location.hash).page === 'app' ? [] : segments);
   let bar: HTMLElement | undefined = $state();
   let seg: HTMLElement | undefined = $state();
   let trail: HTMLElement | undefined = $state();
   let fit = $state(Number.MAX_SAFE_INTEGER);
   let cut = $derived(menuOnly && narrow.on ? 0 : fit);
-  const groupOf = (a: Tool) => (look.arr ? a.part : undefined) ?? a.group ?? 0;
-  let ends = $derived(look.arr ? actions.filter((a) => a.end) : []);
-  let main = $derived(look.arr ? actions.filter((a) => !a.end).sort((a, b) => groupOf(a) - groupOf(b)) : actions);
+  const groupOf = (a: Tool) => a.part ?? a.group ?? 0;
+  let ends = $derived(actions.filter((a) => a.end));
+  let main = $derived(actions.filter((a) => !a.end).sort((a, b) => groupOf(a) - groupOf(b)));
   let shown = $derived(main.slice(0, cut));
   let rest = $derived(main.slice(cut));
 
-  let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
-  let collapsed = $derived(!narrow.on && !look.arr && mode.segments === 'menu');
   let frame = 0;
 
   function measure() {
@@ -40,7 +36,6 @@
     const cs = getComputedStyle(bar);
     const tap = parseFloat(cs.getPropertyValue('--tap')) || 34;
     const gap = parseFloat(cs.columnGap) || 8;
-    const natural = seg?.querySelector('nav')?.offsetWidth ?? 0;
     const room = roomFor(bar.clientWidth, parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), seg?.offsetWidth ?? 0, trail.offsetWidth, gap);
     fit = fitCount(
       main.map(() => tap),
@@ -48,19 +43,7 @@
       gap,
       tap,
     );
-    if (!narrow.on && !look.arr) {
-      dock.seg = natural;
-      dock.rest = trail.offsetWidth + (main.length ? tap + gap : 0);
-    }
   }
-
-  $effect(() => {
-    if (narrow.on || look.arr) return;
-    return () => {
-      dock.seg = 0;
-      dock.rest = 0;
-    };
-  });
 
   $effect(() => {
     void actions.length;
@@ -80,13 +63,12 @@
 </script>
 
 {#snippet tool(a: Tool, sep: boolean)}
-  <button class="btn tool ghost" class:on={a.pressed} class:sep class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} />{#if look.arr}<span class="caption">{a.label}</span>{/if}</button>
+  <button class="btn tool ghost" class:on={a.pressed} class:sep class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /><span class="caption">{a.label}</span></button>
 {/snippet}
 
-{#key docked}
-<div class="toolbar {docked ? '' : 'float'}" class:docked class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={docked ? dock.slot : null}>
+<div class="toolbar" class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={dock.slot}>
   <div class="lead">
-    <span class="segments" class:phone bind:this={seg}><Segment segments={tabs} {collapsed} label={t('nav.sections', { name: label })} /></span>
+    <span class="segments" class:phone bind:this={seg}><Segment segments={tabs} label={t('nav.sections', { name: label })} /></span>
     {#each shown as a, i (a.label)}
       {@render tool(a, i > 0 && groupOf(a) !== groupOf(shown[i - 1]))}
     {/each}
@@ -100,7 +82,6 @@
   </div>
   <div class="trail" bind:this={trail}>{#each ends as a (a.label)}{@render tool(a, false)}{/each}{@render children?.()}</div>
 </div>
-{/key}
 
 <style>
   .toolbar {
@@ -111,13 +92,6 @@
     gap: var(--s2);
     margin: calc(var(--s4) * -1) calc((var(--s4) + var(--safe-right)) * -1) var(--s3) calc((var(--s4) + var(--safe-left)) * -1);
     padding: var(--s2) var(--s3);
-  }
-
-  .toolbar.docked {
-    flex: 1 1 0;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
   }
 
   .lead,

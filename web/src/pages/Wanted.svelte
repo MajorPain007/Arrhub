@@ -15,14 +15,12 @@
   import { posterUrl, send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { segmentsOf } from '../lib/menu.ts';
   import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
-  import { hrefFor, parseHash } from '../lib/router.ts';
+  import { hrefFor } from '../lib/router.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import {
-    arrWantedFields,
     defaultWantedView,
     interactiveTarget,
     rowRoute,
@@ -58,12 +56,11 @@
   let importOpen = $state(false);
   let filter = $state<WantedFilter>('monitored');
   const startView = () => defaultWantedView(instance.type as ArrType);
-  const fieldsKey = () => `${wantedFieldsKey(instance.type as ArrType)}.${kind}${look.arr ? '.arr' : ''}`;
+  const fieldsKey = () => `${wantedFieldsKey(instance.type as ArrType)}.${kind}`;
   let sortKey = $state(startView().sortKey);
   let direction = $state(startView().direction);
-  const startFields = () => storedWantedFields(instance.type as ArrType, kind, read(fieldsKey()), look.arr ? arrWantedFields(instance.type as ArrType, kind) : undefined);
+  const startFields = () => storedWantedFields(instance.type as ArrType, kind, read(fieldsKey()));
   let fields = $state(startFields());
-  let segments = $derived(segmentsOf(instance.type, parseHash(location.hash), instance.id));
 
   let rows = $derived(data ? wantedRows(type, data) : []);
   let cells = $derived(new Map((data?.records ?? []).map((r) => [r.id, wantedCells(type, kind, r, { instance: instance.id, queue: live.queue?.items ?? [] })])));
@@ -168,40 +165,22 @@
 
 <Toolbar
   label={t('wanted.title')}
-  {segments}
   actions={[
-    ...(!look.arr || selected.length ? [{ label: t('lib.searchSelected'), icon: look.arr ? ('search' as const) : ('check' as const), disabled: busy || selected.length === 0, onclick: searchChosen }] : []),
-    ...(!look.arr || !selected.length ? [{ label: t('lib.searchAll'), icon: 'search' as const, disabled: busy, onclick: () => (allOpen = true) }] : []),
+    ...(selected.length ? [{ label: t('lib.searchSelected'), icon: 'search' as const, disabled: busy || selected.length === 0, onclick: searchChosen }] : []),
+    ...(!selected.length ? [{ label: t('lib.searchAll'), icon: 'search' as const, disabled: busy, onclick: () => (allOpen = true) }] : []),
     { label: t('wanted.unmonitorSelected'), icon: 'bookmark', part: 1, disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },
     ...(kind === 'missing' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, part: 2, onclick: () => (importOpen = true) }] : []),
     { label: t('wanted.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
   ]}
 >
-  {#if look.arr}
-    <Menu label={t('wanted.filter')} icon="filter" iconly>
-      {#each ['monitored', 'unmonitored'] as const as f (f)}
-        <button class="btn" class:primary={filter === f} aria-pressed={filter === f} onclick={() => restart(() => (filter = f))}>{f === 'monitored' ? t('wanted.monitored') : t('calendar.status.unmonitored')}</button>
-      {/each}
-    </Menu>
-  {/if}
+  <Menu label={t('wanted.filter')} icon="filter" iconly>
+    {#each ['monitored', 'unmonitored'] as const as f (f)}
+      <button class="btn" class:primary={filter === f} aria-pressed={filter === f} onclick={() => restart(() => (filter = f))}>{f === 'monitored' ? t('wanted.monitored') : t('calendar.status.unmonitored')}</button>
+    {/each}
+  </Menu>
+
 </Toolbar>
 <div class="page">
-  {#if !look.arr}<div class="filters">
-    <label class="field"><span>{t('wanted.filter')}</span>
-      <select class="input" value={filter} onchange={(e) => restart(() => (filter = e.currentTarget.value as WantedFilter))}>
-        <option value="monitored">{t('wanted.monitored')}</option>
-        <option value="unmonitored">{t('calendar.status.unmonitored')}</option>
-      </select>
-    </label>
-    <label class="field"><span>{t('release.sortBy')}</span>
-      <select class="input" value={sortKey} onchange={(e) => restart(() => (sortKey = e.currentTarget.value))}>
-        {#each wantedSorts(type) as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
-      </select>
-    </label>
-    <button class="btn small" aria-label={direction === 'ascending' ? t('wanted.sortDescending') : t('wanted.sortAscending')} onclick={() => restart(() => (direction = direction === 'ascending' ? 'descending' : 'ascending'))}>
-      <Icon name="sort" size={16} />{direction === 'ascending' ? t('release.ascending') : t('release.descending')}
-    </button>
-  </div>{/if}
   {#if error}
     <Notice>{t('wanted.failed', { error })}</Notice>
   {/if}
@@ -215,33 +194,7 @@
     <Empty icon="check" text={kind === 'missing' ? t('wanted.noneMissing') : t('wanted.noneCutoff')} />
   {/if}
 
-  {#if rows.length > 0 && !look.arr}
-    <label class="check"><input type="checkbox" checked={allSelected} onchange={toggleAll} />{t('wanted.selectPage', { count: data?.totalRecords ?? 0 })}</label>
-  {/if}
-  {#if look.arr}
-    {#if rows.length}<WantedTable {type} instance={instance.id} {rows} {cells} columns={wantedFields(type, kind).filter((f) => fields.includes(f.key))} total={data?.totalRecords ?? 0} bind:selected sort={{ sort: sortKey, ascending: direction === 'ascending', onsort: sortBy }} {controls} />{/if}
-  {:else}
-  <div class="list">
-    {#each rows as row, i (row.id)}
-      {@const cell = cells.get(row.id)}
-      <div class="row scrim rise" style:--i={i}>
-        <input type="checkbox" checked={selected.includes(row.id)} onchange={() => toggle(row.id)} aria-label={t('files.select', { name: `${row.title} ${row.detail}` })} />
-        <a class="thumb" href={hrefFor(rowRoute(type, instance.id, row))} tabindex="-1" aria-hidden="true"><Poster src={posterUrl({ instance: instance.id, seriesId: row.seriesId, movieId: row.movieId })} title={row.title} width="40px" /></a>
-        <span class="meta">
-          <span class="name"><a class="link" href={hrefFor(rowRoute(type, instance.id, row))}>{row.title}</a> <span class="dim">{row.detail}</span></span>
-          <span class="facts dim">
-            {#each wantedFields(type, kind).filter((f) => fields.includes(f.key)) as f (f.key)}
-              {#if cell?.[f.key]}<span title={f.label}>{labeled.includes(f.key) ? `${f.label}: ` : ''}{cell[f.key]}</span>{/if}
-            {/each}
-          </span>
-        </span>
-        <span class="buttons">
-          {@render controls(row)}
-        </span>
-      </div>
-    {/each}
-  </div>
-  {/if}
+  {#if rows.length}<WantedTable {type} instance={instance.id} {rows} {cells} columns={wantedFields(type, kind).filter((f) => fields.includes(f.key))} total={data?.totalRecords ?? 0} bind:selected sort={{ sort: sortKey, ascending: direction === 'ascending', onsort: sortBy }} {controls} />{/if}
 
   {#if data && wantedPageCount(data) > 1}
     <div class="pager">
@@ -270,80 +223,11 @@
 <ImportDialog bind:open={importOpen} {instance} />
 
 <style>
-  .page,
-  .list {
+  .page {
     display: flex;
     flex-direction: column;
     gap: var(--s2);
     max-width: 1100px;
-  }
-
-  input[type='checkbox'] {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    accent-color: var(--acc);
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
-    padding: var(--s2) var(--s3);
-    border: 1px solid var(--line2);
-    border-radius: var(--radius);
-    background: var(--glass);
-    box-shadow: var(--lg-edge);
-  }
-
-  .link {
-    color: inherit;
-  }
-
-  .link:hover {
-    color: var(--acc-hover);
-    text-decoration: underline;
-  }
-
-  .buttons {
-    display: flex;
-    flex: none;
-    gap: var(--s1);
-    margin-left: auto;
-  }
-
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--s3);
-  }
-
-  .filters .field {
-    margin: 0;
-  }
-
-  .filters .btn {
-    min-height: var(--tap);
-  }
-
-  .meta {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: var(--s1);
-    min-width: 0;
-  }
-
-  .name {
-    overflow-wrap: anywhere;
-  }
-
-  .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s1) var(--s3);
-    font-size: var(--fs-s);
   }
 
   .pager {

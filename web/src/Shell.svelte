@@ -1,12 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Ambient from './components/Ambient.svelte';
-  import AppStrip from './components/AppStrip.svelte';
   import Blocklist from './components/Blocklist.svelte';
-  import BottomNav from './components/BottomNav.svelte';
   import Guard from './components/Guard.svelte';
   import Header from './components/Header.svelte';
-  import PageTabs from './components/PageTabs.svelte';
   import ProviderArea from './components/ProviderArea.svelte';
   import ProwlarrSearch from './pages/ProwlarrSearch.svelte';
   import Notice from './components/Notice.svelte';
@@ -120,18 +117,12 @@
 <svelte:window onhashchange={navigated} />
 
 <div class="shell" style="--app: var(--app-{instance?.type ?? 'none'}, var(--acc))" bind:this={shell}>
-  <Ambient src={look.arr ? '' : backdrop.src} tint={backdrop.tint} />
+  <Ambient src={look.name === 'glass' ? backdrop.src : ''} tint={backdrop.tint} />
   <Guard small><Sidebar {route} {instances} /></Guard>
-  <Guard small><BottomNav {route} {instances} /></Guard>
   <div class="main">
     <div class="top" bind:clientHeight={top}>
-      <AppStrip {route} {instances} />
       <Header {title} {status} {instances} {onlogout} {onstatus} current={route.page === 'app' ? route.id : ''} />
-      {#if look.arr}
-        <div class="pagebar" bind:this={dock.slot}></div>
-      {:else if route.page === 'app' && instance && page}
-        <PageTabs {instance} {route} />
-      {/if}
+      <div class="pagebar" bind:this={dock.slot}></div>
     </div>
     <main class="content">
       {#if error && route.page !== 'settings' && route.page !== 'logs'}
@@ -255,7 +246,7 @@
     }
 
     .content {
-      padding-bottom: calc(var(--s4) + var(--bottom-nav) + var(--safe-bottom) + var(--float-gap) * 2);
+      padding-bottom: calc(var(--s4) + var(--safe-bottom));
     }
   }
 </style>

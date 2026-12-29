@@ -336,7 +336,7 @@
             <td data-label={t('common.name')}>{p.name}</td>
             <td class="kind" data-label={t('arr.type')}>{p.implementationName}</td>
             {#if f}<td data-label={t('prowlarr.protocol')}>{f.protocol}</td>{:else if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
-            {#if hasPriority && tools}<td data-label={t('prov.priority')}>{look.arr && !hub ? `${t('prov.priority')}: ` : ''}{p.priority ?? '–'}</td>{/if}
+            {#if hasPriority && tools}<td data-label={t('prov.priority')}>{!hub ? `${t('prov.priority')}: ` : ''}{p.priority ?? '–'}</td>{/if}
             {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag, n (n)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
             <td data-label={t('arr.status')}>
               {#if f}<span class="badge" class:ok={f.state.tone === 'ok'} class:err={f.state.tone === 'err'}>{f.state.label}</span>{:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
@@ -532,7 +532,7 @@
       {#if passed}<Notice kind="ok">{t('prov.testPassedLong')}</Notice>{/if}
       {#if editing.infoLink}<p class="dim"><AppLink href={editing.infoLink} text={t('prov.about', { name: editing.implementationName })} /></p>{/if}
       <div class="actions">
-        {#if look.arr && editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+        {#if editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
         <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? t('common.working') : t('prov.test')}</button>
         <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
