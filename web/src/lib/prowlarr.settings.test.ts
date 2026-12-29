@@ -26,7 +26,7 @@ test('Prowlarr settings follow the original: proxies, apps, sync profiles, downl
 test('the Prowlarr menu has Settings before System and every settings page opens', () => {
   assert.deepEqual(appMenu('prowlarr').map((m) => m.area).slice(-2), ['settings', 'system']);
   const settings = appMenu('prowlarr').find((m) => m.area === 'settings')!;
-  assert.deepEqual(settings.children!.map((c) => c.sub), order);
+  assert.deepEqual(settings.children!.map((c) => c.sub), order.filter((k) => k !== 'appprofile'));
   for (const c of settings.children!) {
     const r = routeOf('p', c);
     assert.deepEqual(parseHash(hrefFor(r)), r);

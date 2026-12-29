@@ -11,7 +11,6 @@
   import { draftOf, fieldsFrom, type Draft, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(autoTagBase(instance.id));

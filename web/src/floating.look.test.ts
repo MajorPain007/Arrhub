@@ -60,15 +60,11 @@ const rootVar = (name: string) => rootBody.match(new RegExp(`${name}\\s*:\\s*([^
 const files = {
   sidebar: read('components/Sidebar.svelte'),
   header: read('components/Header.svelte'),
-  library: read('pages/Library.svelte'),
-  bottom: read('components/BottomNav.svelte'),
   shell: read('Shell.svelte'),
 };
 const styles = {
   sidebar: styleOf(files.sidebar),
   header: styleOf(files.header),
-  library: styleOf(files.library),
-  bottom: styleOf(files.bottom),
   shell: styleOf(files.shell),
 };
 
@@ -79,8 +75,6 @@ const hasFloat = (tagText: string) => /class="[^"]*\bfloat\b/.test(tagText);
 const surfaces: { name: string; css: string; selectors: string[] }[] = [
   { name: 'sidebar', css: styles.sidebar, selectors: ['.side'] },
   { name: 'header', css: styles.header, selectors: ['header'] },
-  { name: 'library footer', css: styles.library, selectors: ['.foot'] },
-  { name: 'bottom nav', css: styles.bottom, selectors: ['.dock', 'nav'] },
 ];
 
 const surfaceBodies = (css: string, selectors: string[]) =>
@@ -121,14 +115,6 @@ test('K1: header carries the float class', () => {
   assert.match(markupOf(files.header), /<header\b[^>]*class="[^"]*\bfloat\b/);
 });
 
-test('K1: library footer carries the float class', () => {
-  assert.ok(hasFloat(tagWithFloat(markupOf(files.library), 'footer', 'foot')), '<footer class="foot"> needs float');
-});
-
-test('K1: bottom dock carries the float class', () => {
-  assert.ok(hasFloat(tagWithFloat(markupOf(files.bottom), 'div', 'dock')), '<div class="dock"> needs float');
-});
-
 for (const s of surfaces) {
   test(`K1: ${s.name} has no own px radius`, () => {
     const body = surfaceBodies(s.css, s.selectors);
@@ -163,51 +149,6 @@ test('K2: sidebar spacing comes from var(--float-gap), not var(--s2)', () => {
   assert.ok(margin, 'margin on .side');
   assert.match(margin, /var\(--float-gap\)/);
   assert.doesNotMatch(margin, /var\(--s2\)/);
-});
-
-test('K3: library footer has no single border-top and no negative side margin', () => {
-  const body = bodies(withoutMedia(styles.library), '.foot');
-  assert.doesNotMatch(body, /border-top/);
-  const m = sides(body, 'margin');
-  assert.doesNotMatch(m.left ?? '', /calc\(\s*var\(--s4\)\s*\*\s*-1\s*\)|^-/);
-  assert.doesNotMatch(m.right ?? '', /calc\(\s*var\(--s4\)\s*\*\s*-1\s*\)|^-/);
-});
-
-test('K3: library footer stays sticky and is pushed down by margin auto', () => {
-  const body = bodies(withoutMedia(styles.library), '.foot');
-  assert.match(body, /position\s*:\s*sticky/);
-  assert.match(body, /bottom\s*:/);
-  assert.match(body, /margin-top\s*:\s*auto|margin\s*:\s*auto\b|margin-block-start\s*:\s*auto/);
-  assert.equal(sides(body, 'margin').top, 'auto');
-});
-
-test('K4: bottom nav floats away from the screen edges on the phone', () => {
-  const phone = phoneMedia(styles.bottom);
-  const body = bodies(phone, 'nav') + '\n' + bodies(phone, '.dock');
-  assert.match(prop(body, 'left') ?? '', /var\(--float-gap\)/);
-  assert.match(prop(body, 'right') ?? '', /var\(--float-gap\)/);
-  assert.match(prop(body, 'bottom') ?? '', /var\(--safe-bottom\)/);
-  assert.match(prop(body, 'bottom') ?? '', /var\(--float-gap\)/);
-});
-
-test('K4: dock uses the phone radius and no single border-top', () => {
-  const dock = bodies(phoneMedia(styles.bottom), '.dock');
-  assert.match(dock, /border-radius\s*:\s*var\(--float-radius-phone\)/);
-  assert.doesNotMatch(dock, /border-top/);
-});
-
-test('K4: sheet menu sits above the floating dock', () => {
-  const bottom = prop(bodies(phoneMedia(styles.bottom), '.sheet'), 'bottom') ?? '';
-  assert.match(bottom, /var\(--bottom-nav\)/);
-  assert.match(bottom, /var\(--float-gap\)/);
-});
-
-test('K5: phone content padding-bottom reserves nav height, safe area and gaps', () => {
-  const body = bodies(phoneMedia(styles.shell), '.content');
-  const bottom = sides(body, 'padding').bottom ?? '';
-  assert.match(bottom, /var\(--bottom-nav\)/);
-  assert.match(bottom, /var\(--safe-bottom\)/);
-  assert.match(bottom, /var\(--float-gap\)/);
 });
 
 test('K6: phone header is round with the phone radius', () => {

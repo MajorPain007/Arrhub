@@ -1,6 +1,5 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Empty from '../components/Empty.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
@@ -12,18 +11,17 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import WantedTable from '../components/WantedTable.svelte';
-  import { posterUrl, send } from '../lib/activity.ts';
+  import { send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
-  import { hrefFor } from '../lib/router.ts';
-  import { startSearch } from '../lib/searches.svelte.ts';
+    import { startSearch } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import {
     defaultWantedView,
     interactiveTarget,
-    rowRoute,
+    
     searchAll,
     searchSelected,
     storedWantedFields,
@@ -33,7 +31,7 @@
     wantedFieldsKey,
     wantedPageCount,
     wantedRows,
-    wantedSorts,
+    
     wantedUrl,
     type ArrType,
     type Kind,

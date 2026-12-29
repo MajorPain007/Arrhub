@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyAfter, markupOf, read, rules, styleOf } from './testkit.ts';
+import { bodyAfter, read, rules, styleOf } from './testkit.ts';
 
 function mobile(css: string): { selector: string; body: string }[] {
   const at = css.indexOf('@media (max-width: 768px)');
@@ -12,14 +12,6 @@ const find = (rs: { selector: string; body: string }[], test: (s: string) => boo
 
 const library = read('pages/Library.svelte');
 const wanted = read('pages/Wanted.svelte');
-
-test('the app strip uses shortLabels', () => {
-  for (const f of ['components/AppStrip.svelte']) {
-    const s = read(f);
-    assert.match(s, /shortLabels\(/, f);
-    assert.doesNotMatch(s, /shortOf\(/, f);
-  }
-});
 
 test('library rows are two-column cards on phones', () => {
   const rs = mobile(styleOf(library));
@@ -35,10 +27,4 @@ test('library rows are two-column cards on phones', () => {
 test('menu and icon know more', () => {
   assert.match(read('components/Menu.svelte'), /icon:[^;]*'more'/);
   assert.match(read('components/Icon.svelte'), /\bmore\b/);
-});
-
-test('the bottom bar does not take the global .bar class, whose bottom margin left a gap below it', () => {
-  const nav = read('components/BottomNav.svelte');
-  assert.doesNotMatch(markupOf(nav), /class="bar"/);
-  assert.match(markupOf(nav), /class="dock float"/);
 });

@@ -12,11 +12,11 @@ const broken = {
   },
 };
 
-test('without a choice arrhub keeps its own look', () => {
-  assert.equal(DEFAULT_LOOK, 'arrhub');
-  assert.equal(lookOf(storage(null)), 'arrhub');
-  assert.equal(lookOf(storage('something')), 'arrhub');
-  assert.equal(lookOf(broken), 'arrhub');
+test('without a choice arrhub looks like the originals', () => {
+  assert.equal(DEFAULT_LOOK, 'arr');
+  assert.equal(lookOf(storage(null)), 'arr');
+  assert.equal(lookOf(storage('something')), 'arr');
+  assert.equal(lookOf(broken), 'arr');
 });
 
 test('a stored look is kept', () => {
@@ -25,15 +25,15 @@ test('a stored look is kept', () => {
 
 test('saving writes the look and survives blocked storage', () => {
   const written: string[][] = [];
-  saveLook({ setItem: (k, v) => void written.push([k, v]) }, 'arr');
-  assert.deepEqual(written, [['arrhub.look', 'arr']]);
+  saveLook({ setItem: (k, v) => void written.push([k, v]) }, 'glass');
+  assert.deepEqual(written, [['arrhub.look', 'glass']]);
   assert.doesNotThrow(() => saveLook(broken, 'arr'));
 });
 
-test('only the arr look marks the page', () => {
+test('the page always carries its look', () => {
   const root = { dataset: {} as Record<string, string | undefined> };
   applyLook(root, 'arr');
   assert.equal(root.dataset.look, 'arr');
-  applyLook(root, 'arrhub');
-  assert.ok(!('look' in root.dataset));
+  applyLook(root, 'glass');
+  assert.equal(root.dataset.look, 'glass');
 });

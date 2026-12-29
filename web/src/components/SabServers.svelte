@@ -98,6 +98,7 @@
   }
 </script>
 
+<section class="rows">
 <div class="bar">
   <h2>{t('section.servers')}</h2>
   <button class="btn primary" onclick={() => edit()}>{t('sab.srv.add')}</button>
@@ -129,7 +130,10 @@
       {/each}
     </tbody>
   </table>
+{/if}
+</section>
 
+{#if servers?.length}
   <div class="bar">
     <h3>{t('sab.srv.daily')}</h3>
     <label class="field"><span>{t('sab.srv.from')}</span><input class="input" type="date" bind:value={range.start} /></label>

@@ -18,7 +18,7 @@ test('Activity opens the import dialog from a button on rows that need an import
   const src = read('pages/Activity.svelte');
   assert.match(src, /import\s+\w+\s+from\s+'\.\.\/components\/ImportDialog\.svelte'/);
   assert.doesNotMatch(src, /<table/);
-  assert.match(src, /needsImport\(/);
+  assert.match(src, /canImport\(item\)/);
   assert.match(src, /<ImportDialog/);
   assert.match(src, /<button[^>]*aria-label=\{t\('act\.importItem'/);
   assert.match(src, /shownItems\(/);
@@ -48,7 +48,7 @@ test('Activity switches Needs attention off when nothing needs attention and sel
 });
 
 test('the queue status icon has a screen reader text even without messages', () => {
-  const src = read('pages/Activity.svelte');
+  const src = read('components/QueueTable.svelte');
   const tag = src.match(/<span class="alert"[^>]*>/);
   assert.ok(tag, 'no alert span');
   assert.match(tag[0], /role="img"/);

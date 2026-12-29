@@ -24,7 +24,7 @@ test('fields and defaults', () => {
     { key: 'release', label: 'Source Title' },
     { key: 'category', label: 'Category' },
   ]);
-  assert.deepEqual(defaultHistoryFields(), ['episodeTitle', 'languages', 'quality', 'release', 'category']);
+  assert.deepEqual(defaultHistoryFields(), ['episodeTitle', 'quality', 'formats']);
   assert.equal(historyFieldsKey, 'arrhub.history.fields');
 });
 

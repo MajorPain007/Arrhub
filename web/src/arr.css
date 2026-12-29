@@ -699,7 +699,7 @@ html[data-look] .actions .left {
     width: min(720px, calc(100vw - 40px));
   }
 
-  html[data-look] :is(main.content, dialog) form .field:not(.general *),
+  html[data-look] :is(main.content, dialog) form .field:not(.general *, .query *),
   html[data-look] :is(main.content, dialog) form > .check {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
@@ -709,18 +709,18 @@ html[data-look] .actions .left {
     margin-bottom: 15px;
   }
 
-  html[data-look] :is(main.content, dialog) form .field:not(.general *) > * {
+  html[data-look] :is(main.content, dialog) form .field:not(.general *, .query *) > * {
     grid-column: 2;
   }
 
-  html[data-look] :is(main.content, dialog) form .field:not(.general *) > :is(label, span):first-child {
+  html[data-look] :is(main.content, dialog) form .field:not(.general *, .query *) > :is(label, span):first-child {
     grid-column: 1;
     color: var(--txt);
     font-size: var(--fs);
     font-weight: 700;
   }
 
-  html[data-look] :is(main.content, dialog) form .field:not(.general *) > .check:first-child {
+  html[data-look] :is(main.content, dialog) form .field:not(.general *, .query *) > .check:first-child {
     display: contents;
   }
 

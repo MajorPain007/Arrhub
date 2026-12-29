@@ -22,8 +22,8 @@ test('the look is applied before the first render', () => {
   assert.match(main, /import '\.\/app\.css';\s*import '\.\/arr\.css';/);
 });
 
-test('every rule of arr.css is limited to the arr look', () => {
-  for (const r of all) for (const s of r.selector.split(/,(?![^()]*\))/)) assert.ok(s.trim().startsWith('html[data-look="arr"]'), s.trim());
+test('every rule of arr.css is limited to a look', () => {
+  for (const r of all) for (const s of r.selector.split(/,(?![^()]*\))/)) assert.ok(s.trim().startsWith('html[data-look'), s.trim());
 });
 
 test('text is readable on every surface of the arr look', () => {
@@ -40,5 +40,5 @@ test('text is readable on every surface of the arr look', () => {
 
 test('Settings and onboarding offer the look by name', () => {
   assert.match(read('components/ThemePicker.svelte'), /\{#each LOOKS as/);
-  for (const lang of [de, en]) for (const key of ['look.legend', 'look.arrhub', 'look.arr'] as const) assert.ok(lang[key]);
+  for (const lang of [de, en]) for (const key of ['look.legend', 'look.arr', 'look.glass'] as const) assert.ok(lang[key]);
 });

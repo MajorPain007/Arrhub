@@ -1,12 +1,12 @@
 <script lang="ts">
   import AppLink from './AppLink.svelte';
   import { closeDecision } from '../lib/dialog.ts';
-  import AdvancedToggle from './AdvancedToggle.svelte';
   import ConfigArea from './ConfigArea.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
   import SchemaForm from './SchemaForm.svelte';
+  import Toolbar from './Toolbar.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { draftExtras, extraFields, missingExtras, withExtras } from '../lib/importlist.ts';
@@ -17,7 +17,6 @@
   import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacies, privacyText, protocols, protocolText, type DefinitionFilter, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import { offer } from '../lib/pagetools.svelte.ts';
 
   let { instance, area, label }: { instance: Instance; area: Area; label: string } = $props();
@@ -304,18 +303,19 @@
 </script>
 
 <section class:cards={!hub}>
-<div class="bar">
-  <h2>{label}</h2>
-  <AdvancedToggle />
-  {#if tools}
-    <button class="btn small" disabled={testing || !items?.length} onclick={testAll}>{testing ? t('prov.testing') : t('prov.testAll')}</button>
-    <button class="btn small" disabled={!items?.length} onclick={openManage}>{t('prov.manage')}</button>
-  {/if}
-  {#if area === 'applications'}
-    <button class="btn small" disabled={syncing || !items?.length} onclick={syncApps}>{t('prov.syncApps')}</button>
-  {/if}
-  <button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>
-</div>
+{#if hub}
+  <Toolbar {label} actions={[
+    { label: t('prowlarr.addIndexer'), icon: 'plus', group: 0, onclick: openPicker },
+    { label: t('prov.syncApps'), icon: 'refresh', group: 1, disabled: syncing || !items?.length, onclick: syncApps },
+    { label: t('prov.testAllIndexers'), icon: 'check', group: 1, disabled: testing || !items?.length, onclick: testAll },
+    { label: t('prov.selectIndexers'), icon: 'select', group: 2, disabled: !items?.length, onclick: openManage },
+  ]} />
+{:else}
+  <div class="bar">
+    <h2>{label}</h2>
+    <button class="btn primary" onclick={openPicker}>{t('arr.add')}</button>
+  </div>
+{/if}
 
 {#if testNote}<Notice kind={testFailed ? 'error' : 'info'}>{testNote}</Notice>{/if}
 
@@ -323,6 +323,8 @@
   <Notice>{t('arr.loadFailed', { name: label, error })}</Notice>
 {:else if !items}
   <Skeleton rows={3} label={t('arr.loading', { name: label })} />
+{:else if items.length === 0 && hub}
+  <div class="first"><p>{t('prowlarr.noIndexers')}</p><button class="btn primary" onclick={openPicker}>{t('prowlarr.addIndexer')}</button></div>
 {:else if items.length === 0}
   <p class="dim">{t('arr.empty')}</p>
 {:else}
@@ -554,6 +556,12 @@
 </ConfirmDialog>
 
 <style>
+  .first {
+    margin-top: var(--s4);
+    font-size: var(--fs-xl);
+    text-align: center;
+  }
+
   .choices {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));

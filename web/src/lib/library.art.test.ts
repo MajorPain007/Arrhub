@@ -12,11 +12,11 @@ test('the views end with banner, glass, flip and shelf after fanart, in this ord
   assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart', 'Banner', 'Glass', 'Flip', 'Shelf']);
 });
 
-test('the stored view knows banner and glass and still falls back to table', () => {
+test('the stored view knows banner and glass and still falls back to posters', () => {
   assert.equal(storedView('banner'), 'banner');
   assert.equal(storedView('glass'), 'glass');
-  assert.equal(storedView('Banner'), 'table');
-  assert.equal(storedView(''), 'table');
+  assert.equal(storedView('Banner'), 'grid');
+  assert.equal(storedView(''), 'grid');
 });
 
 test('banner and logo are true only for their own cover type', () => {

@@ -333,10 +333,10 @@ test('calendar options default and take only boolean overrides', () => {
   assert.deepEqual(calendarOptions('{"collapse":"yes","info":0,"color":1,"finale":null,"extra":true}'), defaults);
 });
 
-test('the stored view defaults to month', () => {
-  assert.equal(storedView(null), 'month');
-  assert.equal(storedView(''), 'month');
-  assert.equal(storedView('year'), 'month');
+test('the stored view defaults to week', () => {
+  assert.equal(storedView(null), 'week');
+  assert.equal(storedView(''), 'week');
+  assert.equal(storedView('year'), 'week');
   for (const v of ['month', 'week', 'forecast', 'day', 'agenda'] as const) assert.equal(storedView(v), v);
 });
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useLang } from './i18n.ts';
-import { bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, libraryOrder, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statsText, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, libraryOrder, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, overview: '', maker: '', seasons: 0, banner: false, logo: false, next: '', ...o,
@@ -346,18 +346,6 @@ test('library stats add up titles, episodes, files and size', () => {
   assert.deepEqual(libraryStats([]), { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 });
 });
 
-test('stats text for series lists series, episodes, files and size', () => {
-  assert.equal(statsText('sonarr', { titles: 12, episodes: 340, files: 300, size: 21 * (1 << 30), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '12 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 340 episodes · 300 files · 21.0 GB');
-  assert.equal(statsText('sonarr', { titles: 1, episodes: 1, files: 1, size: 5 * (1 << 20), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '1 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 1 episode · 1 file · 5.0 MB');
-  assert.equal(statsText('sonarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 0 episodes · 0 files · 0 B');
-});
-
-test('stats text for movies lists movies, files and size', () => {
-  assert.equal(statsText('radarr', { titles: 5, episodes: 0, files: 4, size: 3 * (1 << 30), ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '5 movies · 4 movie files · 0 monitored · 0 unmonitored · 3.0 GB');
-  assert.equal(statsText('radarr', { titles: 1, episodes: 0, files: 1, size: 1 << 30, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '1 movie · 1 movie file · 0 monitored · 0 unmonitored · 1.0 GB');
-  assert.equal(statsText('radarr', { titles: 0, episodes: 0, files: 0, size: 0, ended: 0, continuing: 0, monitored: 0, unmonitored: 0 }), '0 movies · 0 movie files · 0 monitored · 0 unmonitored · 0 B');
-});
-
 test('letterOf takes the first letter in capitals without accents', () => {
   assert.equal(letterOf('Breaking Bad'), 'B');
   assert.equal(letterOf('abbott'), 'A');
@@ -456,12 +444,12 @@ test('a long overview is cut so a large library stays small', () => {
   assert.ok(s.overview.length <= 400);
 });
 
-test('the views are table, posters, overview, fanart, banner, glass, flip and shelf; anything else falls back to table', () => {
+test('the views are table, posters, overview, fanart, banner, glass, flip and shelf; anything else falls back to posters', () => {
   assert.deepEqual(views.map((v) => v.key), ['table', 'grid', 'overview', 'fanart', 'banner', 'glass', 'flip', 'shelf']);
   assert.deepEqual(views.map((v) => v.label), ['Table', 'Posters', 'Overview', 'Fanart', 'Banner', 'Glass', 'Flip', 'Shelf']);
   for (const v of views) assert.equal(storedView(v.key), v.key);
-  assert.equal(storedView('x'), 'table');
-  assert.equal(storedView(null), 'table');
+  assert.equal(storedView('x'), 'grid');
+  assert.equal(storedView(null), 'grid');
 });
 
 test('fanart comes from the MediaCover proxy in the 360 size', () => {
@@ -492,9 +480,6 @@ test('the library order lists ids by title ascending like the title sort', () =>
 test('library texts follow the language with German plurals', () => {
   useLang('de');
   try {
-    const stats = { titles: 1, episodes: 2, files: 1, size: 0, ended: 0, continuing: 1, monitored: 1, unmonitored: 0 };
-    assert.equal(statsText('sonarr', stats), '1 Serie · 0 beendet · 1 fortlaufend · 1 überwacht · 0 nicht überwacht · 2 Episoden · 1 Datei · 0 B');
-    assert.equal(statsText('radarr', { ...stats, titles: 3, files: 2 }), '3 Filme · 2 Filmdateien · 1 überwacht · 0 nicht überwacht · 0 B');
     assert.deepEqual(sortOptions('radarr').slice(0, 3).map((o) => o.label), ['Überwacht/Status', 'Titel', 'Studio']);
     assert.deepEqual(views.slice(0, 2).map((v) => v.label), ['Tabelle', 'Poster']);
   } finally {

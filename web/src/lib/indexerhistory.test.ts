@@ -64,8 +64,8 @@ test('details list every filled data field with a label, known fields translated
 
 test('the Prowlarr menu has History after Search and it opens the history page', () => {
   useLang('en');
-  assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Indexers', 'Stats', 'Search', 'History', 'Settings', 'System']);
-  const r = routeOf('p', appMenu('prowlarr')[3]);
+  assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Indexers', 'Search', 'History', 'Settings', 'System']);
+  const r = routeOf('p', appMenu('prowlarr')[2]);
   assert.deepEqual(parseHash(hrefFor(r)), r);
   assert.equal(pageOf('prowlarr', r), 'indexerhistory');
   assert.equal(pageOf('radarr', r), null);

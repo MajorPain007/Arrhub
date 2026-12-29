@@ -320,12 +320,6 @@ export const libraryStats = (items: LibItem[]) => ({
   unmonitored: total(items, (i) => Number(!i.monitored)),
 });
 
-export function statsText(type: ArrType, s: ReturnType<typeof libraryStats>): string {
-  const tail = [t('lib.stats.monitored', { count: s.monitored }), t('lib.stats.unmonitored', { count: s.unmonitored })];
-  if (type === 'radarr') return [t('lib.stats.movies', { count: s.titles }), t('lib.stats.movieFiles', { count: s.files }), ...tail, sizeText(s.size)].join(' · ');
-  return [t('lib.stats.series', { count: s.titles }), t('lib.stats.ended', { count: s.ended }), t('lib.stats.continuing', { count: s.continuing }), ...tail, t('lib.stats.episodes', { count: s.episodes }), t('lib.stats.files', { count: s.files }), sizeText(s.size)].join(' · ');
-}
-
 export function statsColumns(type: ArrType, s: ReturnType<typeof libraryStats>): { label: string; value: string }[][] {
   const count = (key: 'series' | 'ended' | 'continuing' | 'monitored' | 'unmonitored' | 'episodes' | 'files' | 'movies' | 'movieFiles', n: number) => ({ label: t(`lib.count.${key}`), value: String(n) });
   const watched = [count('monitored', s.monitored), count('unmonitored', s.unmonitored)];

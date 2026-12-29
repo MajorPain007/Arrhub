@@ -17,7 +17,6 @@
   import type { Area } from '../lib/providers.ts';
   import { pagesOf, sectionLabel } from '../lib/settings.ts';
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import { parts } from '../lib/pagetools.svelte.ts';
 
   let { instance, group, area }: { instance: Instance; group: 'settings' | 'system'; area?: string } = $props();

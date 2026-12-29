@@ -18,7 +18,7 @@ const film = libraryItems('radarr', [{
 
 test('infoOptions for Sonarr', () => {
   assert.deepEqual(infoOptions('sonarr'), [
-    { key: 'year', label: 'Year' }, { key: 'network', label: 'Network' }, { key: 'profile', label: 'Quality Profile' }, { key: 'next', label: 'Next Airing' },
+    { key: 'title', label: 'Title' }, { key: 'monitored', label: 'Monitored/Status' }, { key: 'year', label: 'Year' }, { key: 'network', label: 'Network' }, { key: 'profile', label: 'Quality Profile' }, { key: 'next', label: 'Next Airing' },
     { key: 'previous', label: 'Previous Airing' }, { key: 'added', label: 'Added' }, { key: 'seasons', label: 'Seasons' }, { key: 'path', label: 'Path' },
     { key: 'size', label: 'Size' }, { key: 'tags', label: 'Tags' }, { key: 'progress', label: 'Detailed Progress Bar' },
   ]);
@@ -26,15 +26,15 @@ test('infoOptions for Sonarr', () => {
 
 test('infoOptions for Radarr', () => {
   assert.deepEqual(infoOptions('radarr'), [
-    { key: 'year', label: 'Year' }, { key: 'studio', label: 'Studio' }, { key: 'profile', label: 'Quality Profile' }, { key: 'inCinemas', label: 'Cinema Release Date' },
+    { key: 'title', label: 'Title' }, { key: 'monitored', label: 'Monitored/Status' }, { key: 'year', label: 'Year' }, { key: 'studio', label: 'Studio' }, { key: 'profile', label: 'Quality Profile' }, { key: 'inCinemas', label: 'Cinema Release Date' },
     { key: 'digital', label: 'Digital Release Date' }, { key: 'physical', label: 'Physical Release Date' }, { key: 'tmdb', label: 'TMDb Rating' }, { key: 'imdb', label: 'IMDb Rating' },
     { key: 'tomato', label: 'Tomato Rating' }, { key: 'trakt', label: 'Trakt Rating' }, { key: 'tags', label: 'Tags' }, { key: 'progress', label: 'Detailed Progress Bar' },
   ]);
 });
 
 test('defaults and storage key', () => {
-  assert.deepEqual(defaultInfo('sonarr'), ['year']);
-  assert.deepEqual(defaultInfo('radarr'), ['year']);
+  assert.deepEqual(defaultInfo('sonarr'), ['monitored', 'profile', 'next']);
+  assert.deepEqual(defaultInfo('radarr'), ['monitored', 'profile']);
   assert.equal(infoKey('sonarr'), 'arrhub.library.info.sonarr');
   assert.equal(infoKey('radarr'), 'arrhub.library.info.radarr');
 });
@@ -50,7 +50,7 @@ test('storedInfo drops unknown and duplicate keys', () => {
 });
 
 test('storedInfo falls back to the default for bad input', () => {
-  for (const raw of [null, 'x', '{}', '5', '"year"', 'null']) assert.deepEqual(storedInfo('sonarr', raw), ['year'], String(raw));
+  for (const raw of [null, 'x', '{}', '5', '"year"', 'null']) assert.deepEqual(storedInfo('sonarr', raw), defaultInfo('sonarr'), String(raw));
 });
 
 test('infoLines for Sonarr', () => {

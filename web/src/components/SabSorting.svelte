@@ -82,6 +82,7 @@
   }
 </script>
 
+<section class="rows">
 <div class="bar">
   <h2>{t('section.sorting')}</h2>
   <button class="btn primary" onclick={() => edit()}>{t('sab.sort.add')}</button>
@@ -115,6 +116,7 @@
     </tbody>
   </table>
 {/if}
+</section>
 
 <Dialog bind:open title={name ? t('arr.editName', { name }) : t('sab.sort.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>

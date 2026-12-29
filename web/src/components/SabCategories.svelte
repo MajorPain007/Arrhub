@@ -65,6 +65,7 @@
   }
 </script>
 
+<section class="rows">
 <div class="bar">
   <h2>{t('section.categories')}</h2>
   <button class="btn primary" onclick={() => edit()}>{t('sab.cat.add')}</button>
@@ -94,6 +95,7 @@
     </tbody>
   </table>
 {/if}
+</section>
 
 <Dialog bind:open title={name ? t('arr.editName', { name }) : t('sab.cat.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>

@@ -45,8 +45,3 @@ test('poster shelves use shelfPosterUrl', () => {
     }
   }
 });
-
-test('the small queue row images keep posterUrl', () => {
-  const s = page('Activity');
-  assert.match(s, /<Poster src=\{posterUrl\(item\)\}[^>]*width="40px"/);
-});

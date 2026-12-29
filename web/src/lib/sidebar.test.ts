@@ -67,7 +67,7 @@ test('the open app lists its menu outline with one active entry', () => {
   assert.deepEqual(names('sonarr', 'tv'), ['Series', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
   assert.deepEqual(names('radarr', 'film'), ['Movies', 'Calendar', 'Activity', 'Wanted', 'Settings', 'System']);
   assert.deepEqual(names('sabnzbd', 'sab'), ['Activity', 'Settings', 'System']);
-  assert.deepEqual(names('prowlarr', 'prow'), ['Indexers', 'Stats', 'Search', 'History', 'Settings', 'System']);
+  assert.deepEqual(names('prowlarr', 'prow'), ['Indexers', 'Search', 'History', 'Settings', 'System']);
 });
 
 test('only the active entry carries children', () => {
@@ -91,7 +91,7 @@ test('the active child follows the sub page', () => {
 test('the app home opens its default entry', () => {
   const app = sidebarOf({ page: 'app', id: 'tv' }, apps).apps.find((a) => a.id === 'tv')!;
   assert.deepEqual(labels(app.items.filter((i) => i.active)), ['Series']);
-  assert.deepEqual(app.items.find((i) => i.active)!.children.map((c) => c.active), [true, false, false]);
+  assert.deepEqual(app.items.find((i) => i.active)!.children.map((c) => c.active), [false, false]);
 });
 
 test('exactly one entry and at most one child is active in every area', () => {
@@ -99,7 +99,7 @@ test('exactly one entry and at most one child is active in every area', () => {
     for (const m of appMenu(a.type)) {
       const app = sidebarOf({ page: 'app', id: a.id, area: m.area }, apps).apps.find((x) => x.id === a.id)!;
       assert.equal(app.items.filter((i) => i.active).length, 1, `${a.type} ${m.label}`);
-      assert.equal(app.items.flatMap((i) => i.children).filter((c) => c.active).length, m.children ? 1 : 0, `${a.type} ${m.label}`);
+      assert.equal(app.items.flatMap((i) => i.children).filter((c) => c.active).length, m.children && !['library', 'indexers'].includes(m.area) ? 1 : 0, `${a.type} ${m.label}`);
     }
   }
 });
@@ -132,31 +132,6 @@ test('every link of the sidebar resolves to an existing page', () => {
 test('old instance addresses still redirect', () => {
   assert.equal(legacyTarget('#/instance/sonarr/settings/blocklist'), '#/app/sonarr/activity/blocklist');
   assert.equal(legacyTarget('#/instance/sonarr/42'), '#/app/sonarr/library/42');
-});
-
-test('segments are the children of the active group', () => {
-  const lib = segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'library' }, 'tv');
-  assert.deepEqual(lib.map((s) => [s.label, s.active]), [['Library', true], ['Add New', false], ['Library Import', false]]);
-  assert.deepEqual(lib.map((s) => s.href), ['#/app/tv/library', '#/app/tv/library/add', '#/app/tv/library/import']);
-  const wanted = segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'wanted', sub: 'cutoff' }, 'tv');
-  assert.deepEqual(wanted.map((s) => [s.label, s.active]), [['Missing', false], ['Cutoff Unmet', true]]);
-});
-
-test('a detail page keeps the library segment active', () => {
-  const s = segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'library', item: 7 }, 'tv');
-  assert.deepEqual(s.map((x) => [x.label, x.active]), [['Library', true], ['Add New', false], ['Library Import', false]]);
-});
-
-test('segments of the home page and of radarr follow the menu', () => {
-  assert.deepEqual(segmentsOf('radarr', { page: 'app', id: 'film' }, 'film').map((s) => s.label), ['Library', 'Add New', 'Library Import', 'Collections', 'Discover']);
-  assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'activity', sub: 'blocklist' }, 'tv').map((s) => [s.label, s.active]), [['Queue', false], ['History', false], ['Blocklist', true]]);
-});
-
-test('settings, system and groupless areas have no segments', () => {
-  assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'settings', sub: 'tags' }, 'tv'), []);
-  assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'system', sub: 'logs' }, 'tv'), []);
-  assert.deepEqual(segmentsOf('sonarr', { page: 'app', id: 'tv', area: 'calendar' }, 'tv'), []);
-  assert.deepEqual(segmentsOf('prowlarr', { page: 'app', id: 'prow' }, 'prow'), []);
 });
 
 test('segments are empty outside of an app route', () => {

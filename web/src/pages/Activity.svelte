@@ -17,9 +17,9 @@
   import ImportDialog from '../components/ImportDialog.svelte';
   import ActivityHistory from './ActivityHistory.svelte';
   import {
-    duration,
+    
     limitText,
-    posterUrl,
+    
     priorities,
     shelfPosterUrl,
     rate,
@@ -30,7 +30,7 @@
     grabCalls,
     isPending,
     visibleItems,
-    fieldText,
+    
     queueFields,
     queueFieldsKey,
     queueUnknownKey,
@@ -40,11 +40,11 @@
     type RemovalMethod,
     arrOwned,
 
-    itemRoute,
+    
     sabControls,
     attentionCount,
     canImport,
-    needsImport,
+    
     shownItems,
     errorOutdated,
     errorRowKey,
@@ -53,7 +53,7 @@
     sabCategories,
     selectedOf,
     sabAll,
-    shines,
+    
     sabDelete,
     sabItem,
     sabPriority,
@@ -65,16 +65,14 @@
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import { coverSet, heroUrl } from '../lib/detail.ts';
   import { fanartUrl } from '../lib/library.ts';
   import { latestHead } from '../lib/library.ts';
   import { latestFor, latestStatus, type Latest, type Overview } from '../lib/overview.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { read, write } from '../lib/pick.ts';
-  import { detailHref, hrefFor, parseHash } from '../lib/router.ts';
+  import { detailHref, parseHash } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { statusText } from '../lib/facts.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -226,7 +224,6 @@
     else selected[i.key] = true;
   }
 
-  const statusTip = (item: QueueItem, problem: boolean) => [problem ? t('overview.section.needs') : statusText(item.sab?.status ?? item.status), ...item.warnings].join('\n');
 
   function setFields(next: string[]) {
     fields = storedQueueFields(JSON.stringify(next));
@@ -399,8 +396,7 @@
     {:else if queue?.items.length === 0}
       <Empty icon="download" text={t('act.queueEmpty')} />
     {/if}
-    {#if shown.length}<QueueTable items={shown} {instances} {only} {fields} bind:selected {hold} {controls} />{/if}
-  
+    {#if shown.length}<Guard><QueueTable items={shown} {instances} {only} {fields} bind:selected {hold} {controls} /></Guard>{/if}
     </Guard>
   </section>
   {/if}

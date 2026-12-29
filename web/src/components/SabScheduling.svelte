@@ -74,6 +74,7 @@
   const toggle = (i: number) => guarded(lines!.map((l, n) => (n === i ? scheduleLine({ ...scheduleOf(l), enabled: !scheduleOf(l).enabled }) : l)), t('sab.sched.changed'));
 </script>
 
+<section class="rows">
 <div class="bar">
   <h2>{t('section.scheduling')}</h2>
   <button class="btn primary" onclick={() => ((draft = newSchedule()), (message = ''), (open = true))}>{t('sab.sched.add')}</button>
@@ -104,6 +105,7 @@
     </tbody>
   </table>
 {/if}
+</section>
 
 <Dialog bind:open title={t('sab.sched.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), problem || guarded([...(lines ?? []), scheduleLine($state.snapshot(draft))], t('sab.sched.added')))} novalidate>

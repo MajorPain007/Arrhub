@@ -121,11 +121,6 @@ test('status dot sits at the right end of the app row', () => {
   assert.match(rule('.dot'), /margin-(left|inline-start)\s*:\s*auto/);
 });
 
-test('collapsed sidebar keeps the dot as a small mark on the icon', () => {
-  const body = find(rs, (s) => s === '.shut .dot');
-  assert.match(body, /position\s*:\s*absolute/);
-});
-
 test('section headings are small, grey and not uppercase', () => {
   const body = rule('.head');
   assert.match(body, /(^|[;\s])color\s*:\s*var\(--dim\)/);
@@ -139,7 +134,6 @@ test('section headings are small, grey and not uppercase', () => {
 test('bottom entries use the same row class as the top', () => {
   const foot = markup.slice(markup.indexOf('class="foot"'));
   assert.match(foot, /@render entry\(e\)/);
-  assert.match(foot, /class="row toggle"/);
   assert.match(markup, /<a class="row" href=\{e\.href\}/);
 });
 

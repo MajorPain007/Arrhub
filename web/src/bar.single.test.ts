@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyAfter, desktopRules, isPhone, markupOf, mediaBlocks, phoneRules, read, rules, styleOf, withoutMedia } from './testkit.ts';
+import { desktopRules, markupOf, phoneRules, read, styleOf } from './testkit.ts';
 
 const pick = (rs: { selector: string; body: string }[], names: string[]) =>
   rs.filter((r) => r.selector.split(',').some((s) => names.includes(s.trim()))).map((r) => r.body).join('\n');
@@ -30,18 +30,8 @@ test('on the desktop the toolbar draws no glass row of its own', () => {
   assert.doesNotMatch(desk, /border-bottom\s*:\s*1px/);
 });
 
-test('the toolbar content is shown inside the single header bar, between title and search', () => {
-  const all = headerEl.all;
-  const h1 = all.indexOf('<h1');
-  const search = all.indexOf('<SearchBox');
-  const badge = all.indexOf('<ActivityBadge');
-  const tools = all.search(/<Toolbar\b|<Segment\b|\{@render\b|<svelte:component|<ToolbarSlot|<Tools\b|bind:this=\{dock\.slot\}/);
-  assert.ok(h1 >= 0 && search > h1 && badge > search, 'title, search and downloads badge in that order');
-  assert.ok(tools > h1 && tools < search, 'toolbar content sits after the title and before the search');
-});
-
 test('there is exactly one header bar and it floats without a bottom border', () => {
-  const sources = [markupOf(read('Shell.svelte')), markupOf(headerSrc), markupOf(toolbarSrc), markupOf(read('components/PageTabs.svelte'))];
+  const sources = [markupOf(read('Shell.svelte')), markupOf(headerSrc), markupOf(toolbarSrc)];
   const count = sources.map((s) => (s.match(/<header\b/g) ?? []).length).reduce((a, b) => a + b, 0);
   assert.equal(count, 1);
   const desk = pick(desktopRules(styleOf(headerSrc)), headerSelectors);
@@ -56,9 +46,8 @@ test('the header bar is one line of fixed height and stays glass', () => {
   assert.match(markupOf(headerSrc), /<header class="float"/);
 });
 
-test('overflow in the header goes through fitCount and roomFor and follows the size', () => {
-  const docked = /bind:this=\{dock\.slot\}/.test(headerSrc) && /use:place/.test(toolbarSrc);
-  const src = [headerSrc, ...importedComponents(headerSrc), ...(docked ? [toolbarSrc] : [])].join('\n');
+test('overflow in the toolbar goes through fitCount and roomFor and follows the size', () => {
+  const src = toolbarSrc;
   assert.match(src, /fitCount\(/);
   assert.match(src, /roomFor\(/);
   assert.match(src, /new ResizeObserver\(/);
@@ -99,22 +88,21 @@ test('on the phone the large title and the 52 px toolbar row stay', () => {
   assert.match(bar, /height\s*:\s*calc\(var\(--tap\)\s*\+\s*var\(--s2\)\)/);
 });
 
-test('the pages keep using the Toolbar component with label and segments', () => {
-  for (const f of ['pages/Library.svelte', 'pages/Wanted.svelte', 'pages/Activity.svelte', 'pages/Add.svelte', 'components/Blocklist.svelte']) {
+test('the pages keep using the Toolbar component with a label', () => {
+  for (const f of ['pages/Library.svelte', 'pages/Wanted.svelte', 'pages/Activity.svelte', 'components/Blocklist.svelte']) {
     const m = markupOf(read(f));
     assert.match(m, /<Toolbar\b[\s\S]{0,400}?\blabel=/, f);
-    assert.match(m, /<Toolbar\b[\s\S]{0,400}?\{segments\}/, f);
   }
 });
 
-test('the toolbar is placed into the slot of the header on the desktop', () => {
+test('the toolbar is placed into the slot below the header', () => {
   assert.match(markupOf(toolbarSrc), /use:place=\{[^}]*dock\.slot[^}]*\}/);
-  assert.match(markupOf(headerSrc), /bind:this=\{dock\.slot\}/);
+  assert.match(markupOf(read('Shell.svelte')), /<Header [\s\S]*bind:this=\{dock\.slot\}/);
 });
 
-test('the search becomes an icon from the header width, earlier when the page has tools', () => {
+test('the search becomes an icon from the header width', () => {
   assert.match(headerSrc, /let compact = \$derived\([^;]*mode\.search[^;]*\)/);
-  assert.match(headerSrc, /let mode = \$derived\(barMode\(dock\.barWidth, dock\.seg, dock\.rest\)\)/);
+  assert.match(headerSrc, /let mode = \$derived\(barMode\(barWidth\)\)/);
   assert.match(markupOf(headerSrc), /<SearchBox[^>]*\{compact\}/);
   const css = desktopRules(styleOf(searchSrc));
   assert.match(pick(css, ['.search.compact .box']), /display\s*:\s*none/);

@@ -60,20 +60,20 @@ test('independent parts sit in their own guard, so one failure only replaces tha
   assert.match(dash, /\{#each tiles as \{ i, state, ready \}, n \(i\.id\)\}\s*<Guard>\s*<a class="tile/);
   assert.match(read('components/Sidebar.svelte'), /\{#each side\.apps as a \(a\.id\)\}\s*<Guard small>\s*<div class="app"/);
   assert.match(read('components/Header.svelte'), /<Guard small><SearchBox [^\n]*<\/Guard>\n\s*<Guard small><ActivityBadge [^\n]*<\/Guard>/);
-  assert.match(read('Shell.svelte'), /<Guard small><Sidebar [^\n]*<\/Guard>\n\s*<Guard small><BottomNav [^\n]*<\/Guard>/);
+  assert.match(read('Shell.svelte'), /<Guard small><Sidebar [^\n]*<\/Guard>/);
   const act = read('pages/Activity.svelte');
   assert.match(act, /<Guard>\s*<ActivityHistory /);
   assert.match(act, /<Guard>\s*<div class="downloaders">/);
-  assert.match(act, /<Guard>\s*<div class="queue">/);
+  assert.match(act, /<Guard><QueueTable /);
   const detail = read('pages/Detail.svelte');
-  assert.match(detail, /\{#each groups as g \(g\.number\)\}\s*<Guard>\s*<section class="season scrim">/);
+  assert.match(detail, /\{#each groups as g \(g\.number\)\}\s*<Guard>\s*<section class="season">/);
 });
 
 test('values a block is built from are computed inside its guard, so a failing computation only replaces that block', async () => {
   const detail = read('pages/Detail.svelte');
   assert.doesNotMatch(detail, /let groups = \$derived/, 'a $derived in the script reports its error to the page guard, not to the block guard');
   assert.doesNotMatch(detail.slice(0, detail.indexOf('</script>')), /groupSeasons\(/);
-  assert.match(detail, /<Guard>\s*\{@const groups = item\?\.seasons \? groupSeasons\(item\.seasons, episodes, downloads\) : \[\]\}\s*\{#if groups\.length\}\s*<div class="colbar">/);
+  assert.match(detail, /<Guard>\s*\{@const groups = item\?\.seasons \? groupSeasons\(item\.seasons, episodes, downloads\) : \[\]\}\s*\{#if groups\.length && narrow\.on\}<div class="colbar">/);
   assert.equal(detail.match(/<Guard>/g)?.length, 4);
   const act = read('pages/Activity.svelte');
   const script = act.slice(0, act.indexOf('</script>'));

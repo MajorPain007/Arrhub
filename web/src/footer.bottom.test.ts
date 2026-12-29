@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyAfter, read, rules, styleOf } from './testkit.ts';
+import { read, rules, styleOf } from './testkit.ts';
 
 const bodies = (css: string, selector: string) => rules(css).filter((r) => r.selector.split(',').map((s) => s.trim()).includes(selector)).map((r) => r.body).join('\n');
 
@@ -27,11 +27,4 @@ test('the library frame fills the available height instead of shrinking to its c
 test('the library footer is pushed to the bottom of the page when there are few titles', () => {
   const foot = bodies(library, '.foot');
   assert.match(foot, /margin-top\s*:\s*auto|margin\s*:\s*auto\b|margin-block-start\s*:\s*auto/);
-});
-
-test('the library footer stays sticky at the bottom and glassy', () => {
-  const foot = bodies(library, '.foot');
-  assert.match(foot, /position\s*:\s*sticky/);
-  assert.match(foot, /bottom\s*:/);
-  assert.match(read('pages/Library.svelte'), /<footer class="foot float"/);
 });

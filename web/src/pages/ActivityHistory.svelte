@@ -1,7 +1,6 @@
 <script module lang="ts">
   import type { History } from '../lib/activity.ts';
-  import { hrefFor } from '../lib/router.ts';
-
+  
   const kept = new Map<string, History>();
 </script>
 
@@ -17,18 +16,16 @@
   import Menu from '../components/Menu.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
-  import { archiveShown, eventLabel, hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
+  import { archiveShown, eventLabel, hasDetails, historyDetails, historyEvents, historyFields, historyFieldsKey, historyPages, historyUrl, markFailed, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
   import { read, write } from '../lib/pick.ts';
   import { safeLink } from '../lib/url.ts';
   import type { Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
-  import { when } from '../lib/tokens.ts';
-
+  
   let { instances, only }: { instances: Instance[] | null; only?: string } = $props();
   let history = $state<History | null>(null);
   let error = $state('');

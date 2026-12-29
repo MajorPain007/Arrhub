@@ -56,12 +56,6 @@ test('the content column may shrink so that only the table scrolls', () => {
   assert.match(first('.page'), /min-width\s*:\s*0/);
 });
 
-test('the search field in the toolbar has a placeholder short enough for its narrow width', () => {
-  const field = markup.match(/\{#if !narrow\.on\}<input class="input search"[^>]*>/)?.[0] ?? '';
-  assert.match(field, /placeholder=\{t\('add\.search'\)\}/);
-  assert.match(field, /aria-label=\{t\('library\.searchTitle'\)\}/);
-});
-
 test('the mobile table styles the title cell by class, not by its translated label', () => {
   const src = source;
   assert.match(src, /<td class="name" data-label=\{t\('lib\.col\.title'\)\}>/);

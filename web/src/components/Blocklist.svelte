@@ -10,7 +10,6 @@
   import { send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import {
     blocklistAllIds,
     blocklistClearCalls,

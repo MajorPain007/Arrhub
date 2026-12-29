@@ -191,8 +191,8 @@ test('Wanted locks both search buttons while a search starts', () => {
     'busy = false;',
     'busy = true;',
     'busy = false;',
-    "...(!look.arr || selected.length ? [{ label: t('lib.searchSelected'), icon: look.arr ? ('search' as const) : ('check' as const), disabled: busy || selected.length === 0, onclick: searchChosen }] : []),",
-    "...(!look.arr || !selected.length ? [{ label: t('lib.searchAll'), icon: 'search' as const, disabled: busy, onclick: () => (allOpen = true) }] : []),",
+    "...(selected.length ? [{ label: t('lib.searchSelected'), icon: 'search' as const, disabled: busy || selected.length === 0, onclick: searchChosen }] : []),",
+    "...(!selected.length ? [{ label: t('lib.searchAll'), icon: 'search' as const, disabled: busy, onclick: () => (allOpen = true) }] : []),",
     "{ label: t('wanted.unmonitorSelected'), icon: 'bookmark', part: 1, disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },",
     'disabled={busy}',
   ], why);
@@ -268,7 +268,6 @@ test('SABnzbd history moves to the archive and keeps files by default, every del
     'function askPurge() {',
     '({ what: purgeWhat, deleteFiles: purgeFiles, permanent } = purgeDefaults());',
     "{ label: t('hist.purgeMenu'), icon: 'trash' as const, part: 1, onclick: askPurge },",
-    'onclick={askPurge}',
     'onclick={() => askDelete(chosen)}',
     'onclick={() => askDelete([item])}',
     "<ConfirmDialog bind:open={deleteOpen} title={t('hist.deleteTitle', { name: deleting.length === 1 ? deleting[0].title : count(deleting.length) })} label={t('common.delete')} danger onconfirm={() => many(sabHistoryDelete(only!, deleting.map((i) => i.nzoId!), archive || permanent), t('hist.deleted', { name: count(deleting.length) }))}>",

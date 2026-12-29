@@ -9,7 +9,6 @@
   import { sizeText } from '../lib/format.ts';
   import { apiBase, appLinks, hasDisks, whenText } from '../lib/system.ts';
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
 
   type Disk = { path: string; label: string; freeSpace: number; totalSpace: number };
 

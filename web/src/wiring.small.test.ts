@@ -49,7 +49,7 @@ test('the folded segment row is hidden from keyboard and screen reader and Escap
   assert.match(src, /aria-hidden=\{collapsed \? 'true' : undefined\}/);
   assert.match(src, /tabindex=\{collapsed \? -1 : undefined\}/);
   assert.match(read('components/Dismiss.svelte'), /open = false;\s*button\?\.focus\(\);/);
-  for (const f of ['components/Segment.svelte', 'components/Menu.svelte', 'components/BottomNav.svelte']) {
+  for (const f of ['components/Segment.svelte', 'components/Menu.svelte']) {
     assert.match(read(f), /<Dismiss bind:open \{root\} \{button\} \/>/, f);
     assert.match(read(f), /<button[^>]*bind:this=\{button\}/, f);
   }

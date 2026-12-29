@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyAfter, markupOf, read, rules, styleOf } from './testkit.ts';
+import { bodyAfter, read, rules, styleOf } from './testkit.ts';
 
 function mobile(css: string): { selector: string; body: string }[] {
   const at = css.indexOf('@media (max-width: 768px)');
@@ -20,18 +20,6 @@ const rail = read('components/Sidebar.svelte');
 const header = read('components/Header.svelte');
 const searchBox = read('components/SearchBox.svelte');
 const library = read('pages/Library.svelte');
-
-test('sidebar toggle looks like the other entries', () => {
-  const m = markupOf(rail);
-  const at = m.indexOf('class="row toggle"');
-  assert.ok(at >= 0, 'class row toggle');
-  const el = m.slice(at, m.indexOf('</button>', at));
-  assert.match(el, /<span class="icon"[^>]*>\s*<Icon name="panel"/);
-  assert.match(el, /<span class="label"/);
-  assert.match(el, /shut \? t\('nav\.expand'\) : t\('nav\.collapse'\)/);
-  assert.match(el, /title=\{shut \? t\('nav\.expand'\) : t\('nav\.collapse'\)\}/);
-  assert.equal(find(rules(styleOf(rail)), (s) => s === '.toggle'), '');
-});
 
 test('page title is not cut to nothing', () => {
   const h1 = find(rules(styleOf(header)), (s) => s === 'h1');

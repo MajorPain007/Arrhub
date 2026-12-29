@@ -23,7 +23,7 @@ test('texts and release ids from the apps are not used alone as keys', () => {
 
 test('warnings, disk paths and tag numbers from the apps are keyed by position, never by their own value', () => {
   const files: [string, RegExp][] = [
-    ['pages/Activity.svelte', /\(w\)/],
+    ['components/QueueTable.svelte', /\(w\)/],
     ['components/SystemInfo.svelte', /\(d\.path\)/],
     ['components/RecordArea.svelte', /as t \(t\)/],
   ];
@@ -31,7 +31,6 @@ test('warnings, disk paths and tag numbers from the apps are keyed by position, 
     const src = readFileSync(join(srcDir, file), 'utf8');
     assert.doesNotMatch(src, new RegExp(`\\{#each [^\\n]*${bad.source}`), file);
   }
-  assert.equal(keysOf('pages/Activity.svelte').filter((k) => k.includes('warnings')).length, 2);
 });
 
 const risky = /\.(?:guid|title|name|downloadId|path|implementation|version|instance|date|src|label|tmdbId|tvdbId|patterns\[0\])\)$|\+/;
@@ -39,7 +38,6 @@ const risky = /\.(?:guid|title|name|downloadId|path|implementation|version|insta
 const unique: Record<string, Record<string, string>> = {
   'components/Ambient.svelte': { '(l.src)': 'want() in lib/layers.ts never adds a picture twice' },
   'components/Blocklist.svelte': { '(d.label)': 'fixed labels from blocklistDetails' },
-  'components/BottomNav.svelte': { '(e.label)': 'menu entries of arrhub' },
   'components/ConfigArea.svelte': { '(g.title)': 'group titles of arrhub' },
   'components/NamingTokens.svelte': { '(g.title)': 'token groups of arrhub' },
   'components/ParseDialog.svelte': { '(r.label)': 'fixed labels from parseRows' },
@@ -60,7 +58,7 @@ const unique: Record<string, Record<string, string>> = {
   'pages/Calendar.svelte': { '(e.instance)': 'the backend reports one error per instance' },
   'pages/Detail.svelte': { '(r.name)': 'ratings built by arrhub', '(l.name)': 'links built by arrhub' },
   'pages/Diagnostics.svelte': { '(l.kind + l.ip)': 'the backend keeps one lock per kind and address' },
-  'pages/Library.svelte': { '(l.label)': 'legend of arrhub' },
+  'pages/Library.svelte': { '(l.label)': 'legend of arrhub', '(c.label)': 'columns of the counters' },
   'pages/LibraryImport.svelte': { '(r.path)': 'folders of one directory listing' },
   'pages/ManualImport.svelte': { '(r.path)': 'files of one folder scan, the page uses the path as row identity' },
   'pages/ProwlarrHistory.svelte': { '(d.label)': 'detailsOf reads the keys of one object' },

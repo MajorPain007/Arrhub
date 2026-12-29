@@ -28,6 +28,6 @@ test('the episode rows show the chosen columns, remember the choice and monitor 
 });
 
 test('the column cells carry their label and show it on the phone', () => {
-  assert.match(src, /class="dim cell"[^>]*data-label=\{label\}/);
+  assert.match(src, /class="cell"[^>]*data-label=\{label\}/);
   assert.match(src, /@media \(max-width: 768px\) \{[^}]*\.cell::before \{\s*content: attr\(data-label\) ': ';/);
 });

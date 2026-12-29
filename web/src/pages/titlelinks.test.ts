@@ -14,12 +14,12 @@ test('a search result that is in the library is one link with poster, title and 
 test('Collections link the title of a movie in the library', () => {
   const page = read('pages/Collections.svelte');
   assert.match(page, /\{@const id = m\.isExisting \? ids\.get\(m\.tmdbId\) : undefined\}/);
-  assert.match(page, /<span>\{#if id\}<a class="link" href=\{detailHref\(instance\.id, id\)\}>\{m\.title\}<\/a>\{:else\}\{m\.title\}\{\/if\}/);
+  assert.match(page, /<a href=\{detailHref\(instance\.id, id\)\} title=\{label\} aria-label=\{label\}><Poster /);
 });
 
-test('poster and title of a row both lead to the title in Queue, History and Wanted', () => {
-  const linked = /<a class="thumb" href=\{hrefFor\((route|rowRoute\(type, instance\.id, row\))\)\} tabindex="-1" aria-hidden="true">\s*<Poster /;
-  for (const f of ['pages/Activity.svelte', 'pages/ActivityHistory.svelte', 'pages/Wanted.svelte']) assert.match(read(f), linked, f);
+test('the title of a row leads to the title in Queue, History and Wanted', () => {
+  for (const f of ['QueueTable', 'HistoryTable']) assert.match(read(`components/${f}.svelte`), /\{#if route\}<a class="link" href=\{hrefFor\(route\)\}>\{item\.title\}<\/a>/, f);
+  assert.match(read('components/WantedTable.svelte'), /<a class="link" href=\{hrefFor\(rowRoute\(type, instance, row\)\)\}>\{row\.title\}<\/a>/);
 });
 
 test('the detail address is built in one place', () => {
@@ -33,7 +33,7 @@ test('Discover shows the own cover of a movie that is in the library', () => {
 });
 
 test('History works out the route of a row once', () => {
-  const s = read('pages/ActivityHistory.svelte');
+  const s = read('components/HistoryTable.svelte');
   assert.match(s, /\{@const route = historyRoute\(item\)\}/);
   assert.equal(s.match(/historyRoute\(item\)/g)?.length, 1);
 });

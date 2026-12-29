@@ -1,8 +1,10 @@
 <script lang="ts">
   import Dialog from '../components/Dialog.svelte';
   import Empty from '../components/Empty.svelte';
+  import Menu from '../components/Menu.svelte';
   import Notice from '../components/Notice.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
   import { categoriesText, categoryNames, detailsOf, eventLabel, eventTypes, historyPage, historyPath, pagesOf, parametersOf, queryOf, type Category, type EventType, type HistoryPage, type HistoryRecord } from '../lib/indexerhistory.ts';
@@ -72,31 +74,24 @@
   }
 </script>
 
-<div class="bar">
-  <h2>{t('menu.history')}</h2>
-  <label class="inline">
-    <span class="dim">{t('ihist.eventType')}</span>
-    <select class="input" bind:value={event} onchange={filter}>
-      <option value="">{t('ihist.all')}</option>
-      {#each eventTypes as e (e)}<option value={e}>{eventLabel(e)}</option>{/each}
-    </select>
-  </label>
-  <label class="inline">
-    <span class="dim">{t('ihist.indexer')}</span>
-    <select class="input" bind:value={indexer} onchange={filter}>
-      <option value={0}>{t('ihist.allIndexers')}</option>
-      {#each indexers as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
-    </select>
-  </label>
-  <div class="actions">
-    <button class="btn small" disabled={busy} onclick={load}>{t('log.reload')}</button>
-    <span class="inline">
-      <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>{t('pager.newer')}</button>
-      <span class="dim">{t('pager.page', { page, pages: pagesOf(data?.totalRecords ?? 0) })}</span>
-      <button class="btn small" disabled={busy || page >= pagesOf(data?.totalRecords ?? 0)} onclick={() => go(page + 1)}>{t('pager.older')}</button>
-    </span>
-  </div>
-</div>
+<Toolbar label={t('menu.history')} actions={[{ label: t('stats.refresh'), icon: 'refresh', disabled: busy, onclick: load }]}>
+  <Menu label={t('wanted.filter')} icon="filter" iconly>
+    <label class="field">
+      <span>{t('ihist.eventType')}</span>
+      <select class="input" bind:value={event} onchange={filter}>
+        <option value="">{t('ihist.all')}</option>
+        {#each eventTypes as e (e)}<option value={e}>{eventLabel(e)}</option>{/each}
+      </select>
+    </label>
+    <label class="field">
+      <span>{t('ihist.indexer')}</span>
+      <select class="input" bind:value={indexer} onchange={filter}>
+        <option value={0}>{t('ihist.allIndexers')}</option>
+        {#each indexers as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
+      </select>
+    </label>
+  </Menu>
+</Toolbar>
 
 {#if error}
   <Notice>{t('ihist.failed', { error })}</Notice>
@@ -123,6 +118,11 @@
       {/each}
     </tbody>
   </table>
+  <div class="pager">
+    <button class="btn small" disabled={busy || page <= 1} onclick={() => go(page - 1)}>{t('pager.newer')}</button>
+    <span class="dim">{t('pager.page', { page, pages: pagesOf(data.totalRecords) })}</span>
+    <button class="btn small" disabled={busy || page >= pagesOf(data.totalRecords)} onclick={() => go(page + 1)}>{t('pager.older')}</button>
+  </div>
 {/if}
 
 <Dialog bind:open={detailOpen} title={t('ihist.detailsTitle')}>
@@ -139,18 +139,12 @@
 </Dialog>
 
 <style>
-  .bar {
-    flex-wrap: wrap;
-  }
-
-  .inline {
-    display: inline-flex;
+  .pager {
+    display: flex;
     align-items: center;
-    gap: var(--s2);
-  }
-
-  .inline .input {
-    width: auto;
+    justify-content: center;
+    gap: var(--s3);
+    margin-top: var(--s3);
   }
 
   .text {

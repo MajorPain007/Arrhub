@@ -1,13 +1,15 @@
 <script lang="ts">
   import Empty from '../components/Empty.svelte';
+  import Menu from '../components/Menu.svelte';
   import Notice from '../components/Notice.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import StatBars from '../components/StatBars.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { numberText } from '../lib/format.ts';
   import { t } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { barsOf, failuresOf, isEmpty, statsPath, type Stats } from '../lib/stats.ts';
+  import { barsOf, failuresOf, isEmpty, statsPath, type IndexerStat, type Stats } from '../lib/stats.ts';
   import { apiBase } from '../lib/system.ts';
 
   let { instance }: { instance: Instance } = $props();
@@ -48,23 +50,30 @@
         ].filter((c) => c.bars.length > 0)
       : [],
   );
+  const total = (of: (s: IndexerStat) => number) => (stats?.indexers ?? []).reduce((sum, s) => sum + of(s), 0);
   const count = (n: number) => numberText(n, 0);
 </script>
 
-<div class="bar">
-  <h2>{t('menu.stats')}</h2>
-  <label class="range"><span>{t('stats.from')}</span><input class="input" type="date" bind:value={from} max={to || undefined} /></label>
-  <label class="range"><span>{t('stats.to')}</span><input class="input" type="date" bind:value={to} min={from || undefined} /></label>
-  <button class="btn small" disabled={!from && !to} onclick={() => ((from = ''), (to = ''))}>{t('stats.allTime')}</button>
-</div>
+<Toolbar label={t('menu.stats')} actions={[{ label: t('stats.refresh'), icon: 'refresh', onclick: load }]}>
+  <Menu label={t('wanted.filter')} icon="filter" iconly>
+    <button class="btn" class:primary={!from && !to} aria-pressed={!from && !to} onclick={() => ((from = ''), (to = ''))}>{t('stats.allTime')}</button>
+    <label class="field"><span>{t('stats.from')}</span><input class="input" type="date" bind:value={from} max={to || undefined} /></label>
+    <label class="field"><span>{t('stats.to')}</span><input class="input" type="date" bind:value={to} min={from || undefined} /></label>
+  </Menu>
+</Toolbar>
 
 {#if error}
   <Notice>{t('stats.failed', { error })}</Notice>
 {:else if !stats}
   <Skeleton rows={6} label={t('stats.loading')} />
-{:else if isEmpty(stats)}
-  <Empty icon="inbox" text={t('stats.empty')} />
 {:else}
+  <dl class="totals">
+    <div><dt>{t('stats.activeIndexers')}</dt><dd>{count(stats.indexers.length)}</dd></div>
+    <div><dt>{t('stats.totalQueries')}</dt><dd>{count(total((s) => s.numberOfQueries))}</dd></div>
+    <div><dt>{t('stats.totalGrabs')}</dt><dd>{count(total((s) => s.numberOfGrabs))}</dd></div>
+    <div><dt>{t('stats.activeApps')}</dt><dd>{count(stats.userAgents.length)}</dd></div>
+  </dl>
+  {#if isEmpty(stats)}<Empty icon="inbox" text={t('stats.empty')} />{/if}
   <div class="charts">
     {#each charts as c (c.title)}<StatBars title={c.title} bars={c.bars} />{/each}
   </div>
@@ -95,18 +104,28 @@
 {/if}
 
 <style>
-  .bar {
-    flex-wrap: wrap;
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 0 0 var(--s4);
   }
 
-  .range {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
+  .totals div {
+    padding: var(--s4) var(--s5);
+    border-radius: var(--radius);
+    background: var(--glass-side);
+    box-shadow: var(--lg-edge);
   }
 
-  .range .input {
-    width: auto;
+  .totals dt {
+    font-weight: 600;
+  }
+
+  .totals dd {
+    margin: 0;
+    font-size: 48px;
+    line-height: 1.2;
   }
 
   .charts {

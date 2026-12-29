@@ -6,7 +6,6 @@
 
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import { tick, untrack } from 'svelte';
   import BulkRenameDialog from '../components/BulkRenameDialog.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -31,11 +30,11 @@
   import { cellText, columnsKey, columnsOf, infoKey, infoLines, infoOptions, moveColumn, storedColumns, storedInfo, toggleColumn } from '../lib/columns.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { applyConditions, conditionsOf, filtersKey, fromStored, migrateFilters, parseFilters, removeFilter, sameConditions, saveFilter, toStored, type Conditions, type CustomFilter, type StoredConditions } from '../lib/filters.ts';
-  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryOrder, orders, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsColumns, statsText, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
+  import { bulkDeleteCall, bulkDeleteDefaults, bulkEditCall, bulkMonitoringCall, bulkRefreshCall, bulkSearchCalls, refreshLabel, searchLabel, clampTile, blurUrl, bannerUrl, factsOf, fanartUrl, holdMs, logoUrl, nextOf, progressOf, storedTile, storedView, views, type View, tileRange, bulkEditDefaults, filterItems, hasChange, refreshCall, jumpTargets, legendOf, libraryOrder, orders, libraryDownloads, libraryItems, libraryStats, libraryUrls, noFilter, quickFilters, rssSyncCall, sortItems, sortOptions, sortStoreKey, statsColumns, statuses, storedSort, updateAllCall, type BulkChange, type Filter, type SortKey } from '../lib/library.ts';
   import { coverSet, monitorOptions } from '../lib/detail.ts';
   import { stateText } from '../lib/facts.ts';
   import { zoom } from '../lib/zoom.ts';
-  import { detailHref, hrefFor } from '../lib/router.ts';
+  import { detailHref } from '../lib/router.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { statusBar } from '../lib/status.ts';
   import { toast } from '../lib/toast.svelte.ts';

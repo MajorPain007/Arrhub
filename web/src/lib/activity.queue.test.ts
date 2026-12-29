@@ -101,7 +101,7 @@ test('unknown items and their filter', () => {
 test('field list, defaults and storage', () => {
   assert.deepEqual(queueFields.map((f) => f.key), ['episodeTitle', 'languages', 'quality', 'formats', 'score', 'protocol', 'indexer', 'client', 'release', 'size', 'status', 'timeLeft', 'category', 'outputPath', 'added']);
   assert.deepEqual(queueFields.map((f) => f.label), ['Episode Title', 'Languages', 'Quality', 'Custom Formats', 'Score', 'Protocol', 'Indexer', 'Download Client', 'Release Title', 'Size', 'Status', 'Time Left', 'Category', 'Output Path', 'Added']);
-  assert.deepEqual(defaultQueueFields(), ['episodeTitle', 'languages', 'quality', 'size', 'status', 'timeLeft', 'category']);
+  assert.deepEqual(defaultQueueFields(), ['episodeTitle', 'quality', 'formats', 'timeLeft']);
   assert.equal(queueFieldsKey, 'arrhub.queue.fields');
   assert.equal(queueUnknownKey, 'arrhub.queue.unknown');
 });

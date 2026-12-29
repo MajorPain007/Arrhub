@@ -69,7 +69,7 @@ const scrimTags = (markup: string) =>
     .map((m) => m[1]);
 
 test('the dense text areas have an element with the scrim class', () => {
-  const files = ['components/Dialog.svelte', 'pages/Detail.svelte', 'pages/Library.svelte', 'pages/Activity.svelte', 'pages/ActivityHistory.svelte', 'pages/Wanted.svelte'];
+  const files = ['components/Dialog.svelte', 'pages/Library.svelte'];
   assert.deepEqual(files.filter((f) => scrimTags(markupOf(read(f))).length === 0), []);
   assert.ok(scrimTags(markupOf(read('components/Dialog.svelte'))).includes('dialog'));
 });
@@ -96,12 +96,6 @@ test('the table rows get the scrim on the phone only', () => {
   assert.equal(shared.length, 1, 'the row scrim is not part of the shared rule');
   assert.ok(rules(withoutMedia(css)).some((r) => row(r) && /display\s*:\s*none/.test(r.body)), 'rows keep a scrim on the desktop');
   assert.ok(phoneRules(css).some((r) => r.selector.trim() === '.list tbody tr::before' && /display\s*:\s*block/.test(r.body)), 'rows lose the scrim on the phone');
-});
-
-test('the facts, overview and season blocks of the detail page carry the scrim class', () => {
-  const tags = scrimTags(markupOf(read('pages/Detail.svelte')));
-  for (const t of ['dl', 'p', 'section']) assert.ok(tags.includes(t), t);
-  assert.match(read('pages/Detail.svelte'), /<section class="season scrim">/);
 });
 
 test('.list and the phone cards in app.css get the scrim', () => {

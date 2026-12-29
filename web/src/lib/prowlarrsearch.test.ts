@@ -23,8 +23,8 @@ const usenet: HitRecord = {
 
 const torrent: HitRecord = { guid: 't-1', indexerId: 9, indexer: 'Tracker', title: 'Another.Movie.2020.1080p', size: 5e9, ageMinutes: 30, seeders: 12, leechers: 4, grabs: 0, protocol: 'torrent', categories: [{ id: 2000, name: 'Movies' }], downloadUrl: 'http://prowlarr:9696/prowlarr/9/download?apikey=(hidden)&link=x&file=Another' };
 
-test('the Prowlarr menu has a search page between the stats and the history', () => {
-  assert.deepEqual(appMenu('prowlarr').slice(0, 4).map((m) => [m.label, m.area]), [['Indexers', 'indexers'], ['Stats', 'stats'], ['Search', 'search'], ['History', 'history']]);
+test('the Prowlarr menu has a search page between the indexers and the history', () => {
+  assert.deepEqual(appMenu('prowlarr').slice(0, 3).map((m) => [m.label, m.area]), [['Indexers', 'indexers'], ['Search', 'search'], ['History', 'history']]);
   assert.equal(pageOf('prowlarr', parseHash('#/app/p/search') as { page: 'app'; id: string }), 'search');
   for (const type of ['sonarr', 'radarr', 'sabnzbd']) assert.equal(pageOf(type, { page: 'app', id: 'x', area: 'search' }), null, type);
 });
@@ -89,7 +89,7 @@ test('several hits are grabbed one after another, a failure does not stop the re
 test('the search texts exist in German', () => {
   useLang('de');
   try {
-    assert.equal(appMenu('prowlarr')[2].label, 'Suche');
+    assert.equal(appMenu('prowlarr')[1].label, 'Suche');
     assert.deepEqual(searchTypes().map((s) => s.name), ['Einfache Suche', 'TV-Suche', 'Filmsuche', 'Musiksuche', 'Buchsuche']);
   } finally {
     useLang('en');

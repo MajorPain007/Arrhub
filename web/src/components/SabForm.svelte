@@ -7,6 +7,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
+  import { offer } from '../lib/pagetools.svelte.ts';
   import type { Instance } from '../lib/instances.ts';
   import { backupCall, changesOf, configCall, defaultsCall, draftOf, fieldsOf, isRisky, notifyTestCall, restartNeeded, retypeHint, sabAreas, sabProtected, sabRun, savedSecret, saveSpecial, scriptsCall, setConfigCall, testResult, unwrapConfig, type Change, type Draft, type SabConfig, type SabGroup } from '../lib/sab.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -93,6 +94,8 @@
     dirty = config !== null && JSON.stringify(draft) !== start;
   });
 
+  offer(() => ({ dirty, busy, save: () => void submit() }));
+
   const moves = (keys: string[]) => keys.some((k) => ['host', 'port', 'enable_https', 'https_port', 'url_base'].includes(k));
 
   async function submit() {
@@ -133,7 +136,6 @@
   }
 </script>
 
-<div class="bar"><h2>{def.label}</h2></div>
 {#if def.note}<Notice kind="info">{def.note} <a class="link" href="https://sabnzbd.org/wiki/configuration/5.1/{def.key}" target="_blank" rel="noreferrer noopener">{t('sab.wiki')}</a></Notice>{/if}
 
 {#if error}
@@ -206,7 +208,6 @@
       <Notice kind="info">{t('sab.form.restart')} <PowerButton instance={app} primary /></Notice>
     {/if}
     {#if moved}<Notice kind="info">{t('risky.moved', { app: app.name })}</Notice>{/if}
-    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
   </form>
 {/if}
 

@@ -1,5 +1,5 @@
 import type { AppRoute, Area } from './router.ts';
-import { arrSystem, prowlarrSections, sabSections, sabSystem } from './settings.ts';
+import { prowlarrSections, sabSections, sabSystem, systemSections } from './settings.ts';
 
 export type AppPage = 'library' | 'add' | 'libimport' | 'collections' | 'discover' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'wanted' | 'stats' | 'indexerhistory' | 'settings' | 'system' | 'indexers' | 'search';
 
@@ -25,7 +25,7 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
   if (type === 'prowlarr' && area === 'stats' && sub === '') return 'stats';
   if (type === 'prowlarr' && area === 'history' && sub === '') return 'indexerhistory';
   if (type === 'prowlarr' && area === 'settings' && (sub === '' || prowlarrSections.some((s) => s.key === sub))) return 'settings';
-  if (type === 'prowlarr' && area === 'system' && (sub === '' || arrSystem.some((s) => s.key === sub))) return 'system';
+  if (type === 'prowlarr' && area === 'system' && (sub === '' || systemSections.some((s) => s.key === sub))) return 'system';
   return null;
 }
 
@@ -39,19 +39,3 @@ export function shortOf(i: { id: string; name: string; short: string }): string 
   return last.charAt(0).toUpperCase() + last.slice(1);
 }
 
-export function shortLabels(list: { id: string; name: string; short: string }[]): string[] {
-  const taken = new Set<string>();
-  return list.map((i) => {
-    let label = shortOf(i);
-    if (taken.has(label)) {
-      const digits = i.name.match(/\d{1,2}$/)?.[0] ?? i.id.match(/\d{1,2}$/)?.[0];
-      const base = Array.from(label);
-      let n = digits ? Number(digits) : 2;
-      const make = () => base.slice(0, 3 - String(n).length).join('') + n;
-      while (taken.has(make())) n++;
-      label = make();
-    }
-    taken.add(label);
-    return label;
-  });
-}

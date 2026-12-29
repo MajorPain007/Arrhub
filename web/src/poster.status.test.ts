@@ -14,9 +14,9 @@ test('poster cards show the status bar under the poster and one click opens the 
   assert.doesNotMatch(lib, /inspector/i);
 });
 
-test('the status bar colours follow Sonarr: green complete, blue running, red missing, grey not monitored', () => {
+test('the status bar colours follow Sonarr: green complete, blue running, red missing, yellow not monitored', () => {
   const s = read('components/StatusBar.svelte');
-  for (const [kind, colour] of [['complete', '--ok'], ['running', '--acc'], ['missing', '--err'], ['unmonitored', '--dim']]) {
+  for (const [kind, colour] of [['complete', '--fill-ok'], ['running', '--fill-acc'], ['missing', '--fill-err'], ['unmonitored', '--fill-warn']]) {
     assert.match(s, new RegExp(`\\.${kind}\\s*\\{[^}]*var\\(${colour}\\)`), kind);
   }
 });

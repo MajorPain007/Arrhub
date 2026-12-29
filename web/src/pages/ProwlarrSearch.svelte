@@ -1,8 +1,10 @@
 <script lang="ts">
   import Dialog from '../components/Dialog.svelte';
   import Empty from '../components/Empty.svelte';
+  import Menu from '../components/Menu.svelte';
   import Notice from '../components/Notice.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Toolbar from '../components/Toolbar.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { sizeText } from '../lib/format.ts';
   import { t } from '../lib/i18n.ts';
@@ -109,21 +111,19 @@
   const toggle = (list: number[], id: number, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
 </script>
 
-<form class="query" onsubmit={search}>
-  <label class="field grow"><span>{t('psearch.query')}</span><input class="input" type="search" bind:value={query} enterkeyhint="search" /></label>
-  <label class="field">
-    <span>{t('psearch.searchType')}</span>
-    <select class="input" bind:value={type}>{#each searchTypes() as s (s.value)}<option value={s.value}>{s.name}</option>{/each}</select>
-  </label>
-  <div class="field">
-    <span>{t('psearch.choose')}</span>
-    <button type="button" class="btn" onclick={() => (chooseOpen = true)}>
-      {indexerIds.length ? t('psearch.someIndexers', { count: indexerIds.length }) : t('psearch.allIndexers')} · {categoryIds.length ? t('psearch.someCategories', { count: categoryIds.length }) : t('psearch.allCategories')}
-    </button>
-  </div>
-  <button class="btn primary" disabled={busy}>{busy ? t('psearch.running') : t('psearch.run')}</button>
-</form>
+<Toolbar label={t('menu.search')}>
+  <Menu label={t('library.sort')} icon="sort" iconly>
+    {#each sorts as s (s.key)}
+      <button type="button" class="btn" class:primary={sortKey === s.key} aria-pressed={sortKey === s.key} onclick={() => (sortKey = s.key)}>{s.label()}</button>
+    {/each}
+    <button type="button" class="btn" onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>{direction === 'asc' ? t('release.ascending') : t('release.descending')}</button>
+  </Menu>
+  <Menu label={t('wanted.filter')} icon="filter" iconly>
+    <input class="input" type="search" placeholder={t('psearch.filter')} aria-label={t('psearch.filter')} bind:value={filter} />
+  </Menu>
+</Toolbar>
 
+<div class="results">
 {#if loadError}<Notice>{t('psearch.loadFailed', { error: loadError })}</Notice>{/if}
 
 {#if error}
@@ -135,15 +135,7 @@
 {:else if rows.length === 0}
   <Empty icon="inbox" text={t('psearch.none')} />
 {:else}
-  <div class="bar">
-    <input class="input filter" type="search" placeholder={t('psearch.filter')} aria-label={t('psearch.filter')} bind:value={filter} />
-    <label class="sort">
-      <span class="dim">{t('release.sortBy')}</span>
-      <select class="input" bind:value={sortKey}>{#each sorts as s (s.key)}<option value={s.key}>{s.label()}</option>{/each}</select>
-    </label>
-    <button type="button" class="btn small" aria-label={direction === 'asc' ? t('release.ascending') : t('release.descending')} onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>{direction === 'asc' ? t('release.asc') : t('release.desc')}</button>
-    <span class="dim">{t('psearch.count', { n: shown.length, count: rows.length })}</span>
-  </div>
+  <p class="dim">{t('psearch.count', { n: shown.length, count: rows.length })}</p>
   {#if picked.length}
     <div class="bar picked">
       <span>{t('act.selected', { count: picked.length })}</span>
@@ -189,6 +181,22 @@
   </table>
   {#if shown.length > limit}<button type="button" class="btn more" onclick={() => (limit += rowStep)}>{t('release.more', { count: Math.min(rowStep, shown.length - limit) })}</button>{/if}
 {/if}
+</div>
+
+<form class="query" onsubmit={search}>
+  <label class="field grow"><span>{t('psearch.query')}</span><input class="input" type="search" bind:value={query} enterkeyhint="search" /></label>
+  <label class="field">
+    <span>{t('psearch.searchType')}</span>
+    <select class="input" bind:value={type}>{#each searchTypes() as s (s.value)}<option value={s.value}>{s.name}</option>{/each}</select>
+  </label>
+  <div class="field">
+    <span>{t('psearch.choose')}</span>
+    <button type="button" class="btn" onclick={() => (chooseOpen = true)}>
+      {indexerIds.length ? t('psearch.someIndexers', { count: indexerIds.length }) : t('psearch.allIndexers')} · {categoryIds.length ? t('psearch.someCategories', { count: categoryIds.length }) : t('psearch.allCategories')}
+    </button>
+  </div>
+  <button class="btn primary" disabled={busy}>{busy ? t('psearch.running') : t('psearch.run')}</button>
+</form>
 
 <Dialog bind:open={chooseOpen} title={t('psearch.choose')} wide>
   <fieldset>
@@ -220,12 +228,23 @@
     margin-top: var(--s3);
   }
 
+  .results {
+    min-height: calc(100dvh - var(--top) - 130px);
+  }
+
   .query {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: var(--s2) var(--s3);
-    margin-bottom: var(--s3);
+    gap: var(--s2) var(--s4);
+    margin: var(--s4) calc(var(--pad) * -1) calc((var(--pad) + var(--safe-bottom)) * -1);
+    padding: var(--s3) var(--pad) calc(var(--s3) + var(--safe-bottom));
+    background: var(--glass-bar);
+    backdrop-filter: var(--lg-filter);
+    box-shadow: var(--lg-edge);
   }
 
   .query .field {
@@ -238,17 +257,6 @@
 
   .bar {
     flex-wrap: wrap;
-    gap: var(--s2);
-  }
-
-  .filter {
-    flex: 1 1 12rem;
-    width: auto;
-  }
-
-  .sort {
-    display: flex;
-    align-items: center;
     gap: var(--s2);
   }
 

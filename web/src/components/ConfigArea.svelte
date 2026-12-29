@@ -1,5 +1,4 @@
 <script lang="ts">
-  import AdvancedToggle from './AdvancedToggle.svelte';
   import NamingTokens from './NamingTokens.svelte';
   import Notice from './Notice.svelte';
   import PowerButton from './PowerButton.svelte';
@@ -13,7 +12,6 @@
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
   import { has, t } from '../lib/i18n.ts';
-  import { look } from '../lib/look.svelte.ts';
   import { offer } from '../lib/pagetools.svelte.ts';
   import { failuresFor, otherFailures, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';

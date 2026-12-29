@@ -434,8 +434,6 @@ export function isRunning(item: QueueItem): boolean {
   return (item.sab?.status ?? item.status).toLowerCase() === 'downloading';
 }
 
-export const shines = (item: QueueItem): boolean => isRunning(item) && item.progress < 100;
-
 const unfinished = ['failed', 'failedpending', 'importblocked'];
 
 export function finishedDownloads(prev: Queue | null, next: Queue, removed: ReadonlySet<string> = new Set()): QueueItem[] {

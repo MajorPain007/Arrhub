@@ -28,7 +28,8 @@ export const systemSections: SettingsSection[] = [
   { key: 'tasks', kind: 'tasks' },
   { key: 'backup', kind: 'backups' },
   { key: 'updates', kind: 'updates' },
-  { key: 'logs', kind: 'logs' },
+  { key: 'logs', kind: 'logs', name: 'events' },
+  { key: 'logfiles', kind: 'logs' },
 ];
 
 export const sectionLabel = (s: SettingsSection): string => t(`section.${s.name ?? s.key}` as Key);
@@ -43,8 +44,6 @@ export const prowlarrSections: SettingsSection[] = [
   { key: 'host', kind: 'config' },
   { key: 'ui', kind: 'config' },
 ];
-
-export const arrSystem: SettingsSection[] = [...systemSections.slice(0, -1), { key: 'logs', kind: 'logs', name: 'events' }, { key: 'logfiles', kind: 'logs' }];
 
 const joined: Record<string, string[]> = {
   mediamanagement: ['naming', 'mediamanagement', 'rootfolder'],

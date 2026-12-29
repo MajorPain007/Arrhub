@@ -28,18 +28,3 @@ test('library, wanted and activity use the shared toolbar and no own bar', () =>
     assert.doesNotMatch(m, /class="toolbar"|class="bar"|<Menu label="Actions"/, f);
   }
 });
-
-test('segments come from the menu definition and phones get them below the title', () => {
-  assert.match(read('pages/Library.svelte'), /segmentsOf\(/);
-  assert.match(read('pages/Wanted.svelte'), /segmentsOf\(/);
-  assert.match(read('components/PageTabs.svelte'), /segmentsOf\(/);
-  assert.match(read('Shell.svelte'), /<PageTabs\b/);
-});
-
-test('Add and Blocklist keep the toolbar with the segment switch', () => {
-  for (const f of ['pages/Add.svelte', 'components/Blocklist.svelte']) {
-    const m = markupOf(read(f));
-    assert.match(m, /<Toolbar\b[^>]*\{segments\}/, f);
-    assert.match(read(f), /segmentsOf\(/, f);
-  }
-});

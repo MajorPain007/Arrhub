@@ -107,25 +107,6 @@ test('libraryStats counts status and monitoring', () => {
   assert.deepEqual([e.titles, e.ended, e.continuing, e.monitored, e.unmonitored], [0, 0, 0, 0, 0]);
 });
 
-test('statsText for Sonarr', () => {
-  const s = lib.libraryStats(shows);
-  assert.equal(lib.statsText('sonarr', s), `4 series · 1 ended · 3 continuing · 3 monitored · 1 unmonitored · 35 episodes · 4 files · ${sizeText(1024)}`);
-  assert.equal(lib.statsText('sonarr', lib.libraryStats([])), '0 series · 0 ended · 0 continuing · 0 monitored · 0 unmonitored · 0 episodes · 0 files · 0 KB'.replace('0 KB', sizeText(0)));
-});
-
-test('statsText for Radarr', () => {
-  const s = lib.libraryStats(movies);
-  assert.equal(lib.statsText('radarr', s), `5 movies · 2 movie files · 3 monitored · 2 unmonitored · ${sizeText(20)}`);
-  assert.equal(lib.statsText('radarr', lib.libraryStats(movies.slice(0, 1))), '1 movie · 0 movie files · 1 monitored · 0 unmonitored · 0 KB'.replace('0 KB', sizeText(0)));
-});
-
-test('statsText uses the singular', () => {
-  const one = lib.libraryItems('sonarr', [{ id: 1, title: 'A', year: 0, status: 'ended', monitored: true, added: '', qualityProfileId: 1, tags: [], statistics: { episodeCount: 1, episodeFileCount: 1 } }] as never);
-  assert.match(lib.statsText('sonarr', lib.libraryStats(one)), /^1 series · 1 ended · 0 continuing · 1 monitored · 0 unmonitored · 1 episode · 1 file · /);
-  const mv = lib.libraryItems('radarr', [{ id: 1, title: 'A', year: 0, status: 'released', monitored: true, added: '', qualityProfileId: 1, tags: [], hasFile: true }] as never);
-  assert.match(lib.statsText('radarr', lib.libraryStats(mv)), /^1 movie · 1 movie file · 1 monitored · 0 unmonitored · /);
-});
-
 test('legend for Sonarr', () => {
   assert.deepEqual(lib.legendOf('sonarr'), [
     { kind: 'running', label: 'Continuing (All episodes downloaded)' },
@@ -155,4 +136,10 @@ test('statusBar shows downloading when asked', () => {
   assert.equal(statusBar('radarr', movies[0], true).kind, 'downloading');
   assert.equal(statusBar('radarr', movies[3], true).pct, 100);
   assert.equal(statusBar('radarr', movies[0]).kind, 'missing');
+});
+
+test('the counters stand in the columns of the originals', () => {
+  const text = (type: 'sonarr' | 'radarr', items: typeof shows) => lib.statsColumns(type, lib.libraryStats(items)).map((c) => c.map((r) => `${r.label} ${r.value}`));
+  assert.deepEqual(text('sonarr', shows), [['Series 4', 'Ended 1', 'Continuing 3'], ['Monitored 3', 'Unmonitored 1'], ['Episodes 35', 'Files 4'], [`Total File Size ${sizeText(1024)}`]]);
+  assert.deepEqual(text('radarr', movies), [['Movies 5', 'Movie Files 2'], ['Monitored 3', 'Unmonitored 2'], [`Total File Size ${sizeText(20)}`]]);
 });

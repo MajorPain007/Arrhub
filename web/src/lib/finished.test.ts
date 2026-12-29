@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finishedDownloads, shines, type Queue, type QueueItem } from './activity.ts';
+import { finishedDownloads, type Queue, type QueueItem } from './activity.ts';
 
 function item(key: string, over: Partial<QueueItem> = {}): QueueItem {
   return { key, instance: 'sonarr', type: 'sonarr', title: key, size: 100, left: 0, progress: 100, timeLeft: 0, status: 'downloading', warnings: [], ...over };
@@ -9,24 +9,6 @@ function item(key: string, over: Partial<QueueItem> = {}): QueueItem {
 function queue(items: QueueItem[], errors: Queue['errors'] = []): Queue {
   return { items, downloaders: [], errors };
 }
-
-test('an item shines only while it is downloading and not yet complete', () => {
-  assert.equal(shines(item('a', { progress: 40 })), true);
-  assert.equal(shines(item('a', { progress: 0 })), true);
-  assert.equal(shines(item('a', { progress: 99.5 })), true);
-});
-
-test('paused, queued and complete items do not shine', () => {
-  assert.equal(shines(item('a', { progress: 40, status: 'paused' })), false);
-  assert.equal(shines(item('a', { progress: 40, status: 'queued' })), false);
-  assert.equal(shines(item('a', { progress: 100 })), false);
-});
-
-test('a SAB row follows its own status', () => {
-  const sab = { instance: 'sab', nzoId: '1', category: 'tv', priority: 'Normal', status: 'Paused' };
-  assert.equal(shines(item('a', { progress: 40, type: 'sabnzbd', sab })), false);
-  assert.equal(shines(item('a', { progress: 40, type: 'sabnzbd', sab: { ...sab, status: 'Downloading' } })), true);
-});
 
 test('an item that vanished at 100 percent is finished', () => {
   const a = item('a');

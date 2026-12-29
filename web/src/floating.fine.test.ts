@@ -26,21 +26,6 @@ test('the open phone search takes the round shape of the header without a safe-a
   assert.match(box, /(?:^|[;\s])top\s*:\s*0\s*;/);
 });
 
-test('the phone toolbar is a floating element and has no glass block of its own', () => {
-  const src = read('components/Toolbar.svelte');
-  assert.match(markupOf(src), /class="toolbar float\b|class="float toolbar\b|class="toolbar[^"]*\bfloat\b/);
-  const css = styleOf(src);
-  const own = [...desktopRules(css), ...phoneRules(css)].filter((r) => r.selector.split(',').some((x) => /^\.toolbar(\.\w+)*$/.test(x.trim())));
-  assert.ok(own.length > 0);
-  for (const r of own) {
-    for (const p of ['backdrop-filter', 'background', 'box-shadow', 'background-image']) {
-      assert.doesNotMatch(r.body, new RegExp(`(?:^|[;\\s{])${p}\\s*:`), `${r.selector} ${p}`);
-    }
-  }
-  const phone = sel(phoneRules(css), '.toolbar');
-  assert.match(phone, /(margin-top|top)\s*:[^;]*var\(--float-gap\)/);
-});
-
 function floats(): { file: string; src: string }[] {
   const out: { file: string; src: string }[] = [];
   for (const dir of ['components', 'pages']) {
@@ -72,5 +57,5 @@ test('floating elements get their glass only from .float in app.css', () => {
       }
     }
   }
-  assert.ok(seen >= 3);
+  assert.ok(seen >= 2);
 });

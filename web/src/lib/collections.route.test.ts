@@ -18,16 +18,16 @@ test('Collections and Discover take no query and no further segment', () => {
   }
 });
 
-test('the Movies menu lists the five pages in order', () => {
+test('the Movies menu lists its pages in order', () => {
   const children = appMenu('radarr').find((m) => m.label === 'Movies')?.children ?? [];
-  assert.deepEqual(children.map((c) => c.label), ['Library', 'Add New', 'Library Import', 'Collections', 'Discover']);
-  assert.deepEqual(children[3], { label: 'Collections', area: 'library', sub: 'collections' });
-  assert.deepEqual(children[4], { label: 'Discover', area: 'library', sub: 'discover' });
+  assert.deepEqual(children.map((c) => c.label), ['Add New', 'Library Import', 'Collections', 'Discover']);
+  assert.deepEqual(children[2], { label: 'Collections', area: 'library', sub: 'collections' });
+  assert.deepEqual(children[3], { label: 'Discover', area: 'library', sub: 'discover' });
 });
 
-test('the Series menu keeps exactly its three pages', () => {
+test('the Series menu keeps exactly its two pages', () => {
   const children = appMenu('sonarr').find((m) => m.label === 'Series')?.children ?? [];
-  assert.deepEqual(children.map((c) => c.label), ['Library', 'Add New', 'Library Import']);
+  assert.deepEqual(children.map((c) => c.label), ['Add New', 'Library Import']);
 });
 
 test('radarr opens its own pages, sonarr falls back to the library', () => {

@@ -114,8 +114,8 @@ test('field storage key', () => {
   assert.equal(wantedFieldsKey('radarr'), 'arrhub.wanted.fields.radarr');
 });
 
-test('stored fields fall back to all keys', () => {
-  const all = ['airDate', 'lastSearched', 'status'];
+test('stored fields fall back to the columns of the original', () => {
+  const all = ['airDate', 'status'];
   assert.deepEqual(storedWantedFields('sonarr', 'missing', null), all);
   assert.deepEqual(storedWantedFields('sonarr', 'missing', '{not json'), all);
   assert.deepEqual(storedWantedFields('sonarr', 'missing', ''), all);

@@ -56,15 +56,8 @@ test('the header has no fixed pixel thresholds any more', () => {
   assert.doesNotMatch(derived, /<=?\s*\d{3,4}/);
 });
 
-test('the header takes its layout from barMode and the dock', () => {
+test('the header takes its layout from barMode', () => {
   const s = script(header);
   assert.match(s, /barMode\(/);
   assert.match(s, /from '\.\.\/lib\/toolbar\.ts'/);
-  assert.match(s, /\bdock\./);
-});
-
-test('the dock holds the reported segment and tool widths and the header width', () => {
-  assert.match(dock, /\bseg\s*=/);
-  assert.match(dock, /\brest\s*=/);
-  assert.match(dock, /\b(width|bar|header)\w*\s*=/i);
 });

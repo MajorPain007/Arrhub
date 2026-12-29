@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { itemRoute, queueCount, sabControls, type Queue, type QueueItem } from './activity.ts';
-import { barOf, overviewSidebar, segmentsOf, sidebarOf } from './menu.ts';
+import { overviewSidebar, sidebarOf } from './menu.ts';
 import { hrefFor } from './router.ts';
 
 const base: QueueItem = { key: 'k', instance: 'sonarr', type: 'sonarr', title: 'Show', size: 0, left: 0, progress: 0, timeLeft: 0, status: '', warnings: [] };
@@ -35,13 +35,8 @@ test('the queue badge counts all entries, or those of one instance', () => {
 });
 
 test('the menu marks Queue and Activity entries with the instance whose count they show', () => {
-  const app = { id: 'sonarr', type: 'sonarr' };
   const route = { page: 'app' as const, id: 'sonarr', area: 'activity' as const, sub: 'history' };
-  assert.deepEqual(segmentsOf('sonarr', route, 'sonarr').map((s) => [s.label, s.queue]), [['Queue', 'sonarr'], ['History', undefined], ['Blocklist', undefined]]);
-  assert.equal(barOf({ page: 'app', id: 'sonarr' }, app).items.find((e) => e.label === 'Activity')?.queue, 'sonarr');
-  assert.equal(barOf({ page: 'app', id: 'sonarr' }, app).items.find((e) => e.label === 'Calendar')?.queue, undefined);
   assert.equal(overviewSidebar({ page: 'overview' }).top.find((e) => e.label === 'Activity')?.queue, '');
-  assert.equal(barOf({ page: 'overview' }).items.find((e) => e.label === 'Activity')?.queue, '');
   const closed = sidebarOf({ page: 'app', id: 'sonarr' }, [{ id: 'sonarr', type: 'sonarr', name: 'S' }]).apps[0];
   assert.equal(closed.items.find((i) => i.label === 'Activity')?.queue, 'sonarr');
   const open = sidebarOf(route, [{ id: 'sonarr', type: 'sonarr', name: 'S' }]).apps[0];
