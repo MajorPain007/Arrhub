@@ -140,3 +140,13 @@ export function restoreVerdict(status: number): 'ok' | 'key' | 'wait' {
   if (status === 200) return 'ok';
   return status === 401 || status === 403 ? 'key' : 'wait';
 }
+
+export type AppLinkKey = 'home' | 'wiki' | 'source';
+
+const homes: Record<string, string> = { sonarr: 'https://sonarr.tv', radarr: 'https://radarr.video', prowlarr: 'https://prowlarr.com' };
+
+export const appLinks = (type: string): [AppLinkKey, string][] => [
+  ['home', homes[type]],
+  ['wiki', 'https://wiki.servarr.com/' + type],
+  ['source', 'https://github.com/' + type],
+];

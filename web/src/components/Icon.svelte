@@ -27,6 +27,7 @@
     rss: 'M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M6 19h.01',
     logs: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5',
     gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6',
+    save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
     menu: 'M4 7h16M4 12h16M4 17h16',
     home: 'M4 11l8-7 8 7M6 9v11h12V9',
     tv: 'M3 7h18v13H3zM8 3l4 4 4-4',

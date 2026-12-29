@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
-  import type { ComponentProps, Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import Segment from './Segment.svelte';
@@ -9,11 +9,9 @@
   import { parseHash } from '../lib/router.ts';
   import { look } from '../lib/look.svelte.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
-  import { barMode, fitCount, roomFor } from '../lib/toolbar.ts';
+  import { barMode, fitCount, roomFor, type Tool } from '../lib/toolbar.ts';
 
-  type Action = { label: string; icon: ComponentProps<typeof Icon>['name']; onclick: () => void; pressed?: boolean; disabled?: boolean; group?: number; danger?: boolean };
-
-  let { label, segments = [], actions = [], phone = false, menuOnly = false, children }: { label: string; segments?: SideLink[]; actions?: Action[]; phone?: boolean; menuOnly?: boolean; children?: Snippet } = $props();
+  let { label, segments = [], actions = [], phone = false, menuOnly = false, children }: { label: string; segments?: SideLink[]; actions?: Tool[]; phone?: boolean; menuOnly?: boolean; children?: Snippet } = $props();
 
   function place(node: HTMLElement, into: HTMLElement | null) {
     into?.append(node);

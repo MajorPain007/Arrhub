@@ -16,6 +16,7 @@ html[data-look="arr"][data-theme][data-theme] {
   --ok: #5fc47e;
   --err: #ff9b98;
   --warn: #ffb648;
+  --card-shadow: #111111;
   --bar: #262626;
   --app-sonarr: #35c5f4;
   --app-radarr: #ffc230;
@@ -55,6 +56,7 @@ html[data-look="arr"][data-theme="light"][data-theme] {
   --ok: #17692f;
   --err: #a8201c;
   --warn: #7a4d00;
+  --card-shadow: #d5d5d5;
   --bar: #ffffff;
   --app-sonarr: #0a5f82;
   --app-radarr: #7a5300;
@@ -396,4 +398,326 @@ html[data-look="arr"] .sheet {
     padding-right: calc(10px + var(--safe-right));
     padding-left: calc(10px + var(--safe-left));
   }
+}
+
+html[data-look="arr"] .sections,
+html[data-look="arr"] .bar.tools {
+  display: none;
+}
+
+html[data-look="arr"] main.content .sheet :is(.bar > h2, .bar > h3, section > h3, form > h3, h3) {
+  flex: 1 1 100%;
+  margin: 0 0 20px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line3);
+  font-size: 21px;
+  font-weight: 400;
+}
+
+html[data-look="arr"] main.content .sheet .bar {
+  margin: 0 0 20px;
+}
+
+html[data-look="arr"] main.content .sheet .bar > :is(h2, h3) {
+  margin: 0;
+}
+
+html[data-look="arr"] .cards {
+  margin-bottom: 40px;
+}
+
+html[data-look="arr"] .cards .kind {
+  display: none;
+}
+
+html[data-look="arr"] .side {
+  scrollbar-width: thin;
+}
+
+html[data-look="arr"] main.content .sheet :is(form, dl, table, ul, section, p) + :is(h3, .bar, section, form) {
+  margin-top: 30px;
+}
+
+html[data-look="arr"] main.content .sheet form > .field + h3 {
+  margin-top: 30px;
+}
+
+html[data-look="arr"] main.content form {
+  max-width: none;
+}
+
+html[data-look="arr"] table.list {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+html[data-look="arr"] table.list::before {
+  display: none;
+}
+
+html[data-look="arr"] .list th {
+  padding: 8px;
+  border-bottom: 0;
+  background: none;
+  color: var(--txt);
+  font-size: var(--fs);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-look="arr"] .list td {
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+
+html[data-look="arr"] .list tbody tr:hover {
+  background: var(--panel2);
+}
+
+html[data-look="arr"] .badge {
+  padding: 1px 5px;
+  border: 1px solid var(--acc);
+  border-radius: 2px;
+  background: var(--acc);
+  color: var(--on-acc);
+  font-size: 11px;
+}
+
+html[data-look="arr"] .badge.ok {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+html[data-look="arr"] .badge.err {
+  border-color: var(--err);
+  background: var(--err);
+}
+
+html[data-look="arr"] .cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+html[data-look="arr"] .cards > :is(.bar, table),
+html[data-look="arr"] .cards > div:not(.bar):not(.notice),
+html[data-look="arr"] .cards tbody {
+  display: contents;
+}
+
+html[data-look="arr"] .cards > .bar > h2,
+html[data-look="arr"] .cards > .bar > h3 {
+  margin: 0 !important;
+}
+
+html[data-look="arr"] .cards thead,
+html[data-look="arr"] .cards .bar .btn:not(.primary),
+html[data-look="arr"] .cards td .btn.danger,
+html[data-look="arr"] .rows td .btn.twin,
+html[data-look="arr"] .cards td::before {
+  display: none;
+}
+
+html[data-look="arr"] .cards .bar .group {
+  display: contents;
+}
+
+html[data-look="arr"] .cards tbody tr,
+html[data-look="arr"] .cards .bar .btn.primary {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 6px;
+  width: 290px;
+  min-height: 110px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--panel2);
+  box-shadow: 0 0 10px 1px var(--card-shadow);
+}
+
+html[data-look="arr"] .cards tbody tr:hover,
+html[data-look="arr"] .cards .bar .btn.primary:hover {
+  background: var(--hover);
+}
+
+html[data-look="arr"] .cards td {
+  display: block;
+  width: auto;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
+html[data-look="arr"] .cards td:first-child {
+  flex: 0 0 100%;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 300;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-look="arr"] .cards td.end {
+  position: static;
+  margin-left: auto;
+}
+
+html[data-look="arr"] .cards td.end .btn {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-look="arr"] .cards td.end .btn:first-child {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  height: auto;
+  border-color: transparent;
+  background: none;
+  font-size: 0;
+}
+
+html[data-look="arr"] .cards .bar .btn.primary {
+  order: 1;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  color: var(--dim);
+  font-size: 0;
+}
+
+html[data-look="arr"] .cards .bar .btn.primary::before,
+html[data-look="arr"] .rows .bar .btn.primary::before {
+  content: "+";
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+html[data-look="arr"] .rows {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-look="arr"] .rows > .bar {
+  display: contents;
+}
+
+html[data-look="arr"] .rows > .bar > h2 {
+  flex: none !important;
+  margin-bottom: 10px !important;
+}
+
+html[data-look="arr"] .rows .bar .btn.primary {
+  order: 1;
+  align-self: flex-end;
+  width: 44px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--txt);
+  font-size: 0;
+}
+
+html[data-look="arr"] .rows .bar .btn.primary::before {
+  font-size: 28px;
+}
+
+html[data-look="arr"] dialog {
+  background: var(--panel);
+}
+
+html[data-look="arr"] dialog::after {
+  display: none;
+}
+
+html[data-look="arr"] dialog header {
+  padding: 15px 20px 15px 30px;
+  border-bottom: 1px solid var(--line3);
+}
+
+html[data-look="arr"] dialog header h2 {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+html[data-look="arr"] dialog .body {
+  padding-top: 20px;
+}
+
+html[data-look="arr"] dialog .body .actions {
+  background: var(--panel);
+}
+
+html[data-look="arr"] .actions .left {
+  margin-right: auto;
+}
+
+@media (min-width: 769px) {
+  html[data-look="arr"] dialog:has(form):not(.wide) {
+    width: min(720px, calc(100vw - 40px));
+  }
+
+  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *),
+  html[data-look="arr"] :is(main.content, dialog) form > .check {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 4px 20px;
+    align-items: center;
+    max-width: 850px;
+    margin-bottom: 15px;
+  }
+
+  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *) > * {
+    grid-column: 2;
+  }
+
+  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *) > :is(label, span):first-child {
+    grid-column: 1;
+    color: var(--txt);
+    font-size: var(--fs);
+    font-weight: 700;
+  }
+
+  html[data-look="arr"] :is(main.content, dialog) form .field:not(.general *) > .check:first-child {
+    display: contents;
+  }
+
+  html[data-look="arr"] :is(main.content, dialog) form .field > .check:first-child > input,
+  html[data-look="arr"] :is(main.content, dialog) form > .check > input {
+    order: 1;
+    grid-column: 2;
+  }
+
+  html[data-look="arr"] :is(main.content, dialog) form > .check {
+    font-weight: 700;
+  }
+
+  html[data-look="arr"] :is(main.content, dialog) form .field > small {
+    order: 2;
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-look="arr"] .cards tbody tr,
+  html[data-look="arr"] .cards .bar .btn.primary {
+    width: 100%;
+  }
+}
+
+html[data-look="arr"] .cards .qualities {
+  flex: 1;
+}
+
+html[data-look="arr"] .badge.cutoff {
+  border-color: var(--ok);
+  background: var(--ok);
 }

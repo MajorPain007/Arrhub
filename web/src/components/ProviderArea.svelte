@@ -17,8 +17,10 @@
   import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacies, privacyText, protocols, protocolText, type DefinitionFilter, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
+  import { offer } from '../lib/pagetools.svelte.ts';
 
-  let { instance, area, label, dirty = $bindable(false) }: { instance: Instance; area: Area; label: string; dirty?: boolean } = $props();
+  let { instance, area, label }: { instance: Instance; area: Area; label: string } = $props();
   let tools = $derived(toolAreas.includes(area));
   let hub = $derived(instance.type === 'prowlarr' && area === 'indexer');
   let lists = $state<IndexerLists>({ statuses: [], profiles: [], tags: [] });
@@ -277,6 +279,7 @@
     if (!removing?.id) return;
     const c = deleteCall(base, removing.id);
     await request(c.method, c.path);
+    editOpen = false;
     toast(t('arr.deleted', { name: removing.name }));
     await load();
   }
@@ -285,9 +288,22 @@
     return optionsOf(await request('POST', `${base}/action/${action}`, current()));
   }
 
+  offer(() => ({
+    tools: [
+      ...(area === 'applications' ? [{ label: t('prov.syncApps'), icon: 'refresh' as const, disabled: syncing || !items?.length, onclick: syncApps }] : []),
+      ...(tools
+        ? [
+            { label: t('prov.testAll'), icon: 'check' as const, disabled: testing || !items?.length, onclick: testAll },
+            { label: t('prov.manage'), icon: 'select' as const, disabled: !items?.length, onclick: openManage },
+          ]
+        : []),
+    ],
+  }));
+
   let general = $derived(editing ? otherFailures(failures, editing.fields.map((f) => f.name)) : []);
 </script>
 
+<section class:cards={!hub}>
 <div class="bar">
   <h2>{label}</h2>
   <AdvancedToggle />
@@ -318,9 +334,9 @@
           {@const f = hub ? indexerFacts(p, lists) : null}
           <tr>
             <td data-label={t('common.name')}>{p.name}</td>
-            <td data-label={t('arr.type')}>{p.implementationName}</td>
+            <td class="kind" data-label={t('arr.type')}>{p.implementationName}</td>
             {#if f}<td data-label={t('prowlarr.protocol')}>{f.protocol}</td>{:else if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
-            {#if hasPriority && tools}<td data-label={t('prov.priority')}>{p.priority ?? '–'}</td>{/if}
+            {#if hasPriority && tools}<td data-label={t('prov.priority')}>{look.arr && !hub ? `${t('prov.priority')}: ` : ''}{p.priority ?? '–'}</td>{/if}
             {#if f}<td data-label={t('prowlarr.appProfile')}>{f.profile || '–'}</td><td data-label={t('arr.tags')}>{#each f.tags as tag, n (n)}<span class="badge">{tag}</span> {:else}–{/each}</td>{/if}
             <td data-label={t('arr.status')}>
               {#if f}<span class="badge" class:ok={f.state.tone === 'ok'} class:err={f.state.tone === 'err'}>{f.state.label}</span>{:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
@@ -337,8 +353,10 @@
   </div>
 {/if}
 
+</section>
+
 {#if optionAreas.includes(area) && !hub}
-  <ConfigArea {instance} path={area} label={t('fi.group.options')} embedded bind:dirty />
+  <ConfigArea {instance} path={area} label={t('fi.group.options')} embedded />
 {/if}
 
 <Dialog bind:open={manageOpen} title={t('prov.manageTitle', { name: label })} wide busy={manageBusy}>
@@ -514,6 +532,7 @@
       {#if passed}<Notice kind="ok">{t('prov.testPassedLong')}</Notice>{/if}
       {#if editing.infoLink}<p class="dim"><AppLink href={editing.infoLink} text={t('prov.about', { name: editing.implementationName })} /></p>{/if}
       <div class="actions">
+        {#if look.arr && editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
         <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? t('common.working') : t('prov.test')}</button>
         <button class="btn primary" disabled={busy}>{t('arr.save')}</button>

@@ -3,9 +3,9 @@
   import { t } from '../lib/i18n.ts';
   import { holdNavigation, leaveTarget } from '../lib/leave.ts';
   import { hrefFor } from '../lib/router.ts';
-  import { sectionLabel, type SettingsSection } from '../lib/settings.ts';
+  import type { SettingsPage } from '../lib/settings.ts';
 
-  let { id, group, list, current, dirty = $bindable(false) }: { id: string; group: 'settings' | 'system'; list: SettingsSection[]; current: string; dirty?: boolean } = $props();
+  let { id, group, list, current, dirty = $bindable(false) }: { id: string; group: 'settings' | 'system'; list: SettingsPage[]; current: string; dirty?: boolean } = $props();
   const here = { hash: location.hash, state: history.state };
   let leaving = $state('');
   let leaveOpen = $state(false);
@@ -53,7 +53,7 @@
 <svelte:window onclickcapture={leave} />
 
 <select class="input sections" aria-label={t('nav.sections', { name: t(group === 'system' ? 'menu.system' : 'menu.settings') })} value={current} onchange={(e) => choose(e.currentTarget)}>
-  {#each list as a (a.key)}<option value={a.key}>{sectionLabel(a)}</option>{/each}
+  {#each list as a (a.key)}<option value={a.key}>{a.label}</option>{/each}
 </select>
 
 <ConfirmDialog bind:open={leaveOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={discard}>

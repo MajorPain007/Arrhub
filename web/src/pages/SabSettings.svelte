@@ -11,10 +11,10 @@
   import SectionNav from '../components/SectionNav.svelte';
   import type { Instance } from '../lib/instances.ts';
   import { t } from '../lib/i18n.ts';
-  import { sabSections, sabSystem, sectionLabel } from '../lib/settings.ts';
+  import { pagesOf } from '../lib/settings.ts';
 
   let { instance, group, area }: { instance: Instance; group: 'settings' | 'system'; area?: string } = $props();
-  let list = $derived(group === 'system' ? sabSystem : sabSections);
+  let list = $derived(pagesOf('sabnzbd', group));
   let section = $derived(list.find((a) => a.key === area) ?? list[0]);
   let dirty = $state(false);
 </script>

@@ -5,10 +5,13 @@
   import type { Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
+  import { offer } from '../lib/pagetools.svelte.ts';
 
   type Def = { id: number; title: string; minSize: number | string | null; preferredSize: number | string | null; maxSize: number | string | null };
 
-  let { instance, dirty = $bindable(false) }: { instance: Instance; dirty?: boolean } = $props();
+  let { instance }: { instance: Instance } = $props();
+  let dirty = $state(false);
   let base = $derived(`/api/i/${instance.id}/api/v3/qualitydefinition`);
 
   let items = $state<Def[] | null>(null);
@@ -54,6 +57,8 @@
       busy = false;
     }
   }
+
+  offer(() => ({ dirty, busy, save }));
 </script>
 
 <div class="bar"><h2>{t('section.qualitydefinition')}</h2></div>
@@ -79,6 +84,6 @@
       </tbody>
     </table>
     {#if message}<Notice>{message}</Notice>{/if}
-    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
+    {#if !look.arr}<div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>{/if}
   </form>
 {/if}

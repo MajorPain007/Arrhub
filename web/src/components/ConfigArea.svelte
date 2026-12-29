@@ -13,15 +13,18 @@
   import type { Instance } from '../lib/instances.ts';
   import { examplesPath } from '../lib/naming.ts';
   import { has, t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
+  import { offer } from '../lib/pagetools.svelte.ts';
   import { failuresFor, otherFailures, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
-  let { instance, path, label, embedded = false, dirty = $bindable(false) }: { instance: Instance; path: string; label: string; embedded?: boolean; dirty?: boolean } = $props();
+  let { instance, path, label, embedded = false }: { instance: Instance; path: string; label: string; embedded?: boolean } = $props();
   let base = $derived(apiBase(instance.id, instance.type));
   let isHost = $derived(path === 'host');
 
   let config = $state<Config | null>(null);
+  let dirty = $state(false);
   let draft = $state<Config>({});
   let start = '';
   let error = $state('');
@@ -39,6 +42,7 @@
   });
   let editable = $derived(fields.filter((f) => !isHost || f.key !== 'apiKey'));
   let groups = $derived(groupsOf(shownFields(editable.map((f) => (failuresFor(failures, f.key).length ? { ...f, advanced: false } : f)), draft, advanced.on)));
+  let titled = $derived(groups.length > 1 || groups[0]?.title !== t('fi.group.options'));
   let inputs = $state<Record<string, HTMLInputElement | null>>({});
   let tokenKey = $state('');
   let tokensOpen = $state(false);
@@ -113,14 +117,16 @@
     }
   }
 
+  offer(() => ({ dirty, busy, save: submit }));
+
   const hasText = (v: unknown) => typeof v === 'string' && v !== '';
 </script>
 
 {#if !(embedded && config && groups.length === 0)}
-<div class="bar">
+{#if !look.arr || (groups.length === 1 && !titled)}<div class="bar">
   {#if embedded}<h3>{label}</h3>{:else}<h2>{label}</h2>{/if}
-  {#if !embedded}<AdvancedToggle />{/if}
-</div>
+  {#if !embedded && !look.arr}<AdvancedToggle />{/if}
+</div>{/if}
 
 {#if error}
   <Notice>{t('arr.loadFailed', { name: label, error })}</Notice>
@@ -129,7 +135,7 @@
 {:else}
   <form onsubmit={(e) => (e.preventDefault(), submit())} novalidate>
     {#each groups as g (g.title)}
-      {#if groups.length > 1 || g.title !== t('fi.group.options')}<h3>{g.title}</h3>{/if}
+      {#if titled}<h3>{g.title}</h3>{/if}
       {#each g.fields as f (f.key)}
         {@const errs = failuresFor(failures, f.key)}
         <div class="field" class:invalid={errs.length > 0}>
@@ -187,7 +193,7 @@
     {#if message}<Notice>{message}</Notice>{/if}
     {#if restart}<Notice kind="info">{t('risky.restart', { app: instance.name })} <PowerButton {instance} primary /></Notice>{/if}
     {#if moved}<Notice kind="info">{t('risky.moved', { app: instance.name })}</Notice>{/if}
-    <div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>
+    {#if !look.arr}<div class="actions"><button class="btn primary" disabled={busy || !dirty}>{busy ? t('arr.saving') : t('arr.save')}</button></div>{/if}
   </form>
   <RiskyDialog bind:open={askOpen} app={instance.name} names={fields.filter((f) => risky.includes(f.key)).map((f) => f.label)} moves={movesApp(risky)} onconfirm={save} />
   <NamingTokens bind:open={tokensOpen} type={instance.type} input={inputs[tokenKey] ?? null} />

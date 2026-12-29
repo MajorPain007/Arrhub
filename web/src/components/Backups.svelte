@@ -7,6 +7,7 @@
   import { saveFile } from '../lib/save.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { offer } from '../lib/pagetools.svelte.ts';
   import { sizeText } from '../lib/format.ts';
   import { apiBase, backupPath, backupType, commandCall, deleteBackupCall, powerCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
 
@@ -143,9 +144,16 @@
   }
 
   load();
+
+  offer(() => ({
+    tools: [
+      { label: t('backup.create'), icon: 'save', disabled: busy || waiting, onclick: create },
+      { label: t('backup.restoreFile'), icon: 'history', disabled: busy || waiting, onclick: () => picker.click() },
+    ],
+  }));
 </script>
 
-<div class="bar">
+<div class="bar tools">
   <h2>{t('backup.title')}</h2>
   <button class="btn" disabled={busy || waiting} onclick={() => picker.click()}>{t('backup.restoreFile')}</button>
   <button class="btn primary" disabled={busy || waiting} onclick={create}>{busy ? t('common.working') : t('backup.create')}</button>

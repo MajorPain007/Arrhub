@@ -11,6 +11,7 @@
   import { draftOf, fieldsFrom, type Draft, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(autoTagBase(instance.id));
@@ -110,6 +111,7 @@
   async function remove() {
     if (!removing?.id) return;
     await request('DELETE', `${base}/${removing.id}`);
+    open = false;
     toast(t('arr.deleted', { name: removing.name }));
     await load();
   }
@@ -117,6 +119,7 @@
   const tagName = (id: number) => tags.find((x) => x.id === id)?.label ?? String(id);
 </script>
 
+<section class="cards">
 <div class="bar">
   <h3>{t('autotag.title')}</h3>
   <button class="btn primary" aria-label={t('arr.addTo', { name: t('autotag.title') })} onclick={() => edit(blankAutoTag())}>{t('arr.add')}</button>
@@ -146,6 +149,8 @@
     </tbody>
   </table>
 {/if}
+
+</section>
 
 <Dialog bind:open title={editing.id ? t('arr.editName', { name: editing.name }) : t('autotag.add')} {busy} onrequestclose={cancel}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
@@ -184,6 +189,7 @@
     {#each failures as f, i (i)}<Notice kind={f.isWarning ? 'info' : 'error'}>{f.errorMessage}</Notice>{/each}
     {#if message}<Notice>{message}</Notice>{/if}
     <div class="actions">
+      {#if look.arr && editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
       <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
       <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
     </div>

@@ -12,6 +12,7 @@
   import type { Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(`/api/i/${instance.id}/api/v3/qualityprofile`);
@@ -228,6 +229,7 @@
   let formats = $derived((editing?.formatItems ?? []).filter((f) => f.name.toLowerCase().includes(filter.trim().toLowerCase())));
 </script>
 
+<section class="cards">
 <div class="bar">
   <h2>{t('section.qualityprofile')}</h2>
   <button class="btn primary" onclick={add}>{t('arr.add')}</button>
@@ -244,8 +246,12 @@
       {#each items as p (p.id)}
         <tr>
           <td data-label={t('common.name')}>{p.name}</td>
-          <td data-label={t('qp.cutoff')}>{cutoffName(p)}</td>
-          <td data-label={t('qp.upgrades')}>{t(p.upgradeAllowed ? 'arr.yes' : 'arr.no')}</td>
+          {#if look.arr}
+            <td class="qualities">{#each p.items.filter((i) => i.allowed).reverse() as q (itemKey(q))}<span class="badge" class:cutoff={p.upgradeAllowed && itemId(q) === p.cutoff}>{itemName(q)}</span> {/each}</td>
+          {:else}
+            <td data-label={t('qp.cutoff')}>{cutoffName(p)}</td>
+            <td data-label={t('qp.upgrades')}>{t(p.upgradeAllowed ? 'arr.yes' : 'arr.no')}</td>
+          {/if}
           <td class="end">
             <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
             <button class="btn small" onclick={() => clone(p)}>{t('qp.clone')}</button>
@@ -256,6 +262,8 @@
     </tbody>
   </table>
 {/if}
+
+</section>
 
 <Dialog bind:open wide title={editing?.id ? t('arr.editName', { name: editing.name }) : t('qp.add')} {busy} onrequestclose={cancel}>
   {#if editing}

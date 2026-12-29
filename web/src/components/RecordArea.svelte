@@ -11,6 +11,9 @@
   import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
+
+  const cardSections = ['tag', 'releaseprofile', 'appprofile'];
 
   type Rec = Record<string, unknown>;
 
@@ -89,6 +92,7 @@
   async function remove() {
     if (!def || !removing) return;
     await request('DELETE', `${base}/${def.path}/${removing.id}`);
+    open = false;
     toast(t('arr.deleted', { name: def.title(removing) || t('rec.entry') }));
     await load();
   }
@@ -102,6 +106,7 @@
 </script>
 
 {#if def}
+  <section class={cardSections.includes(section) ? 'cards' : 'rows'}>
   <div class="bar">
     <h2>{label}</h2>
     <button class="btn primary" aria-label={t('arr.addTo', { name: label })} onclick={() => edit(def.fresh())}>{t('arr.add')}</button>
@@ -127,13 +132,15 @@
             </td>
             <td class="end">
               {#if def.editable}<button class="btn small" onclick={() => edit(r)}>{t('common.edit')}</button>{/if}
-              {#if !def.protect?.(r)}<button class="btn small danger" onclick={() => ((removing = r), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+              {#if !def.protect?.(r)}<button class="btn small danger" class:twin={def.editable} onclick={() => ((removing = r), (removeOpen = true))}>{t('common.delete')}</button>{/if}
             </td>
           </tr>
         {/each}
       </tbody>
     </table>
   {/if}
+
+  </section>
 
   <Dialog bind:open title={current.id ? t('arr.editName', { name: def.title(current) }) : t('arr.addTo', { name: label })} {busy} onrequestclose={cancel}>
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
@@ -170,6 +177,7 @@
       {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
+        {#if look.arr && current.id && !def.protect?.(current)}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = current), (removeOpen = true))}>{t('common.delete')}</button>{/if}
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
         <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>

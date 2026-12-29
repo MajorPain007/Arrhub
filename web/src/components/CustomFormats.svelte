@@ -3,14 +3,18 @@
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
+  import ParseDialog from './ParseDialog.svelte';
   import SchemaForm from './SchemaForm.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { exportFormat, importFormat, type CustomFormat, type Spec } from '../lib/customformat.ts';
   import type { Instance } from '../lib/instances.ts';
+  import type { ArrType } from '../lib/wanted.ts';
   import { draftOf, fieldsFrom, type Draft, type Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
+  import { offer } from '../lib/pagetools.svelte.ts';
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(`/api/i/${instance.id}/api/v3/customformat`);
@@ -30,6 +34,7 @@
   let removing = $state<CustomFormat | null>(null);
   let removeOpen = $state(false);
 
+  let parseOpen = $state(false);
   let importOpen = $state(false);
   let importText = $state('');
   let importError = $state('');
@@ -103,6 +108,7 @@
   async function remove() {
     if (!removing?.id) return;
     await request('DELETE', `${base}/${removing.id}`);
+    open = false;
     toast(t('arr.deleted', { name: removing.name }));
     await load();
   }
@@ -138,8 +144,16 @@
   }
 
   const blank = (): CustomFormat => ({ name: '', includeCustomFormatWhenRenaming: false, specifications: [] });
+
+  offer(() => ({
+    tools: [
+      { label: t('parse.title'), icon: 'search', onclick: () => (parseOpen = true) },
+      { label: t('cf.import'), icon: 'download', onclick: startImport },
+    ],
+  }));
 </script>
 
+<section class="cards">
 <div class="bar">
   <h2>{t('section.customformat')}</h2>
   <span class="group">
@@ -173,6 +187,8 @@
   </table>
 {/if}
 
+</section>
+
 <Dialog bind:open title={editing?.id ? t('arr.editName', { name: editing.name }) : t('cf.add')} {busy} onrequestclose={cancel}>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
@@ -198,6 +214,7 @@
       {#each failures as f, i (i)}<Notice kind="error">{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
+        {#if look.arr && editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
         <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>
@@ -221,6 +238,8 @@
     <button class="btn primary" onclick={copy}>{t('common.copy')}</button>
   </div>
 </Dialog>
+
+<ParseDialog bind:open={parseOpen} type={instance.type as ArrType} instance={instance.id} />
 
 <ConfirmDialog bind:open={discardOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => void (open = false)}>
   <p>{editing?.name ? t('arr.discardNamed', { name: editing.name }) : t('arr.discardText')}</p>

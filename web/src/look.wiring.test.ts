@@ -23,7 +23,7 @@ test('the look is applied before the first render', () => {
 });
 
 test('every rule of arr.css is limited to the arr look', () => {
-  for (const r of all) for (const s of r.selector.split(',')) assert.ok(s.trim().startsWith('html[data-look="arr"]'), s.trim());
+  for (const r of all) for (const s of r.selector.split(/,(?![^()]*\))/)) assert.ok(s.trim().startsWith('html[data-look="arr"]'), s.trim());
 });
 
 test('text is readable on every surface of the arr look', () => {

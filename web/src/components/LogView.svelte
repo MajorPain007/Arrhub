@@ -5,6 +5,7 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
+  import { offer } from '../lib/pagetools.svelte.ts';
   import type { Instance } from '../lib/instances.ts';
   import { saveFile } from '../lib/save.ts';
   import { filterRows } from '../lib/logs.ts';
@@ -17,10 +18,11 @@
   const maxLines = 2000;
   const levels = ['', 'debug', 'info', 'warn', 'error', 'fatal'];
 
-  let { instance }: { instance: Instance } = $props();
+  let { instance, only }: { instance: Instance; only?: 'files' | 'table' } = $props();
   let base = $derived(apiBase(instance.id, instance.type));
 
-  let mode = $state<'files' | 'table'>('table');
+  let head: HTMLElement | undefined = $state();
+  let mode = $state<'files' | 'table'>(untrack(() => only ?? 'table'));
   let files = $state<LogFile[] | null>(null);
   let name = $state('');
   let text = $state<{ text: string; dropped: number } | null>(null);
@@ -127,36 +129,66 @@
     const on = auto;
     return untrack(() => (on ? poll(loadRows, 5000) : void loadRows()));
   });
+
+  if (untrack(() => only) === 'files') void loadFiles();
+
+  offer(() => ({
+    tools:
+      mode === 'files'
+        ? [
+            { label: t('log.reload'), icon: 'refresh', disabled: busy, onclick: loadFiles },
+            { label: t('log.clearFiles'), icon: 'trash', disabled: !files?.length, onclick: () => ask(updater ? 'updater' : 'files') },
+            { label: t('log.app'), icon: 'logs', group: 2, pressed: !updater, onclick: () => pickKind(false) },
+            { label: t('log.updater'), icon: 'logs', group: 2, pressed: updater, onclick: () => pickKind(true) },
+          ]
+        : [
+            { label: t('log.reload'), icon: 'refresh', disabled: busy, onclick: loadRows },
+            { label: t('log.clearEvents'), icon: 'trash', disabled: busy || !total, onclick: () => ask('events') },
+          ],
+  }));
 </script>
 
-<div class="bar">
+{#if !only}<div class="bar">
   <h2>{t('menu.logs')}</h2>
   <div class="actions">
     <button class="btn small" aria-pressed={mode === 'table'} onclick={() => show('table')}>{t('log.events')}</button>
     <button class="btn small" aria-pressed={mode === 'files'} onclick={() => show('files')}>{t('log.files')}</button>
   </div>
-</div>
+</div>{/if}
 
 {#if error}<Notice>{t('log.failed', { error })}</Notice>{/if}
 
 {#if mode === 'files'}
-  <div class="actions kinds">
+  {#if !only}<div class="actions kinds">
     <button class="btn small" aria-pressed={!updater} onclick={() => pickKind(false)}>{t('log.app')}</button>
     <button class="btn small" aria-pressed={updater} onclick={() => pickKind(true)}>{t('log.updater')}</button>
     <button class="btn small danger" disabled={!files?.length} onclick={() => ask(updater ? 'updater' : 'files')}>{t('log.clearFiles')}</button>
-  </div>
+  </div>{/if}
   {#if !files}
     {#if !error}<Skeleton rows={4} label={t('log.loadingFiles')} />{/if}
   {:else if files.length === 0}
     <p class="dim">{t('log.noFiles')}</p>
   {:else}
+    {#if only}
+      <table class="list">
+        <thead><tr><th>{t('log.file')}</th><th>{t('log.written')}</th></tr></thead>
+        <tbody>
+          {#each files as f (f.id)}
+            <tr class:on={f.filename === name}>
+              <td data-label={t('log.file')}><button class="btn small ghost" aria-pressed={f.filename === name} onclick={() => (void open(f.filename), head?.scrollIntoView({ block: 'start' }))}>{f.filename}</button></td>
+              <td data-label={t('log.written')}>{whenText(f.lastWriteTime)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
     <div class="bar">
-      <label class="inline">
+      {#if only}<h2 bind:this={head}>{name}</h2>{:else}<label class="inline">
         <span class="dim">{t('log.file')}</span>
         <select class="input" value={name} onchange={(e) => open(e.currentTarget.value)}>
           {#each files as f (f.id)}<option value={f.filename}>{f.filename} ({whenText(f.lastWriteTime)})</option>{/each}
         </select>
-      </label>
+      </label>{/if}
       <div class="actions">
         <button class="btn small" disabled={busy} onclick={() => open(name)}>{t('log.reload')}</button>
         <button class="btn small" onclick={download}>{t('log.download')}</button>

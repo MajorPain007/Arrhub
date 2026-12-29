@@ -25,7 +25,7 @@
   load();
 </script>
 
-<div class="bar"><h2>{t('section.updates')}</h2></div>
+<div class="bar tools"><h2>{t('section.updates')}</h2></div>
 <p class="dim">{t('updates.intro')}</p>
 
 {#if error}
