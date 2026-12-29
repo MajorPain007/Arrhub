@@ -1,4 +1,4 @@
-import { t, type Key } from './i18n.ts';
+import { t, type Key, type Lang } from './i18n.ts';
 
 export type Mode = 'local' | 'none' | 'oidc';
 
@@ -12,6 +12,7 @@ export type AuthStatus = {
   authenticated: boolean;
   username?: string;
   twoFactor?: boolean;
+  language?: Lang;
 };
 
 export type SetupStep = 'lang' | 'choose' | 'mfa' | Mode;

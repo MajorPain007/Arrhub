@@ -26,6 +26,14 @@ test('the app start sets the page language before the first render', () => {
   assert.ok(call < main.indexOf('mount('), 'set after mount');
 });
 
+test('the saved language of arrhub is applied before the login and set in every app', () => {
+  const app = read('App.svelte').replace(/\s+/g, ' ');
+  assert.ok(app.indexOf('useSavedLang(next.language)') < app.indexOf('status = next'), 'applied before the page shows');
+  assert.ok(app.indexOf('await prepareLang(next.language)') < app.indexOf('status = next'), 'texts are there before the page shows');
+  assert.match(read('Shell.svelte'), /followLang\(instances, status\.language\)/);
+  assert.match(state, /request\('PUT', '\/api\/language', \{ language: next \}\)/);
+});
+
 test('Settings shows the language choice next to the theme', () => {
   const markup = markupOf(read('pages/Settings.svelte'));
   assert.match(markup, /<h2>\{t\('settings\.appearance'\)\}<\/h2>\s*<LangPicker [^>]*\/>[\s\S]*?<ThemePicker \/>/);

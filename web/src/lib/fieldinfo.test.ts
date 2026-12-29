@@ -119,7 +119,7 @@ test('UI settings are never advanced', () => {
   const t = infoFor('ui', 'timeFormat', 'sonarr')!;
   assert.equal(t.label, 'Time Format');
   assert.equal(t.group, 'Dates');
-  for (const k of ['firstDayOfWeek', 'theme', 'uiLanguage', 'showRelativeDates']) assert.ok(!infoFor('ui', k, 'sonarr')!.advanced, k);
+  for (const k of ['firstDayOfWeek', 'theme', 'showRelativeDates']) assert.ok(!infoFor('ui', k, 'sonarr')!.advanced, k);
   assert.equal(infoFor('ui', 'movieRuntimeFormat', 'radarr')!.group, 'Movies');
   assert.equal(infoFor('ui', 'movieRuntimeFormat', 'sonarr'), undefined);
 });

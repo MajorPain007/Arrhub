@@ -11,6 +11,7 @@
   import { afterLogin, screenFor, type AuthStatus } from './lib/auth.ts';
   import { closeSearches } from './lib/searches.svelte.ts';
   import { t } from './lib/i18n.ts';
+  import { prepareLang, useSavedLang } from './lib/locale.ts';
 
   let status = $state<AuthStatus | null>(null);
   let error = $state('');
@@ -20,6 +21,8 @@
       const next = await request<AuthStatus>('GET', '/api/auth/status');
       if (next.authenticated) history.replaceState(history.state, '', afterLogin(location.hash) || '#/');
       else closeSearches();
+      useSavedLang(next.language);
+      if (screenFor(next) === 'app') await prepareLang(next.language).catch(() => {});
       status = next;
       error = '';
     } catch (e) {

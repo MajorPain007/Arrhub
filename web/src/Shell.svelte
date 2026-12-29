@@ -40,7 +40,7 @@
   import { poll } from './lib/poll.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
   import { keepScroll } from './lib/scroll.ts';
-  import { followApps, followFormats } from './lib/locale.ts';
+  import { followFormats, followLang } from './lib/locale.ts';
   import { watchSession } from './lib/clientlog.ts';
   import { t, useApp } from './lib/i18n.ts';
 
@@ -63,7 +63,7 @@
     try {
       instances = await request<Instance[]>('GET', '/api/instances');
       error = '';
-      void followApps(instances);
+      void followLang(instances, status.language).catch(() => {});
     } catch (e) {
       error = messageOf(e);
     }

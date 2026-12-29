@@ -213,8 +213,8 @@ test('every notification service of the original has categories, its events and 
   assert.equal(field('notifications', 'ntfosd', 'ntfosd_enable'), undefined);
 });
 
-test('general offers the color scheme and the language as choices like SABnzbd stores them and a backup group, the locked list covers every locked key shown there', () => {
-  assert.equal(field('general', 'misc', 'language')?.kind, 'select');
+test('general offers the color scheme as SABnzbd stores it and a backup group, the language is set for all apps in arrhub, the locked list covers every locked key shown there', () => {
+  assert.equal(field('general', 'misc', 'language'), undefined);
   const values = (key: string) => field('general', 'misc', key)?.options?.map((o) => o.value);
   assert.deepEqual(values('web_color'), ['Auto', 'Light', 'Night']);
   assert.ok(area('general').groups.some((g) => g.backup));

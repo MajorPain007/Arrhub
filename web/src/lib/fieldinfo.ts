@@ -61,7 +61,6 @@ const ui: Entry[] = [
   e('style', 'theme'),
   e('style', 'enableColorImpairedMode'),
   e('language', 'movieInfoLanguage', { only: 'radarr', note: 'reload' }),
-  e('language', 'uiLanguage', { note: 'reload' }),
 ];
 
 const host: Entry[] = [

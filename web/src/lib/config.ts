@@ -73,7 +73,7 @@ const absent = ['firstDayOfWeek', 'calendarWeekColumnHeader'];
 
 export function fieldsOf(config: Config, type: string, risk: (key: string) => boolean = () => false, path = ''): CfgField[] {
   return Object.keys(config)
-    .filter((key) => key !== 'id' && !(type === 'prowlarr' && absent.includes(key)))
+    .filter((key) => key !== 'id' && key !== 'uiLanguage' && !(type === 'prowlarr' && absent.includes(key)))
     .map((key, order) => {
       const v = config[key];
       const options = optionsFor(key, type, v);

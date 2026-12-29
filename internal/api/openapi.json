@@ -2024,6 +2024,55 @@
         }
       }
     },
+    "/api/language": {
+      "put": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Save the language",
+        "description": "Language of arrhub, the same for all devices. The web interface then sets it in every app. GET /api/auth/status returns it.",
+        "x-arrhub-access": "full",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "language"
+                ],
+                "properties": {
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "de"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    },
     "/api/widget": {
       "get": {
         "tags": [
@@ -2620,6 +2669,14 @@
           "twoFactor": {
             "type": "boolean",
             "description": "true when the local login has a second factor. Always false without login."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "de"
+            ],
+            "description": "Language of arrhub and all apps. Missing until one is chosen."
           }
         }
       },

@@ -177,7 +177,8 @@ func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
 		Authenticated bool     `json:"authenticated"`
 		Username      string   `json:"username,omitempty"`
 		TwoFactor     bool     `json:"twoFactor"`
-	}{Mode: cur.Mode, ModeLocked: a.cfg.AuthMode != "", OIDCLocked: a.cfg.OIDCLocked(), SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
+		Language      string   `json:"language,omitempty"`
+	}{Language: a.cfg.Language(), Mode: cur.Mode, ModeLocked: a.cfg.AuthMode != "", OIDCLocked: a.cfg.OIDCLocked(), SetupRequired: cur.PasswordHash == "", Authenticated: cur.Mode == config.ModeNone}
 	if s.SetupRequired {
 		s.SetupOpen, s.SetupModes = cur.Mode != config.ModeNone && a.setupOpen(), a.setupModes()
 	}

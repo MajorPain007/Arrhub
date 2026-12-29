@@ -89,7 +89,7 @@ test('every field of the Prowlarr general and UI settings has a German label', (
   useLang('de', germanApps);
   for (const k of prowlarrHost) assert.ok(infoFor('host', k, 'prowlarr')?.label, k);
   assert.equal(infoFor('host', 'historyCleanupDays', 'prowlarr')!.label, 'Verlaufsbereinigung');
-  for (const k of ['firstDayOfWeek', 'calendarWeekColumnHeader', 'shortDateFormat', 'longDateFormat', 'timeFormat', 'showRelativeDates', 'enableColorImpairedMode', 'uiLanguage', 'theme']) assert.ok(infoFor('ui', k, 'prowlarr')?.label, k);
+  for (const k of ['firstDayOfWeek', 'calendarWeekColumnHeader', 'shortDateFormat', 'longDateFormat', 'timeFormat', 'showRelativeDates', 'enableColorImpairedMode', 'theme']) assert.ok(infoFor('ui', k, 'prowlarr')?.label, k);
   useLang('en');
 });
 

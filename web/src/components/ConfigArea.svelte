@@ -37,7 +37,7 @@
 
   let languages = $state<Option[]>([]);
   let fields = $derived(
-    config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)).map((f) => (languages.length && /^(ui|movieInfo)Language$/.test(f.key) ? { ...f, kind: 'select' as const, options: languages } : f)) : [],
+    config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)).map((f) => (languages.length && f.key === 'movieInfoLanguage' ? { ...f, kind: 'select' as const, options: languages } : f)) : [],
   );
   $effect(() => {
     dirty = config !== null && JSON.stringify(draft) !== start;
@@ -57,9 +57,10 @@
 
   async function load() {
     try {
-      if (path === 'ui') languages = await languageOptions(instance);
-      config = await request<Config>('GET', `${base}/config/${path}`);
-      draft = draftOfConfig(config);
+      const got = await request<Config>('GET', `${base}/config/${path}`);
+      if ('movieInfoLanguage' in got) languages = await languageOptions(instance);
+      config = got;
+      draft = draftOfConfig(got);
       start = JSON.stringify(draft);
       error = '';
       if (path === 'naming') await preview();

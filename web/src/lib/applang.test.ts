@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appLanguages, commonLang, languageId, languageOf, type UiConfig } from './applang.ts';
+import { fieldsOf } from './config.ts';
 import { own } from './i18n.ts';
 
 const list = [{ id: 1, name: 'English' }, { id: 2, name: 'French' }, { id: 4, name: 'German' }];
@@ -23,9 +24,14 @@ test('an app in a language arrhub does not offer has none, so its texts are not 
   assert.equal(languageOf(ui(9), list), undefined);
 });
 
-test('arrhub is German only when every app is, so two languages never mix', () => {
+test('without a saved language arrhub takes over the one all apps share', () => {
   assert.equal(commonLang(['de', 'de']), 'de');
-  assert.equal(commonLang(['de', undefined]), 'en');
-  assert.equal(commonLang(['de', 'en']), 'en');
-  assert.equal(commonLang([undefined]), 'en');
+  assert.equal(commonLang(['en']), 'en');
+  assert.equal(commonLang(['de', 'en']), undefined);
+  assert.equal(commonLang(['de', undefined]), undefined);
+  assert.equal(commonLang([]), undefined);
+});
+
+test('the language of an app cannot be set apart from arrhub', () => {
+  assert.deepEqual(fieldsOf({ id: 1, uiLanguage: 1, theme: 'dark' }, 'sonarr', undefined, 'ui').map((f) => f.key), ['theme']);
 });

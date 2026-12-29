@@ -26,7 +26,7 @@ export function languageOf(config: UiConfig, list: AppLanguage[]): Lang | undefi
   return appLanguages.find((l) => config.uiLanguage === (typeof config.uiLanguage === 'string' ? l : languageId(list, l)));
 }
 
-export const commonLang = (langs: (Lang | undefined)[]): Lang => (langs.every((l) => l === 'de') ? 'de' : 'en');
+export const commonLang = (langs: (Lang | undefined)[]): Lang | undefined => (langs.every((l) => l === langs[0]) ? langs[0] : undefined);
 
 const listOf = (i: Instance) => (i.type === 'prowlarr' ? Promise.resolve([]) : request<AppLanguage[]>('GET', `${apiBase(i.id, i.type)}/language`));
 
@@ -57,10 +57,11 @@ async function setOne(i: Instance, lang: Lang): Promise<void> {
   await request('PUT', `${apiBase(i.id, i.type)}/config/ui/${config.id}`, { ...config, uiLanguage });
 }
 
-export async function setAppLanguage(instances: Instance[], lang: Lang): Promise<string[]> {
+export type LanguageFailure = { instance: Instance; error: string };
+
+export async function setAppLanguage(instances: Instance[], lang: Lang): Promise<LanguageFailure[]> {
   const results = await Promise.allSettled(instances.map((i) => setOne(i, lang)));
-  return results.flatMap((r, n) => (r.status === 'rejected' ? [`${instances[n].name}: ${messageOf(r.reason)}`] : []));
+  return results.flatMap((r, n) => (r.status === 'rejected' ? [{ instance: instances[n], error: messageOf(r.reason) }] : []));
 }
 
-export const languageOptions = async (i: Instance): Promise<Option[]> =>
-  i.type === 'prowlarr' ? request<Option[]>('GET', `${apiBase(i.id, i.type)}/localization/options`) : (await listOf(i)).filter((l) => l.id > 0).map((l) => ({ value: l.id, name: l.name }));
+export const languageOptions = async (i: Instance): Promise<Option[]> => (await listOf(i)).filter((l) => l.id > 0).map((l) => ({ value: l.id, name: l.name }));

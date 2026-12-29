@@ -1,4 +1,3 @@
-import { endonym } from './langname.ts';
 import { sabCall, type Call } from './activity.ts';
 import { ApiError, errorMessage, messageOf, request } from './api.ts';
 import { t, type Key } from './i18n.ts';
@@ -65,8 +64,6 @@ const dupes = () => named('sab.dupes', '0', '4', '2', '3', '1');
 const pauseFail = () => named('sab.pauseFail', '0', '1', '2');
 const noScript = () => [{ value: sabNone, name: t('sab.none') }];
 
-export const sabLanguages = ['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'he', 'it', 'nb', 'nl', 'pl', 'pt_BR', 'ro', 'ru', 'sr', 'sv', 'tr', 'zh_CN'];
-const languages = () => sabLanguages.map((value) => ({ value, name: endonym(value) }));
 
 const general = (): SabGroup[] => [
   { label: t('sab.g.connection'), fields: [
@@ -82,7 +79,6 @@ const general = (): SabGroup[] => [
   ] },
   { label: t('sab.g.webServer'), fields: [
     f('misc', 'web_color', 'select', { options: named('sab.color', 'Auto', 'Light', 'Night') }),
-    f('misc', 'language', 'select', { options: languages() }),
   ] },
   { label: t('section.switches'), fields: [
     f('misc', 'auto_browser', 'switch'),
