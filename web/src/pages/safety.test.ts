@@ -32,7 +32,7 @@ test('Activity removes from the client only by default and locks a row while its
     'busy.grab = true;',
     'delete busy.grab;',
     "{ label: t('act.grabSelected'), icon: 'download', part: 1, disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },",
-    "{ label: t('act.removeSelected'), icon: 'trash', part: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },",
+    "{ label: t('act.removeSelected'), icon: 'close', part: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },",
     'disabled={busy[key]}',
     'disabled={busy[item.key]}',
     'disabled={busy[item.key]}',
@@ -62,11 +62,11 @@ test('Detail deletes without files and exclusion and edits without moving by def
     'const call = editCall(type, instance.id, item!, form, pathChanged(item!, form) && moveFiles);',
     'edit: askEdit,',
     'delete: askDelete,',
+    'ondelete={() => ((editing = false), askDelete())}',
     'bind:checked={moveFiles}',
-    "label={deleteFiles ? t('detail.deleteWithFiles') : t('common.delete')}",
-    '{#if deleteFiles}',
-    'bind:checked={deleteFiles}',
     'bind:checked={exclusion}',
+    'bind:checked={deleteFiles}',
+    '{#if deleteFiles}',
   ], why);
 });
 
@@ -80,9 +80,9 @@ test('Library bulk edit does not move and bulk delete adds no exclusion by defau
     'function askDelete() {',
     '({ exclusion } = bulkDeleteDefaults());',
     'const call = bulkDeleteCall(type, instance.id, selected, exclusion);',
+    'onclick={() => askEdit([i.id])}',
     'onclick={() => askEdit()}',
     'onclick={askDelete}',
-    'onclick={() => askEdit([i.id])}',
     'bind:checked={moveFiles}',
     'bind:checked={exclusion}',
   ], why);
@@ -96,14 +96,14 @@ test('Detail locks its buttons until a command ends', () => {
     'busy = true;',
     'busy = false;',
     'busy = false;',
-    "detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? t('detail.collapseAll') : t('detail.expandAll')) : a.label, group: a.group, end: a.key === 'expand', icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
+    "detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? t('detail.collapseAll') : t('detail.expandAll')) : a.label, group: a.group, end: a.key === 'expand', icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item || (a.key === 'rename' && !total), onclick: doing[a.key] })),",
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
-    'disabled={busy}',
-    'disabled={busy}',
+    'disabled={busy || !g.size}',
+    'disabled={busy || !g.size}',
     'disabled={busy}',
     'disabled={busy}',
     '{busy}',
@@ -152,7 +152,7 @@ test('destructive actions run only through a danger ConfirmDialog', () => {
   guarded('components/FilesDialog', 'remove', /onclick=\{ask\}/);
   guarded('components/Blocklist', 'remove', /open = true;/);
   guarded('components/Blocklist', 'clearAll', /\(clearing = true\)/);
-  guarded('ActivityHistory', 'markAsFailed', /onclick=\{\(\) => \{ failing = item; failOpen = true; \}\}/);
+  guarded('ActivityHistory', 'markAsFailed', /onclick=\{\(\) => \{ failing = info; infoOpen = false; failOpen = true; \}\}/);
   guarded('Detail', 'remove', /delete: askDelete,/);
   guarded('components/ProviderArea', 'remove', /\(removeOpen = true\)/);
   guarded('components/CustomFormats', 'remove', /\(removeOpen = true\)/);
@@ -167,10 +167,10 @@ test('destructive actions run only through a danger ConfirmDialog', () => {
   guarded('pages/Activity', 'remove', /removeOpen = true;/);
 });
 
-test('a rejected release is downloaded only after a danger confirmation', () => {
+test('a release the app cannot match to a title is downloaded only after a confirmation', () => {
   const src = source('components/SearchDialog');
-  assert.match(src, /if \(!row\.rejected\) return void grabNow\(row\);\n\s+grabbing = row;\n\s+confirming = true;/);
-  assert.match(src, /<ConfirmDialog bind:open=\{confirming\}[^\n]* danger onconfirm=\{\(\) => grab\(grabbing!\)\}>/);
+  assert.match(src, /if \(row\.allowed\) return void grabNow\(row\);\n\s+grabbing = row;\n\s+confirming = true;/);
+  assert.match(src, /<ConfirmDialog bind:open=\{confirming\}[^\n]* onconfirm=\{\(\) => grab\(grabbing!\)\}>/);
   assert.equal(src.match(/\bgrab\(/g)?.length, 3);
 });
 
@@ -232,8 +232,8 @@ test('Library renames only from the preview dialog after a confirm and never mov
     'let renaming = $state(false);',
     'tagging = true;',
     "if (!monitorHow) throw new Error(t('monitoring.choose'));",
-    'onclick={() => ((monitorHow = \'\'), (monitoring = true))}',
     'onclick={() => (renaming = true)}',
+    'onclick={() => ((monitorHow = \'\'), (monitoring = true))}',
     'bind:open={tagging}',
     'bind:open={monitoring}',
     '<option value="">{t(\'monitoring.chooseOption\')}</option>',

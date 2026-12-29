@@ -15,7 +15,11 @@ function walk(dir) {
 
 function scanScript(file, text, offsetLine) {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, text);
+  const open = [];
   for (let k = scanner.scan(); k !== ts.SyntaxKind.EndOfFileToken; k = scanner.scan()) {
+    if (k === ts.SyntaxKind.CloseBraceToken && open.pop()) k = scanner.reScanTemplateToken(false);
+    if (k === ts.SyntaxKind.OpenBraceToken) open.push(false);
+    if (k === ts.SyntaxKind.TemplateHead || k === ts.SyntaxKind.TemplateMiddle) open.push(true);
     if (k === ts.SyntaxKind.SingleLineCommentTrivia || k === ts.SyntaxKind.MultiLineCommentTrivia) {
       const line = text.slice(0, scanner.getTokenStart()).split('\n').length + offsetLine;
       found.push(`${file}:${line}: ${scanner.getTokenText().slice(0, 60)}`);

@@ -1,15 +1,15 @@
 import { createSubscriber } from 'svelte/reactivity';
 import { en } from '../lang/en.ts';
 import { de } from '../lang/de.ts';
+import { appKeys } from '../lang/apps.ts';
 
 export type Text = string | { one: string; other: string };
 export type Key = keyof typeof en;
 export type Vars = Record<string, string | number>;
 
-export const LANGS = ['en', 'de'] as const;
-export type Lang = (typeof LANGS)[number];
+export type Lang = string;
 
-export const texts: Record<Lang, Partial<Record<Key, Text>>> = { en, de };
+export const own: Record<string, Partial<Record<Key, Text>>> = { en, de };
 
 const KEY = 'arrhub.lang';
 
@@ -22,8 +22,7 @@ function stored(storage: Pick<Storage, 'getItem'>): string | null {
 }
 
 export function langOf(storage: Pick<Storage, 'getItem'>, languages: readonly string[]): Lang {
-  const choice = stored(storage);
-  return LANGS.find((l) => l === choice) ?? (/^de(-|$)/i.test(languages[0] ?? '') ? 'de' : 'en');
+  return stored(storage) || (/^de(-|$)/i.test(languages[0] ?? '') ? 'de' : 'en');
 }
 
 export function saveLang(storage: Pick<Storage, 'setItem'>, lang: Lang): void {
@@ -34,9 +33,23 @@ export function saveLang(storage: Pick<Storage, 'setItem'>, lang: Lang): void {
   }
 }
 
+export type AppTexts = Record<string, Record<string, string>>;
+
+let fromApps: AppTexts = {};
+let open = '';
+let current: Record<string, string> = {};
+
+const merge = () => (current = Object.assign({}, fromApps.prowlarr, fromApps.radarr, fromApps.sonarr, fromApps[open]));
+
+function appText(key: Key): string | undefined {
+  const names = (appKeys[key] ?? '').split('|');
+  const hit = (texts: Record<string, string> = {}) => names.map((n) => texts[n]).find(Boolean);
+  return hit(fromApps[open]) ?? hit(current);
+}
+
 export function translate(lang: Lang, key: Key, vars: Vars = {}): string {
-  const text = texts[lang][key] ?? en[key];
-  const form = typeof text === 'string' ? text : new Intl.PluralRules(lang).select(Number(vars.count)) === 'one' ? text.one : text.other;
+  const text = (appText(key) ?? own[lang]?.[key] ?? en[key]) as Text;
+  const form = typeof text === 'string' ? text : new Intl.PluralRules(lang.replace('_', '-')).select(Number(vars.count)) === 'one' ? text.one : text.other;
   return form.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all));
 }
 
@@ -52,8 +65,17 @@ export function lang(): Lang {
   return active;
 }
 
-export function useLang(next: Lang): void {
+export function useLang(next: Lang, texts: AppTexts = {}): void {
   active = next;
+  fromApps = texts;
+  merge();
+  changed();
+}
+
+export function useApp(type = ''): void {
+  if (type === open) return;
+  open = type;
+  merge();
   changed();
 }
 

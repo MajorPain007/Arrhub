@@ -23,25 +23,23 @@ test('shelfPosterUrl is empty without an id', () => {
 });
 
 test('banners use heroUrl and never fanart-1280', () => {
-  for (const n of ['Activity', 'Dashboard']) {
-    const s = page(n);
-    const b = backdrops(s);
-    assert.ok(b.length > 0, n);
-    for (const t of b) {
-      assert.ok(!t.includes('fanart-1280'), n);
-      assert.match(t, /heroUrl/, n);
-    }
-    assert.ok(!s.includes('fanart-1280'), n);
+  const n = 'Dashboard';
+  const s = page(n);
+  const b = backdrops(s);
+  assert.ok(b.length > 0, n);
+  for (const t of b) {
+    assert.ok(!t.includes('fanart-1280'), n);
+    assert.match(t, /heroUrl/, n);
   }
+  assert.ok(!s.includes('fanart-1280'), n);
 });
 
 test('poster shelves use shelfPosterUrl', () => {
-  for (const n of ['Activity', 'Dashboard']) {
-    const lifts = page(n).match(/<Poster lift src=\{[^\n]*\}/g) ?? [];
-    assert.ok(lifts.length > 0, n);
-    for (const t of lifts) {
-      assert.match(t, /shelfPosterUrl/, n);
-      assert.ok(!/[^f]posterUrl|^posterUrl/.test(t.replace('shelfPosterUrl', '')), n);
-    }
+  const n = 'Dashboard';
+  const lifts = page(n).match(/<Poster lift src=\{[^\n]*\}/g) ?? [];
+  assert.ok(lifts.length > 0, n);
+  for (const t of lifts) {
+    assert.match(t, /shelfPosterUrl/, n);
+    assert.ok(!/[^f]posterUrl|^posterUrl/.test(t.replace('shelfPosterUrl', '')), n);
   }
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { episodeCell, episodeColumns, episodeColumnsKey, storedEpisodeColumns, toggleEpisodeColumn } from './epcolumns.ts';
+import { episodeCell, episodeColumns, episodeColumnsKey, storedEpisodeColumns } from './epcolumns.ts';
 import type { Episode } from './detail.ts';
 
 const ep = (o: Partial<Episode> = {}): Episode => ({ id: 1, seasonNumber: 1, episodeNumber: 1, title: 'T', hasFile: false, monitored: true, ...o });
@@ -54,31 +54,6 @@ test('nothing stored, broken json or a non-array give an empty list', () => {
   assert.deepEqual(storedEpisodeColumns('null'), []);
 });
 
-test('toggling turns a column on in column order and off again', () => {
-  assert.deepEqual(toggleEpisodeColumn([], 'size'), ['size']);
-  assert.deepEqual(toggleEpisodeColumn(['score'], 'absolute'), ['absolute', 'score']);
-  assert.deepEqual(toggleEpisodeColumn(['absolute', 'score'], 'audio'), ['absolute', 'audio', 'score']);
-  assert.deepEqual(toggleEpisodeColumn(['absolute', 'size'], 'size'), ['absolute']);
-  assert.deepEqual(toggleEpisodeColumn(['size'], 'size'), []);
-});
-
-test('toggling an out-of-order list still returns column order', () => {
-  assert.deepEqual(toggleEpisodeColumn(['score', 'size'], 'runtime'), ['runtime', 'size', 'score']);
-  assert.deepEqual(toggleEpisodeColumn(['score', 'size'], 'relativePath'), ['relativePath', 'size', 'score']);
-});
-
-test('toggling an unknown key changes nothing', () => {
-  assert.deepEqual(toggleEpisodeColumn(['size'], 'bogus'), ['size']);
-  assert.deepEqual(toggleEpisodeColumn([], ''), []);
-});
-
-test('toggling does not change its input', () => {
-  const list = ['score', 'size'];
-  toggleEpisodeColumn(list, 'runtime');
-  toggleEpisodeColumn(list, 'size');
-  assert.deepEqual(list, ['score', 'size']);
-});
-
 test('absolute number is shown as text and empty when missing', () => {
   assert.equal(episodeCell('absolute', ep({ absoluteEpisodeNumber: 42 })), '42');
   assert.equal(episodeCell('absolute', ep()), '');
@@ -93,7 +68,7 @@ test('runtime uses the minutes format and is empty when missing or zero', () => 
 });
 
 test('size comes from the file and is empty without one', () => {
-  assert.equal(episodeCell('size', withFile({ size: 1073741824 })), '1.0 GB');
+  assert.equal(episodeCell('size', withFile({ size: 1073741824 })), '1 GiB');
   assert.equal(episodeCell('size', ep()), '');
 });
 

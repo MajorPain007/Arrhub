@@ -69,7 +69,7 @@
   {:else if answer}
     {#each answer.failed as f (f)}<Notice>{t('media.failed', { name: f.name, error: messageOf(f.reason) })}</Notice>{/each}
     {#if answer.found.length}
-      <ResultList results={answer.found} type={(f) => f.type} label={t('media.download')} {status} onadd={choose} />
+      <ResultList results={answer.found} type={(f) => f.type} {status} onadd={choose} />
     {:else if !answer.failed.length}
       <p class="dim">{t('add.noResults')}</p>
     {/if}

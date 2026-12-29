@@ -129,3 +129,16 @@ export function importCall(type: ArrType, instance: string, rows: ManualRow[], m
 }
 
 export const defaultImportMode = (): ImportMode => 'copy';
+
+export type Recent = { folder: string; used: string };
+
+export function readRecent(raw: string | null): Recent[] {
+  try {
+    const list = JSON.parse(raw ?? '[]');
+    return Array.isArray(list) ? list.filter((r) => typeof r?.folder === 'string' && typeof r?.used === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export const moveCall = (type: ArrType, instance: string, path: string): Call => ({ method: 'POST', path: `/api/i/${encodeURIComponent(instance)}/api/v3/command`, body: { name: type === 'sonarr' ? 'DownloadedEpisodesScan' : 'DownloadedMoviesScan', path, importMode: 'Move' } });

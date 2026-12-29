@@ -21,6 +21,10 @@ export type CalendarItem = {
   finale?: string;
   special?: boolean;
   cutoffUnmet?: boolean;
+  premiere?: boolean;
+  monitored: boolean;
+  genres?: string[];
+  certification?: string;
   id: number;
 };
 
@@ -65,14 +69,15 @@ function shifted(day: string, by: number): string {
 const addDays = (anchor: Date, by: number) => new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + by);
 
 export function visibleDays(view: CalendarView, anchor: Date, firstDay: number): string[] {
-  if (view === 'month' || view === 'agenda') return monthGrid(anchor.getFullYear(), anchor.getMonth(), firstDay).flat().map((c) => c.day);
+  if (view === 'agenda') return Array.from({ length: 33 }, (_, i) => dayKey(addDays(anchor, i - 1)));
+  if (view === 'month') return monthGrid(anchor.getFullYear(), anchor.getMonth(), firstDay).flat().map((c) => c.day);
   if (view === 'day') return [dayKey(anchor)];
-  const start = view === 'week' ? addDays(anchor, -((anchor.getDay() - firstDay + 7) % 7)) : anchor;
+  const start = addDays(anchor, view === 'week' ? -((anchor.getDay() - firstDay + 7) % 7) : -1);
   return Array.from({ length: 7 }, (_, i) => dayKey(addDays(start, i)));
 }
 
 export function stepAnchor(view: CalendarView, anchor: Date, by: number): Date {
-  if (view === 'month' || view === 'agenda') return new Date(anchor.getFullYear(), anchor.getMonth() + by, 1);
+  if (view === 'month') return new Date(anchor.getFullYear(), anchor.getMonth() + by, 1);
   return addDays(anchor, by * (view === 'day' ? 1 : 7));
 }
 
@@ -96,11 +101,6 @@ export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
 
 const instanceColors = 6;
 
-export function colorOf(instance: string, ids: string[]): string {
-  const i = ids.indexOf(instance);
-  return `var(--c${(i < 0 ? 0 : i) % instanceColors + 1})`;
-}
-
 export const kindLabel = (kind: CalendarItem['kind']): string => t(`calendar.kind.${kind}`);
 
 export function timeRange(item: CalendarItem): string {
@@ -109,22 +109,31 @@ export function timeRange(item: CalendarItem): string {
   return item.runtime ? `${from} - ${timeText(new Date(start.getTime() + item.runtime * 60000))}` : from;
 }
 
-export type DisplayStatus = 'downloaded' | 'downloading' | 'onair' | 'unaired' | 'unmonitored' | 'missing';
+export type DisplayStatus = 'downloaded' | 'downloading' | 'onair' | 'unaired' | 'unmonitored' | 'missing' | 'missingUnmonitored';
 
 export function displayStatus(item: CalendarItem, downloading: boolean, now: Date): DisplayStatus {
-  if (item.status === 'downloaded') return 'downloaded';
+  const movie = item.type === 'radarr';
+  if (item.status === 'downloaded') return movie && !item.monitored ? 'unmonitored' : 'downloaded';
   if (downloading) return 'downloading';
   const start = new Date(item.date).getTime();
+  if (movie && item.status === 'unmonitored') return start > now.getTime() ? 'unaired' : 'missingUnmonitored';
   const wanted = item.status === 'upcoming' || item.status === 'missing';
-  if (wanted && item.kind === 'episode' && item.runtime && start <= now.getTime() && now.getTime() < start + item.runtime * 60000) return 'onair';
+  if (wanted && !movie && item.runtime && start <= now.getTime() && now.getTime() < start + item.runtime * 60000) return 'onair';
   return item.status === 'upcoming' ? 'unaired' : item.status;
 }
 
-export const displayStatuses: DisplayStatus[] = ['unaired', 'onair', 'downloading', 'unmonitored', 'missing', 'downloaded'];
+const legends: Record<CalendarItem['type'], DisplayStatus[]> = {
+  sonarr: ['unaired', 'unmonitored', 'onair', 'missing', 'downloading', 'downloaded'],
+  radarr: ['downloaded', 'unmonitored', 'missing', 'missingUnmonitored', 'downloading', 'unaired'],
+};
 
-export const displayLabel = (status: DisplayStatus): string => t(`calendar.status.${status}`);
+export function displayLabel(status: DisplayStatus, type: CalendarItem['type']): string {
+  return status === 'missingUnmonitored' ? t('calendar.movie.missingUnmonitored') : type === 'radarr' && status !== 'onair' ? t(`calendar.movie.${status}`) : t(`calendar.status.${status}`);
+}
 
-export const shownItems = (items: CalendarItem[], monitoredOnly: boolean): CalendarItem[] => (monitoredOnly ? items.filter((i) => i.status !== 'unmonitored') : items);
+export const legendOf = (type: CalendarItem['type']): { status: DisplayStatus; label: string }[] => legends[type].map((status) => ({ status, label: displayLabel(status, type) }));
+
+export const shownItems = (items: CalendarItem[], monitoredOnly: boolean): CalendarItem[] => (monitoredOnly ? items.filter((i) => i.monitored) : items);
 
 const groupKey = (it: CalendarItem) => `${it.instance}/${it.seriesId}/${dayOf(it)}`;
 
@@ -162,13 +171,17 @@ export const calendarOptionsKey = 'arrhub.calendar.options';
 export const calendarViewKey = 'arrhub.calendar.view';
 export const calendarFilterKey = 'arrhub.calendar.filter';
 
-export type CalendarOptions = { collapse: boolean; info: boolean; finale: boolean; special: boolean; cutoff: boolean; color: boolean };
+const optionDefaults = { collapse: false, info: true, movieInfo: true, cinema: true, digital: true, physical: true, finale: false, special: false, cutoff: false, color: false };
 
-const optionKeys: (keyof CalendarOptions)[] = ['collapse', 'info', 'finale', 'special', 'cutoff', 'color'];
+export type CalendarOptions = typeof optionDefaults;
 
-export const calendarOptionLabels = (): { key: keyof CalendarOptions; label: string }[] => optionKeys.map((key) => ({ key, label: t(`calendar.option.${key}`) }));
+const optionKeys: Record<CalendarItem['type'], (keyof CalendarOptions)[]> = {
+  sonarr: ['collapse', 'info', 'finale', 'special', 'cutoff', 'color'],
+  radarr: ['movieInfo', 'cinema', 'digital', 'physical', 'cutoff', 'color'],
+};
 
-const optionDefaults: CalendarOptions = { collapse: false, info: true, finale: true, special: true, cutoff: true, color: false };
+export const calendarOptionLabels = (types: CalendarItem['type'][]): { key: keyof CalendarOptions; label: string; help: string }[] =>
+  [...new Set(types.flatMap((type) => optionKeys[type]))].map((key) => ({ key, label: t(`calendar.option.${key}`), help: t(`calendar.optionHelp.${key}`) }));
 
 export function calendarOptions(raw: string | null): CalendarOptions {
   let stored: unknown;
@@ -186,9 +199,9 @@ export function calendarOptions(raw: string | null): CalendarOptions {
   return out;
 }
 
-export function storedView(raw: string | null): CalendarView {
+export function storedView(raw: string | null, fallback: CalendarView = 'week'): CalendarView {
   const v = raw?.replaceAll('"', '');
-  return calendarViews.find((c) => c === v) ?? 'week';
+  return calendarViews.find((c) => c === v) ?? fallback;
 }
 
 export const storedMonitoredOnly = (raw: string | null): boolean => raw !== 'false';

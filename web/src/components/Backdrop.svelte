@@ -60,5 +60,6 @@
     z-index: 1;
     width: 100%;
     padding: var(--s3) var(--s4);
+    color: var(--hero-txt);
   }
 </style>

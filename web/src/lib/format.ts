@@ -1,127 +1,120 @@
 import { createSubscriber } from 'svelte/reactivity';
-import type { Lang } from './i18n.ts';
+import { lang, t } from './i18n.ts';
 
-export type Formats = { date: string; time: string; decimal: string; weekStart: string };
-export type Resolved = { lang: Lang; date: string; time: '24h' | '12h'; decimal: 'comma' | 'point'; weekStart: 'monday' | 'sunday' };
+export type Formats = { shortDateFormat: string; longDateFormat: string; timeFormat: string; calendarWeekColumnHeader: string; showRelativeDates: boolean; firstDayOfWeek: number };
 
-export const DATE_FORMATS = ['DD.MM.YYYY', 'YYYY-MM-DD', 'MM/DD/YYYY', 'MM/D/YYYY', 'DD/MM/YYYY', 'DD-MM-YYYY', 'DD MMM YYYY', 'MMM D YYYY'] as const;
-export const TIME_FORMATS = ['24h', '12h'] as const;
-export const DECIMALS = ['comma', 'point'] as const;
-export const WEEK_STARTS = ['monday', 'sunday'] as const;
-export const noFormats: Formats = { date: '', time: '', decimal: '', weekStart: '' };
+export const defaultFormats: Formats = {
+  shortDateFormat: 'MMM D YYYY',
+  longDateFormat: 'dddd, MMMM D YYYY',
+  timeFormat: 'h(:mm)a',
+  calendarWeekColumnHeader: 'ddd M/D',
+  showRelativeDates: true,
+  firstDayOfWeek: 0,
+};
 
-export type System = Omit<Resolved, 'lang'>;
-
-const sundayRegions = /^(US|CA|MX|BR|JP|KR|TW|HK|PH|IL|IN|ZA)$/;
-
-export function systemFormats(region?: string): System {
-  const day = new Intl.DateTimeFormat(region, { year: 'numeric', month: '2-digit', day: '2-digit' });
-  const [year, month, date] = 'YYYY-MM-DD'.split('-');
-  const tokens: Record<string, string> = { year, month, day: date };
-  const clock = new Intl.DateTimeFormat(region, { hour: 'numeric' }).resolvedOptions().hourCycle;
-  const place = new Intl.Locale(day.resolvedOptions().locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
-  return {
-    date: day.formatToParts(new Date(2026, 11, 4)).map((p) => tokens[p.type] ?? p.value).join(''),
-    time: clock === 'h23' || clock === 'h24' ? '24h' : '12h',
-    decimal: (1.5).toLocaleString(region).includes(',') ? 'comma' : 'point',
-    weekStart: ((place.getWeekInfo?.() ?? place.weekInfo)?.firstDay ?? (sundayRegions.test(place.maximize().region ?? '') ? 7 : 1)) === 7 ? 'sunday' : 'monday',
-  };
-}
-
-export function resolveFormats(choice: Formats, system: System, lang: Lang): Resolved {
-  return {
-    lang,
-    date: choice.date || system.date,
-    time: (choice.time || system.time) as Resolved['time'],
-    decimal: (choice.decimal || system.decimal) as Resolved['decimal'],
-    weekStart: (choice.weekStart || system.weekStart) as Resolved['weekStart'],
-  };
-}
-
-let current: Resolved = resolveFormats(noFormats, systemFormats('en-US'), 'en');
+let current = defaultFormats;
 let changed = () => {};
 const track = createSubscriber((update) => {
   changed = update;
   return () => (changed = () => {});
 });
 
-function now(): Resolved {
+function now(): Formats {
   track();
   return current;
 }
 
-export function useFormats(next: Resolved): void {
+export function useFormats(next: Formats): void {
   current = next;
   changed();
 }
 
-export const locale = (): Lang => now().lang;
+export const locale = (): string => lang().replace('_', '-');
 
-export const firstWeekday = (): 0 | 1 => (now().weekStart === 'monday' ? 1 : 0);
+export const firstWeekday = (): number => now().firstDayOfWeek;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function withoutYear(pattern: string): string {
-  const tokens = [...pattern.matchAll(/YYYY|MMM|MM|DD|D/g)];
-  const i = tokens.findIndex((m) => m[0] === 'YYYY');
-  if (i < 0) return pattern;
-  if (i === 0) return (pattern.slice(0, tokens[0].index) + pattern.slice(tokens[1]?.index ?? pattern.length)).trim();
-  const end = tokens[i - 1].index + tokens[i - 1][0].length;
-  return pattern.slice(0, end) + (pattern[end] === '.' ? '.' : '');
-}
+const dayTokens = /YYYY|MMMM|MMM|MM|M|DD|D|dddd|ddd/g;
 
-function patterned(value: Date | string, withYear: boolean): string {
+function dated(value: Date | string): Date | null {
   const d = value instanceof Date ? value : new Date(value);
-  if (!value || Number.isNaN(d.getTime())) return '';
-  const f = now();
-  const parts: Record<string, string> = {
-    YYYY: String(d.getFullYear()),
-    MMM: d.toLocaleDateString(f.lang, { month: 'short' }),
-    MM: pad(d.getMonth() + 1),
-    DD: pad(d.getDate()),
-    D: String(d.getDate()),
-  };
-  const pattern = withYear ? f.date : withoutYear(f.date);
-  return pattern.replace(/YYYY|MMM|MM|DD|D/g, (token) => parts[token]);
+  return !value || Number.isNaN(d.getTime()) ? null : d;
 }
 
-export const dateText = (value: Date | string): string => patterned(value, true);
+function patterned(d: Date, pattern: string): string {
+  const name = (options: Intl.DateTimeFormatOptions) => d.toLocaleDateString(locale(), options);
+  const parts: Record<string, () => string> = {
+    YYYY: () => String(d.getFullYear()),
+    MMMM: () => name({ month: 'long' }),
+    MMM: () => name({ month: 'short' }),
+    MM: () => pad(d.getMonth() + 1),
+    M: () => String(d.getMonth() + 1),
+    DD: () => pad(d.getDate()),
+    D: () => String(d.getDate()),
+    dddd: () => name({ weekday: 'long' }),
+    ddd: () => name({ weekday: 'short' }),
+  };
+  return pattern.replace(dayTokens, (token) => parts[token]());
+}
 
-export const dayText = (value: Date | string): string => patterned(value, false);
+function show(value: Date | string, pattern: string): string {
+  const d = dated(value);
+  return d ? patterned(d, pattern) : '';
+}
 
-export function weekdayText(value: Date | string): string {
-  const day = dayText(value);
-  return day && `${new Date(value).toLocaleDateString(now().lang, { weekday: 'short' })} ${day}`;
+export const shortDateText = (value: Date | string): string => show(value, now().shortDateFormat);
+
+export const longDateText = (value: Date | string): string => show(value, now().longDateFormat);
+
+export const weekdayText = (value: Date | string): string => show(value, now().calendarWeekColumnHeader);
+
+const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+
+export function dayName(value: Date): string {
+  const away = dayNumber(value) - dayNumber(new Date());
+  if (away === 0) return t('date.today');
+  if (away === -1) return t('date.yesterday');
+  return away === 1 ? t('date.tomorrow') : patterned(value, 'dddd');
+}
+
+export function dateText(value: Date | string): string {
+  const d = dated(value);
+  if (!d) return '';
+  const away = dayNumber(d) - dayNumber(new Date());
+  if (!now().showRelativeDates || away < -1 || away > 6) return shortDateText(d);
+  if (away === 0) return typeof value === 'string' && !value.includes('T') ? t('date.today') : timeText(d);
+  return dayName(d);
 }
 
 export function timeText(value: Date | string): string {
-  const d = value instanceof Date ? value : new Date(value);
-  if (!value || Number.isNaN(d.getTime())) return '';
+  const d = dated(value);
+  if (!d) return '';
   const h = d.getHours();
-  if (now().time === '24h') return `${pad(h)}:${pad(d.getMinutes())}`;
-  return `${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
+  const m = pad(d.getMinutes());
+  if (now().timeFormat.startsWith('H')) return `${pad(h)}:${m}`;
+  return `${h % 12 || 12}${m === '00' ? '' : `:${m}`}${h < 12 ? 'am' : 'pm'}`;
 }
 
 export function dateTimeText(value: Date | string): string {
-  const date = dateText(value);
+  const date = shortDateText(value);
   return date && `${date} ${timeText(value)}`;
 }
 
-export function numberText(n: number, digits = 1): string {
-  const text = n.toFixed(digits);
-  return now().decimal === 'comma' ? text.replace('.', ',') : text;
+export function sinceText(value: Date | string): string {
+  const d = dated(value);
+  if (!d) return '';
+  const minutes = (d.getTime() - Date.now()) / 60000;
+  const size = Math.abs(minutes);
+  const [count, unit]: [number, Intl.RelativeTimeFormatUnit] = size < 45 ? [minutes, 'minute'] : size < 22 * 60 ? [minutes / 60, 'hour'] : size < 26 * 1440 ? [minutes / 1440, 'day'] : size < 320 * 1440 ? [minutes / 43200, 'month'] : [minutes / 525600, 'year'];
+  return new Intl.RelativeTimeFormat(locale()).format(Math.round(count), unit);
 }
+
+export const numberText = (n: number, digits = 1): string => n.toFixed(digits);
 
 export function sizeText(bytes: number): string {
   if (!Number.isFinite(bytes)) return '?';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} KB`;
-  const units = ['MB', 'GB', 'TB'];
-  let i = 0;
-  let n = bytes / 1024 ** 2;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${numberText(n)} ${units[i]}`;
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+  const i = Math.min(units.length - 1, Math.max(0, Math.floor(Math.log(Math.abs(bytes) || 1) / Math.log(1024))));
+  return `${Number((bytes / 1024 ** i).toFixed(1))} ${units[i]}`;
 }

@@ -127,8 +127,8 @@ test('endless animations belong only to spinner, row, shine, breathe and pulse',
   assert.deepEqual(bad, []);
 });
 
-test('no runtime dependency is added', () => {
+test('only the font and the icons come from packages, bundled at build time', () => {
   const pkg = JSON.parse(readFileSync(join(srcDir, '..', 'package.json'), 'utf8'));
   assert.deepEqual(pkg.dependencies ?? {}, {});
-  assert.deepEqual(Object.keys(pkg.devDependencies).sort(), ['@sveltejs/vite-plugin-svelte', 'svelte', 'svelte-check', 'typescript', 'vite']);
+  assert.deepEqual(Object.keys(pkg.devDependencies).sort(), ['@fontsource/roboto', '@fortawesome/free-regular-svg-icons', '@fortawesome/free-solid-svg-icons', '@sveltejs/vite-plugin-svelte', 'svelte', 'svelte-check', 'typescript', 'vite']);
 });

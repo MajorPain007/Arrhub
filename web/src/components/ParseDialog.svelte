@@ -47,7 +47,7 @@
     <p class="dim">{t('parse.nothing')}</p>
   {:else if rows}
     <dl class="parsed">
-      {#each rows as r (r.label)}<dt class="dim">{r.label}</dt><dd>{r.value}</dd>{/each}
+      {#each rows as r}<dt class="dim">{r.label}</dt><dd>{r.value}</dd>{/each}
     </dl>
   {/if}
   <div class="actions"><button class="btn" onclick={() => (open = false)}>{t('common.close')}</button></div>

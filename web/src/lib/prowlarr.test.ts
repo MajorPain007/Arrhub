@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { pageOf } from './apps.ts';
 import { t, useLang } from './i18n.ts';
 import { appMenu, isActive, place } from './menu.ts';
-import { indexerFacts, languageText, languagesOf, newIndexer, pickDefinitions, privacyText } from './prowlarr.ts';
+import { indexerRows, languageText, languagesOf, newIndexer, pickDefinitions, privacyText, sortIndexers } from './prowlarr.ts';
 import { areaBase, bulkDeleteCall, bulkEditCall, manageChange, manageFlagsOf, type Provider } from './providers.ts';
 import { parseHash } from './router.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const indexer = (over: Partial<Provider> = {}): Provider => ({ id: 7, name: 'Mock', implementation: 'Newznab', implementationName: 'Newznab', fields: [], enable: true, protocol: 'usenet', priority: 25, appProfileId: 1, tags: [2], ...over });
 
@@ -24,34 +25,34 @@ test('the Prowlarr menu starts with the indexers and the start page shows them',
   assert.deepEqual(appMenu('prowlarr').filter((m) => isActive(m, at)).map((m) => m.label), ['Indexers']);
 });
 
-test('a row shows status, protocol, priority, app profile and tags', () => {
-  const f = indexerFacts(indexer(), lists, now);
-  assert.deepEqual(f.state, { label: 'Enabled', tone: 'ok' });
-  assert.equal(f.protocol, 'Usenet');
-  assert.equal(f.priority, 25);
-  assert.equal(f.profile, 'Standard');
-  assert.deepEqual(f.tags, ['anime']);
-  assert.equal(indexerFacts(indexer({ protocol: 'torrent', tags: [3, 9], appProfileId: 4 }), lists, now).protocol, 'Torrent');
-  assert.deepEqual(indexerFacts(indexer({ tags: [3, 9] }), lists, now).tags, ['kids', '9']);
-  assert.equal(indexerFacts(indexer({ appProfileId: 4 }), lists, now).profile, '4');
+test('a row shows state, protocol, privacy, priority, sync profile and categories', () => {
+  const [r] = indexerRows([indexer({ privacy: 'private', capabilities: { categories: [{ id: 5000, name: 'TV', subCategories: [{ id: 5040, name: 'TV/HD' }] }, { id: 100001, name: 'own' }] } })], lists, now);
+  assert.deepEqual([r.state, r.until, r.protocol, r.privacyTone, r.priority, r.profile, r.categories], ['enabled', '', 'usenet', 'info', 25, 'Standard', ['TV']]);
+  assert.deepEqual(r.tree.map((c) => [c.name, c.sub]), [['TV', false], ['TV/HD', true]]);
+  assert.equal(indexerRows([indexer({ appProfileId: 4 })], lists, now)[0].profile, '');
 });
 
 test('a disabled indexer is disabled, one switched off for failures shows until when', () => {
-  assert.deepEqual(indexerFacts(indexer({ enable: false }), lists, now).state, { label: 'Disabled', tone: 'dim' });
-  const statuses = [{ indexerId: 7, disabledTill: '2026-12-14T12:30:00Z' }, { indexerId: 8, disabledTill: '2026-12-14T13:00:00Z' }];
-  const off = indexerFacts(indexer(), { ...lists, statuses }, now).state;
-  assert.equal(off.tone, 'err');
-  assert.match(off.label, /^Disabled until .*2026/);
-  assert.deepEqual(indexerFacts(indexer(), { ...lists, statuses: [{ indexerId: 7, disabledTill: '2026-12-14T09:00:00Z' }] }, now).state, { label: 'Enabled', tone: 'ok' });
-  assert.deepEqual(indexerFacts(indexer({ id: 8, enable: false }), { ...lists, statuses }, now).state.tone, 'dim');
+  const row = (over: Partial<Provider>, disabledTill?: string) => indexerRows([indexer(over)], { ...lists, statuses: disabledTill ? [{ indexerId: 7, disabledTill }] : [] }, now)[0];
+  assert.equal(row({ enable: false }).state, 'disabled');
+  assert.equal(row({ redirect: true }).state, 'redirected');
+  const off = row({}, '2026-12-14T12:30:00Z');
+  assert.equal(off.state, 'failing');
+  assert.match(off.until, /2026/);
+  assert.equal(row({}, '2026-12-14T09:00:00Z').state, 'enabled');
+  assert.deepEqual([row({ enable: false }, '2026-12-14T12:30:00Z').state, row({ enable: false }, '2026-12-14T12:30:00Z').until], ['disabled', '']);
+});
+
+test('indexers sort by number and by name, equal ones by name', () => {
+  const rows = indexerRows([indexer({ id: 1, name: 'b', priority: 9 }), indexer({ id: 2, name: 'a', priority: 25 }), indexer({ id: 3, name: 'c', priority: 9 })], lists, now);
+  assert.deepEqual(sortIndexers(rows, 'priority', true).map((r) => r.id), [1, 3, 2]);
+  assert.deepEqual(sortIndexers(rows, 'name', false).map((r) => r.id), [3, 1, 2]);
 });
 
 test('the indexer texts exist in German', () => {
-  useLang('de');
+  useLang('de', germanApps);
   try {
     assert.equal(appMenu('prowlarr')[0].label, 'Indexer');
-    assert.equal(indexerFacts(indexer({ enable: false }), lists, now).state.label, 'Deaktiviert');
-    assert.match(indexerFacts(indexer(), { ...lists, statuses: [{ indexerId: 7, disabledTill: '2026-12-14T12:30:00Z' }] }, now).state.label, /^Deaktiviert bis /);
   } finally {
     useLang('en');
   }
@@ -81,7 +82,7 @@ test('the language filter offers each language of the definitions once, sorted',
 
 test('privacy has a text in both languages', () => {
   assert.deepEqual(['public', 'semiPrivate', 'private'].map(privacyText), ['Public', 'Semi-Private', 'Private']);
-  useLang('de');
+  useLang('de', germanApps);
   try {
     assert.deepEqual(['public', 'semiPrivate', 'private'].map(privacyText), ['Öffentlich', 'Halbprivat', 'Privat']);
   } finally {
@@ -99,7 +100,7 @@ test('a new indexer from a definition keeps its name, is enabled and gets the fi
 test('a language is shown by its name in the active language, an unknown code stays as it is', () => {
   assert.equal(languageText('de-DE'), 'German (Germany)');
   assert.equal(languageText('not a code'), 'not a code');
-  useLang('de');
+  useLang('de', germanApps);
   try {
     assert.equal(languageText('de-DE'), 'Deutsch (Deutschland)');
   } finally {
@@ -122,7 +123,7 @@ test('bulk edit of Prowlarr indexers sends one call with the chosen ids and only
 
 test('the bulk delete text names the count and the sync to Sonarr and Radarr', () => {
   assert.match(t('prowlarr.deleteManyText', { count: 3, instance: 'prowlarr' }), /3 .*sync.*Sonarr and Radarr/i);
-  useLang('de');
+  useLang('de', germanApps);
   try {
     assert.match(t('prowlarr.deleteManyText', { count: 3, instance: 'prowlarr' }), /3 .*Sync.*Sonarr und Radarr/);
     assert.match(t('prowlarr.deleteManyText', { count: 1, instance: 'prowlarr' }), /Sync/);

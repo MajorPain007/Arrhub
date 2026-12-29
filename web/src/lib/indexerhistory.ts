@@ -1,3 +1,6 @@
+import type { Call } from './activity.ts';
+import type { IconName } from './icons.ts';
+import type { SearchQuery } from './prowlarrsearch.ts';
 import { has, t, type Key } from './i18n.ts';
 
 export const eventTypes = ['releaseGrabbed', 'indexerQuery', 'indexerRss', 'indexerAuth', 'indexerInfoQuery'] as const;
@@ -8,14 +11,14 @@ export type HistoryRecord = { id: number; indexerId: number; date: string; succe
 
 export type HistoryPage = { totalRecords: number; records: HistoryRecord[] };
 
-const pageSize = 50;
+const pageSize = 20;
 
 export const historyPage = (raw: Partial<HistoryPage>): HistoryPage => ({ totalRecords: raw.totalRecords ?? 0, records: (raw.records ?? []).map((r) => ({ ...r, data: r.data ?? {} })) });
 
-export function historyPath(api: string, page: number, event: EventType | '', indexer: number): string {
+export function historyPath(api: string, page: number, event: EventType | 'failed' | ''): string {
   let path = `${api}/history?page=${page}&pageSize=${pageSize}&sortKey=date&sortDirection=descending`;
-  if (event) path += `&eventType=${eventTypes.indexOf(event) + 1}`;
-  if (indexer) path += `&indexerIds=${indexer}`;
+  if (event === 'failed') path += '&successful=false';
+  else if (event) path += `&eventType=${eventTypes.indexOf(event) + 1}`;
   return path;
 }
 
@@ -34,6 +37,19 @@ export const parametersOf = (r: HistoryRecord): string =>
     .filter((k) => r.data[k])
     .map((k) => `${named('ihist.data', k)} ${r.data[k]}`)
     .join(' · ');
+
+export const clearHistoryCall = (api: string): Call => ({ method: 'POST', path: `${api}/command`, body: { name: 'ClearHistory' } });
+
+export const eventIcon = (type: string): IconName => ({ releaseGrabbed: 'grabbed', indexerQuery: 'search', indexerRss: 'rss', indexerAuth: 'lock' } as const)[type] ?? 'info';
+
+const searchKinds: Record<string, string> = { search: 'search', tvsearch: 'tvsearch', movie: 'movie', music: 'music', book: 'book' };
+
+export const queryAgain = (r: HistoryRecord): SearchQuery => ({
+  query: r.data.query ?? '',
+  type: searchKinds[r.data.queryType] ?? 'search',
+  indexerIds: [r.indexerId],
+  categories: (r.data.categories ?? '').split(',').map(Number).filter(Boolean),
+});
 
 export type Category = { id: number; name: string; subCategories?: Category[] };
 

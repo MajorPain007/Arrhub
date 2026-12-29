@@ -284,7 +284,7 @@ func TestSecurityHeaders(t *testing.T) {
 	up := newUpstream(t)
 	a := newApp(t, up, modeNone)
 	want := map[string]string{
-		"Content-Security-Policy": "default-src 'self'; img-src 'self' data:",
+		"Content-Security-Policy": "default-src 'self'; img-src 'self' data: https://image.tmdb.org",
 		"X-Content-Type-Options":  "nosniff",
 		"Referrer-Policy":         "same-origin",
 		"X-Frame-Options":         "DENY",
@@ -311,7 +311,7 @@ func TestSecurityHeadersOnRejectedRequests(t *testing.T) {
 	if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
 		t.Errorf("X-Frame-Options = %q on 401, want DENY", got)
 	}
-	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'self'; img-src 'self' data:" {
+	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'self'; img-src 'self' data: https://image.tmdb.org" {
 		t.Errorf("Content-Security-Policy = %q on 401", got)
 	}
 }

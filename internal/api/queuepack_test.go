@@ -23,7 +23,7 @@ func TestQueuePackListsTheNewestEpisodeFirst(t *testing.T) {
 	tv := newUpstream(t, jsonHandler(arrQueue(epRecord(1, 1, 99, "W", "pack"), epRecord(2, 1, 100, "X", "pack"), epRecord(3, 2, 1, "Y", "pack"), epRecord(4, 1, 9, "Z", "pack"))))
 	addInstance(t, e, "tv", "sonarr", "TV", tv.URL, sonarrKey)
 	p := itemFor(t, getQueue(t, e), "tv", "Pack Show")
-	if want := []string{"S02E01", "S01E100", "S01E99", "S01E09"}; !slices.Equal(p.Episodes, want) {
+	if want := []string{"2x01", "1x100", "1x99", "1x09"}; !slices.Equal(p.Episodes, want) {
 		t.Errorf("episodes = %v, want %v", p.Episodes, want)
 	}
 	if want := []string{"Y", "X", "W", "Z"}; !slices.Equal(p.EpTitles, want) {
@@ -60,7 +60,7 @@ func TestQueueSameDownloadInTwoInstancesShowsTheSabSlotInBoth(t *testing.T) {
 	e := newEnv(t)
 	tv := newUpstream(t, jsonHandler(arrQueue(epRecord(1, 1, 1, "A", "SABnzbd_nzo_x"))))
 	anime := newUpstream(t, jsonHandler(arrQueue(epRecord(5, 1, 1, "A", "SABnzbd_nzo_x"))))
-	sab := newUpstream(t, jsonHandler(sabSlots(`{"nzo_id":"SABnzbd_nzo_x","filename":"Pack.Show.S01E01","cat":"tv","mb":"10.0","mbleft":"5.0","timeleft":"0:00:05","status":"Downloading","priority":"Normal"}`)))
+	sab := newUpstream(t, jsonHandler(sabSlots(`{"nzo_id":"SABnzbd_nzo_x","filename":"Pack.Show.1x01","cat":"tv","mb":"10.0","mbleft":"5.0","timeleft":"0:00:05","status":"Downloading","priority":"Normal"}`)))
 	addInstance(t, e, "tv", "sonarr", "TV", tv.URL, sonarrKey)
 	addInstance(t, e, "anime", "sonarr", "Anime", anime.URL, sonarrKey)
 	addInstance(t, e, "sab", "sabnzbd", "SABnzbd", sab.URL, sabKey)
@@ -78,7 +78,7 @@ func TestQueueSameDownloadInTwoInstancesShowsTheSabSlotInBoth(t *testing.T) {
 func TestQueueSabSlotWithoutSizesKeepsTheArrNumbers(t *testing.T) {
 	e := newEnv(t)
 	tv := newUpstream(t, jsonHandler(arrQueue(epRecord(1, 1, 1, "A", "SABnzbd_nzo_y"))))
-	sab := newUpstream(t, jsonHandler(sabSlots(`{"nzo_id":"SABnzbd_nzo_y","filename":"Pack.Show.S01E01","cat":"tv","timeleft":"0:00:00","status":"Grabbing","priority":"Normal"}`)))
+	sab := newUpstream(t, jsonHandler(sabSlots(`{"nzo_id":"SABnzbd_nzo_y","filename":"Pack.Show.1x01","cat":"tv","timeleft":"0:00:00","status":"Grabbing","priority":"Normal"}`)))
 	addInstance(t, e, "tv", "sonarr", "TV", tv.URL, sonarrKey)
 	addInstance(t, e, "sab", "sabnzbd", "SABnzbd", sab.URL, sabKey)
 	p := itemFor(t, getQueue(t, e), "tv", "Pack Show")

@@ -28,7 +28,7 @@ test('Sonarr records become rows with series title, episode and air date', () =>
     totalRecords: 1,
     records: [{ id: 9, seriesId: 5, seasonNumber: 1, episodeNumber: 2, title: 'Ep', airDateUtc: '2026-11-20T01:00:00Z', series: { title: 'Show' } }],
   };
-  assert.deepEqual(wantedRows('sonarr', page), [{ id: 9, title: 'Show', detail: 'S01E02 Ep', seriesId: 5 }]);
+  assert.deepEqual(wantedRows('sonarr', page), [{ id: 9, title: 'Show', detail: '1x02 Ep', seriesId: 5 }]);
 });
 
 test('Radarr records become rows with title, year and the best known release date', () => {

@@ -7,7 +7,7 @@ export type Area = 'indexer' | 'downloadclient' | 'notification' | 'importlist' 
 
 export const areas: Area[] = ['indexer', 'downloadclient', 'notification', 'importlist', 'metadata'];
 
-export type Provider = { id?: number; name: string; implementation: string; implementationName: string; infoLink?: string; fields: Field[]; [key: string]: unknown };
+export type Provider = { id?: number; name: string; implementation: string; implementationName: string; infoLink?: string; presets?: Provider[]; fields: Field[]; [key: string]: unknown };
 
 export function areaBase(instance: string, type: string, area: Area): string {
   return `${apiBase(instance, type)}/${area}`;

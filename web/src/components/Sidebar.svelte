@@ -45,10 +45,10 @@
         </a>
         {#if a.open}
           <div class="outline" aria-label={t('nav.appMenu', { name: a.name })}>
-            {#each a.items as m (m.label)}
+            {#each a.items as m}
               {@const ill = m.area === 'system' ? health[a.id] : undefined}
               <a class="sub" href={m.href} aria-current={m.active && !m.children.some((c) => c.active) ? 'page' : undefined} class:on={m.active}><Icon name={m.icon} size={16} />{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}{#if ill && healthLabel(ill)}<b class="ill" class:err={ill.errors > 0} title={healthTitle(ill)}>{healthLabel(ill)}</b>{/if}</a>
-              {#each m.children as c (c.label)}
+              {#each m.children as c}
                 <a class="sub deep" href={c.href} aria-current={c.active ? 'page' : undefined}>{c.label}{#if c.queue !== undefined}<QueueCount id={c.queue} />{/if}</a>
               {/each}
             {/each}

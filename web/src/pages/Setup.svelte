@@ -9,6 +9,7 @@
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { callbackPath, setupSteps, type AuthStatus, type Mode, type OidcInput, type SetupStep } from '../lib/auth.ts';
   import { t } from '../lib/i18n.ts';
+  import { pickLang } from '../lib/locale.ts';
 
   let { status, ondone }: { status: AuthStatus; ondone: () => void } = $props();
   let oidc = $state<OidcInput>({ issuer: '', clientId: '', clientSecret: '' });
@@ -50,7 +51,7 @@
   </AuthCard>
 {:else if step === 'lang'}
   <AuthCard title={t('lang.title')}>
-    <LangPicker />
+    <LangPicker onpick={pickLang} />
     <div class="actions">
       <button class="btn primary" onclick={() => (chosen = steps[1])}>{t('common.continue')}</button>
     </div>

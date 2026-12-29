@@ -156,7 +156,7 @@
   {/each}
 {/if}
 
-<Dialog bind:open title={name ? t('arr.editName', { name: String(draft.displayname || name) }) : t('sab.srv.add')} {busy}>
+<Dialog bind:open title={name ? t('arr.editName', { title: String(draft.displayname || name) }) : t('sab.srv.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
     <div class="field"><label for="srv-displayname">{t('sab.srv.name')}</label><input id="srv-displayname" class="input" bind:value={draft.displayname as string} autocomplete="off" /></div>
     <div class="field"><label for="srv-host">{t('sab.srv.host')}</label><input id="srv-host" class="input" bind:value={draft.host as string} autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
@@ -196,7 +196,7 @@
   </form>
 </Dialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: String(removing?.displayname || removing?.name || '') })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: String(removing?.displayname || removing?.name || '') })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('sab.srv.deleteText')}</p>
 </ConfirmDialog>
 

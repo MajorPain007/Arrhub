@@ -5,6 +5,8 @@ import { ageLabel } from './releases.ts';
 
 export type SearchQuery = { query: string; type: string; indexerIds: number[]; categories: number[] };
 
+export const repeat: { query: SearchQuery | null } = { query: null };
+
 export type Category = { id: number; name?: string; subCategories?: Category[] };
 
 export type HitRecord = {
@@ -21,22 +23,24 @@ export type HitRecord = {
   categories?: Category[];
   downloadUrl?: string;
   fileName?: string;
+  files?: number;
+  indexerFlags?: string[];
 };
 
-export type Hit = { guid: string; indexerId: number; indexer: string; title: string; size: number; ageMinutes: number; age: string; category: string; seeders: number | null; peers: string; grabs: number; protocol: string; downloadUrl: string; fileName: string };
+export type Hit = { guid: string; indexerId: number; indexer: string; title: string; size: number; ageMinutes: number; age: string; categories: string[]; category: string; files: number | null; flags: string[]; seeders: number | null; peers: string; grabs: number; protocol: string; downloadUrl: string; fileName: string };
 
-export type HitSort = 'title' | 'indexer' | 'size' | 'age' | 'category' | 'peers' | 'grabs';
+export type HitSort = 'protocol' | 'files' | 'title' | 'indexer' | 'size' | 'age' | 'category' | 'peers' | 'grabs';
 
 const types = ['search', 'tvsearch', 'movie', 'music', 'book'];
 
 export const searchTypes = (): { value: string; name: string }[] => types.map((value) => ({ value, name: t(`psearch.type.${value}` as Key) }));
 
-export function searchPath(api: string, q: SearchQuery): string {
+export function searchPath(api: string, q: SearchQuery, offset = 0): string {
   const p = new URLSearchParams({ query: q.query, type: q.type });
   for (const id of q.indexerIds) p.append('indexerIds', String(id));
   for (const id of q.categories) p.append('categories', String(id));
   p.set('limit', '100');
-  p.set('offset', '0');
+  p.set('offset', String(offset));
   return `${api}/search?${p}`;
 }
 
@@ -52,7 +56,10 @@ export function hitRows(raw: HitRecord[]): Hit[] {
     size: r.size ?? 0,
     ageMinutes: r.ageMinutes ?? 0,
     age: ageLabel(r.ageMinutes ?? 0),
+    categories: categoryNames(r.categories ?? []),
     category: categoryNames(r.categories ?? []).join(', '),
+    files: r.files ?? null,
+    flags: r.indexerFlags ?? [],
     seeders: r.protocol === 'torrent' ? (r.seeders ?? 0) : null,
     peers: r.protocol === 'torrent' ? `${r.seeders ?? 0} / ${r.leechers ?? 0}` : '',
     grabs: r.grabs ?? 0,
@@ -65,6 +72,8 @@ export function hitRows(raw: HitRecord[]): Hit[] {
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
 const compare: Record<HitSort, (a: Hit, b: Hit) => number> = {
+  protocol: (a, b) => text(a.protocol, b.protocol),
+  files: (a, b) => (a.files ?? 0) - (b.files ?? 0),
   title: (a, b) => text(a.title, b.title),
   indexer: (a, b) => text(a.indexer, b.indexer),
   size: (a, b) => a.size - b.size,

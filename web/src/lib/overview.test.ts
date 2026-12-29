@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attention, freeText, latestFor, latestStatus, tilesOf, upcoming, upcomingUrl, type Latest, type Overview, type OverviewInstance } from './overview.ts';
+import { attention, freeText, latestStatus, tilesOf, upcoming, upcomingUrl, type Latest, type Overview, type OverviewInstance } from './overview.ts';
 import type { Instance } from './instances.ts';
 import type { CalendarItem } from './calendar.ts';
 import type { QueueItem } from './activity.ts';
@@ -63,7 +63,7 @@ test('the upcoming request covers a week from today with a day of margin', () =>
 
 test('free space shows the smallest free value of all folders', () => {
   assert.equal(freeText([]), '');
-  assert.equal(freeText([{ name: 'a', free: 5 * 2 ** 30, total: 0 }, { name: 'b', free: 2 ** 30, total: 0 }]), '1.0 GB');
+  assert.equal(freeText([{ name: 'a', free: 5 * 2 ** 30, total: 0 }, { name: 'b', free: 2 ** 30, total: 0 }]), '1 GiB');
 });
 
 test('before the overview arrives every instance has a tile with the state of its health check', () => {
@@ -96,15 +96,3 @@ test('failed downloads of an app that is not in the overview are not listed', ()
 
 const lat = (instance: string, id: number): Latest => ({ instance, type: 'sonarr', id, title: `T${id}`, added: '2026-01-01T00:00:00Z' });
 
-test('latestFor takes the titles of the chosen instance from the instance itself', () => {
-  const o = overview([inst({ id: 'A', latest: [lat('A', 1)] }), inst({ id: 'B', latest: [lat('B', 2), lat('B', 3)] })]);
-  o.latest = [lat('A', 1)];
-  assert.deepEqual(latestFor(o, 'B').map((l) => l.id), [2, 3]);
-});
-
-test('latestFor of an unknown instance is empty and without a choice it is the global list', () => {
-  const o = overview([inst({ id: 'A', latest: [lat('A', 1)] })]);
-  o.latest = [lat('A', 1), lat('A', 9)];
-  assert.deepEqual(latestFor(o, 'nope'), []);
-  assert.equal(latestFor(o), o.latest);
-});

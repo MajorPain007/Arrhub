@@ -9,10 +9,13 @@
     open = $bindable(false),
     title,
     label,
+    cancel = t('common.cancel'),
     danger = false,
+    plain = false,
     onconfirm,
+    ondelete,
     children,
-  }: { open?: boolean; title: string; label: string; danger?: boolean; onconfirm: () => Promise<void>; children: Snippet } = $props();
+  }: { open?: boolean; title: string; label: string; cancel?: string; danger?: boolean; plain?: boolean; onconfirm: () => Promise<void>; ondelete?: () => void; children: Snippet } = $props();
   let busy = $state(false);
   let error = $state('');
 
@@ -37,7 +40,8 @@
   {@render children()}
   {#if error}<Notice>{error}</Notice>{/if}
   <div class="actions">
-    <button class="btn" disabled={busy} onclick={() => (open = false)}>{t('common.cancel')}</button>
-    <button class="btn {danger ? 'danger' : 'primary'}" disabled={busy} onclick={confirm}>{label}</button>
+    {#if ondelete}<button class="btn danger left" disabled={busy} onclick={ondelete}>{t('common.delete')}</button>{/if}
+    <button class="btn" disabled={busy} onclick={() => (open = false)}>{cancel}</button>
+    <button class="btn {danger ? 'danger' : plain ? '' : 'primary'}" disabled={busy} onclick={confirm}>{label}</button>
   </div>
 </Dialog>

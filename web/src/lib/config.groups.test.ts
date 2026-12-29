@@ -115,9 +115,9 @@ test('general settings', () => {
   assert.equal(h.proxyEnabled.label, 'Use Proxy');
   assert.equal(h.port.risky, true);
   assert.deepEqual(names(h.certificateValidation), ['Enabled', 'Disabled for Local Addresses', 'Disabled']);
-  assert.deepEqual(names(h.proxyType), ['HTTP(S)', 'SOCKS4', 'SOCKS5']);
+  assert.deepEqual(names(h.proxyType), ['HTTP(S)', 'Socks4', 'SOCKS5']);
   assert.deepEqual(names(h.logLevel), ['Info', 'Debug', 'Trace']);
-  assert.deepEqual(names(h.updateMechanism), ['Built-in', 'Script', 'External', 'Apt', 'Docker']);
+  assert.deepEqual(names(h.updateMechanism), ['Built-In', 'Script', 'External', 'Apt', 'Docker']);
 });
 
 test('UI choices', () => {

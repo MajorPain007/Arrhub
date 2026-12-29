@@ -14,8 +14,8 @@ test('release and Prowlarr search results render in steps, so hundreds of hits d
 });
 
 test('a new search, filter or sort starts again with the first step', () => {
-  assert.match(read('components/SearchDialog.svelte'), /\$effect\(\(\) => \{\s*void searches\.shown;\s*filter = \{ \.\.\.noFilter \};\s*filtersOpen = false;\s*failure = '';\s*limit = rowStep;\s*\}\);/);
-  assert.match(read('components/SearchDialog.svelte'), /\$effect\(\(\) => \{\s*void \[JSON\.stringify\(filter\), sort, direction\];\s*limit = rowStep;\s*\}\);/);
+  assert.match(read('components/SearchDialog.svelte'), /\$effect\(\(\) => \{\s*void searches\.shown;\s*filter = \{ \.\.\.noFilter \};\s*failure = '';\s*limit = rowStep;\s*\}\);/);
+  assert.match(read('components/SearchDialog.svelte'), /\$effect\(\(\) => \{\s*void \[JSON\.stringify\(filter\), sort, ascending\];\s*limit = rowStep;\s*\}\);/);
   assert.match(read('pages/ProwlarrSearch.svelte'), /\$effect\(\(\) => \{\s*void \[rows, filter, sortKey, direction\];\s*limit = rowStep;\s*\}\);/);
 });
 

@@ -11,11 +11,11 @@ const eps = [
 
 test('fileRows adds the episode label from the episode list', () => {
   const rows = fileRows([rec({ id: 11 })], undefined, eps);
-  assert.equal(rows[0].episode, 'S01E03 Third');
+  assert.equal(rows[0].episode, '1x03 Third');
 });
 
 test('several episodes of one file are listed without titles', () => {
-  assert.equal(fileRows([rec({ id: 10 })], undefined, eps)[0].episode, 'S01E01, S01E02');
+  assert.equal(fileRows([rec({ id: 10 })], undefined, eps)[0].episode, '1x01, 1x02');
 });
 
 test('without a match or without episodes the label is empty', () => {

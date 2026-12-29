@@ -1,9 +1,11 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import OptionsHead from './OptionsHead.svelte';
   import type { ComponentProps, Snippet } from 'svelte';
   import SortHead from './SortHead.svelte';
   import { t } from '../lib/i18n.ts';
   import { hrefFor } from '../lib/router.ts';
-  import { rowRoute, wantedSortKey, type ArrType, type WantedRow } from '../lib/wanted.ts';
+  import { rowRoute, wantedSortKey, type ArrType, type WantedCells, type WantedRow } from '../lib/wanted.ts';
 
   let {
     type,
@@ -14,8 +16,9 @@
     total,
     selected = $bindable(),
     sort,
+    onoptions,
     controls,
-  }: { type: ArrType; instance: string; rows: WantedRow[]; cells: Map<number, Record<string, string>>; columns: { key: string; label: string }[]; total: number; selected: number[]; sort: Pick<ComponentProps<typeof SortHead>, 'sort' | 'ascending' | 'onsort'>; controls: Snippet<[WantedRow]> } = $props();
+  }: { onoptions: () => void; type: ArrType; instance: string; rows: WantedRow[]; cells: Map<number, WantedCells>; columns: { key: string; label: string }[]; total: number; selected: number[]; sort: Pick<ComponentProps<typeof SortHead>, 'sort' | 'ascending' | 'onsort'>; controls: Snippet<[WantedRow]> } = $props();
 
   let all = $derived(rows.every((r) => selected.includes(r.id)));
 </script>
@@ -24,13 +27,13 @@
   <thead>
     <tr>
       <th><input type="checkbox" checked={all} onchange={() => (selected = all ? [] : rows.map((r) => r.id))} aria-label={t('wanted.selectPage', { count: total })} /></th>
-      <SortHead label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')} by={wantedSortKey(type, 'title')} {...sort} />
+      <SortHead label={type === 'sonarr' ? t('wanted.seriesTitle') : t('wanted.movieTitle')} by={wantedSortKey(type, 'title')} {...sort} />
       {#if type === 'sonarr'}
         <th>{t('act.col.episode')}</th>
         <th>{t('act.col.episodeTitle')}</th>
       {/if}
       {#each columns as f (f.key)}<SortHead label={f.label} by={wantedSortKey(type, f.key)} {...sort} />{/each}
-      <th aria-label={t('act.actions')}></th>
+      <OptionsHead {onoptions} />
     </tr>
   </thead>
   <tbody>
@@ -42,9 +45,15 @@
           <td data-label={t('act.col.episode')}>{row.detail.slice(0, row.detail.indexOf(' '))}</td>
           <td data-label={t('act.col.episodeTitle')}>{row.detail.slice(row.detail.indexOf(' ') + 1)}</td>
         {/if}
-        {#each columns as f (f.key)}<td data-label={f.label}>{cells.get(row.id)?.[f.key] ?? ''}</td>{/each}
+        {#each columns as f (f.key)}<td class={f.key} data-label={f.label}>{#if f.key === 'status'}{@const cell = cells.get(row.id)}{#if cell?.state === 'quality'}<span class="badge">{cell.status}</span>{:else}<span title={cell?.status}><Icon name={cell?.state === 'grabbed' ? 'grabbed' : 'alert'} /><span class="sr">{cell?.status}</span></span>{/if}{:else}{cells.get(row.id)?.[f.key] ?? ''}{/if}</td>{/each}
         <td class="acts">{@render controls(row)}</td>
       </tr>
     {/each}
   </tbody>
 </table>
+
+<style>
+  td.status {
+    text-align: center;
+  }
+</style>

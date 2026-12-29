@@ -1,15 +1,15 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Backdrop from '../components/Backdrop.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Count from '../components/Count.svelte';
-  import Empty from '../components/Empty.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
   import Guard from '../components/Guard.svelte';
   import Icon from '../components/Icon.svelte';
+  import Menu from '../components/Menu.svelte';
+  import MenuItem from '../components/MenuItem.svelte';
   import Notice from '../components/Notice.svelte';
-  import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
+  import Pager from '../components/Pager.svelte';
   import QueueTable from '../components/QueueTable.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import AddNzbDialog from '../components/AddNzbDialog.svelte';
@@ -21,7 +21,6 @@
     limitText,
     
     priorities,
-    shelfPosterUrl,
     rate,
     queueFor,
     removeCalls,
@@ -65,13 +64,9 @@
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
-  import { coverSet, heroUrl } from '../lib/detail.ts';
-  import { fanartUrl } from '../lib/library.ts';
-  import { latestHead } from '../lib/library.ts';
-  import { latestFor, latestStatus, type Latest, type Overview } from '../lib/overview.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { read, write } from '../lib/pick.ts';
-  import { detailHref, parseHash } from '../lib/router.ts';
+  import { parseHash } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -84,7 +79,6 @@
   });
   let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
   let inSab = $derived(instances?.some((i) => i.id === only && i.type === 'sabnzbd') ?? false);
-  let library = $derived(!(!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr'))));
   let error = $derived(live.error);
   let actionError = $state('');
   let errorKey = '';
@@ -123,29 +117,11 @@
   let categoryError = $state('');
   let categoriesLoading = $state(false);
 
-  const slots = [0, 1, 2, 3, 4];
-  let overview = $state<Overview | null>(null);
-  let added = $derived<Latest[]>(overview ? latestFor(overview, only) : []);
-  let overviewFailed = $state(false);
-  let head = $derived(latestHead(overviewFailed ? 'unreachable' : latestStatus(overview, only), added[0]?.title));
   const name = (id: string) => names.get(id) ?? id;
 
   $effect(() => {
     if (tab === 'queue') return watchQueue();
   });
-
-  $effect(() => {
-    if (library && tab === 'history') loadAdded();
-  });
-
-  async function loadAdded() {
-    try {
-      overview = await request<Overview>('GET', '/api/overview');
-      overviewFailed = false;
-    } catch {
-      overviewFailed = true;
-    }
-  }
 
   $effect(() => {
     const items = live.queue?.items;
@@ -304,39 +280,18 @@
           ...(inSab ? [{ label: t('act.addNzb'), icon: 'plus' as const, onclick: () => (adding = true) }] : []),
           { label: t('act.refresh'), icon: 'refresh', onclick: () => void reloadQueue() },
           { label: t('act.grabSelected'), icon: 'download', part: 1, disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
-          { label: t('act.removeSelected'), icon: 'trash', part: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
-          { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
+          { label: t('act.removeSelected'), icon: 'close', part: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
+          { label: t('calendar.options'), icon: 'options', end: true, onclick: () => (optioning = true) },
         ]
       : []}
-  />
-
-  {#if library && tab === 'history'}
-  <Backdrop src={added[0] ? heroUrl(added[0].instance, added[0].id, added[0].fanartVersion) : ''} narrow={added[0] ? fanartUrl(added[0].instance, added[0].id, added[0].fanartVersion) : ''}>
-    <p class="eyebrow">{head.eyebrow}</p>
-    <h2>{head.title}</h2>
-  </Backdrop>
-
-  <Guard>
-  <section>
-    <h2 class="title">{t('act.newInLibrary')}</h2>
-    <div class="posters">
-      {#each slots as i (i)}
-        {@const a = added[i]}
-        <div class="rise" style:--i={i}>
-          {#if a}
-            <a class="cover" href={detailHref(a.instance, a.id)}>
-              <Poster lift src={shelfPosterUrl({ instance: a.instance, seriesId: a.id, posterVersion: a.posterVersion })} srcset={coverSet(a.instance, a.id, 'poster', a.posterVersion)} sizes="(max-width: 768px) 30vw, 15vw" title={a.title} />
-              <span class="caption">{a.title}</span>
-            </a>
-          {:else}
-            <Poster lift />
-          {/if}
-        </div>
-      {/each}
-    </div>
-  </section>
-  </Guard>
-  {/if}
+  >
+    {#if tab === 'queue'}
+      <Menu label={t('wanted.filter')} icon="filter" iconly active={onlyAttention}>
+        <MenuItem label={t('calendar.all')} on={!onlyAttention} onclick={() => (onlyAttention = false)} />
+        <MenuItem label={t('act.needsCount', { count: queue ? attentionCount(queue.items) : 0 })} on={onlyAttention} onclick={() => (onlyAttention = true)} />
+      </Menu>
+    {/if}
+  </Toolbar>
 
   {#if tab === 'history'}
     <Guard>
@@ -355,8 +310,7 @@
     {/if}
 
     <Guard>
-    {@const needs = queue ? attentionCount(queue.items) : 0}
-    {@const shown = queue ? shownItems(visibleItems(queue.items, showUnknown), onlyAttention && needs > 0) : []}
+    {@const shown = queue ? shownItems(visibleItems(queue.items, showUnknown), onlyAttention) : []}
     {#if queue?.downloaders.length}
       <Guard>
       <div class="downloaders">
@@ -383,20 +337,12 @@
       </Guard>
     {/if}
 
-    {#if needs > 0}
-      <div class="filter" {@attach () => () => (onlyAttention = false)}>
-        <button class="btn small" class:active={onlyAttention} aria-pressed={onlyAttention} onclick={() => (onlyAttention = !onlyAttention)}>
-          <Icon name="alert" size={16} />{t('act.needsCount', { count: needs })}
-        </button>
-      </div>
-    {/if}
-
     {#if queue === null && !error}
       <Skeleton rows={2} label={t('act.queueLoading')} />
-    {:else if queue?.items.length === 0}
-      <Empty icon="download" text={t('act.queueEmpty')} />
+    {:else if queue && !shown.length}
+      <Notice kind="info">{t('act.queueEmpty')}</Notice>
     {/if}
-    {#if shown.length}<Guard><QueueTable items={shown} {instances} {only} {fields} bind:selected {hold} {controls} /></Guard>{/if}
+    {#if shown.length}<Guard><QueueTable items={shown} {instances} {only} {fields} bind:selected onoptions={() => (optioning = true)} {hold} {controls} /></Guard><Pager page={1} pages={1} total={shown.length} onpage={() => {}} />{/if}
     </Guard>
   </section>
   {/if}
@@ -477,8 +423,11 @@
   {/if}
 </ConfirmDialog>
 
-<FieldPicker bind:open={optioning} title={t('act.queueOptions')} options={queueFields} value={fields} onchange={setFields}>
-  <label class="check unknown"><input type="checkbox" checked={showUnknown} onchange={(e) => setUnknown(e.currentTarget.checked)} />{t('act.showUnknown')}</label>
+<FieldPicker bind:open={optioning} title={t('library.tableOptions')} options={queueFields} value={fields} onchange={setFields}>
+  {#if !inSab}
+    {@const kind = instances?.find((i) => i.id === only)?.type === 'radarr' ? 'radarr' : 'sonarr'}
+    <div class="field"><span>{t(`queue.unknown.${kind}`)}</span><label class="check"><input type="checkbox" checked={showUnknown} onchange={(e) => setUnknown(e.currentTarget.checked)} />{t(`queue.unknownHelp.${kind}`, { appName: only ? name(only) : 'Sonarr/Radarr' })}</label></div>
+  {/if}
 </FieldPicker>
 
 <ConfirmDialog
@@ -529,40 +478,6 @@
     gap: var(--s5);
   }
 
-  .eyebrow {
-    margin: 0;
-    color: var(--acc-hover);
-    font-size: var(--fs-s);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .title {
-    margin-bottom: var(--s3);
-    font-size: var(--fs-l);
-  }
-
-  .cover {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s1);
-    color: var(--txt);
-    text-decoration: none;
-  }
-
-  .caption {
-    overflow: hidden;
-    font-size: var(--fs-s);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .posters {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--s3);
-  }
-
   section {
     display: flex;
     flex-direction: column;
@@ -610,15 +525,6 @@
     font-weight: 600;
   }
 
-  .unknown {
-    margin-top: var(--s3);
-  }
-
-  .filter .active {
-    border-color: var(--warn);
-    color: var(--warn);
-  }
-
   .priority {
     width: auto;
     min-height: var(--tap-small);
@@ -640,14 +546,6 @@
   }
 
   @media (max-width: 768px) {
-    .posters {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .posters > :nth-child(n + 4) {
-      display: none;
-    }
-
     .downloader {
       flex-wrap: nowrap;
     }

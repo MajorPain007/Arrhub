@@ -21,16 +21,16 @@ test('cast is ordered by order with missing orders last and crew keeps its order
     { personName: 'B', character: 'Second', type: 'cast', order: 1 },
   ]);
   assert.deepEqual(rows.cast, [
-    { name: 'A', role: 'First' },
-    { name: 'B', role: 'Second' },
-    { name: 'C', role: 'Third' },
-    { name: 'X', role: 'Nobody' },
-    { name: 'Y', role: '' },
+    { name: 'A', photo: '', role: 'First' },
+    { name: 'B', photo: '', role: 'Second' },
+    { name: 'C', photo: '', role: 'Third' },
+    { name: 'X', photo: '', role: 'Nobody' },
+    { name: 'Y', photo: '', role: '' },
   ]);
   assert.deepEqual(rows.crew, [
-    { name: 'Z', role: 'Director' },
-    { name: 'W', role: 'Sound' },
-    { name: 'V', role: '' },
+    { name: 'Z', photo: '', role: 'Director' },
+    { name: 'W', photo: '', role: 'Sound' },
+    { name: 'V', photo: '', role: '' },
   ]);
 });
 
@@ -43,7 +43,7 @@ test('credits of other types and with empty names are dropped', () => {
       { personName: '', job: 'Editor', type: 'crew' },
       { personName: 'B', character: 'Hero', type: 'cast', order: 1 },
     ]),
-    { cast: [{ name: 'B', role: 'Hero' }], crew: [] },
+    { cast: [{ name: 'B', photo: '', role: 'Hero' }], crew: [] },
   );
 });
 

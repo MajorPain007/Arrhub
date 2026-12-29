@@ -40,9 +40,9 @@
   import { poll } from './lib/poll.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
   import { keepScroll } from './lib/scroll.ts';
-  import { loadFormats } from './lib/locale.ts';
+  import { followApps, followFormats } from './lib/locale.ts';
   import { watchSession } from './lib/clientlog.ts';
-  import { t } from './lib/i18n.ts';
+  import { t, useApp } from './lib/i18n.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
   let route = $state<Route>({ page: 'overview' });
@@ -63,10 +63,18 @@
     try {
       instances = await request<Instance[]>('GET', '/api/instances');
       error = '';
+      void followApps(instances);
     } catch (e) {
       error = messageOf(e);
     }
   }
+
+  $effect.pre(() => useApp(instance?.type));
+
+  $effect(() => {
+    const at = instance;
+    if (instances) untrack(() => void followFormats(at, instances!));
+  });
 
   const rand = Math.random();
   let latest = $state<Latest[] | null>(null);
@@ -90,7 +98,6 @@
 
   loadInstances();
   loadLatest();
-  loadFormats();
   $effect(watchSession);
 
   let shell = $state<HTMLElement>();
@@ -116,7 +123,7 @@
 
 <svelte:window onhashchange={navigated} />
 
-<div class="shell" style="--app: var(--app-{instance?.type ?? 'none'}, var(--acc))" bind:this={shell}>
+<div class="shell" data-app={instance?.type} style="--app: var(--app-{instance?.type ?? 'none'}, var(--acc))" bind:this={shell}>
   <Ambient src={look.name === 'glass' ? backdrop.src : ''} tint={backdrop.tint} />
   <Guard small><Sidebar {route} {instances} /></Guard>
   <div class="main">

@@ -1,7 +1,6 @@
 import type { Call } from './activity.ts';
 import type { ArrType } from './wanted.ts';
 import { coverUrl } from './detail.ts';
-import { numberText } from './format.ts';
 import { t, type Key } from './i18n.ts';
 
 export type Result = { key: string; title: string; year: number; overview: string; id: number; network: string; seasons: number; rating: number; poster: string; raw: Record<string, unknown> };
@@ -39,6 +38,19 @@ export function addUrls(type: ArrType, instance: string) {
 const proxied = /^(?:\/[A-Za-z0-9_-]+){0,3}(\/MediaCoverProxy\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/;
 const owned = /^(?:\/[A-Za-z0-9_-]+){0,3}\/MediaCover\/([1-9][0-9]{0,8})\/[A-Za-z0-9._-]+(?:\?(lastWrite=[0-9]+|h=[0-9a-f]+))?$/;
 const coverSize: Record<string, string> = { poster: 'poster-250.jpg', fanart: 'fanart-360.jpg', banner: 'banner-70.jpg' };
+
+export function proxiedImage(instance: string, url = ''): string {
+  const hit = proxied.exec(url);
+  return hit ? `/api/i/${encodeURIComponent(instance)}${hit[1]}` : '';
+}
+
+const hosted = /^https:\/\/image\.tmdb\.org\/t\/p\/\w+\/([\w-]+\.(?:jpg|png))$/;
+
+export function hostedPoster(images: unknown): string {
+  const list = Array.isArray(images) ? (images as { coverType?: string; remoteUrl?: unknown }[]) : [];
+  const hit = hosted.exec(String(list.find((i) => i.coverType === 'poster')?.remoteUrl ?? ''));
+  return hit ? `https://image.tmdb.org/t/p/w342/${hit[1]}` : '';
+}
 
 export const searchDelay = 400;
 export const searchable = (term: string) => term.trim().length >= 3;
@@ -85,19 +97,10 @@ export function lookupResults(type: ArrType, raw: Record<string, unknown>[], ins
     }));
 }
 
-export function resultFacts(type: ArrType, r: Result): string[] {
-  const facts = r.network ? [r.network] : [];
-  if (type === 'sonarr' && r.seasons > 0) facts.push(t('lib.seasons', { count: r.seasons }));
-  if (r.rating > 0) facts.push(t('lib.rating', { rating: numberText(r.rating) }));
-  return facts;
-}
-
 export function tagLabel(input: string): string {
   const label = input.trim().toLowerCase().replace(/\s+/g, '-');
   return /^[a-z0-9-]+$/.test(label) ? label : '';
 }
-
-export const tagCall = (instance: string, label: string): Call => ({ method: 'POST', path: `/api/i/${encodeURIComponent(instance)}/api/v3/tag`, body: { label } });
 
 export function addCall(type: ArrType, instance: string, result: Result, f: AddForm): Call {
   const { path: _path, added: _added, id: _id, ...suggestion } = result.raw;

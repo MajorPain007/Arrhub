@@ -6,7 +6,6 @@ import {
   type WantedRecord, type WantedView,
 } from './wanted.ts';
 import { dateText } from './format.ts';
-import { runtimeText } from './facts.ts';
 import type { QueueItem } from './activity.ts';
 
 const base = '/api/i/inst/api/v3/wanted';
@@ -55,11 +54,9 @@ test('sort choices per app', () => {
   assert.deepEqual(wantedSorts('radarr'), [
     { key: 'movieMetadata.sortTitle', label: 'Movie' },
     { key: 'movieMetadata.year', label: 'Year' },
-    { key: 'movieMetadata.status', label: 'Status' },
     { key: 'movieMetadata.inCinemas', label: 'In Cinemas' },
     { key: 'movieMetadata.digitalRelease', label: 'Digital' },
     { key: 'movieMetadata.physicalRelease', label: 'Physical' },
-    { key: 'movieMetadata.runtime', label: 'Runtime' },
     { key: 'movies.lastSearchTime', label: 'Last Searched' },
   ]);
 });
@@ -98,15 +95,13 @@ test('field lists per app and list', () => {
     { key: 'airDate', label: 'Air Date' }, { key: 'lastSearched', label: 'Last Searched' }, { key: 'status', label: 'Status' },
   ]);
   assert.deepEqual(wantedFields('sonarr', 'cutoff'), [
-    { key: 'airDate', label: 'Air Date' }, { key: 'quality', label: 'Quality' }, { key: 'languages', label: 'Languages' },
-    { key: 'lastSearched', label: 'Last Searched' }, { key: 'status', label: 'Status' },
+    { key: 'airDate', label: 'Air Date' }, { key: 'lastSearched', label: 'Last Searched' }, { key: 'languages', label: 'Languages' }, { key: 'status', label: 'Status' },
   ]);
   assert.deepEqual(wantedFields('radarr', 'missing'), [
-    { key: 'status', label: 'Status' }, { key: 'inCinemas', label: 'In Cinemas' }, { key: 'digital', label: 'Digital Release' },
-    { key: 'physical', label: 'Physical Release' }, { key: 'runtime', label: 'Runtime' }, { key: 'lastSearched', label: 'Last Searched' },
+    { key: 'year', label: 'Year' }, { key: 'inCinemas', label: 'In Cinemas' }, { key: 'digital', label: 'Digital Release' },
+    { key: 'physical', label: 'Physical Release' }, { key: 'lastSearched', label: 'Last Searched' }, { key: 'status', label: 'Status' },
   ]);
-  assert.deepEqual(keys('radarr', 'cutoff'), ['status', 'inCinemas', 'digital', 'physical', 'runtime', 'quality', 'languages', 'lastSearched']);
-  assert.deepEqual(wantedFields('radarr', 'cutoff').slice(5, 7), [{ key: 'quality', label: 'Quality' }, { key: 'languages', label: 'Languages' }]);
+  assert.deepEqual(keys('radarr', 'cutoff'), ['year', 'lastSearched', 'languages', 'status']);
 });
 
 test('field storage key', () => {
@@ -128,10 +123,10 @@ test('stored fields fall back to the columns of the original', () => {
 test('stored fields keep known keys only, once, in list order', () => {
   assert.deepEqual(storedWantedFields('sonarr', 'missing', '["status","airDate","status","bogus"]'), ['airDate', 'status']);
   assert.deepEqual(storedWantedFields('sonarr', 'missing', '["quality","languages"]'), []);
-  assert.deepEqual(storedWantedFields('sonarr', 'cutoff', '["languages","quality"]'), ['quality', 'languages']);
+  assert.deepEqual(storedWantedFields('sonarr', 'cutoff', '["status","languages"]'), ['languages', 'status']);
   assert.deepEqual(storedWantedFields('radarr', 'missing', '[]'), []);
-  assert.deepEqual(storedWantedFields('radarr', 'missing', '[1,null,"runtime"]'), ['runtime']);
-  assert.deepEqual(storedWantedFields('radarr', 'cutoff', '["lastSearched","quality","status"]'), ['status', 'quality', 'lastSearched']);
+  assert.deepEqual(storedWantedFields('radarr', 'missing', '[1,null,"year"]'), ['year']);
+  assert.deepEqual(storedWantedFields('radarr', 'cutoff', '["status","quality","lastSearched"]'), ['lastSearched', 'status']);
 });
 
 const q = (over: Partial<QueueItem>): QueueItem => ({
@@ -142,21 +137,20 @@ const ctx = (queue: QueueItem[] = [], instance = 'inst') => ({ instance, queue }
 
 test('cells always carry every key, empty when there is nothing', () => {
   const cells = wantedCells('radarr', 'missing', { id: 1, title: 'M' }, ctx());
-  assert.deepEqual(Object.keys(cells).sort(), ['airDate', 'digital', 'inCinemas', 'languages', 'lastSearched', 'physical', 'quality', 'runtime', 'status']);
-  for (const k of Object.keys(cells)) if (k !== 'status') assert.equal(cells[k], '', k);
-  assert.equal(cells.status, '');
+  assert.deepEqual(Object.keys(cells).sort(), ['airDate', 'digital', 'inCinemas', 'languages', 'lastSearched', 'physical', 'state', 'status', 'year']);
+  for (const k of Object.keys(cells)) if (k !== 'status' && k !== 'state') assert.equal(cells[k], '', k);
+  assert.equal(cells.status, 'Missing');
+  assert.equal(cells.state, 'missing');
   const s = wantedCells('sonarr', 'missing', ep, ctx());
   assert.equal(s.airDate, '');
   assert.equal(s.lastSearched, '');
-  assert.equal(s.quality, '');
   assert.equal(s.languages, '');
-  assert.equal(s.runtime, '');
 });
 
-test('date and runtime cells', () => {
+test('date and year cells', () => {
   const r: WantedRecord = {
     id: 1, title: 'M', airDateUtc: '2026-11-20T01:00:00Z', lastSearchTime: '2026-12-01T10:00:00Z',
-    inCinemas: '2026-01-05T00:00:00Z', digitalRelease: '2026-03-10T00:00:00Z', physicalRelease: '2026-04-15T00:00:00Z', runtime: 125,
+    inCinemas: '2026-01-05T00:00:00Z', digitalRelease: '2026-03-10T00:00:00Z', physicalRelease: '2026-04-15T00:00:00Z', year: 2026,
   };
   const c = wantedCells('radarr', 'missing', r, ctx());
   assert.equal(c.airDate, dateText('2026-11-20T01:00:00Z'));
@@ -164,51 +158,43 @@ test('date and runtime cells', () => {
   assert.equal(c.inCinemas, dateText('2026-01-05T00:00:00Z'));
   assert.equal(c.digital, dateText('2026-03-10T00:00:00Z'));
   assert.equal(c.physical, dateText('2026-04-15T00:00:00Z'));
-  assert.equal(c.runtime, runtimeText(125));
-  assert.notEqual(c.runtime, '');
-  assert.equal(wantedCells('radarr', 'missing', { ...r, runtime: 0 }, ctx()).runtime, '');
+  assert.equal(c.year, '2026');
 });
 
-test('quality and languages come from the episode file or the movie file', () => {
+test('the status of a cutoff row is the quality of its file, the languages come from it too', () => {
   const file = { quality: { quality: { name: 'WEBDL-1080p' } }, languages: [{ name: 'English' }, { name: 'German' }] };
   const s = wantedCells('sonarr', 'cutoff', { ...ep, episodeFile: file }, ctx());
-  assert.equal(s.quality, 'WEBDL-1080p');
+  assert.equal(s.status, 'WEBDL-1080p');
+  assert.equal(s.state, 'quality');
   assert.equal(s.languages, 'English, German');
   const r = wantedCells('radarr', 'cutoff', { id: 2, title: 'M', movieFile: file }, ctx());
-  assert.equal(r.quality, 'WEBDL-1080p');
+  assert.equal(r.status, 'WEBDL-1080p');
   assert.equal(r.languages, 'English, German');
   const wrong = wantedCells('radarr', 'cutoff', { id: 2, title: 'M', episodeFile: file }, ctx());
-  assert.equal(wrong.quality, '');
+  assert.equal(wrong.state, 'missing');
   assert.equal(wrong.languages, '');
   const wrongS = wantedCells('sonarr', 'cutoff', { ...ep, movieFile: file }, ctx());
-  assert.equal(wrongS.quality, '');
+  assert.equal(wrongS.state, 'missing');
 });
 
-test('partial files give empty strings', () => {
-  assert.equal(wantedCells('sonarr', 'cutoff', { ...ep, episodeFile: {} }, ctx()).quality, '');
-  assert.equal(wantedCells('sonarr', 'cutoff', { ...ep, episodeFile: { quality: {} } }, ctx()).quality, '');
+test('partial files count as missing', () => {
+  assert.equal(wantedCells('sonarr', 'cutoff', { ...ep, episodeFile: {} }, ctx()).state, 'missing');
+  assert.equal(wantedCells('sonarr', 'cutoff', { ...ep, episodeFile: { quality: {} } }, ctx()).state, 'missing');
   assert.equal(wantedCells('sonarr', 'cutoff', { ...ep, episodeFile: { languages: [] } }, ctx()).languages, '');
   assert.equal(wantedCells('sonarr', 'cutoff', { ...ep, episodeFile: { languages: [{ name: 'English' }] } }, ctx()).languages, 'English');
 });
 
 test('sonarr status without a queue entry', () => {
   assert.equal(wantedCells('sonarr', 'missing', ep, ctx()).status, 'Missing');
-  assert.equal(wantedCells('sonarr', 'cutoff', ep, ctx()).status, 'Cutoff Unmet');
+  assert.equal(wantedCells('sonarr', 'cutoff', ep, ctx()).status, 'Missing');
 });
 
-test('radarr status without a queue entry', () => {
-  const st = (status?: string) => wantedCells('radarr', 'missing', { id: 1, title: 'M', status }, ctx()).status;
-  assert.equal(st('announced'), 'Announced');
-  assert.equal(st('inCinemas'), 'In Cinemas');
-  assert.equal(st('released'), 'Released');
-  assert.equal(st('deleted'), 'Deleted');
-  assert.equal(st(''), '');
-  assert.equal(st(undefined), '');
-  assert.equal(wantedCells('radarr', 'cutoff', { id: 1, title: 'M', status: 'released' }, ctx()).status, 'Released');
+test('a movie without a file is missing, whatever its release state', () => {
+  for (const status of ['announced', 'inCinemas', 'released', undefined]) assert.equal(wantedCells('radarr', 'missing', { id: 1, title: 'M', status }, ctx()).status, 'Missing');
 });
 
 test('a queue entry of the same series and episode sets the status label', () => {
-  const label = (status: string) => wantedCells('sonarr', 'missing', ep, ctx([q({ seriesId: 5, episodes: ['S01E02'], status })])).status;
+  const label = (status: string) => wantedCells('sonarr', 'missing', ep, ctx([q({ seriesId: 5, episodes: ['1x02'], status })])).status;
   assert.equal(label('paused'), 'Paused');
   assert.equal(label('queued'), 'Queued');
   assert.equal(label('completed'), 'Importing');
@@ -222,34 +208,34 @@ test('a queue entry of the same series and episode sets the status label', () =>
 });
 
 test('a season pack with several codes matches each of its episodes', () => {
-  const pack = q({ seriesId: 5, episodes: ['S01E01', 'S01E02', 'S01E03'], status: 'queued' });
+  const pack = q({ seriesId: 5, episodes: ['1x01', '1x02', '1x03'], status: 'queued' });
   assert.equal(wantedCells('sonarr', 'missing', ep, ctx([pack])).status, 'Queued');
   assert.equal(wantedCells('sonarr', 'missing', { ...ep, episodeNumber: 3 }, ctx([pack])).status, 'Queued');
   assert.equal(wantedCells('sonarr', 'missing', { ...ep, episodeNumber: 4 }, ctx([pack])).status, 'Missing');
 });
 
 test('queue entries that do not belong to the record are ignored', () => {
-  const other = (over: Partial<QueueItem>) => wantedCells('sonarr', 'cutoff', ep, ctx([q({ seriesId: 5, episodes: ['S01E02'], ...over })])).status;
-  assert.equal(other({ instance: 'other' }), 'Cutoff Unmet');
-  assert.equal(other({ seriesId: 6 }), 'Cutoff Unmet');
-  assert.equal(other({ episodes: ['S01E03'] }), 'Cutoff Unmet');
-  assert.equal(other({ episodes: ['S02E02'] }), 'Cutoff Unmet');
-  assert.equal(other({ episodes: [] }), 'Cutoff Unmet');
-  assert.equal(other({ episodes: undefined }), 'Cutoff Unmet');
-  assert.equal(other({ seriesId: undefined }), 'Cutoff Unmet');
+  const other = (over: Partial<QueueItem>) => wantedCells('sonarr', 'cutoff', ep, ctx([q({ seriesId: 5, episodes: ['1x02'], ...over })])).status;
+  assert.equal(other({ instance: 'other' }), 'Missing');
+  assert.equal(other({ seriesId: 6 }), 'Missing');
+  assert.equal(other({ episodes: ['1x03'] }), 'Missing');
+  assert.equal(other({ episodes: ['2x02'] }), 'Missing');
+  assert.equal(other({ episodes: [] }), 'Missing');
+  assert.equal(other({ episodes: undefined }), 'Missing');
+  assert.equal(other({ seriesId: undefined }), 'Missing');
   assert.equal(other({}), 'Downloading');
 });
 
 test('season and episode numbers are padded to two digits', () => {
   const r: WantedRecord = { id: 1, title: 'E', seriesId: 5, seasonNumber: 12, episodeNumber: 103 };
-  assert.equal(wantedCells('sonarr', 'missing', r, ctx([q({ seriesId: 5, episodes: ['S12E103'], status: 'paused' })])).status, 'Paused');
+  assert.equal(wantedCells('sonarr', 'missing', r, ctx([q({ seriesId: 5, episodes: ['12x103'], status: 'paused' })])).status, 'Paused');
   const r2: WantedRecord = { id: 1, title: 'E', seriesId: 5, seasonNumber: 3, episodeNumber: 7 };
-  assert.equal(wantedCells('sonarr', 'missing', r2, ctx([q({ seriesId: 5, episodes: ['S03E07'], status: 'paused' })])).status, 'Paused');
-  assert.equal(wantedCells('sonarr', 'missing', r2, ctx([q({ seriesId: 5, episodes: ['S3E7'], status: 'paused' })])).status, 'Missing');
+  assert.equal(wantedCells('sonarr', 'missing', r2, ctx([q({ seriesId: 5, episodes: ['3x07'], status: 'paused' })])).status, 'Paused');
+  assert.equal(wantedCells('sonarr', 'missing', r2, ctx([q({ seriesId: 5, episodes: ['3x7'], status: 'paused' })])).status, 'Missing');
 });
 
 test('the queue instance is compared with the context instance', () => {
-  const item = q({ instance: 'inst', seriesId: 5, episodes: ['S01E02'], status: 'paused' });
+  const item = q({ instance: 'inst', seriesId: 5, episodes: ['1x02'], status: 'paused' });
   assert.equal(wantedCells('sonarr', 'missing', ep, ctx([item], 'inst')).status, 'Paused');
   assert.equal(wantedCells('sonarr', 'missing', ep, ctx([item], 'inst2')).status, 'Missing');
 });
@@ -259,12 +245,12 @@ test('radarr matches the queue by movie id and instance', () => {
   const item = (over: Partial<QueueItem>) => q({ type: 'radarr', movieId: 8, status: 'paused', ...over });
   assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({})])).status, 'Paused');
   assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({ status: 'completed' })])).status, 'Importing');
-  assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({ movieId: 9 })])).status, 'Released');
-  assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({ instance: 'other' })])).status, 'Released');
-  assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({ movieId: undefined })])).status, 'Released');
+  assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({ movieId: 9 })])).status, 'Missing');
+  assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({ instance: 'other' })])).status, 'Missing');
+  assert.equal(wantedCells('radarr', 'missing', rec, ctx([item({ movieId: undefined })])).status, 'Missing');
 });
 
 test('the first matching queue entry among several wins over non matching ones', () => {
-  const list = [q({ seriesId: 6, episodes: ['S01E02'], status: 'paused' }), q({ seriesId: 5, episodes: ['S01E02'], status: 'queued' })];
+  const list = [q({ seriesId: 6, episodes: ['1x02'], status: 'paused' }), q({ seriesId: 5, episodes: ['1x02'], status: 'queued' })];
   assert.equal(wantedCells('sonarr', 'missing', ep, ctx(list)).status, 'Queued');
 });

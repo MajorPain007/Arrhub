@@ -9,6 +9,7 @@ import { useLang } from './i18n.ts';
 import { icsOf } from './ics.ts';
 import { upcoming } from './overview.ts';
 import { filterKey, newFilter } from './sabrss.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const film = (date: string): CalendarItem => ({ key: `f${date}`, instance: 'r', type: 'radarr', kind: 'digital', title: 'Film', date, status: 'upcoming', id: 1 }) as CalendarItem;
@@ -41,7 +42,7 @@ test('long calendar lines are folded at 75 bytes and never inside a character', 
 
 test('the states of SABnzbd are translated, unknown ones stay as they are', () => {
   assert.equal(statusText('Paused'), 'Paused');
-  useLang('de');
+  useLang('de', germanApps);
   try {
     assert.equal(statusText('Idle'), 'Leerlauf');
     assert.equal(statusText('Extracting'), 'Wird entpackt');

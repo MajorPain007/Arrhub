@@ -1,9 +1,9 @@
 import { has, t, type Key } from './i18n.ts';
 import { typeLabels } from './instances.ts';
 
-export type FieldInfo = { label: string; help?: string; warn?: string; unit?: string; advanced: boolean; group: string };
+export type FieldInfo = { label: string; help?: string; more?: string; warn?: string; note?: string; unit?: string; advanced: boolean; group: string };
 
-type Entry = { key: string; group: string; unit?: string; advanced?: boolean; only?: string };
+type Entry = { key: string; group: string; unit?: string; advanced?: boolean; only?: string; note?: 'restart' | 'reload' };
 
 const e = (group: string, key: string, more: Partial<Entry> = {}): Entry => ({ key, group, ...more });
 const adv = { advanced: true };
@@ -60,23 +60,23 @@ const ui: Entry[] = [
   e('dates', 'showRelativeDates'),
   e('style', 'theme'),
   e('style', 'enableColorImpairedMode'),
-  e('language', 'movieInfoLanguage', { only: 'radarr' }),
-  e('language', 'uiLanguage'),
+  e('language', 'movieInfoLanguage', { only: 'radarr', note: 'reload' }),
+  e('language', 'uiLanguage', { note: 'reload' }),
 ];
 
 const host: Entry[] = [
-  e('host', 'bindAddress', adv),
-  e('host', 'port'),
-  e('host', 'urlBase'),
-  e('host', 'allowedHosts'),
-  e('host', 'instanceName', adv),
+  e('host', 'bindAddress', { ...adv, note: 'restart' }),
+  e('host', 'port', { note: 'restart' }),
+  e('host', 'urlBase', { note: 'restart' }),
+  e('host', 'allowedHosts', { note: 'restart' }),
+  e('host', 'instanceName', { ...adv, note: 'restart' }),
   e('host', 'applicationUrl', adv),
   e('host', 'launchBrowser', adv),
-  e('host', 'enableSsl', adv),
-  e('host', 'sslPort', adv),
-  e('host', 'sslCertPath', adv),
-  e('host', 'sslCertPassword', adv),
-  e('host', 'sslKeyPath', adv),
+  e('host', 'enableSsl', { ...adv, note: 'restart' }),
+  e('host', 'sslPort', { ...adv, note: 'restart' }),
+  e('host', 'sslCertPath', { ...adv, note: 'restart' }),
+  e('host', 'sslCertPassword', { ...adv, note: 'restart' }),
+  e('host', 'sslKeyPath', { ...adv, note: 'restart' }),
   e('security', 'authenticationMethod'),
   e('security', 'oidcAuthority'),
   e('security', 'oidcClientId'),
@@ -87,7 +87,7 @@ const host: Entry[] = [
   e('security', 'username'),
   e('security', 'password'),
   e('security', 'passwordConfirmation'),
-  e('security', 'apiKey'),
+  e('security', 'apiKey', { note: 'restart' }),
   e('security', 'certificateValidation'),
   e('security', 'trustedNetworks'),
   e('security', 'trustCgnatIpAddresses', adv),
@@ -102,7 +102,7 @@ const host: Entry[] = [
   e('logging', 'logLevel'),
   e('logging', 'logSizeLimit', { ...adv, unit: 'mb' }),
   e('logging', 'consoleLogLevel', adv),
-  e('analytics', 'analyticsEnabled'),
+  e('analytics', 'analyticsEnabled', { note: 'restart' }),
   e('updates', 'branch', adv),
   e('updates', 'updateAutomatically', adv),
   e('updates', 'updateMechanism', adv),
@@ -138,21 +138,22 @@ const importlist: Entry[] = [
   e('options', 'listSyncTag', { ...adv, only: 'sonarr' }),
 ];
 
+const metadata: Entry[] = [e('options', 'certificationCountry')];
 
-const tables: Record<string, Entry[]> = { mediamanagement, naming, ui, host, indexer, downloadclient, importlist };
+const tables: Record<string, Entry[]> = { metadata, mediamanagement, naming, ui, host, indexer, downloadclient, importlist };
 
 const indexOf = (path: string, key: string, type: string): number => tables[path]?.findIndex((x) => x.key === key && (!x.only || x.only === type)) ?? -1;
 
 function say(base: string, type: string): string | undefined {
   const key = [`${base}.${type}`, base].find(has);
-  return key && t(key as Key, { App: typeLabels[type] });
+  return key && t(key as Key, { App: typeLabels[type], appName: typeLabels[type] });
 }
 
 export function infoFor(path: string, key: string, type: string): FieldInfo | undefined {
   const x = tables[path]?.[indexOf(path, key, type)];
   if (!x) return undefined;
   const text = `fi.${x.key}`;
-  return { label: say(text, type)!, help: say(`${text}.help`, type), warn: say(`${text}.warn`, type), unit: x.unit && say(`fi.unit.${x.unit}`, type), advanced: x.advanced === true, group: say(`fi.group.${x.group}`, type)! };
+  return { label: say(text, type)!, help: say(`${text}.help`, type), more: say(`${text}.more`, type), warn: say(`${text}.warn`, type), note: x.note && t(`fi.${x.note}`), unit: x.unit && say(`fi.unit.${x.unit}`, type), advanced: x.advanced === true, group: say(`fi.group.${x.group}`, type)! };
 }
 
 export const rankOf = (path: string, key: string, type: string): number => {

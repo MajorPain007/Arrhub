@@ -1,22 +1,27 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
   import { onDestroy, type Snippet } from 'svelte';
+  import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
+  import PathInput from '../components/PathInput.svelte';
   import ScoreCell from '../components/ScoreCell.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { sizeText } from '../lib/format.ts';
+  import { sinceText, sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { awaitCommand, base, commandStatusUrl, newestFirst, type Episode } from '../lib/detail.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, queueDownloads, queueUrl, unassignedRows, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
+  import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, moveCall, readRecent, type Recent, queueDownloads, queueUrl, unassignedRows, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
+  import { read, write } from '../lib/pick.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   type Title = { id: number; title: string; path: string };
 
-  let { instance, queued, item, ondone, footer = $bindable() }: { instance: Instance; queued?: string; item?: number; ondone: () => void; footer?: Snippet } = $props();
+  let { instance, queued, item, ondone, onscan, footer = $bindable() }: { instance: Instance; queued?: string; item?: number; ondone: () => void; onscan?: (folder: string) => void; footer?: Snippet } = $props();
   let type = $derived(instance.type as ArrType);
   let fixed = $derived<Source | null>(queued ? { downloadId: queued } : item === undefined ? null : type === 'sonarr' ? { seriesId: item } : { movieId: item });
+  let recentKey = $derived(`arrhub.import.recent.${instance.id}`);
+  let recent = $state<Recent[]>([]);
   let folder = $state('');
   let download = $state('');
   let downloads = $state<{ id: string; title: string }[]>([]);
@@ -45,6 +50,10 @@
   $effect(() => {
     footer = rows?.length && !scanning ? bar : undefined;
     return () => (footer = undefined);
+  });
+
+  $effect(() => {
+    recent = readRecent(read(recentKey));
   });
 
   $effect(() => {
@@ -93,7 +102,37 @@
     }
   }
 
-  const scanFolder = () => folder.trim() && scan({ folder: folder.trim() });
+  function keep(list: Recent[]) {
+    recent = list.slice(0, 10);
+    write(recentKey, recent);
+  }
+
+  function use() {
+    folder = folder.trim();
+    keep([{ folder, used: new Date().toISOString() }, ...recent.filter((r) => r.folder !== folder)]);
+  }
+
+  function scanFolder() {
+    use();
+    onscan?.(folder);
+    void scan({ folder });
+  }
+
+  async function moveAll() {
+    use();
+    importing = true;
+    error = '';
+    try {
+      const call = moveCall(type, instance.id, folder);
+      await request(call.method, call.path, call.body);
+      ondone();
+    } catch (e) {
+      error = messageOf(e);
+    } finally {
+      importing = false;
+    }
+  }
+
   const scanDownload = () => download && scan({ downloadId: download });
 
   function setItem(index: number, id: number) {
@@ -136,13 +175,26 @@
 
 <div class="page">
   {#if !fixed}
-  <form class="source" onsubmit={(e) => (e.preventDefault(), scanFolder())}>
-    <label class="field grow">
-      <span>{t('import.folderIn', { name: instance.name || instance.id })}</span>
-      <input class="input" placeholder={t('import.folderExample')} bind:value={folder} />
-    </label>
-    <button class="btn primary" disabled={scanning || !folder.trim()}>{t('import.scanFolder')}</button>
-  </form>
+  {#if !source}
+    <PathInput base={base(instance.id)} label={t('import.folder')} bind:value={folder} />
+    {#if recent.length}
+      <table class="list">
+        <thead><tr><th>{t('import.folder')}</th><th>{t('import.lastUsed')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
+        <tbody>
+          {#each recent as r (r.folder)}
+            <tr>
+              <td data-label={t('import.folder')}><button class="plain" onclick={() => (folder = r.folder)}>{r.folder}</button></td>
+              <td data-label={t('import.lastUsed')}>{sinceText(r.used)}</td>
+              <td class="end"><button class="btn small danger" title={t('import.forget', { path: r.folder })} aria-label={t('import.forget', { path: r.folder })} onclick={() => keep(recent.filter((x) => x !== r))}><Icon name="close" size={12} /></button></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+    <div class="big">
+      <button class="btn primary" disabled={!folder.trim() || importing} onclick={moveAll}><Icon name="rocket" size={16} />{t('import.moveAuto')}</button>
+      <button class="btn primary" disabled={!folder.trim() || scanning} onclick={scanFolder}><Icon name="user" size={16} />{t('import.interactive')}</button>
+    </div>
   {#if downloads.length}
     <div class="source">
       <label class="field grow">
@@ -154,6 +206,7 @@
       </label>
       <button class="btn" disabled={scanning || !download} onclick={scanDownload}>{t('import.scanDownload')}</button>
     </div>
+  {/if}
   {/if}
   {/if}
 
@@ -242,6 +295,29 @@
     gap: var(--s2);
   }
 
+
+  .big {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .big .btn {
+    width: 300px;
+    max-width: 100%;
+  }
+
+  .plain {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
 
   .bottom {
     display: flex;

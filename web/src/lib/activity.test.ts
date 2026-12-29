@@ -58,12 +58,12 @@ test('a SABnzbd answer with status false becomes an error with its message', asy
 
 test('speed limit text', () => {
   assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 0, speedLimitPercent: 0 }), 'No limit');
-  assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 409600, speedLimitPercent: 100 }), '400 KB/s');
-  assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 5242880, speedLimitPercent: 50 }), '50 % (5.0 MB/s)');
+  assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 409600, speedLimitPercent: 100 }), '400 KiB/s');
+  assert.equal(limitText({ instance: 'sab', paused: false, speed: 0, speedLimit: 5242880, speedLimitPercent: 50 }), '50 % (5 MiB/s)');
 });
 
 test('rates and durations', () => {
-  assert.equal(rate(400 * 1024), '400 KB/s');
+  assert.equal(rate(400 * 1024), '400 KiB/s');
   assert.equal(duration(45), '45 s');
   assert.equal(duration(125), '2 min');
   assert.equal(duration(3 * 3600 + 5 * 60), '3 h 5 min');
@@ -92,8 +92,8 @@ const running: QueueItem = { ...base, status: 'downloading' };
 test('badge text counts only running downloads and adds up the speed of all downloaders', () => {
   const dl = (speed: number) => ({ instance: 'sab', paused: false, speed, speedLimit: 0, speedLimitPercent: 0 });
   assert.equal(badgeText({ items: [], downloaders: [dl(0)], errors: [] }), '');
-  assert.equal(badgeText({ items: [running], downloaders: [dl(2 * 1024 * 1024)], errors: [] }), '1 download · 2.0 MB/s');
-  assert.equal(badgeText({ items: [running, running, running], downloaders: [dl(1024 * 1024), dl(1024 * 1024)], errors: [] }), '3 downloads · 2.0 MB/s');
+  assert.equal(badgeText({ items: [running], downloaders: [dl(2 * 1024 * 1024)], errors: [] }), '1 download · 2 MiB/s');
+  assert.equal(badgeText({ items: [running, running, running], downloaders: [dl(1024 * 1024), dl(1024 * 1024)], errors: [] }), '3 downloads · 2 MiB/s');
   assert.equal(badgeText({ items: [running], downloaders: [], errors: [] }), '1 download · 0 B/s');
 });
 

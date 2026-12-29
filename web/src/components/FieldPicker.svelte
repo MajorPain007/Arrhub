@@ -7,23 +7,37 @@
 </script>
 
 <Dialog bind:open {title}>
-  <p class="dim">{t('picker.hint')}</p>
-  <ul class="pick">
-    {#each options as o (o.key)}
-      <li><label class="check"><input type="checkbox" checked={value.includes(o.key)} onchange={() => onchange(value.includes(o.key) ? value.filter((k) => k !== o.key) : [...value, o.key])} />{o.label}</label></li>
-    {/each}
-  </ul>
   {@render children?.()}
-  <div class="actions"><button class="btn primary" onclick={() => (open = false)}>{t('common.close')}</button></div>
+  <div class="field">
+    <span>{t('picker.columns')}</span>
+    <ul class="pick">
+      <li class="dim">{t('picker.hint')}</li>
+      {#each options as o (o.key)}
+        <li class="box"><label><input type="checkbox" checked={value.includes(o.key)} onchange={() => onchange(value.includes(o.key) ? value.filter((k) => k !== o.key) : [...value, o.key])} />{o.label}</label></li>
+      {/each}
+    </ul>
+  </div>
+  <div class="actions"><button class="btn" onclick={() => (open = false)}>{t('common.close')}</button></div>
 </Dialog>
 
 <style>
   .pick {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: var(--s2);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .box label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--line3);
+    border-radius: 4px;
+    background: var(--btn);
   }
 </style>

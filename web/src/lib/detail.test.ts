@@ -105,7 +105,7 @@ test('seasons come newest first with their episodes in order, Specials last', ()
 test('a season summary counts running downloads of episodes without a file', () => {
   const seasons = [{ seasonNumber: 1, monitored: true, statistics: { episodeFileCount: 0, episodeCount: 9 } }];
   const episodes = [ep({ id: 1, episodeNumber: 1 }), ep({ id: 2, episodeNumber: 2 }), ep({ id: 3, seasonNumber: 2, episodeNumber: 1 }), ep({ id: 4, episodeNumber: 3, hasFile: true })];
-  const downloads = new Map([['S01E01', { status: 'downloading', progress: 0.5 }], ['S01E03', { status: 'downloading', progress: 1 }], ['S02E01', { status: 'downloading', progress: 0 }]]);
+  const downloads = new Map([['1x01', { status: 'downloading', progress: 0.5 }], ['1x03', { status: 'downloading', progress: 1 }], ['2x01', { status: 'downloading', progress: 0 }]]);
   const [group] = groupSeasons(seasons, episodes, downloads);
   assert.equal(group.summary, '0 + 1 / 9');
   assert.equal(group.tone, 'info');
@@ -121,9 +121,9 @@ test('the season tone is ok when complete, info when downloading, err when monit
   assert.equal(tone(false, 0, 10), 'warn');
   assert.equal(tone(false, 0, 0), 'warn');
   assert.equal(tone(true, 0, 0), 'err');
-  assert.equal(tone(true, 3, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
-  assert.equal(tone(false, 3, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
-  assert.equal(tone(true, 10, 10, new Map([['S01E01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'ok');
+  assert.equal(tone(true, 3, 10, new Map([['1x01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
+  assert.equal(tone(false, 3, 10, new Map([['1x01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'info');
+  assert.equal(tone(true, 10, 10, new Map([['1x01', { status: 'downloading', progress: 0.1 }]]), [ep({})]), 'ok');
 });
 
 class FakeDoc {
@@ -291,7 +291,7 @@ test('file deleted and renamed events share one label per kind and unknown types
 
 test('the detail shows the padded episode and the quality joined by a dot', () => {
   const [row] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', quality: { quality: { name: 'WEBDL-1080p' } }, episodeId: 5 }], [{ id: 5, seasonNumber: 1, episodeNumber: 2, title: 'Pilot', hasFile: true, monitored: true }]);
-  assert.equal(row.detail, 'S01E02 · WEBDL-1080p');
+  assert.equal(row.detail, '1x02 · WEBDL-1080p');
 });
 
 test('an episode id that is not among the loaded episodes gives no episode code', () => {
@@ -301,7 +301,7 @@ test('an episode id that is not among the loaded episodes gives no episode code'
 
 test('the detail has only the parts that exist', () => {
   const [episodeOnly] = historyRows([{ id: 1, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', episodeId: 9 }], [{ id: 9, seasonNumber: 12, episodeNumber: 103, title: 'X', hasFile: false, monitored: true }]);
-  assert.equal(episodeOnly.detail, 'S12E103');
+  assert.equal(episodeOnly.detail, '12x103');
   const [qualityOnly] = historyRows([{ id: 2, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T', quality: { quality: { name: 'Bluray-720p' } } }]);
   assert.equal(qualityOnly.detail, 'Bluray-720p');
   const [none] = historyRows([{ id: 3, date: '2026-01-01T00:00:00Z', eventType: 'grabbed', sourceTitle: 'T' }]);

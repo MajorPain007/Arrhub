@@ -16,20 +16,16 @@ const film = libraryItems('radarr', [{
   inCinemas: '2015-01-01T00:00:00Z', ratings: { tmdb: { value: 7.4 }, imdb: { value: 8.26 } },
 }] as never)[0];
 
+const options = (type: 'sonarr' | 'radarr') => infoOptions(type).map((o) => ({ key: o.key, label: o.label }));
+
 test('infoOptions for Sonarr', () => {
-  assert.deepEqual(infoOptions('sonarr'), [
-    { key: 'title', label: 'Title' }, { key: 'monitored', label: 'Monitored/Status' }, { key: 'year', label: 'Year' }, { key: 'network', label: 'Network' }, { key: 'profile', label: 'Quality Profile' }, { key: 'next', label: 'Next Airing' },
-    { key: 'previous', label: 'Previous Airing' }, { key: 'added', label: 'Added' }, { key: 'seasons', label: 'Seasons' }, { key: 'path', label: 'Path' },
-    { key: 'size', label: 'Size' }, { key: 'tags', label: 'Tags' }, { key: 'progress', label: 'Detailed Progress Bar' },
-  ]);
+  assert.deepEqual(options('sonarr').map((o) => o.label), ['Show Title', 'Show Monitored', 'Show Year', 'Show Network', 'Show Quality Profile', 'Show Next Airing', 'Show Previous Airing', 'Show Date Added', 'Show Season Count', 'Show Path', 'Show Size on Disk', 'Show Tags', 'Detailed Progress Bar']);
+  assert.deepEqual(options('sonarr').map((o) => o.key), ['title', 'monitored', 'year', 'network', 'profile', 'next', 'previous', 'added', 'seasons', 'path', 'size', 'tags', 'progress']);
 });
 
 test('infoOptions for Radarr', () => {
-  assert.deepEqual(infoOptions('radarr'), [
-    { key: 'title', label: 'Title' }, { key: 'monitored', label: 'Monitored/Status' }, { key: 'year', label: 'Year' }, { key: 'studio', label: 'Studio' }, { key: 'profile', label: 'Quality Profile' }, { key: 'inCinemas', label: 'Cinema Release Date' },
-    { key: 'digital', label: 'Digital Release Date' }, { key: 'physical', label: 'Physical Release Date' }, { key: 'tmdb', label: 'TMDb Rating' }, { key: 'imdb', label: 'IMDb Rating' },
-    { key: 'tomato', label: 'Tomato Rating' }, { key: 'trakt', label: 'Trakt Rating' }, { key: 'tags', label: 'Tags' }, { key: 'progress', label: 'Detailed Progress Bar' },
-  ]);
+  assert.deepEqual(options('radarr').map((o) => o.label), ['Show Title', 'Show Monitored', 'Show Year', 'Show Studio', 'Show Quality Profile', 'Show Cinema Release Date', 'Show Digital Release Date', 'Show Physical Release Date', 'Show TMDb Rating', 'Show IMDb Rating', 'Show Tomato Rating', 'Show Trakt Rating', 'Show Tags', 'Detailed Progress Bar']);
+  assert.deepEqual(options('radarr').map((o) => o.key), ['title', 'monitored', 'year', 'studio', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags', 'progress']);
 });
 
 test('defaults and storage key', () => {

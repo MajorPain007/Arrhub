@@ -1,18 +1,25 @@
 <script lang="ts">
+  import BulkBar from '../components/BulkBar.svelte';
   import Dialog from '../components/Dialog.svelte';
-  import Empty from '../components/Empty.svelte';
+  import FieldPicker from '../components/FieldPicker.svelte';
+  import Icon from '../components/Icon.svelte';
   import Menu from '../components/Menu.svelte';
+  import MenuItem from '../components/MenuItem.svelte';
+  import MultiPick from '../components/MultiPick.svelte';
   import Notice from '../components/Notice.svelte';
+  import OptionsHead from '../components/OptionsHead.svelte';
+  import SortHead from '../components/SortHead.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { sizeText } from '../lib/format.ts';
   import { t } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { downloadPath, filterHits, grabCall, grabEach, hitRows, searchPath, searchTypes, sortHits, type Category, type Hit, type HitRecord, type HitSort } from '../lib/prowlarrsearch.ts';
+  import { downloadPath, filterHits, grabCall, grabEach, hitRows, repeat, searchPath, searchTypes, sortHits, type Category, type Hit, type HitRecord, type HitSort } from '../lib/prowlarrsearch.ts';
   import { rowStep } from '../lib/releases.ts';
   import { saveFile } from '../lib/save.ts';
   import { apiBase } from '../lib/system.ts';
+  import { keepFields, storedFields } from '../lib/tablefields.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
   let { instance }: { instance: Instance } = $props();
@@ -25,7 +32,8 @@
   let indexers = $state<{ id: number; name: string; enable: boolean }[]>([]);
   let categories = $state<Category[]>([]);
   let loadError = $state('');
-  let chooseOpen = $state(false);
+  let ready = $state(false);
+  let optionsOpen = $state(false);
 
   let rows = $state<Hit[] | null>(null);
   let error = $state('');
@@ -37,6 +45,11 @@
   let results = $state<Record<string, string>>({});
   let working = $state<string[]>([]);
 
+  let raw: HitRecord[] = [];
+  let asked = $state('');
+  let current = $derived(JSON.stringify([query, type, indexerIds, categoryIds]));
+  let asksMore = $derived(!!rows?.length && asked === current);
+
   let limit = $state(rowStep);
   let shown = $derived(rows ? sortHits(filterHits(rows, filter), sortKey, direction) : []);
 
@@ -44,15 +57,26 @@
     void [rows, filter, sortKey, direction];
     limit = rowStep;
   });
-  const sorts: { key: HitSort; label: () => string }[] = [
-    { key: 'age', label: () => t('release.col.age') },
-    { key: 'title', label: () => t('release.col.title') },
-    { key: 'indexer', label: () => t('release.col.indexer') },
-    { key: 'size', label: () => t('release.col.size') },
-    { key: 'category', label: () => t('psearch.col.category') },
-    { key: 'peers', label: () => t('release.col.peers') },
-    { key: 'grabs', label: () => t('psearch.col.grabs') },
+  const columns = (): { key: HitSort; label: string }[] => [
+    { key: 'protocol', label: t('psearch.col.protocol') },
+    { key: 'age', label: t('release.col.age') },
+    { key: 'title', label: t('release.col.title') },
+    { key: 'indexer', label: t('release.col.indexer') },
+    { key: 'size', label: t('release.col.size') },
+    { key: 'files', label: t('psearch.col.files') },
+    { key: 'grabs', label: t('psearch.col.grabs') },
+    { key: 'peers', label: t('release.col.peers') },
+    { key: 'category', label: t('psearch.col.category') },
   ];
+  let fields = $state(storedFields('prowlarrsearch', columns().map((c) => c.key), ['files']));
+  let optioning = $state(false);
+  let cells = $derived(columns().filter((c) => fields.includes(c.key)));
+  let allPicked = $derived(shown.length > 0 && shown.every((h) => picked.includes(h.guid)));
+
+  function by(key: string) {
+    direction = sortKey === key && direction === 'asc' ? 'desc' : 'asc';
+    sortKey = key as HitSort;
+  }
 
   async function loadChoices() {
     try {
@@ -60,18 +84,31 @@
     } catch (e) {
       loadError = messageOf(e);
     }
+    ready = true;
   }
 
-  loadChoices();
+  loadChoices().then(() => {
+    if (!repeat.query) return;
+    ({ query, type, indexerIds, categories: categoryIds } = repeat.query);
+    repeat.query = null;
+    void search();
+  });
 
-  async function search(e: SubmitEvent) {
-    e.preventDefault();
+  async function search() {
+    if (busy || !indexers.length) return;
     busy = true;
     error = '';
+    const again = asksMore;
+    const wanted = current;
     try {
-      rows = hitRows(await request<HitRecord[]>('GET', searchPath(api, { query, type, indexerIds, categories: categoryIds })));
-      picked = [];
-      results = {};
+      const found = await request<HitRecord[]>('GET', searchPath(api, $state.snapshot({ query, type, indexerIds, categories: categoryIds }), again ? raw.length : 0));
+      raw = again ? [...raw, ...found] : found;
+      rows = hitRows(raw);
+      asked = wanted;
+      if (!again) {
+        picked = [];
+        results = {};
+      }
     } catch (err) {
       error = messageOf(err);
     } finally {
@@ -107,73 +144,54 @@
       results = { ...results, [hit.guid]: e instanceof ApiError && e.status === 0 ? t('psearch.redirected') : messageOf(e) };
     }
   }
-
-  const toggle = (list: number[], id: number, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
 </script>
 
-<Toolbar label={t('menu.search')}>
+<Toolbar label={t('menu.search')} actions={[{ label: t('wanted.options'), icon: 'options', end: true, onclick: () => (optioning = true) }]}>
   <Menu label={t('library.sort')} icon="sort" iconly>
-    {#each sorts as s (s.key)}
-      <button type="button" class="btn" class:primary={sortKey === s.key} aria-pressed={sortKey === s.key} onclick={() => (sortKey = s.key)}>{s.label()}</button>
-    {/each}
-    <button type="button" class="btn" onclick={() => (direction = direction === 'asc' ? 'desc' : 'asc')}>{direction === 'asc' ? t('release.ascending') : t('release.descending')}</button>
+    {#each columns() as c (c.key)}<MenuItem label={c.label} on={sortKey === c.key} order={direction} onclick={() => by(c.key)} />{/each}
   </Menu>
-  <Menu label={t('wanted.filter')} icon="filter" iconly>
+  <Menu label={t('wanted.filter')} icon="filter" iconly active={filter !== ''}>
     <input class="input" type="search" placeholder={t('psearch.filter')} aria-label={t('psearch.filter')} bind:value={filter} />
   </Menu>
 </Toolbar>
 
-<div class="results">
 {#if loadError}<Notice>{t('psearch.loadFailed', { error: loadError })}</Notice>{/if}
 
 {#if error}
   <Notice>{t('psearch.failed', { error })}</Notice>
-{:else if busy && !rows}
+{:else if busy && !asksMore}
   <Skeleton rows={4} label={t('psearch.running')} />
-{:else if !rows}
-  <p class="dim">{t('psearch.start')}</p>
-{:else if rows.length === 0}
-  <Empty icon="inbox" text={t('psearch.none')} />
-{:else}
-  <p class="dim">{t('psearch.count', { n: shown.length, count: rows.length })}</p>
-  {#if picked.length}
-    <div class="bar picked">
-      <span>{t('act.selected', { count: picked.length })}</span>
-      <button type="button" class="btn small primary" disabled={working.length > 0} onclick={() => grab([...picked])}>{t('psearch.grabSelected')}</button>
-      <button type="button" class="btn small" onclick={() => (picked = [])}>{t('psearch.clear')}</button>
-    </div>
-  {/if}
-  <table class="list">
+{:else if ready && !loadError && indexers.length === 0}
+  <div class="first"><p>{t('prowlarr.noIndexers')}</p><a class="btn primary" href="#/app/{instance.id}">{t('prowlarr.addNew')}</a></div>
+{:else if rows?.length === 0}
+  <div class="first"><p>{t('psearch.noneYet')}</p></div>
+{:else if rows}
+  <table class="list hits">
     <thead>
       <tr>
-        <th class="check-col"><span class="sr">{t('arr.select')}</span></th>
-        <th>{t('release.col.indexer')}</th>
-        <th>{t('release.col.title')}</th>
-        <th>{t('release.col.size')}</th>
-        <th>{t('release.col.age')}</th>
-        <th>{t('psearch.col.category')}</th>
-        <th>{t('release.col.peers')}</th>
-        <th>{t('psearch.col.grabs')}</th>
-        <th class="end"><span class="sr">{t('arr.actions')}</span></th>
+        <th class="check-col"><input type="checkbox" aria-label={t('library.selectAll')} checked={allPicked} onchange={() => (picked = allPicked ? [] : shown.map((h) => h.guid))} /></th>
+        {#each cells as c (c.key)}<SortHead label={c.label} by={c.key} sort={sortKey} ascending={direction === 'asc'} onsort={by} />{/each}
+        <th class="flag" title={t('psearch.col.flags')}><Icon name="flag" size={14} /></th>
+        <OptionsHead onoptions={() => (optioning = true)} />
       </tr>
     </thead>
     <tbody>
       {#each shown.slice(0, limit) as hit (hit.guid)}
         <tr>
-          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: hit.title })} checked={picked.includes(hit.guid)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, hit.guid] : picked.filter((g) => g !== hit.guid))} /></td>
-          <td data-label={t('release.col.indexer')}>{hit.indexer}</td>
-          <td data-label={t('release.col.title')} class="title">
-            {hit.title}
-            {#if results[hit.guid] === ''}<span class="badge ok">{t('psearch.grabbed')}</span>{:else if results[hit.guid]}<small class="error">{results[hit.guid]}</small>{/if}
-          </td>
-          <td data-label={t('release.col.size')}>{sizeText(hit.size)}</td>
-          <td data-label={t('release.col.age')}>{hit.age}</td>
-          <td data-label={t('psearch.col.category')}>{hit.category || '–'}</td>
-          <td data-label={t('release.col.peers')}>{hit.peers || '–'}</td>
-          <td data-label={t('psearch.col.grabs')}>{hit.grabs}</td>
+          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: hit.title })} value={hit.guid} bind:group={picked} /></td>
+          {#each cells as c (c.key)}
+            <td data-label={c.label} class={c.key}>
+              {#if c.key === 'protocol'}<span class="badge {hit.protocol}">{hit.protocol === 'usenet' ? 'nzb' : hit.protocol}</span>
+              {:else if c.key === 'title'}{hit.title}{#if results[hit.guid]}<small class="error">{results[hit.guid]}</small>{/if}
+              {:else if c.key === 'size'}{sizeText(hit.size)}
+              {:else if c.key === 'category'}{#each hit.categories as name, n (n)}<span class="badge category">{name}</span>{/each}
+              {:else}{hit[c.key] ?? ''}{/if}
+            </td>
+          {/each}
+          <td class="flag" title={hit.flags.join(', ')}>{#if hit.flags.length}<Icon name="flag" size={14} />{/if}</td>
           <td class="end">
-            <button type="button" class="btn small primary" disabled={working.includes(hit.guid)} aria-label={t('psearch.grabOne', { title: hit.title })} onclick={() => grab([hit.guid])}>{t('psearch.grab')}</button>
-            <button type="button" class="btn small" aria-label={t('psearch.downloadOne', { title: hit.title })} onclick={() => download(hit)}>{t('release.download')}</button>
+            <button type="button" class="btn ghost row" class:done={results[hit.guid] === ''} disabled={working.includes(hit.guid)} title={t(results[hit.guid] === '' ? 'psearch.grabbed' : 'psearch.grab')} aria-label={t('psearch.grabOne', { title: hit.title })} onclick={() => grab([hit.guid])}><Icon name={results[hit.guid] === '' ? 'check' : 'download'} size={12} /></button>
+            <button type="button" class="btn ghost row" title={t('release.download')} aria-label={t('psearch.downloadOne', { title: hit.title })} onclick={() => download(hit)}><Icon name="save" size={12} /></button>
           </td>
         </tr>
       {/each}
@@ -181,91 +199,118 @@
   </table>
   {#if shown.length > limit}<button type="button" class="btn more" onclick={() => (limit += rowStep)}>{t('release.more', { count: Math.min(rowStep, shown.length - limit) })}</button>{/if}
 {/if}
-</div>
 
-<form class="query" onsubmit={search}>
-  <label class="field grow"><span>{t('psearch.query')}</span><input class="input" type="search" bind:value={query} enterkeyhint="search" /></label>
-  <label class="field">
-    <span>{t('psearch.searchType')}</span>
-    <select class="input" bind:value={type}>{#each searchTypes() as s (s.value)}<option value={s.value}>{s.name}</option>{/each}</select>
-  </label>
-  <div class="field">
-    <span>{t('psearch.choose')}</span>
-    <button type="button" class="btn" onclick={() => (chooseOpen = true)}>
-      {indexerIds.length ? t('psearch.someIndexers', { count: indexerIds.length }) : t('psearch.allIndexers')} · {categoryIds.length ? t('psearch.someCategories', { count: categoryIds.length }) : t('psearch.allCategories')}
-    </button>
+<BulkBar label={t('menu.search')}>
+  <div class="part query">
+    <label for="ps-query">{t('psearch.query')}</label>
+    <div class="join">
+      <input id="ps-query" class="input" type="search" bind:value={query} enterkeyhint="search" onkeydown={(e) => e.key === 'Enter' && search()} />
+      <button type="button" class="btn" title={t('psearch.changeOptions')} aria-label={t('psearch.changeOptions')} onclick={() => (optionsOpen = true)}><Icon name="search" size={14} /></button>
+    </div>
   </div>
-  <button class="btn primary" disabled={busy}>{busy ? t('psearch.running') : t('psearch.run')}</button>
-</form>
+  <div class="part"><span>{t('psearch.indexers')}</span><MultiPick label={t('psearch.indexers')} options={indexers.filter((i) => i.enable)} bind:value={indexerIds} /></div>
+  <div class="part"><span>{t('psearch.categories')}</span><MultiPick label={t('psearch.categories')} options={categories.flatMap((c) => [c, ...(c.subCategories ?? []).map((s) => ({ ...s, sub: true }))])} bind:value={categoryIds} /></div>
+  <div class="end run">
+    {picked.length ? t('psearch.pickedOf', { selectedCount: picked.length, itemCount: shown.length }) : asksMore ? t('psearch.found', { itemCount: shown.length }) : indexerIds.length ? t('psearch.searchSome', { count: indexerIds.length }) : t('psearch.searchAll')}
+    <span class="buttons">
+      {#if rows?.length}<button type="button" class="btn grab" disabled={working.length > 0 || !picked.length} onclick={() => grab([...picked])}>{t('psearch.grabMany')}</button>{/if}
+      <button type="button" class="btn primary" disabled={busy || !indexers.length} onclick={search}>{t(asksMore ? 'psearch.more' : 'psearch.run')}</button>
+    </span>
+  </div>
+</BulkBar>
 
-<Dialog bind:open={chooseOpen} title={t('psearch.choose')} wide>
-  <fieldset>
-    <legend>{t('psearch.indexers')}</legend>
-    <div class="choices">
-      {#each indexers.filter((i) => i.enable) as i (i.id)}
-        <label class="check"><input type="checkbox" checked={indexerIds.includes(i.id)} onchange={(e) => (indexerIds = toggle(indexerIds, i.id, e.currentTarget.checked))} /> {i.name}</label>
-      {/each}
-    </div>
-  </fieldset>
-  <fieldset>
-    <legend>{t('psearch.categories')}</legend>
-    <div class="choices">
-      {#each categories as c (c.id)}
-        <div>
-          <label class="check"><input type="checkbox" checked={categoryIds.includes(c.id)} onchange={(e) => (categoryIds = toggle(categoryIds, c.id, e.currentTarget.checked))} /> <strong>{c.name}</strong></label>
-          {#each c.subCategories ?? [] as s (s.id)}
-            <label class="check sub"><input type="checkbox" checked={categoryIds.includes(s.id)} onchange={(e) => (categoryIds = toggle(categoryIds, s.id, e.currentTarget.checked))} /> {s.name}</label>
-          {/each}
-        </div>
-      {/each}
-    </div>
-  </fieldset>
-  <div class="actions"><button type="button" class="btn primary" onclick={() => (chooseOpen = false)}>{t('common.close')}</button></div>
+<Dialog bind:open={optionsOpen} title={t('psearch.options')}>
+  <h3>{t('psearch.searchType')}</h3>
+  <select class="input type" aria-label={t('psearch.searchType')} bind:value={type}>{#each searchTypes() as s (s.value)}<option value={s.value}>{s.name}</option>{/each}</select>
+  <div class="actions">
+    <input class="input" type="search" aria-label={t('psearch.query')} bind:value={query} />
+    <button type="button" class="btn" onclick={() => (optionsOpen = false)}>{t('common.close')}</button>
+  </div>
 </Dialog>
+
+<FieldPicker bind:open={optioning} title={t('library.tableOptions')} options={columns()} value={fields} onchange={(next) => (fields = keepFields('prowlarrsearch', next))} />
 
 <style>
   .more {
     margin-top: var(--s3);
   }
 
-  .results {
-    min-height: calc(100dvh - var(--top) - 130px);
+  .first {
+    margin-top: 27px;
+    font-size: 20px;
+    text-align: center;
   }
 
-  .query {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
+  .first p {
+    margin: 0 0 47px;
+  }
+
+  .part {
+    display: grid;
+    gap: 6px;
+    align-self: flex-start;
+    width: 250px;
+    margin-right: 10px;
+    font-weight: 700;
+  }
+
+  .part.query {
+    width: 227px;
+  }
+
+  .join {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--s2) var(--s4);
-    margin: var(--s4) calc(var(--pad) * -1) calc((var(--pad) + var(--safe-bottom)) * -1);
-    padding: var(--s3) var(--pad) calc(var(--s3) + var(--safe-bottom));
-    background: var(--glass-bar);
-    backdrop-filter: var(--lg-filter);
-    box-shadow: var(--lg-edge);
   }
 
-  .query .field {
-    margin: 0;
+  .join .input {
+    min-width: 0;
+    border-radius: 4px 0 0 4px;
   }
 
-  .grow {
-    flex: 1 1 14rem;
+  .join .btn {
+    width: 47px;
+    min-height: 35px;
+    border-radius: 0 4px 4px 0;
   }
 
-  .bar {
-    flex-wrap: wrap;
-    gap: var(--s2);
+  .flag {
+    width: 50px;
   }
 
-  .title {
-    overflow-wrap: anywhere;
+  .type {
+    max-width: 200px;
   }
 
-  .check-col {
-    width: 2rem;
+  @media (min-width: 1000px) {
+    .hits {
+      table-layout: fixed;
+    }
+
+    .hits td {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hits :global(:is(th, td):is(.protocol, .end)) {
+      width: 90px;
+    }
+
+    .hits :global(:is(th, td):is(.age, .size, .files, .grabs, .peers)) {
+      width: 75px;
+    }
+
+    .hits :global(:is(th, td).indexer) {
+      width: 130px;
+    }
+
+    .hits :global(:is(th, td).category) {
+      width: 170px;
+    }
+  }
+
+  .done {
+    color: var(--ok);
   }
 
   .error {
@@ -273,32 +318,15 @@
     color: var(--err);
   }
 
-  fieldset {
-    margin: 0 0 var(--s3);
-    padding: 0;
-    border: 0;
-  }
+  @media (max-width: 768px) {
+    .part,
+    .part.query {
+      width: calc(50% - 5px);
+      margin-right: 0;
+    }
 
-  legend {
-    margin-bottom: var(--s2);
-    font-weight: 600;
-  }
-
-  .choices {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: var(--s1) var(--s3);
-  }
-
-  .sub {
-    padding-left: var(--s4);
-  }
-
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    .part.query {
+      width: 100%;
+    }
   }
 </style>

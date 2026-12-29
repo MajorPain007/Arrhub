@@ -5,10 +5,10 @@
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { dateText } from '../lib/format.ts';
-  import { historyRows, historyUrl, type Episode, type HistoryRecord } from '../lib/detail.ts';
+  import { historyRows, historyUrl, seasonLabel, type Episode, type HistoryRecord } from '../lib/detail.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
-  let { open = $bindable(false), type, instance, id, season, episodes, title }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; episodes: Episode[]; title: string } = $props();
+  let { open = $bindable(false), type, instance, id, season, episodes }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; episodes: Episode[] } = $props();
   let records = $state<HistoryRecord[] | null>(null);
   let error = $state('');
   let rows = $derived(records && historyRows(records, episodes));
@@ -26,7 +26,7 @@
   });
 </script>
 
-<Dialog bind:open title={t('detail.historyOf', { title })} wide>
+<Dialog bind:open title={season === undefined ? t('detail.history') : `${t('detail.history')} - ${seasonLabel(season)}`} wide>
   {#if error}
     <Notice>{t('detail.historyFailed', { error })}</Notice>
   {:else if !rows}
@@ -40,10 +40,11 @@
           <span class="dim date">{dateText(h.date)}</span>
         </div>
       {:else}
-        <p class="dim">{t('detail.noHistory')}</p>
+        <p>{t('detail.noHistory')}</p>
       {/each}
     </div>
   {/if}
+  <div class="actions"><button class="btn" onclick={() => (open = false)}>{t('common.close')}</button></div>
 </Dialog>
 
 <style>

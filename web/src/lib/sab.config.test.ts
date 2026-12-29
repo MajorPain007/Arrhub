@@ -7,6 +7,7 @@ import {
 import { filterTypes } from './sabrss.ts';
 import { ApiError } from './api.ts';
 import { useLang } from './i18n.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const base = '/api/i/sab/api?output=json&';
 const all = sabAreas().flatMap((a) => fieldsOf(a.groups));
@@ -281,7 +282,7 @@ test('a refusal of the proxy is shown at the password field', () => {
 });
 
 test('the settings of SABnzbd carry the terms of its German translation', () => {
-  useLang('de');
+  useLang('de', germanApps);
   try {
     const de = (key: string) => sabAreas().find((a) => a.key === key)!;
     assert.deepEqual(de('switches').groups.map((g) => g.label), ['Server', 'Warteschlange', 'Nachbearbeitung', 'Benennung', 'Kontingent']);
@@ -291,7 +292,7 @@ test('the settings of SABnzbd carry the terms of its German translation', () => 
     assert.equal(label('direct_unpack'), 'Direkt entpacken');
     assert.equal(label('no_dupes'), 'Erkennung identischer Downloads');
     assert.equal(label('start_paused'), 'start_paused');
-    assert.deepEqual(nzbPriorities().map((o) => o.name), ['Standard', 'Angehalten', 'Gering', 'Normal', 'Hoch', 'Erzwingen']);
+    assert.deepEqual(nzbPriorities().map((o) => o.name), ['Standard', 'Pausiert', 'Gering', 'Normal', 'Hoch', 'Erzwingen']);
     assert.deepEqual(processing().map((o) => o.name), ['Standard', 'Herunterladen', '+Reparieren', '+Entpacken', '+Löschen']);
     assert.deepEqual(serverVerify().map((o) => o.name), ['Deaktiviert', 'Minimal', 'Mittel', 'Strikt']);
     assert.deepEqual(sortTypes().map((o) => o.name), ['Alle', 'TV', 'Datum', 'Film', 'Unbekannt']);

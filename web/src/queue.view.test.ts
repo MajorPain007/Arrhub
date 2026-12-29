@@ -4,11 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('the queue page links titles, keeps priority and category to SABnzbd rows and shows the library shelf only in the history', () => {
+test('the queue page links titles, keeps priority and category to SABnzbd rows', () => {
   const src = read('pages/Activity.svelte');
   assert.match(read('components/QueueTable.svelte'), /itemRoute\(item\)/);
-  assert.match(src, /\{#if library && tab === 'history'\}/);
-  assert.match(src, /if \(library && tab === 'history'\) loadAdded\(\)/);
   const priority = src.indexOf("aria-label={t('act.priorityOf'");
   const before = src.lastIndexOf('{#if', priority);
   assert.match(src.slice(before, priority), /sabControls\(item, inSab\)/);

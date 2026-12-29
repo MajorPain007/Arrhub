@@ -1,3 +1,4 @@
+import { endonym } from './langname.ts';
 import { sabCall, type Call } from './activity.ts';
 import { ApiError, errorMessage, messageOf, request } from './api.ts';
 import { t, type Key } from './i18n.ts';
@@ -64,11 +65,8 @@ const dupes = () => named('sab.dupes', '0', '4', '2', '3', '1');
 const pauseFail = () => named('sab.pauseFail', '0', '1', '2');
 const noScript = () => [{ value: sabNone, name: t('sab.none') }];
 
-const endonym = (code: string) => {
-  const name = new Intl.DisplayNames([code.replace('_', '-')], { type: 'language' }).of(code.replace('_', '-')) ?? code;
-  return name[0].toLocaleUpperCase(code.replace('_', '-')) + name.slice(1);
-};
-const languages = () => ['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'he', 'it', 'nb', 'nl', 'pl', 'pt_BR', 'ro', 'ru', 'sr', 'sv', 'tr', 'zh_CN'].map((value) => ({ value, name: endonym(value) }));
+export const sabLanguages = ['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'he', 'it', 'nb', 'nl', 'pl', 'pt_BR', 'ro', 'ru', 'sr', 'sv', 'tr', 'zh_CN'];
+const languages = () => sabLanguages.map((value) => ({ value, name: endonym(value) }));
 
 const general = (): SabGroup[] => [
   { label: t('sab.g.connection'), fields: [

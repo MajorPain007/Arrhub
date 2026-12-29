@@ -15,7 +15,8 @@
     onclosebutton,
     children,
     footer,
-  }: { open?: boolean; title: string; busy?: boolean; guard?: boolean; wide?: boolean; onrequestclose?: () => void; onclosebutton?: () => void; children: Snippet; footer?: Snippet } = $props();
+    lead,
+  }: { open?: boolean; title: string; busy?: boolean; guard?: boolean; wide?: boolean; onrequestclose?: () => void; onclosebutton?: () => void; children: Snippet; footer?: Snippet; lead?: Snippet } = $props();
   let dialog: HTMLDialogElement;
   let pressedOutside = false;
   let typed = false;
@@ -73,7 +74,7 @@
 >
   {#if open}
     <header>
-      <h2 id="dialog-title">{title}</h2>
+      {@render lead?.()}<h2 id="dialog-title">{title}</h2>
       <button class="btn ghost close" aria-label={t('common.close')} disabled={busy} onclick={onclosebutton ?? request}><Icon name="close" size={20} /></button>
     </header>
     <div class="body"><Guard>{@render children()}</Guard></div>

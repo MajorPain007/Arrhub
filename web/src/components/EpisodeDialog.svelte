@@ -9,9 +9,9 @@
   import ScoreCell from './ScoreCell.svelte';
   import Skeleton from './Skeleton.svelte';
   import { runtimeText } from '../lib/facts.ts';
-  import { sizeText } from '../lib/format.ts';
+  import { dateText, sizeText, timeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { episodeHistoryUrl, episodeMarker, historyRows, markFailedCall, mediaSummary, type Episode, type EpisodeState, type HistoryRecord } from '../lib/detail.ts';
+  import { episodeHistoryUrl, historyRows, markFailedCall, mediaSummary, type Episode, type EpisodeState, type HistoryRecord } from '../lib/detail.ts';
   import { formatRows } from '../lib/releases.ts';
   import { when } from '../lib/tokens.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -51,7 +51,6 @@
   let confirming = $state(false);
   let rows = $derived(records && episode ? historyRows(records, [episode]) : null);
   let file = $derived(episode?.hasFile ? episode.episodeFile : undefined);
-  let marker = $derived(episode ? episodeMarker(episode) : '');
   const tabs = ['details', 'history', 'search'] as const;
 
   async function loadHistory(stop?: AbortController) {
@@ -91,31 +90,27 @@
   const canFail = (event: string) => event === t('detail.event.grabbed') || event === t('detail.event.downloadFolderImported');
 </script>
 
-<Dialog bind:open title="{series} · {episode ? episodeCode(episode.seasonNumber, episode.episodeNumber) : ''} {episode?.title ?? ''}" wide>
+<Dialog bind:open title="{series} - {episode ? episodeCode(episode.seasonNumber, episode.episodeNumber) : ''} - {episode?.title ?? ''}" wide>
+  {#snippet lead()}
+    {#if episode}<button class="mark" aria-pressed={episode.monitored} disabled={busy} title={t(episode.monitored ? 'episode.monitored' : 'episode.notMonitored')} aria-label={t(episode.monitored ? 'episode.monitored' : 'episode.notMonitored')} onclick={onmonitor}><Icon name={episode.monitored ? 'bookmark' : 'unmonitored'} size={18} /></button>{/if}
+  {/snippet}
   {#if episode}
-    <div class="top">
-      <button class="btn" aria-pressed={episode.monitored} disabled={busy} onclick={onmonitor}>
-        <Icon name="bookmark" size={16} />{episode.monitored ? t('episode.monitored') : t('episode.notMonitored')}
-      </button>
-      {#if status}<span class="badge" class:ok={status.kind === 'downloaded'} class:err={status.kind === 'missing'}>{status.label}</span>{/if}
-      {#if marker}<span class="badge">{marker}</span>{/if}
-    </div>
     <div class="tabs" role="tablist" aria-label={t('episode.label')}>
       {#each tabs as key (key)}
-        <button class="btn ghost" role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{t(`episode.tab.${key}`)}</button>
+        <button role="tab" aria-selected={tab === key} onclick={() => (tab = key)}>{t(`episode.tab.${key}`)}</button>
       {/each}
     </div>
 
     {#if tab === 'details'}
       <dl class="facts">
         <dt>{t('episode.airs')}</dt>
-        <dd>{episode.airDateUtc ? when(episode.airDateUtc) : t('episode.tba')}{network ? ' ' + t('episode.on', { network }) : ''}</dd>
+        <dd>{episode.airDateUtc ? t('episode.airsAt', { date: dateText(episode.airDateUtc), time: timeText(episode.airDateUtc), networkLabel: '' }) : t('episode.tbaOn', { networkLabel: '' })}<span class="badge info">{network}</span></dd>
         <dt>{t('lib.col.profile')}</dt>
-        <dd>{profile}</dd>
+        <dd><span class="badge info">{profile}</span></dd>
         {#if episode.runtime}<dt>{t('lib.col.runtime')}</dt><dd>{runtimeText(episode.runtime)}</dd>{/if}
         {#if episode.absoluteEpisodeNumber}<dt>{t('lib.epcol.absolute')}</dt><dd>{episode.absoluteEpisodeNumber}</dd>{/if}
       </dl>
-      {#if episode.overview}<p>{episode.overview}</p>{/if}
+      <p>{episode.overview || t('episode.noOverview')}</p>
       {#if status?.kind === 'downloading'}
         <Progress value={status.progress ?? 0} label={t('episode.downloadOf', { title: episode.title })} shine={status.label === t('calendar.status.downloading')} />
       {/if}
@@ -151,12 +146,13 @@
         </div>
       {/if}
     {:else}
-      <div class="actions">
-        <button class="btn primary" disabled={busy} onclick={onsearch}><Icon name="search" size={16} />{t('episode.autoSearch')}</button>
-        <button class="btn" onclick={oninteractive}><Icon name="user" size={16} />{t('detail.interactive')}</button>
+      <div class="searches">
+        <button class="btn primary" disabled={busy} onclick={onsearch}><Icon name="rocket" size={16} />{t('episode.autoSearch')}</button>
+        <button class="btn primary" onclick={oninteractive}><Icon name="user" size={16} />{t('detail.interactive')}</button>
       </div>
     {/if}
   {/if}
+  <div class="actions"><button class="btn" onclick={() => (open = false)}>{t('common.close')}</button></div>
 </Dialog>
 
 <ConfirmDialog bind:open={confirming} title={t('episode.markFailedAsk')} label={t('episode.markFailed')} danger onconfirm={fail}>
@@ -164,30 +160,50 @@
 </ConfirmDialog>
 
 <style>
-  .top,
   .tabs {
     display: flex;
-    flex-wrap: wrap;
+    margin: -30px 0 20px;
+  }
+
+  .tabs button {
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 0 0 4px 4px;
+    background: none;
+    color: var(--txt);
+    cursor: pointer;
+  }
+
+  .tabs button[aria-selected='true'] {
+    background: var(--tab);
+    color: var(--tab-txt);
+  }
+
+  .tabs button:hover:not([aria-selected='true']) {
+    background: var(--hover);
+  }
+
+  .mark {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .searches {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: var(--s2);
+    gap: 10px;
+    padding: 20px 0;
   }
 
-  .tabs {
-    margin: var(--s3) 0;
-    border-bottom: 1px solid var(--line2);
-  }
-
-  .tabs [aria-selected='true'] {
-    color: var(--acc);
-    box-shadow: inset 0 -2px var(--acc);
-  }
-
-  .top [aria-pressed='true'] {
-    color: var(--acc);
-  }
-
-  .top [aria-pressed='true'] :global(svg) {
-    fill: currentColor;
+  .searches .btn {
+    width: 300px;
+    max-width: 100%;
   }
 
   .facts {
@@ -198,7 +214,7 @@
   }
 
   .facts dt {
-    color: var(--dim);
+    font-weight: 700;
   }
 
   .facts dd {

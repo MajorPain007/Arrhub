@@ -16,7 +16,7 @@ test('table heads wrap at spaces so long German heads do not widen the page', ()
 test('only marked cells break inside words on the desktop, so short columns keep their words', () => {
   assert.match(body(css, '.list th,\n.list td'), /overflow-wrap:\s*break-word/);
   assert.match(body(css, '.list td.long'), /overflow-wrap:\s*anywhere/);
-  assert.match(read('components/Backups.svelte'), /<td class="long" data-label=\{t\('common\.name'\)\}>\{b\.name\}<\/td>/);
+  assert.match(read('components/Backups.svelte'), /<td class="long" data-label=\{t\('common\.name'\)\}>/);
   assert.match(read('pages/Settings.svelte'), /<td class="long" data-label=\{t\('settings\.col\.url'\)\}>\{i\.url\}<\/td>/);
 });
 
@@ -34,7 +34,7 @@ test('on phones card values break anywhere and the action buttons wrap inside th
 
 test('wide tables scroll inside their own box instead of widening the page next to the open sidebar', () => {
   assert.match(body(css, '.scrollx'), /overflow-x:\s*auto/);
-  assert.match(read('components/ProviderArea.svelte'), /<div class:scrollx=\{hub\}>\s*<table class="list">/);
-  assert.match(read('pages/ProwlarrStats.svelte'), /<div class="scrollx">\s*<table class="list">/);
+  assert.match(read('components/IndexerIndex.svelte'), /<div class="scrollx">/);
+  assert.match(read('pages/Discover.svelte'), /<div class="scrollx">/);
   assert.match(read('components/SabRSS.svelte'), /<div class="scrollx">\s*<table class="list filters">/);
 });

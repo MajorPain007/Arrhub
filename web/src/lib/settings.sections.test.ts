@@ -4,6 +4,7 @@ import { sabSections, sabSystem, sectionLabel, sections, sectionsFor, systemSect
 import { appMenu } from './menu.ts';
 import { useLang } from './i18n.ts';
 import { recordDef } from './records.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const keys = (type: string) => sectionsFor(type).map((s) => s.key);
 
@@ -37,7 +38,7 @@ test('the metadata provider area still exists for both apps', () => {
 
 test('every section has a text in both languages and the menu follows the language', () => {
   for (const lang of ['en', 'de'] as const) {
-    useLang(lang);
+    useLang(lang, lang === 'de' ? germanApps : {});
     for (const s of [...sections, ...systemSections, ...sabSections, ...sabSystem]) assert.ok(sectionLabel(s) && !sectionLabel(s).startsWith('section.'), `${lang} ${s.key}`);
   }
   assert.equal(sectionLabel(sections[0]), 'Medienverwaltung');

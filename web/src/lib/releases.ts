@@ -1,7 +1,8 @@
 import type { Call } from './activity.ts';
 import { base } from './detail.ts';
 import { numberText } from './format.ts';
-import { t } from './i18n.ts';
+import { t, type Key } from './i18n.ts';
+import { safeLink } from './url.ts';
 
 export type ReleaseTarget = { kind: 'episode'; id: number } | { kind: 'season'; seriesId: number; season: number } | { kind: 'movie'; id: number };
 
@@ -22,6 +23,11 @@ export type ReleaseRecord = {
   rejected?: boolean;
   rejections?: string[];
   releaseGroup?: string;
+  releaseWeight?: number;
+  infoUrl?: string;
+  fullSeason?: boolean;
+  downloadAllowed?: boolean;
+  indexerFlags?: number | string[];
 };
 
 export type ReleaseRow = {
@@ -43,9 +49,14 @@ export type ReleaseRow = {
   rejections: string[];
   protocol: string;
   group: string;
+  order: number;
+  link?: string;
+  pack: boolean;
+  allowed: boolean;
+  flags: string;
 };
 
-export type ReleaseSort = 'title' | 'indexer' | 'quality' | 'language' | 'size' | 'age' | 'peers' | 'score';
+export type ReleaseSort = 'protocol' | 'flags' | 'rejected' | 'order' | 'title' | 'indexer' | 'quality' | 'language' | 'size' | 'age' | 'peers' | 'score';
 
 export function releasesUrl(instance: string, target: ReleaseTarget): string {
   if (target.kind === 'episode') return `${base(instance)}/release?episodeId=${target.id}`;
@@ -53,11 +64,14 @@ export function releasesUrl(instance: string, target: ReleaseTarget): string {
   return `${base(instance)}/release?movieId=${target.id}`;
 }
 
+const agePart = (n: number, shown: string, one: Key, many: Key) => `${shown} ${t(n === 1 ? one : many)}`;
+
 export function ageLabel(minutes: number): string {
-  if (minutes < 60) return `${Math.floor(minutes)} min`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} h`;
-  if (minutes < 525600) return `${Math.floor(minutes / 1440)} d`;
-  return `${numberText(minutes / 525600)} y`;
+  const days = Math.floor(minutes / 1440);
+  const hours = minutes / 60;
+  if (days >= 2) return agePart(days, String(days), 'age.day', 'age.days');
+  if (hours >= 2) return agePart(hours, numberText(hours), 'age.hour', 'age.hours');
+  return agePart(Math.round(minutes), String(Math.round(minutes)), 'age.minute', 'age.minutes');
 }
 
 export const rowStep = 100;
@@ -90,9 +104,13 @@ export function formatsTip(row: Pick<ReleaseRow, 'formats'>): string {
   return row.formats.map((f) => (f.score === null ? f.name : `${f.name}: ${f.score > 0 ? '+' : ''}${f.score}`)).join('\n');
 }
 
+const flagNames = ['Freeleech', 'Halfleech', 'Double Upload', 'Internal', 'Scene', 'Freeleech 75%', 'Freeleech 25%', 'Nuked', 'Subtitles'];
+
+const flagText = (flags: number | string[] | undefined): string => (Array.isArray(flags) ? flags : flagNames.filter((_, n) => (flags ?? 0) & (1 << n))).join(', ');
+
 export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = new Map()): ReleaseRow[] {
   const seen = new Map<string, number>();
-  return raw.map((r) => {
+  return raw.map((r, place) => {
     const id = `${r.indexerId}/${r.guid}`;
     const n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
@@ -115,6 +133,11 @@ export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = 
       rejections: r.rejections ?? [],
       protocol: r.protocol ?? '',
       group: r.releaseGroup ?? '',
+      order: r.releaseWeight ?? place,
+      link: safeLink(r.infoUrl ?? '') ?? undefined,
+      pack: r.fullSeason ?? false,
+      allowed: r.downloadAllowed ?? true,
+      flags: flagText(r.indexerFlags),
     };
   });
 }
@@ -122,6 +145,10 @@ export function releaseRows(raw: ReleaseRecord[], scores: Map<number, number> = 
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
 const compare: Record<ReleaseSort, (a: ReleaseRow, b: ReleaseRow) => number> = {
+  protocol: (a, b) => text(a.protocol, b.protocol),
+  flags: (a, b) => text(a.flags, b.flags),
+  rejected: (a, b) => a.rejections.length - b.rejections.length,
+  order: (a, b) => a.order - b.order,
   title: (a, b) => text(a.title, b.title),
   indexer: (a, b) => text(a.indexer, b.indexer),
   quality: (a, b) => text(a.quality, b.quality),
@@ -152,6 +179,7 @@ export const grabCall = (instance: string, row: ReleaseRow, target: ReleaseTarge
 export type ReleaseFilter = {
   text: string;
   hideRejected: boolean;
+  pack: boolean | null;
   quality: string;
   indexer: string;
   protocol: string;
@@ -160,19 +188,20 @@ export type ReleaseFilter = {
   maxGB: number | null;
 };
 
-export const noFilter: ReleaseFilter = { text: '', hideRejected: false, quality: '', indexer: '', protocol: '', language: '', minGB: null, maxGB: null };
+export const noFilter: ReleaseFilter = { text: '', hideRejected: false, pack: null, quality: '', indexer: '', protocol: '', language: '', minGB: null, maxGB: null };
 
 const GB = 1024 ** 3;
 const languagesOf = (r: ReleaseRow) => r.language.split(', ').filter(Boolean);
 
 export function filterActive(f: ReleaseFilter): boolean {
-  return f.hideRejected || !!(f.quality || f.indexer || f.protocol || f.language) || f.minGB !== null || f.maxGB !== null;
+  return f.hideRejected || f.pack !== null || !!(f.text || f.quality || f.indexer || f.protocol || f.language) || f.minGB !== null || f.maxGB !== null;
 }
 
 export function filterReleases(rows: ReleaseRow[], f: ReleaseFilter): ReleaseRow[] {
   const words = f.text.toLowerCase().split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
     if (f.hideRejected && r.rejected) return false;
+    if (f.pack !== null && r.pack !== f.pack) return false;
     if (f.quality && r.quality !== f.quality) return false;
     if (f.indexer && r.indexer !== f.indexer) return false;
     if (f.protocol && r.protocol !== f.protocol) return false;

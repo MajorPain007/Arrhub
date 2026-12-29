@@ -18,7 +18,7 @@
 
 <Dialog bind:open title={t('naming.tokens')} wide>
   <p class="dim">{t('naming.tokensHint')}</p>
-  {#each tokensFor(type) as g (g.title)}
+  {#each tokensFor(type) as g}
     <fieldset>
       <legend>{t(g.title)}</legend>
       <div class="tokens">

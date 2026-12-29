@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LANGS, langOf, saveLang, texts, translate, type Text } from './i18n.ts';
+import { langOf, own as texts, saveLang, translate, useApp, useLang, type Text } from './i18n.ts';
+import { appKeys } from '../lang/apps.ts';
 
 function storeWith(value: string | null): Pick<Storage, 'getItem'> {
   return { getItem: (k) => (k === 'arrhub.lang' ? value : null) };
@@ -32,10 +33,6 @@ function withKey(lang: 'en' | 'de', key: string, text: Text, run: () => void): v
   }
 }
 
-test('the supported languages are English and German', () => {
-  assert.deepEqual([...LANGS], ['en', 'de']);
-});
-
 test('without a stored choice a German browser gets German', () => {
   assert.equal(langOf(storeWith(null), ['de-DE']), 'de');
   assert.equal(langOf(storeWith(null), ['de']), 'de');
@@ -59,11 +56,10 @@ test('a stored choice wins over the browser language', () => {
   assert.equal(langOf(storeWith('de'), []), 'de');
 });
 
-test('a stored unknown value is treated like no choice', () => {
-  assert.equal(langOf(storeWith('fr'), ['de-DE']), 'de');
-  assert.equal(langOf(storeWith('fr'), ['en-US']), 'en');
+test('any language of the apps can be stored, an empty value is no choice', () => {
+  assert.equal(langOf(storeWith('fr'), ['de-DE']), 'fr');
+  assert.equal(langOf(storeWith('pt_BR'), ['en-US']), 'pt_BR');
   assert.equal(langOf(storeWith(''), ['de']), 'de');
-  assert.equal(langOf(storeWith('DE'), ['en']), 'en');
 });
 
 test('locked storage falls back to the browser language', () => {
@@ -85,9 +81,37 @@ test('a saved language is read back', () => {
   assert.equal(langOf({ getItem: (k) => m.get(k) ?? null }, ['en']), 'de');
 });
 
-test('every English key exists in German', () => {
-  const missing = Object.keys(texts.en).filter((k) => !(k in texts.de));
+test('every own English text has a German one, unless the apps bring it', () => {
+  const missing = Object.keys(texts.en).filter((k) => !(k in texts.de) && !(k in appKeys));
   assert.deepEqual(missing, []);
+});
+
+test('the texts of the open app win, then Sonarr, then Radarr, then the own text', () => {
+  const names = Object.entries(appKeys).find(([, v]) => !v!.includes('|'))!;
+  const apps = { sonarr: { [names[1]!]: 'from Sonarr' }, radarr: { [names[1]!]: 'from Radarr' } };
+  try {
+    useLang('fr', apps);
+    assert.equal(translate('fr', names[0] as never), 'from Sonarr');
+    useApp('radarr');
+    assert.equal(translate('fr', names[0] as never), 'from Radarr');
+    useApp('sabnzbd');
+    assert.equal(translate('fr', names[0] as never), 'from Sonarr');
+    useLang('fr', {});
+    assert.equal(translate('fr', names[0] as never), translate('en', names[0] as never));
+  } finally {
+    useApp();
+    useLang('en');
+  }
+});
+
+test('a text with alternatives takes the first name an app knows', () => {
+  const [key, names] = Object.entries(appKeys).find(([, v]) => v!.includes('|'))!;
+  try {
+    useLang('fr', { radarr: { [names!.split('|')[1]]: 'second name' } });
+    assert.equal(translate('fr', key as never), 'second name');
+  } finally {
+    useLang('en');
+  }
 });
 
 test('every German key exists in English', () => {

@@ -164,8 +164,6 @@ func requestBody(t *testing.T, e *tokenEnv, op opDoc, upURL string) string {
 		return `{"order":["recent","apps"],"hidden":["stats"]}`
 	case "POST /api/diagnostics/clientlog":
 		return `{"kind":"error","page":"#/","message":"boom","stack":""}`
-	case "PUT /api/settings/formats":
-		return `{"date":"DD.MM.YYYY","time":"24h","decimal":"comma","weekStart":"monday"}`
 	case "PUT /api/auth/oidc":
 		return `{"issuer":"https://id.example.com","clientId":"arrhub","clientSecret":"oidc-secret-123"}`
 	case "POST /api/auth/oidc/test":

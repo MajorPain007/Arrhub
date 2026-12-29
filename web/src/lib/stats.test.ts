@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barsOf, failuresOf, isEmpty, statsPath, type IndexerStat, type Stats } from './stats.ts';
+import { failureRate, failuresOf, isEmpty, ringOf, statsPath, ticksOf, type IndexerStat, type Stats } from './stats.ts';
 import { appMenu, routeOf } from './menu.ts';
 import { pageOf } from './apps.ts';
 import { hrefFor, parseHash } from './router.ts';
 import { useLang } from './i18n.ts';
 import { read } from '../testkit.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const stat = (name: string, more: Partial<IndexerStat> = {}): IndexerStat => ({
   indexerId: 1,
@@ -32,14 +33,21 @@ test('the statistics read indexerstats of API v1, a date range limits them by lo
   assert.equal(statsPath('/a', '', '2026-12-14'), `/a/indexerstats?endDate=${encodeURIComponent(end)}`);
 });
 
-test('bars are sorted from the largest value, their length is the share of the largest', () => {
-  const bars = barsOf([stat('a', { numberOfQueries: 5 }), stat('b', { numberOfQueries: 20 }), stat('c')], (s) => s.indexerName, (s) => s.numberOfQueries);
-  assert.deepEqual(bars, [
-    { label: 'b', value: 20, width: 100 },
-    { label: 'a', value: 5, width: 25 },
-    { label: 'c', value: 0, width: 0 },
-  ]);
-  assert.deepEqual(barsOf([stat('x')], (s) => s.indexerName, (s) => s.numberOfGrabs), [{ label: 'x', value: 0, width: 0 }]);
+test('the axis starts at 0, ends at or above the largest value and counts in whole steps', () => {
+  assert.deepEqual(ticksOf(0), [0, 1]);
+  assert.deepEqual(ticksOf(3), [0, 1, 2, 3]);
+  assert.deepEqual(ticksOf(100, true), [0, 20, 40, 60, 80, 100]);
+  assert.ok(ticksOf(47).at(-1)! >= 47);
+});
+
+test('the slices of a ring follow each other and fill it', () => {
+  assert.deepEqual(ringOf([1, 3]), [{ start: 0, size: 25 }, { start: 25, size: 75 }]);
+  assert.deepEqual(ringOf([0]), [{ start: 0, size: 0 }]);
+});
+
+test('the failure rate is the share of all requests, 0 without any', () => {
+  assert.equal(failureRate(stat('a', { numberOfQueries: 8, numberOfGrabs: 2, numberOfFailedQueries: 1 })), 10);
+  assert.equal(failureRate(stat('a')), 0);
 });
 
 test('failures add up failed queries, grabs, RSS and auth queries', () => {
@@ -56,7 +64,7 @@ test('statistics without indexers, user agents and hosts are empty', () => {
 test('the Prowlarr menu has Stats below Indexers and it opens the statistics page', () => {
   useLang('en');
   assert.deepEqual(appMenu('prowlarr').map((m) => m.label), ['Indexers', 'Search', 'History', 'Settings', 'System']);
-  useLang('de');
+  useLang('de', germanApps);
   assert.equal(appMenu('prowlarr')[0].children![0].label, 'Statistiken');
   useLang('en');
   const r = routeOf('p', appMenu('prowlarr')[0].children![0]);
@@ -66,9 +74,9 @@ test('the Prowlarr menu has Stats below Indexers and it opens the statistics pag
 });
 
 test('the statistics page draws its own bars from app.css colours and shows an empty state', () => {
-  const src = read('pages/ProwlarrStats.svelte') + read('components/StatBars.svelte');
+  const src = read('pages/ProwlarrStats.svelte') + read('components/ChartCard.svelte');
   assert.doesNotMatch(src, /#[0-9a-f]{3,8}\b|rgb\(/i);
-  assert.match(src, /var\(--acc\)/);
+  assert.match(src, /var\(--chart1\)/);
   assert.match(src, /<Empty /);
   assert.match(src, /statsPath\(/);
   assert.match(src, /type="date"/);

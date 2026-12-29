@@ -17,9 +17,8 @@
   import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus, Mode, OidcInput, OidcSettings } from '../lib/auth.ts';
   import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
-  import { t } from '../lib/i18n.ts';
-  import { loadFormats, setFormats } from '../lib/locale.ts';
-  import { DATE_FORMATS, DECIMALS, TIME_FORMATS, WEEK_STARTS, dateText, firstWeekday, locale, sizeText, timeText, type Formats } from '../lib/format.ts';
+  import { t, type Lang } from '../lib/i18n.ts';
+  import { chooseLang } from '../lib/locale.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { when, type ApiToken } from '../lib/tokens.ts';
 
@@ -148,24 +147,15 @@
     toast(t('settings.loginEnabled'));
   }
 
-  let formats = $state<Formats | null>(null);
-  const sample = new Date(2026, 11, 13, 17, 30);
+  let langBusy = $state(false);
+  let langError = $state('');
 
-  loadFormats().then((f) => (formats = f));
-
-  let saving = Promise.resolve();
-
-  function pickFormat(field: keyof Formats, value: string) {
-    if (!formats) return;
-    const next = { ...formats, [field]: value };
-    formats = next;
-    setFormats(next);
-    saving = saving
-      .then(() => request('PUT', '/api/settings/formats', next))
-      .catch(async (e) => {
-        toast(messageOf(e));
-        formats = (await loadFormats()) ?? formats;
-      });
+  async function pickLang(next: Lang) {
+    langBusy = true;
+    const failed = await chooseLang(instances ?? [], next);
+    langBusy = false;
+    langError = failed.join(' ');
+    if (!langError) toast(t('lang.saved'));
   }
 
   async function saved() {
@@ -222,7 +212,8 @@
 
 <section>
   <h2>{t('settings.appearance')}</h2>
-  <LangPicker />
+  <LangPicker disabled={langBusy || !instances} onpick={pickLang} />
+  {#if langError}<Notice>{t('lang.failed', { error: langError })}</Notice>{/if}
   <ThemePicker />
   {#if look.name === 'glass'}
     <fieldset class="optionrow">
@@ -233,42 +224,6 @@
     </fieldset>
   {/if}
   <p class="dim">{t('settings.browserOnly')}</p>
-</section>
-
-<section>
-  <h2>{t('formats.title')}</h2>
-  {#if formats}
-    <div class="formats">
-      <label class="field"><span>{t('formats.date')}</span>
-        <select class="input" value={formats.date} onchange={(e) => pickFormat('date', e.currentTarget.value)}>
-          <option value="">{t('formats.system')}</option>
-          {#each DATE_FORMATS as f (f)}<option value={f}>{f}</option>{/each}
-        </select>
-      </label>
-      <label class="field"><span>{t('formats.time')}</span>
-        <select class="input" value={formats.time} onchange={(e) => pickFormat('time', e.currentTarget.value)}>
-          <option value="">{t('formats.system')}</option>
-          {#each TIME_FORMATS as f (f)}<option value={f}>{t(`formats.time.${f}`)}</option>{/each}
-        </select>
-      </label>
-      <label class="field"><span>{t('formats.decimal')}</span>
-        <select class="input" value={formats.decimal} onchange={(e) => pickFormat('decimal', e.currentTarget.value)}>
-          <option value="">{t('formats.system')}</option>
-          {#each DECIMALS as f (f)}<option value={f}>{t(`formats.decimal.${f}`)}</option>{/each}
-        </select>
-      </label>
-      <label class="field"><span>{t('formats.weekStart')}</span>
-        <select class="input" value={formats.weekStart} onchange={(e) => pickFormat('weekStart', e.currentTarget.value)}>
-          <option value="">{t('formats.system')}</option>
-          {#each WEEK_STARTS as f (f)}<option value={f}>{t(`formats.weekStart.${f}`)}</option>{/each}
-        </select>
-      </label>
-    </div>
-    <p class="dim">{t('formats.preview')} {dateText(sample)} · {timeText(sample)} · {sizeText(1.5 * 1024 ** 3)} · {t('formats.weekBegins', { day: new Date(2026, 11, firstWeekday() ? 14 : 13).toLocaleDateString(locale(), { weekday: 'long' }) })}</p>
-    <p class="dim">{t('formats.systemHint')}</p>
-  {:else}
-    <Skeleton rows={2} />
-  {/if}
 </section>
 
 <section>
@@ -395,14 +350,6 @@
 
   .gap {
     margin-bottom: var(--s3);
-  }
-
-  .formats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: var(--s3);
-    max-width: 800px;
-    margin-bottom: var(--s2);
   }
 
   .intro {

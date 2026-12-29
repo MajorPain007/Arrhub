@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OptionsHead from './OptionsHead.svelte';
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import Progress from './Progress.svelte';
@@ -17,8 +18,9 @@
     fields,
     selected = $bindable(),
     hold,
+    onoptions,
     controls,
-  }: { items: QueueItem[]; instances: Instance[] | null; only?: string; fields: string[]; selected: Record<string, boolean>; hold: Snippet<[QueueItem, Sab]>; controls: Snippet<[QueueItem]> } = $props();
+  }: { onoptions: () => void; items: QueueItem[]; instances: Instance[] | null; only?: string; fields: string[]; selected: Record<string, boolean>; hold: Snippet<[QueueItem, Sab]>; controls: Snippet<[QueueItem]> } = $props();
 
   let series = $derived(items.some((i) => i.type === 'sonarr'));
   let sab = $derived(items.every((i) => i.type === 'sabnzbd'));
@@ -44,7 +46,7 @@
       {#if series}<th>{t('act.col.episode')}</th>{/if}
       {#each columns as f (f.key)}<th>{f.label}</th>{/each}
       <th>{t('act.col.progress')}</th>
-      <th aria-label={t('act.actions')}></th>
+      <OptionsHead {onoptions} />
     </tr>
   </thead>
   <tbody>
@@ -54,8 +56,8 @@
       {@const tip = tipOf(item, problem)}
       <tr>
         <td><input type="checkbox" bind:checked={selected[item.key]} {@attach () => () => delete selected[item.key]} aria-label={t('act.selectItem', { name: item.title })} /></td>
-        <td><span class="alert" class:ok={!problem && !item.warnings.length} role="img" aria-label={tip} title={tip}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'history' : 'download'} size={18} /></span></td>
-        {#if !only}<td data-label={t('logs.instance')}>{name(item.instance)}</td>{/if}
+        <td><span class="alert" class:ok={!problem && !item.warnings.length} role="img" aria-label={tip} title={tip}><Icon name={problem || item.warnings.length ? 'alert' : paused(item) ? 'pause' : isPending(item) ? 'clock' : 'grabbed'} size={14} /></span></td>
+        {#if !only}<td class="code" data-label={t('logs.instance')}>{name(item.instance)}</td>{/if}
         <td data-label={t('common.name')}>
           {#if route}<a class="link" href={hrefFor(route)}>{item.title}</a>{:else}{item.title}{/if}
           {#if item.warnings.length}
@@ -65,9 +67,9 @@
             </details>
           {/if}
         </td>
-        {#if series}<td data-label={t('act.col.episode')}>{(item.episodes ?? []).join(', ')}</td>{/if}
+        {#if series}<td class="code" data-label={t('act.col.episode')}>{(item.episodes ?? []).join(', ')}</td>{/if}
         {#each columns as f (f.key)}
-          <td data-label={f.label} class:path={f.key === 'outputPath' || f.key === 'release'}>{f.key === 'timeLeft' ? (item.timeLeft > 0 ? duration(item.timeLeft) : '-') : fieldText(item, f.key)}</td>
+          <td data-label={f.label} class:path={f.key === 'outputPath' || f.key === 'release'}>{#if f.key === 'timeLeft'}{item.timeLeft > 0 ? duration(item.timeLeft) : '-'}{:else if f.key === 'quality' && fieldText(item, f.key)}<span class="badge">{fieldText(item, f.key)}</span>{:else}{fieldText(item, f.key)}{/if}</td>
         {/each}
         <td class="progress" data-label={t('act.col.progress')}><Progress value={item.progress} label={t('act.progressOf', { name: item.title })} /></td>
         <td class="acts">{#if item.sab}{@render hold(item, item.sab)}{/if}{@render controls(item)}</td>
@@ -77,6 +79,10 @@
 </table>
 
 <style>
+  .code {
+    white-space: nowrap;
+  }
+
   .alert {
     display: inline-flex;
     color: var(--warn);

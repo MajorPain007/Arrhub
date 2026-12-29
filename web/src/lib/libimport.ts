@@ -4,7 +4,7 @@ import type { ArrType } from './wanted.ts';
 import { t } from './i18n.ts';
 
 export type Unmapped = { name: string; path: string; relativePath?: string };
-export type RootFolderRecord = { id: number; path: string; unmappedFolders?: Unmapped[] };
+export type RootFolderRecord = { id: number; path: string; freeSpace?: number; unmappedFolders?: Unmapped[] };
 export type ImportDefaults = { monitor: string; profile: number; seriesType: string; seasonFolder: boolean; availability: string };
 export type ImportRow = { path: string; name: string; term: string; matches: Result[]; choice: Result | null; selected: boolean } & ImportDefaults;
 

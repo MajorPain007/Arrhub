@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lookupResults, resultFacts, searchDelay, searchable, type Result } from './add.ts';
+import { lookupResults, searchDelay, searchable, type Result } from './add.ts';
 
 const cover = (url: string, coverType = 'poster', extra: Record<string, unknown> = {}) => ({ coverType, url, ...extra });
 const one = (type: 'sonarr' | 'radarr', raw: Record<string, unknown>, instance = 'inst') => lookupResults(type, [{ ...raw, [type === 'sonarr' ? 'tvdbId' : 'tmdbId']: 7 }], instance)[0];
@@ -99,28 +99,6 @@ test('missing statistics, ratings and network fall back to empty values', () => 
 });
 
 const res = (over: Partial<Result>): Result => ({ key: '1', title: 't', year: 2000, overview: '', id: 0, raw: {}, network: '', seasons: 0, rating: 0, poster: '', ...over });
-
-test('facts list the network, the seasons and the rating in this order', () => {
-  assert.deepEqual(resultFacts('sonarr', res({ network: 'HBO', seasons: 5, rating: 8.8 })), ['HBO', '5 seasons', 'Rating 8.8']);
-  assert.deepEqual(resultFacts('radarr', res({ network: 'Warner', rating: 7 })), ['Warner', 'Rating 7.0']);
-});
-
-test('a single season is singular and zero seasons are left out', () => {
-  assert.deepEqual(resultFacts('sonarr', res({ seasons: 1 })), ['1 season']);
-  assert.deepEqual(resultFacts('sonarr', res({ seasons: 0 })), []);
-  assert.deepEqual(resultFacts('sonarr', res({ seasons: 2 })), ['2 seasons']);
-});
-
-test('movies never show seasons', () => {
-  assert.deepEqual(resultFacts('radarr', res({ seasons: 4 })), []);
-});
-
-test('the rating is rounded to one decimal and omitted when zero', () => {
-  assert.deepEqual(resultFacts('sonarr', res({ rating: 8.265 })), ['Rating 8.3']);
-  assert.deepEqual(resultFacts('sonarr', res({ rating: 10 })), ['Rating 10.0']);
-  assert.deepEqual(resultFacts('sonarr', res({ rating: 0 })), []);
-  assert.deepEqual(resultFacts('radarr', res({ network: '', seasons: 0, rating: 0 })), []);
-});
 
 test('a search needs at least three characters after trimming', () => {
   assert.equal(searchable(''), false);

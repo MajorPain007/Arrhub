@@ -42,5 +42,5 @@ test('the updater view reads and clears its own files', () => {
   const src = read('components/LogView.svelte');
   assert.match(src, /ask\(updater \? 'updater' : 'files'\)/);
   assert.match(src, /logFilePath\(base, file, updater\)/);
-  assert.match(src, /logFilePath\(base, name, updater\)/);
+  assert.match(src, /saveFile\(logFilePath\(base, file, updater\), file\)/);
 });

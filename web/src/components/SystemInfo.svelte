@@ -1,14 +1,18 @@
 <script lang="ts">
   import AppLink from './AppLink.svelte';
   import Notice from './Notice.svelte';
-  import PowerButton from './PowerButton.svelte';
+  import Icon from './Icon.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import type { Health } from '../lib/health.ts';
   import type { Instance } from '../lib/instances.ts';
   import { sizeText } from '../lib/format.ts';
-  import { apiBase, appLinks, hasDisks, whenText } from '../lib/system.ts';
+  import { apiBase, appLinks, hasDisks, healthPlace, uptimeText } from '../lib/system.ts';
   import { t } from '../lib/i18n.ts';
+  import { linkParts, safeLink } from '../lib/url.ts';
+  import { poll } from '../lib/poll.ts';
+  import { hrefFor } from '../lib/router.ts';
+  import { sectionsFor } from '../lib/settings.ts';
 
   type Disk = { path: string; label: string; freeSpace: number; totalSpace: number };
 
@@ -34,18 +38,33 @@
 
   load();
 
+  let clock = $state(Date.now());
+  $effect(() => poll(async () => void (clock = Date.now()), 1000));
+
+  let hint = $derived(linkParts(t('sys.healthHint')));
+
+  function placeOf(source = ''): string | undefined {
+    const place = healthPlace(source);
+    return sectionsFor(instance.type).some((s) => s.key === place) ? place : undefined;
+  }
+
+  const share = (d: { freeSpace: number; totalSpace: number }) => Math.round(100 - (d.freeSpace / d.totalSpace) * 100);
+
+  let packageBy = $derived(/^\[([^\]]+)\]\((https?:[^)]+)\)$/.exec(String(status?.packageAuthor ?? '')));
+
   let rows = $derived(
     status
       ? [
           [t('sys.version'), status.version],
           [t('sys.package'), status.packageVersion],
-          [t('sys.branch'), status.branch],
-          [t('sys.started'), whenText(status.startTime as string)],
-          [t('sys.runtime'), `${status.runtimeName ?? ''} ${status.runtimeVersion ?? ''}`.trim()],
-          [t('sys.os'), `${status.osName ?? ''} ${status.osVersion ?? ''}`.trim()],
-          [t('sys.database'), `${status.databaseType ?? ''} ${status.databaseVersion ?? ''}`.trim()],
-          [t('sys.docker'), t(status.isDocker ? 'arr.yes' : 'arr.no')],
+          [t('sys.runtime'), status.runtimeVersion && `${t('arr.yes')} (${status.runtimeVersion})`],
+          [t('sys.docker'), status.isDocker && t('arr.yes')],
+          [t('sys.database'), `${status.databaseType ?? ''} ${status.databaseVersion ?? ''}`.trim().replace(/^./, (c) => c.toUpperCase())],
+          [t('sys.migration'), status.migrationVersion],
           [t('sys.appData'), status.appData],
+          [t('sys.startup'), status.startupPath],
+          [t('sys.mode'), String(status.mode ?? '').replace(/^./, (c) => c.toUpperCase())],
+          [t('sys.uptime'), uptimeText(status.startTime as string, clock)],
         ].filter((r) => r[1])
       : [],
   );
@@ -59,33 +78,41 @@
 {:else}
   <h3>{t('sys.health')}</h3>
   {#if health.length === 0}
-    <Notice kind="ok">{t('sys.noIssues')}</Notice>
+    <p>{t('sys.noIssues')}</p>
   {:else}
-    <ul class="issues">
-      {#each health as h, i (i)}
-        <li class:err={h.type.toLowerCase() === 'error'}>
-          <span class="badge" class:err={h.type.toLowerCase() === 'error'} class:warn={h.type.toLowerCase() === 'warning'}>{h.type}</span>
-          {h.message}
-          {#if h.wikiUrl}<AppLink href={h.wikiUrl} text={t('common.more')} />{/if}
-        </li>
-      {/each}
-    </ul>
+    <table class="list">
+      <thead><tr><th class="kind"><span class="sr">{t('arr.type')}</span></th><th>{t('act.col.message')}</th><th class="acts">{t('arr.actions')}</th></tr></thead>
+      <tbody>
+        {#each health as h, i (i)}
+          {@const place = placeOf(h.source)}
+          {@const wiki = safeLink(h.wikiUrl ?? '')}
+          <tr>
+            <td class="kind {h.type.toLowerCase()}" title={h.type}><Icon name="error" /><span class="sr">{h.type}</span></td>
+            <td data-label={t('act.col.message')}>{h.message}</td>
+            <td class="acts">
+              {#if wiki}<a href={wiki} target="_blank" rel="noopener noreferrer" title={t('sys.readWiki')} aria-label={t('sys.readWiki')}><Icon name="book" size={12} /></a>{/if}
+              {#if place}<a href={hrefFor({ page: 'app', id: instance.id, area: 'settings', sub: place })} title={t('menu.settings')} aria-label={t('menu.settings')}><Icon name="settings" size={12} /></a>{/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <Notice kind="info">{hint[0]}<a href={hrefFor({ page: 'app', id: instance.id, area: 'system', sub: 'logs' })}>{hint[1]}</a>{hint[2]}</Notice>
   {/if}
 
   {@render diskList()}
   {@render about()}
   <h3>{t('sys.moreInfo')}</h3>
   <dl class="facts">
-    {#each appLinks(instance.type) as [k, url] (k)}<dt>{t(`sys.link.${k}`)}</dt><dd><AppLink href={url} text={url.replace('https://', '')} /></dd>{/each}
+    {#each appLinks(instance.type) as [k, url] (k)}<dt>{t(`sys.link.${k}`)}</dt><dd><AppLink href={url} text={url.replace(/^https:\/\/(www\.)?/, '')} /></dd>{/each}
   </dl>
-  <div class="actions"><PowerButton {instance} /><PowerButton {instance} power="shutdown" /></div>
 
 {/if}
 
 {#snippet about()}
   <h3>{t('sys.about')}</h3>
   <dl class="facts">
-    {#each rows as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
+    {#each rows as [k, v] (k)}<dt>{k}</dt><dd>{v}{#if packageBy && k === t('sys.package')} {' '}{t('sys.by')}{' '}<AppLink href={packageBy[2]} text={packageBy[1]} />{/if}</dd>{/each}
   </dl>
 {/snippet}
 
@@ -95,15 +122,15 @@
     {#if disks.length === 0}
       <p class="dim">{t('sys.noDisks')}</p>
     {:else}
-      <table class="list">
-        <thead><tr><th>{t('rec.path')}</th><th>{t('sys.free')}</th><th>{t('sys.total')}</th><th class="used"><span class="sr">{t('sys.used')}</span></th></tr></thead>
+      <table class="list disks">
+        <thead><tr><th>{t('sys.location')}</th><th>{t('sys.free')}</th><th>{t('sys.total')}</th><th class="used"><span class="sr">{t('sys.used')}</span></th></tr></thead>
         <tbody>
           {#each disks as d, n (n)}
             <tr>
               <td data-label={t('rec.path')}>{d.path}{d.label ? ` (${d.label})` : ''}</td>
               <td data-label={t('sys.free')}>{sizeText(d.freeSpace)}</td>
               <td data-label={t('sys.total')}>{sizeText(d.totalSpace)}</td>
-<td class="used"><progress max={d.totalSpace} value={d.totalSpace - d.freeSpace} aria-label={t('sys.used')}></progress></td>
+              <td class="used"><div class="meter" role="meter" aria-label={t('sys.used')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={share(d)} title="{share(d)}%" class:warn={share(d) > 80} class:err={share(d) > 90}><i style:width="{share(d)}%"></i></div></td>
             </tr>
           {/each}
         </tbody>
@@ -117,27 +144,39 @@
     margin: var(--s4) 0 var(--s2);
   }
 
-  .issues {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .kind {
+    width: 30px;
   }
 
-  .issues li {
-    padding: var(--s2) 0;
-    border-bottom: 1px solid var(--line2);
-    overflow-wrap: anywhere;
+  .kind.warning {
+    color: var(--warn);
+  }
+
+  .kind.error {
+    color: var(--err);
+  }
+
+  .acts {
+    width: 66px;
+    text-align: center;
+  }
+
+  .acts a {
+    display: block;
+    line-height: 1;
+    padding: 4px;
   }
 
   .facts {
     display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--s1) var(--s4);
+    grid-template-columns: 160px 1fr;
+    gap: 0 20px;
     margin: 0;
   }
 
   dt {
-    color: var(--dim);
+    font-weight: 700;
+    text-align: right;
   }
 
   dd {
@@ -145,8 +184,28 @@
     overflow-wrap: anywhere;
   }
 
-  progress {
-    width: 100%;
-    accent-color: var(--acc);
+  .disks th:nth-child(n + 2) {
+    width: 150px;
+  }
+
+  .meter {
+    height: 15px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--meter);
+  }
+
+  .meter i {
+    display: block;
+    height: 100%;
+    background: var(--acc);
+  }
+
+  .meter.warn i {
+    background: var(--warn);
+  }
+
+  .meter.err i {
+    background: var(--err);
   }
 </style>

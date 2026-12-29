@@ -1,15 +1,16 @@
 <script lang="ts">
   import Empty from '../components/Empty.svelte';
   import Menu from '../components/Menu.svelte';
+  import MenuItem from '../components/MenuItem.svelte';
   import Notice from '../components/Notice.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import StatBars from '../components/StatBars.svelte';
+  import ChartCard from '../components/ChartCard.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { numberText } from '../lib/format.ts';
   import { t } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { barsOf, failuresOf, isEmpty, statsPath, type IndexerStat, type Stats } from '../lib/stats.ts';
+  import { failureRate, isEmpty, statsPath, type Chart, type IndexerStat, type Stats } from '../lib/stats.ts';
   import { apiBase } from '../lib/system.ts';
 
   let { instance }: { instance: Instance } = $props();
@@ -36,27 +37,28 @@
     load();
   });
 
-  let charts = $derived(
-    stats
-      ? [
-          { title: t('stats.responseTimes'), bars: barsOf(stats.indexers, (s) => s.indexerName, (s) => s.averageResponseTime) },
-          { title: t('stats.queries'), bars: barsOf(stats.indexers, (s) => s.indexerName, (s) => s.numberOfQueries) },
-          { title: t('stats.grabs'), bars: barsOf(stats.indexers, (s) => s.indexerName, (s) => s.numberOfGrabs) },
-          { title: t('stats.failures'), bars: barsOf(stats.indexers, (s) => s.indexerName, failuresOf) },
-          { title: t('stats.agentQueries'), bars: barsOf(stats.userAgents, (s) => s.userAgent, (s) => s.numberOfQueries) },
-          { title: t('stats.agentGrabs'), bars: barsOf(stats.userAgents, (s) => s.userAgent, (s) => s.numberOfGrabs) },
-          { title: t('stats.hostQueries'), bars: barsOf(stats.hosts, (s) => s.host, (s) => s.numberOfQueries) },
-          { title: t('stats.hostGrabs'), bars: barsOf(stats.hosts, (s) => s.host, (s) => s.numberOfGrabs) },
-        ].filter((c) => c.bars.length > 0)
-      : [],
-  );
+  let charts = $derived.by((): Chart[] => {
+    if (!stats) return [];
+    const { indexers, userAgents, hosts } = stats;
+    const per = (of: (s: IndexerStat) => number[]) => indexers.map((s) => ({ label: s.indexerName, values: of(s) }));
+    return [
+      { title: t('stats.responseTimes'), kind: 'columns', wide: true, stacked: true, series: [t('stats.averageQueries'), t('stats.averageGrabs')], rows: per((s) => [s.averageResponseTime, s.averageGrabResponseTime]) },
+      { title: t('stats.failureRate'), kind: 'columns', wide: true, percent: true, rows: per((s) => [failureRate(s)]).filter((r) => r.values[0] > 0) },
+      { title: t('stats.queries'), kind: 'columns', stacked: true, series: [t('stats.searchQueries'), t('stats.rss'), t('stats.auth')], rows: per((s) => [s.numberOfQueries, s.numberOfRssQueries, s.numberOfAuthQueries]) },
+      { title: t('stats.grabs'), kind: 'columns', rows: per((s) => [s.numberOfGrabs - s.numberOfFailedGrabs]).filter((r) => r.values[0] > 0) },
+      { title: t('stats.agentQueries'), kind: 'rows', rows: userAgents.map((s) => ({ label: s.userAgent, values: [s.numberOfQueries] })) },
+      { title: t('stats.agentGrabs'), kind: 'rows', rows: userAgents.map((s) => ({ label: s.userAgent, values: [s.numberOfGrabs] })) },
+      { title: t('stats.hostQueries'), kind: 'ring', rows: hosts.map((s) => ({ label: s.host, values: [s.numberOfQueries] })) },
+      { title: t('stats.hostGrabs'), kind: 'ring', rows: hosts.map((s) => ({ label: s.host, values: [s.numberOfGrabs] })) },
+    ];
+  });
   const total = (of: (s: IndexerStat) => number) => (stats?.indexers ?? []).reduce((sum, s) => sum + of(s), 0);
   const count = (n: number) => numberText(n, 0);
 </script>
 
 <Toolbar label={t('menu.stats')} actions={[{ label: t('stats.refresh'), icon: 'refresh', onclick: load }]}>
   <Menu label={t('wanted.filter')} icon="filter" iconly>
-    <button class="btn" class:primary={!from && !to} aria-pressed={!from && !to} onclick={() => ((from = ''), (to = ''))}>{t('stats.allTime')}</button>
+    <MenuItem label={t('stats.allTime')} on={!from && !to} onclick={() => ((from = ''), (to = ''))} />
     <label class="field"><span>{t('stats.from')}</span><input class="input" type="date" bind:value={from} max={to || undefined} /></label>
     <label class="field"><span>{t('stats.to')}</span><input class="input" type="date" bind:value={to} min={from || undefined} /></label>
   </Menu>
@@ -69,38 +71,14 @@
 {:else}
   <dl class="totals">
     <div><dt>{t('stats.activeIndexers')}</dt><dd>{count(stats.indexers.length)}</dd></div>
-    <div><dt>{t('stats.totalQueries')}</dt><dd>{count(total((s) => s.numberOfQueries))}</dd></div>
+    <div><dt>{t('stats.totalQueries')}</dt><dd>{count(total((s) => s.numberOfQueries + s.numberOfRssQueries + s.numberOfAuthQueries))}</dd></div>
     <div><dt>{t('stats.totalGrabs')}</dt><dd>{count(total((s) => s.numberOfGrabs))}</dd></div>
     <div><dt>{t('stats.activeApps')}</dt><dd>{count(stats.userAgents.length)}</dd></div>
   </dl>
   {#if isEmpty(stats)}<Empty icon="inbox" text={t('stats.empty')} />{/if}
   <div class="charts">
-    {#each charts as c (c.title)}<StatBars title={c.title} bars={c.bars} />{/each}
+    {#each charts as c}<ChartCard chart={c} />{/each}
   </div>
-  {#if stats.indexers.length}
-    <h3>{t('stats.table')}</h3>
-    <div class="scrollx">
-      <table class="list">
-        <thead>
-          <tr><th>{t('stats.indexer')}</th><th>{t('stats.response')}</th><th>{t('stats.grabResponse')}</th><th>{t('stats.queriesCol')}</th><th>{t('stats.rss')}</th><th>{t('stats.auth')}</th><th>{t('stats.grabsCol')}</th><th>{t('stats.failuresCol')}</th></tr>
-        </thead>
-        <tbody>
-          {#each stats.indexers as s (s.indexerId)}
-            <tr>
-              <td data-label={t('stats.indexer')}>{s.indexerName}</td>
-              <td data-label={t('stats.response')}>{count(s.averageResponseTime)}</td>
-              <td data-label={t('stats.grabResponse')}>{count(s.averageGrabResponseTime)}</td>
-              <td data-label={t('stats.queriesCol')}>{count(s.numberOfQueries)}</td>
-              <td data-label={t('stats.rss')}>{count(s.numberOfRssQueries)}</td>
-              <td data-label={t('stats.auth')}>{count(s.numberOfAuthQueries)}</td>
-              <td data-label={t('stats.grabsCol')}>{count(s.numberOfGrabs)}</td>
-              <td data-label={t('stats.failuresCol')}>{count(failuresOf(s))}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  {/if}
 {/if}
 
 <style>
@@ -108,14 +86,14 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 10px;
-    margin: 0 0 var(--s4);
+    margin: 0 0 10px;
   }
 
   .totals div {
-    padding: var(--s4) var(--s5);
-    border-radius: var(--radius);
-    background: var(--glass-side);
-    box-shadow: var(--lg-edge);
+    height: 150px;
+    padding: 15px 25px;
+    border-radius: 10px;
+    background: var(--chart);
   }
 
   .totals dt {
@@ -124,19 +102,14 @@
 
   .totals dd {
     margin: 0;
-    font-size: 48px;
+    font-size: 60px;
+    font-weight: 500;
     line-height: 1.2;
   }
 
   .charts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-    gap: var(--s5);
-    margin-bottom: var(--s5);
-  }
-
-  h3 {
-    margin: var(--s4) 0 var(--s2);
-    font-size: var(--fs-m);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+    gap: 15px 10px;
   }
 </style>

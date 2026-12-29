@@ -115,10 +115,10 @@ test('bulk monitoring with no ids has an empty series list and encodes the insta
 });
 
 test('refresh and search labels switch on the selection', () => {
-  assert.equal(refreshLabel(0), 'Update all');
-  assert.equal(refreshLabel(1), 'Update selected');
-  assert.equal(refreshLabel(12), 'Update selected');
-  assert.equal(searchLabel(0), 'Search all');
-  assert.equal(searchLabel(1), 'Search selected');
-  assert.equal(searchLabel(12), 'Search selected');
+  assert.equal(refreshLabel(0), 'Update All');
+  assert.equal(refreshLabel(1), 'Update Selected');
+  assert.equal(refreshLabel(12), 'Update Selected');
+  assert.equal(searchLabel(0), 'Search All');
+  assert.equal(searchLabel(1), 'Search Selected');
+  assert.equal(searchLabel(12), 'Search Selected');
 });

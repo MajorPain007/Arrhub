@@ -3,5 +3,5 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 export default defineConfig({
   plugins: [svelte()],
-  build: { outDir: 'dist/ui', emptyOutDir: true },
+  build: { outDir: 'dist/ui', emptyOutDir: true, assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
 });

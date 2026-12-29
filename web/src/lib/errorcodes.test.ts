@@ -1,7 +1,8 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, messageOf, onUnauthorized, request } from './api.ts';
-import { texts, useLang, t } from './i18n.ts';
+import { own as texts, useLang, t } from './i18n.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const codes = [
   'login_required',
@@ -90,7 +91,7 @@ test('request leaves code undefined when the answer has none', async () => {
 });
 
 test('messageOf shows the German text for a code in German', () => {
-  useLang('de');
+  useLang('de', germanApps);
   const msg = messageOf(new ApiError(401, 'wrong username or password', [], 'wrong_login'));
   assert.ok(msg.length > 0);
   assert.notEqual(msg, 'wrong username or password');
@@ -98,7 +99,7 @@ test('messageOf shows the German text for a code in German', () => {
 });
 
 test('messageOf puts args into the German text', () => {
-  useLang('de');
+  useLang('de', germanApps);
   const msg = messageOf(new ApiError(429, 'too many logins, try again in 30 s', [], 'too_many', { seconds: '30' }));
   assert.notEqual(msg, 'too many logins, try again in 30 s');
   assert.ok(msg.includes('30'), msg);
@@ -106,12 +107,12 @@ test('messageOf puts args into the German text', () => {
 });
 
 test('messageOf keeps the English message without a code in German', () => {
-  useLang('de');
+  useLang('de', germanApps);
   assert.equal(messageOf(new ApiError(400, 'name is missing')), 'name is missing');
 });
 
 test('messageOf keeps the English message for an unknown code', () => {
-  useLang('de');
+  useLang('de', germanApps);
   assert.equal(messageOf(new ApiError(400, 'something odd', [], 'no_such_code_xyz')), 'something odd');
 });
 
@@ -123,7 +124,7 @@ test('messageOf gives a non-empty English text for a code in English', () => {
 });
 
 test('messageOf still handles plain errors and other values', () => {
-  useLang('de');
+  useLang('de', germanApps);
   assert.equal(messageOf(new Error('plain')), 'plain');
   assert.equal(messageOf('text'), 'text');
 });

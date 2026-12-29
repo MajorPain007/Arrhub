@@ -5,7 +5,7 @@ import { byDay, collapseEpisodes, displayStatus, type CalendarItem } from './cal
 import { cellText, columnsOf } from './columns.ts';
 import { detailsOf, historyPage, parametersOf, queryOf } from './indexerhistory.ts';
 import { filterItems, libraryItems, noFilter, sortItems, sortOptions } from './library.ts';
-import { indexerFacts, languagesOf, pickDefinitions } from './prowlarr.ts';
+import { indexerRows, languagesOf, pickDefinitions } from './prowlarr.ts';
 import { filterHits, hitRows, sortHits, type HitRecord, type HitSort } from './prowlarrsearch.ts';
 import { filterReleases, noFilter as noReleaseFilter, releaseRows, sortReleases, type ReleaseRecord, type ReleaseSort } from './releases.ts';
 import type { Provider } from './providers.ts';
@@ -62,7 +62,7 @@ test('Prowlarr search hits with missing or null fields sort and filter, the same
 
 test('Prowlarr indexers and definitions with missing or null fields get facts and filter', () => {
   const p = bare<Provider>({ id: 1, name: null, enable: true, tags: null, protocol: null });
-  assert.deepEqual(indexerFacts(p, { statuses: [], profiles: [], tags: [] }).tags, []);
+  assert.deepEqual(indexerRows([p], { statuses: [], profiles: [], tags: [] })[0].categories, []);
   assert.deepEqual(pickDefinitions([p, bare<Provider>({ language: 'en-US' })], { term: 'x', protocol: '', language: '', privacy: '' }), []);
   assert.deepEqual(languagesOf([p, bare<Provider>({ language: 'en-US' })]), ['en-US']);
 });

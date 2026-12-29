@@ -56,6 +56,14 @@ const joined: Record<string, string[]> = {
 const arrOrder = ['mediamanagement', 'qualityprofile', 'qualitydefinition', 'customformat', 'indexer', 'downloadclient', 'importlist', 'notification', 'metadata', 'metadatasource', 'tag', 'host', 'ui'];
 const prowlarrOrder = ['indexerproxy', 'applications', 'downloadclient', 'notification', 'tag', 'host', 'ui'];
 
+function menuLabel(s: SettingsSection): string {
+  if (s.key === 'indexerproxy') return t('section.indexer');
+  if (s.key === 'applications') return t('menu.apps');
+  if (s.name === 'notifications') return sectionLabel(s);
+  if (s.key === 'notification') return t('section.connect');
+  return s.key === 'qualitydefinition' ? t('section.quality') : sectionLabel(s);
+}
+
 export type SettingsPage = { key: string; label: string; parts: SettingsSection[] };
 
 const single = (s: SettingsSection): SettingsPage => ({ key: s.key, label: sectionLabel(s), parts: [s] });
@@ -68,7 +76,7 @@ export function pagesOf(type: string, group: 'settings' | 'system'): SettingsPag
     const first = list.find((s) => s.key === key);
     if (!first) return [];
     const parts = (joined[key] ?? [key]).flatMap((k) => list.filter((s) => s.key === k));
-    return [{ key, label: key === 'indexerproxy' ? t('section.indexer') : sectionLabel(first), parts }];
+    return [{ key, label: menuLabel(first), parts }];
   });
 }
 

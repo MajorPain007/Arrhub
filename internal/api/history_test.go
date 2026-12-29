@@ -74,14 +74,14 @@ func newHistorySetup(t *testing.T) historySetup {
 	t.Helper()
 	s := historySetup{e: newEnv(t)}
 	s.tv = newUpstream(t, jsonHandler(historyArrBody(2,
-		historySonarrRec(101, "grabbed", historyBase(20, 10, 0), "Show.S01E02.1080p-GRP", 2),
-		historySonarrRec(102, "downloadFolderImported", historyBase(20, 12, 0), "Show.S01E02.1080p-GRP", 2))))
+		historySonarrRec(101, "grabbed", historyBase(20, 10, 0), "Show.1x02.1080p-GRP", 2),
+		historySonarrRec(102, "downloadFolderImported", historyBase(20, 12, 0), "Show.1x02.1080p-GRP", 2))))
 	s.anime = newUpstream(t, jsonHandler(historyArrBody(1,
-		historySonarrRec(201, "downloadFailed", historyBase(20, 11, 0), "Anime.S02E01.1080p-GRP", 1))))
+		historySonarrRec(201, "downloadFailed", historyBase(20, 11, 0), "Anime.2x01.1080p-GRP", 1))))
 	s.movies = newUpstream(t, jsonHandler(historyArrBody(1,
 		historyRadarrRec(301, "movieFileDeleted", historyBase(20, 9, 0), "Film.2024.2160p-GRP"))))
 	s.sab = newUpstream(t, jsonHandler(historySabBody(1,
-		historySabSlot("SABnzbd_nzo_1", "Show.S01E02", "Completed", historyUnix(20, 13, 0), ""))))
+		historySabSlot("SABnzbd_nzo_1", "Show.1x02", "Completed", historyUnix(20, 13, 0), ""))))
 	s.prowlr = newUpstream(t, jsonHandler(`[]`))
 	addInstance(t, s.e, "tv", "sonarr", "TV", s.tv.URL, sonarrKey)
 	addInstance(t, s.e, "anime", "sonarr", "Anime", s.anime.URL, sonarrKey)
@@ -153,7 +153,7 @@ func TestHistoryMapsEventsAndCopiesFields(t *testing.T) {
 	r := getHistory(t, s.e, "")
 
 	g := historyFind(t, r, "tv", "grabbed")
-	if g.Type != "sonarr" || g.Title != "Show" || g.Release != "Show.S01E02.1080p-GRP" || g.Episode != "S01E02" || g.Quality != "WEBDL-1080p" {
+	if g.Type != "sonarr" || g.Title != "Show" || g.Release != "Show.1x02.1080p-GRP" || g.Episode != "1x02" || g.Quality != "WEBDL-1080p" {
 		t.Errorf("grabbed = %+v", g)
 	}
 	if g.SeriesID != 5 || g.HistoryID != 101 || g.Time != "2026-11-20T10:00:00Z" {
@@ -161,7 +161,7 @@ func TestHistoryMapsEventsAndCopiesFields(t *testing.T) {
 	}
 
 	f := historyFind(t, r, "anime", "failed")
-	if f.HistoryID != 201 || f.Episode != "S01E01" || f.Time != "2026-11-20T11:00:00Z" {
+	if f.HistoryID != 201 || f.Episode != "1x01" || f.Time != "2026-11-20T11:00:00Z" {
 		t.Errorf("failed = %+v", f)
 	}
 
@@ -171,7 +171,7 @@ func TestHistoryMapsEventsAndCopiesFields(t *testing.T) {
 	}
 
 	c := historyFind(t, r, "sab", "completed")
-	if c.Type != "sabnzbd" || c.Title != "Show.S01E02" || c.NzoID != "SABnzbd_nzo_1" || c.Category != "tv" || c.Time != "2026-11-20T13:00:00Z" {
+	if c.Type != "sabnzbd" || c.Title != "Show.1x02" || c.NzoID != "SABnzbd_nzo_1" || c.Category != "tv" || c.Time != "2026-11-20T13:00:00Z" {
 		t.Errorf("completed = %+v", c)
 	}
 }
@@ -191,7 +191,7 @@ func TestHistoryEventMappingTable(t *testing.T) {
 	want := map[int]string{}
 	id := 1
 	for in, out := range types {
-		recs = append(recs, historySonarrRec(id, in, historyBase(20, 10, id), "Show.S01E01", 1))
+		recs = append(recs, historySonarrRec(id, in, historyBase(20, 10, id), "Show.1x01", 1))
 		want[id] = out
 		id++
 	}
@@ -249,7 +249,7 @@ func TestHistoryEventMappingTable(t *testing.T) {
 
 func TestHistoryArrMessageComesFromData(t *testing.T) {
 	e := newEnv(t)
-	rec := `{"id":1,"eventType":"downloadFailed","date":"2026-11-20T10:00:00Z","sourceTitle":"Show.S01E01","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":1},"data":{"message":"Disk full"}}`
+	rec := `{"id":1,"eventType":"downloadFailed","date":"2026-11-20T10:00:00Z","sourceTitle":"Show.1x01","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":1},"data":{"message":"Disk full"}}`
 	sonarr := newUpstream(t, jsonHandler(historyArrBody(1, rec)))
 	addInstance(t, e, "tv", "sonarr", "TV", sonarr.URL, sonarrKey)
 	r := getHistory(t, e, "")
@@ -260,8 +260,8 @@ func TestHistoryArrMessageComesFromData(t *testing.T) {
 
 func TestHistorySonarrCarriesTheEpisodeID(t *testing.T) {
 	e := newEnv(t)
-	with := `{"id":1,"eventType":"grabbed","date":"2026-11-20T10:00:00Z","sourceTitle":"Show.S01E01","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"episodeId":77,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":1},"data":{}}`
-	without := `{"id":2,"eventType":"grabbed","date":"2026-11-20T09:00:00Z","sourceTitle":"Show.S01E02","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"series":{"title":"Show"},"data":{}}`
+	with := `{"id":1,"eventType":"grabbed","date":"2026-11-20T10:00:00Z","sourceTitle":"Show.1x01","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"episodeId":77,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":1},"data":{}}`
+	without := `{"id":2,"eventType":"grabbed","date":"2026-11-20T09:00:00Z","sourceTitle":"Show.1x02","quality":{"quality":{"name":"HDTV-720p"}},"seriesId":5,"series":{"title":"Show"},"data":{}}`
 	sonarr := newUpstream(t, jsonHandler(historyArrBody(2, with, without)))
 	addInstance(t, e, "tv", "sonarr", "TV", sonarr.URL, sonarrKey)
 	r := getHistory(t, e, "")

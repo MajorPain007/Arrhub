@@ -44,12 +44,9 @@ test('a cancelled touch drops nothing in the profile editor', () => {
   assert.match(read('components/QualityProfiles.svelte'), /onpointercancel=\{stopDrag\}/);
 });
 
-test('the folded segment row is hidden from keyboard and screen reader and Escape returns to the button', () => {
-  const src = read('components/Segment.svelte');
-  assert.match(src, /aria-hidden=\{collapsed \? 'true' : undefined\}/);
-  assert.match(src, /tabindex=\{collapsed \? -1 : undefined\}/);
+test('Escape in a menu returns to its button', () => {
   assert.match(read('components/Dismiss.svelte'), /open = false;\s*button\?\.focus\(\);/);
-  for (const f of ['components/Segment.svelte', 'components/Menu.svelte']) {
+  for (const f of ['components/Menu.svelte']) {
     assert.match(read(f), /<Dismiss bind:open \{root\} \{button\} \/>/, f);
     assert.match(read(f), /<button[^>]*bind:this=\{button\}/, f);
   }

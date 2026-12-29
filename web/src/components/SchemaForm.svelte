@@ -1,5 +1,6 @@
 <script lang="ts">
   import AppLink from './AppLink.svelte';
+  import PathInput from './PathInput.svelte';
   import { t } from '../lib/i18n.ts';
   import AdvancedToggle from './AdvancedToggle.svelte';
   import { messageOf } from '../lib/api.ts';
@@ -11,8 +12,9 @@
     draft,
     failures = [],
     original,
+    base,
     loadOptions,
-  }: { fields: Field[]; draft: Draft; failures?: Failure[]; original: string; loadOptions: (action: string) => Promise<SelectOption[]> } = $props();
+  }: { fields: Field[]; draft: Draft; failures?: Failure[]; original: string; base: string; loadOptions: (action: string) => Promise<SelectOption[]> } = $props();
 
   let loaded = $state<Record<string, SelectOption[]>>({});
   let loadErrors = $state<Record<string, string>>({});
@@ -66,7 +68,9 @@
       </div>
     {:else}
       <label for={id}>{f.label ?? f.name}{f.unit ? ` (${f.unit})` : ''}</label>
-      {#if kind === 'text'}
+      {#if kind === 'text' && (f.type === 'path' || f.type === 'filePath')}
+        <PathInput {base} {id} files={f.type === 'filePath'} placeholder={f.placeholder} bind:value={() => String(draft[f.name] ?? ''), (v) => (draft[f.name] = v)} />
+      {:else if kind === 'text'}
         <input {id} class="input" value={draft[f.name]} oninput={input(f.name)} placeholder={f.placeholder} autocapitalize="none" spellcheck="false" />
       {:else if kind === 'secret'}
         <input {id} class="input" type="password" value={draft[f.name]} oninput={input(f.name)} autocomplete="off" />

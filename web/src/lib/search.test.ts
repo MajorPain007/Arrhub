@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from './search.ts';
 import { useLang } from './i18n.ts';
 import type { LibItem, SearchList } from './library.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const item = (id: number, title: string, year = 2000): LibItem => ({ id, title, year, status: 'ended', monitored: true, added: '', size: 0, profileId: 1, tagIds: [], missing: false, info: '' });
 
@@ -177,7 +178,7 @@ test('hits of the current app come first, each group still sorted as before', ()
 });
 
 test('partialNote speaks German with a German interface', () => {
-  useLang('de');
+  useLang('de', germanApps);
   assert.equal(partialNote(1, 3), '1 von 3 Bibliotheken ohne Antwort, die Treffer sind vielleicht unvollständig');
   useLang('en');
 });

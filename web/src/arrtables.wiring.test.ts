@@ -14,10 +14,10 @@ test('a table head sorts exactly by the keys the app knows', () => {
   assert.equal(wantedSortKey('sonarr', 'title'), 'series.sortTitle');
   assert.equal(wantedSortKey('sonarr', 'airDate'), 'episodes.airDateUtc');
   assert.equal(wantedSortKey('sonarr', 'status'), undefined);
-  assert.equal(wantedSortKey('radarr', 'status'), 'movieMetadata.status');
-  assert.equal(wantedSortKey('radarr', 'quality'), undefined);
+  assert.equal(wantedSortKey('radarr', 'year'), 'movieMetadata.year');
+  assert.equal(wantedSortKey('radarr', 'status'), undefined);
   for (const type of ['sonarr', 'radarr'] as const) {
-    const fields = ['title', 'lastSearched', 'airDate', 'status', 'inCinemas', 'digital', 'physical', 'runtime'];
+    const fields = ['title', 'lastSearched', 'airDate', 'status', 'inCinemas', 'digital', 'physical', 'year'];
     const known = wantedSorts(type).map((s) => s.key);
     for (const f of fields) assert.ok([undefined, ...known].includes(wantedSortKey(type, f)));
   }

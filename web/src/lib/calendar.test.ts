@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  byDay, calendarOptionsKey, calendarFilterKey, calendarOptions, calendarUrl, calendarViewKey, collapseEpisodes, colorOf, dayKey,
+  byDay, calendarOptionsKey, calendarFilterKey, calendarOptions, calendarUrl, calendarViewKey, collapseEpisodes, dayKey,
   displayStatus, missingSearchCalls, monthGrid, rssSyncCalls, shownItems, stepAnchor, storedMonitoredOnly, storedView, timeRange, visibleDays,
   type CalendarItem,
 } from './calendar.ts';
-import { noFormats, resolveFormats, systemFormats, useFormats } from './format.ts';
+import { defaultFormats, useFormats } from './format.ts';
 import { command } from './wanted.ts';
 
 test('a month grid starts on Monday and fills whole weeks', () => {
@@ -41,24 +41,6 @@ test('items are grouped by local day', () => {
   assert.equal(dayKey(new Date(2026, 0, 5)), '2026-01-05');
 });
 
-test('every instance gets its own colour by position and colours repeat after six', () => {
-  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-  assert.equal(colorOf('a', ids), 'var(--c1)');
-  assert.equal(colorOf('f', ids), 'var(--c6)');
-  assert.equal(colorOf('g', ids), 'var(--c1)');
-  assert.equal(colorOf('unknown', ids), 'var(--c1)');
-});
-
-const mk = (over: Partial<CalendarItem> = {}): CalendarItem => ({
-  key: 'tv/1', instance: 'tv', type: 'sonarr', kind: 'episode', title: 'Show', episode: 'S01E01', episodeTitle: 'One',
-  date: new Date(2026, 10, 20, 12).toISOString(), status: 'missing', seriesId: 5, id: 1, ...over,
-});
-
-const movieItem = (over: Partial<CalendarItem> = {}): CalendarItem => ({
-  key: 'm/8/digital', instance: 'm', type: 'radarr', kind: 'digital', title: 'Film',
-  date: new Date(2026, 10, 25, 0).toISOString(), status: 'missing', movieId: 8, id: 8, ...over,
-});
-
 test('a month grid can start on any weekday', () => {
   const sunday = monthGrid(2026, 10, 0);
   assert.equal(sunday.length, 5);
@@ -73,16 +55,13 @@ test('a month grid can start on any weekday', () => {
   assert.equal(monthGrid(2026, 10, 1)[0][0].day, '2026-10-26');
 });
 
-test('month and agenda show the whole month grid as flat days', () => {
-  for (const view of ['month', 'agenda'] as const) {
-    const days = visibleDays(view, new Date(2026, 10, 15), 1);
-    assert.equal(days.length, 42);
-    assert.equal(days[0], '2026-10-26');
-    assert.equal(days[41], '2026-12-06');
-  }
+test('the month shows the whole grid, the agenda yesterday and the next month', () => {
+  const days = visibleDays('month', new Date(2026, 10, 15), 1);
+  assert.deepEqual([days.length, days[0], days[41]], [42, '2026-10-26', '2026-12-06']);
   const sunday = visibleDays('month', new Date(2026, 10, 15), 0);
-  assert.equal(sunday.length, 35);
-  assert.equal(sunday[0], '2026-11-01');
+  assert.deepEqual([sunday.length, sunday[0]], [35, '2026-11-01']);
+  const agenda = visibleDays('agenda', new Date(2026, 10, 15), 1);
+  assert.deepEqual([agenda.length, agenda[0], agenda[32]], [33, '2026-11-14', '2026-12-16']);
 });
 
 test('the week view starts on the first weekday of the setting', () => {
@@ -108,9 +87,9 @@ test('the week view crosses month and year boundaries', () => {
   assert.equal(days[6], '2027-01-03');
 });
 
-test('the forecast shows seven days from the anchor and the day view only the anchor', () => {
-  assert.deepEqual(visibleDays('forecast', new Date(2026, 11, 29), 1), ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']);
-  assert.equal(visibleDays('forecast', new Date(2026, 10, 28), 0).at(-1), '2026-12-04');
+test('the forecast shows seven days from the day before the anchor and the day view only the anchor', () => {
+  assert.deepEqual(visibleDays('forecast', new Date(2026, 11, 29), 1), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+  assert.equal(visibleDays('forecast', new Date(2026, 10, 28), 0).at(-1), '2026-12-03');
   assert.deepEqual(visibleDays('day', new Date(2026, 10, 20, 23, 59), 1), ['2026-11-20']);
 });
 
@@ -122,7 +101,7 @@ test('the calendar request for a single day covers one day on each side', () => 
 
 test('stepping moves months to the first of the month and weeks or days by their length', () => {
   const key = (d: Date) => dayKey(d);
-  for (const view of ['month', 'agenda'] as const) {
+  for (const view of ['month'] as const) {
     assert.equal(key(stepAnchor(view, new Date(2026, 10, 20), 1)), '2026-12-01');
     assert.equal(key(stepAnchor(view, new Date(2026, 11, 20), 1)), '2027-01-01');
     assert.equal(key(stepAnchor(view, new Date(2027, 0, 15), -1)), '2026-12-01');
@@ -130,7 +109,7 @@ test('stepping moves months to the first of the month and weeks or days by their
     assert.equal(key(stepAnchor(view, new Date(2026, 2, 31), -1)), '2026-02-01');
     assert.equal(key(stepAnchor(view, new Date(2026, 10, 20), 14)), '2028-01-01');
   }
-  for (const view of ['week', 'forecast'] as const) {
+  for (const view of ['week', 'forecast', 'agenda'] as const) {
     assert.equal(key(stepAnchor(view, new Date(2026, 10, 20), 1)), '2026-11-27');
     assert.equal(key(stepAnchor(view, new Date(2026, 10, 20), -1)), '2026-11-13');
     assert.equal(key(stepAnchor(view, new Date(2026, 11, 28), 1)), '2027-01-04');
@@ -148,15 +127,25 @@ test('stepping does not change the given date', () => {
   assert.equal(dayKey(a), '2026-11-20');
 });
 
+const mk = (over: Partial<CalendarItem> = {}): CalendarItem => ({
+  key: 'tv/1', instance: 'tv', type: 'sonarr', kind: 'episode', title: 'Show', episode: '1x01', episodeTitle: 'One',
+  date: new Date(2026, 10, 20, 12).toISOString(), status: 'missing', seriesId: 5, id: 1, ...over,
+});
+
+const movieItem = (over: Partial<CalendarItem> = {}): CalendarItem => ({
+  key: 'm/8/digital', instance: 'm', type: 'radarr', kind: 'digital', title: 'Film',
+  date: new Date(2026, 10, 25, 0).toISOString(), status: 'missing', movieId: 8, id: 8, ...over,
+});
+
 test('the time range adds the runtime to the local start time', () => {
   const item = (h: number, m: number, runtime?: number) => mk({ date: new Date(2026, 10, 20, h, m).toISOString(), runtime });
-  const clock = (time: '12h' | '24h') => useFormats({ ...resolveFormats(noFormats, systemFormats('en-US'), 'en'), time });
-  clock('12h');
-  assert.equal(timeRange(item(2, 0, 24)), '2:00 AM - 2:24 AM');
-  assert.equal(timeRange(item(23, 30, 60)), '11:30 PM - 12:30 AM');
-  assert.equal(timeRange(item(11, 50, 20)), '11:50 AM - 12:10 PM');
-  assert.equal(timeRange(item(2, 0)), '2:00 AM');
-  clock('24h');
+  const clock = (timeFormat: string) => useFormats({ ...defaultFormats, timeFormat });
+  clock('h(:mm)a');
+  assert.equal(timeRange(item(2, 0, 24)), '2am - 2:24am');
+  assert.equal(timeRange(item(23, 30, 60)), '11:30pm - 12:30am');
+  assert.equal(timeRange(item(11, 50, 20)), '11:50am - 12:10pm');
+  assert.equal(timeRange(item(2, 0)), '2am');
+  clock('HH:mm');
   assert.equal(timeRange(item(2, 0, 24)), '02:00 - 02:24');
   assert.equal(timeRange(item(17, 30)), '17:30');
 });
@@ -201,8 +190,8 @@ test('other statuses pass through', () => {
 });
 
 test('monitored only hides unmonitored items', () => {
-  const items = [mk({ key: 'a', status: 'missing' }), mk({ key: 'b', status: 'unmonitored' }), mk({ key: 'c', status: 'downloaded' }), mk({ key: 'd', status: 'upcoming' })];
-  assert.deepEqual(shownItems(items, true).map((i) => i.key), ['a', 'c', 'd']);
+  const items = [mk({ key: 'a', monitored: true }), mk({ key: 'b', monitored: false }), mk({ key: 'c', status: 'downloaded', monitored: true }), mk({ key: 'd', status: 'downloaded', monitored: false })];
+  assert.deepEqual(shownItems(items, true).map((i) => i.key), ['a', 'c']);
   assert.deepEqual(shownItems(items, false).map((i) => i.key), ['a', 'b', 'c', 'd']);
   assert.deepEqual(shownItems([], true), []);
 });
@@ -210,9 +199,9 @@ test('monitored only hides unmonitored items', () => {
 test('episodes of one series on one day collapse into one item', () => {
   const day = (h: number) => new Date(2026, 10, 20, h).toISOString();
   const items = [
-    mk({ key: 'tv/1', id: 1, episode: 'S01E01', date: day(9) }),
-    mk({ key: 'tv/2', id: 2, episode: 'S01E02', episodeTitle: 'Two', date: day(10) }),
-    mk({ key: 'tv/3', id: 3, episode: 'S01E03', episodeTitle: 'Three', date: day(21) }),
+    mk({ key: 'tv/1', id: 1, episode: '1x01', date: day(9) }),
+    mk({ key: 'tv/2', id: 2, episode: '1x02', episodeTitle: 'Two', date: day(10) }),
+    mk({ key: 'tv/3', id: 3, episode: '1x03', episodeTitle: 'Three', date: day(21) }),
   ];
   const out = collapseEpisodes(items);
   assert.equal(out.length, 1);
@@ -248,7 +237,7 @@ test('collapsing keeps the position of the first episode and the order of the re
   ]);
   assert.deepEqual(out.map((i) => i.key), ['a1', 'b1', 'm']);
   assert.equal(out[0].episode, '2 episodes');
-  assert.equal(out[1].episode, 'S01E01');
+  assert.equal(out[1].episode, '1x01');
 });
 
 test('a collapsed group is missing when any episode is missing, else it takes the first status', () => {
@@ -322,14 +311,14 @@ test('the storage keys are fixed', () => {
 });
 
 test('calendar options default and take only boolean overrides', () => {
-  const defaults = { collapse: false, info: true, finale: true, special: true, cutoff: true, color: false };
-  assert.deepEqual(calendarOptions(null), defaults);
+  const defaults = calendarOptions(null);
+  assert.deepEqual([defaults.info, defaults.collapse, defaults.finale, defaults.special, defaults.cutoff, defaults.color], [true, false, false, false, false, false]);
   assert.deepEqual(calendarOptions(''), defaults);
   assert.deepEqual(calendarOptions('not json'), defaults);
   assert.deepEqual(calendarOptions('null'), defaults);
   assert.deepEqual(calendarOptions('[]'), defaults);
   assert.deepEqual(calendarOptions('{"collapse":true,"info":false}'), { ...defaults, collapse: true, info: false });
-  assert.deepEqual(calendarOptions('{"color":true,"cutoff":false,"finale":false,"special":false}'), { collapse: false, info: true, finale: false, special: false, cutoff: false, color: true });
+  assert.deepEqual(calendarOptions('{"color":true,"cutoff":true}'), { ...defaults, cutoff: true, color: true });
   assert.deepEqual(calendarOptions('{"collapse":"yes","info":0,"color":1,"finale":null,"extra":true}'), defaults);
 });
 

@@ -6,6 +6,7 @@ import { appMenu } from './menu.ts';
 import { categoryNames, downloadPath, filterHits, grabEach, grabCall, hitRows, searchPath, searchTypes, sortHits, type HitRecord } from './prowlarrsearch.ts';
 import { parseHash } from './router.ts';
 import { saveFile } from './save.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const usenet: HitRecord = {
   guid: 'arrhub-test-1',
@@ -40,7 +41,7 @@ test('a hit shows indexer, title, size, age, category, peers for torrents and gr
   assert.equal(u.indexer, 'Mock');
   assert.equal(u.title, 'Arrhub.Test.Show.S01E01.720p');
   assert.equal(u.size, 1288490189);
-  assert.equal(u.age, '12 d');
+  assert.equal(u.age, '12 days');
   assert.equal(u.category, 'TV, TV/HD');
   assert.equal(u.peers, '');
   assert.equal(u.grabs, 3);
@@ -87,7 +88,7 @@ test('several hits are grabbed one after another, a failure does not stop the re
 });
 
 test('the search texts exist in German', () => {
-  useLang('de');
+  useLang('de', germanApps);
   try {
     assert.equal(appMenu('prowlarr')[1].label, 'Suche');
     assert.deepEqual(searchTypes().map((s) => s.name), ['Einfache Suche', 'TV-Suche', 'Filmsuche', 'Musiksuche', 'Buchsuche']);

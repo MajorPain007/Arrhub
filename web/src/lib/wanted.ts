@@ -1,6 +1,6 @@
 import type { Call, QueueItem } from './activity.ts';
 import { dateText } from './format.ts';
-import { capital, downloadLabel, downloadsOf, movieDownload, runtimeText, stateText } from './facts.ts';
+import { downloadLabel, downloadsOf, movieDownload } from './facts.ts';
 import { t } from './i18n.ts';
 import { columnLabel } from './library.ts';
 import type { ReleaseTarget } from './releases.ts';
@@ -60,21 +60,18 @@ export const wantedSorts = (type: ArrType): { key: string; label: string }[] =>
     : [
         { key: 'movieMetadata.sortTitle', label: t('act.col.movie') },
         { key: 'movieMetadata.year', label: columnLabel('year') },
-        { key: 'movieMetadata.status', label: columnLabel('status') },
         { key: 'movieMetadata.inCinemas', label: columnLabel('inCinemas') },
         { key: 'movieMetadata.digitalRelease', label: t('wanted.digital') },
         { key: 'movieMetadata.physicalRelease', label: t('wanted.physical') },
-        { key: 'movieMetadata.runtime', label: columnLabel('runtime') },
         { key: 'movies.lastSearchTime', label: t('wanted.lastSearched') },
       ];
 
 const sortedBy: Record<string, string> = {
   airDate: 'episodes.airDateUtc',
-  status: 'movieMetadata.status',
+  year: 'movieMetadata.year',
   inCinemas: 'movieMetadata.inCinemas',
   digital: 'movieMetadata.digitalRelease',
   physical: 'movieMetadata.physicalRelease',
-  runtime: 'movieMetadata.runtime',
 };
 
 export function wantedSortKey(type: ArrType, field: string): string | undefined {
@@ -82,8 +79,7 @@ export function wantedSortKey(type: ArrType, field: string): string | undefined 
   return wantedSorts(type).some((s) => s.key === key) ? key : undefined;
 }
 
-export const defaultWantedFields = (type: ArrType, kind: Kind): string[] =>
-  type === 'sonarr' ? ['airDate', 'status'] : kind === 'missing' ? ['status', 'inCinemas', 'digital', 'physical'] : ['status', 'quality'];
+export const defaultWantedFields = (type: ArrType): string[] => [type === 'sonarr' ? 'airDate' : 'year', 'status'];
 
 export const defaultWantedView = (type: ArrType): WantedView =>
   type === 'sonarr' ? { filter: 'monitored', sortKey: 'episodes.airDateUtc', direction: 'descending' } : { filter: 'monitored', sortKey: 'movieMetadata.sortTitle', direction: 'ascending' };
@@ -99,40 +95,35 @@ export const rowRoute = (type: ArrType, instance: string, row: { id: number; ser
   type === 'sonarr' ? { page: 'app', id: instance, area: 'library', item: row.seriesId, episode: row.id } : { page: 'app', id: instance, area: 'library', item: row.movieId };
 
 export function wantedFields(type: ArrType, kind: Kind): { key: string; label: string }[] {
-  const quality = kind === 'cutoff' ? [{ key: 'quality', label: t('act.col.quality') }, { key: 'languages', label: t('act.col.languages') }] : [];
-  const searched = { key: 'lastSearched', label: t('wanted.lastSearched') };
-  const status = { key: 'status', label: columnLabel('status') };
-  if (type === 'sonarr') return [{ key: 'airDate', label: t('wanted.airDate') }, ...quality, searched, status];
-  return [status, ...['inCinemas', 'digital', 'physical', 'runtime'].map((key) => ({ key, label: columnLabel(key) })), ...quality, searched];
+  const dates = type === 'sonarr' ? [{ key: 'airDate', label: t('wanted.airDate') }] : ['year', ...(kind === 'missing' ? ['inCinemas', 'digital', 'physical'] : [])].map((key) => ({ key, label: columnLabel(key) }));
+  const languages = kind === 'cutoff' ? [{ key: 'languages', label: t('act.col.languages') }] : [];
+  return [...dates, { key: 'lastSearched', label: t('wanted.lastSearched') }, ...languages, { key: 'status', label: columnLabel('status') }];
 }
 
 export const wantedFieldsKey = (type: ArrType) => `arrhub.wanted.fields.${type}`;
 
 export function storedWantedFields(type: ArrType, kind: Kind, raw: string | null): string[] {
   const all = wantedFields(type, kind).map((f) => f.key);
-  const list = known(all, raw, defaultWantedFields(type, kind));
+  const list = known(all, raw, defaultWantedFields(type));
   return all.filter((k) => list.includes(k));
 }
 
-function statusText(type: ArrType, kind: Kind, r: WantedRecord, ctx: { instance: string; queue: QueueItem[] }): string {
-  const download = type === 'sonarr' ? downloadsOf(ctx.queue, ctx.instance, r.seriesId ?? 0).get(episodeCode(r.seasonNumber, r.episodeNumber)) : movieDownload(ctx.queue, ctx.instance, r.id);
-  if (download) return downloadLabel(download);
-  if (type === 'sonarr') return kind === 'cutoff' ? t('lib.quick.cutoff') : t('calendar.status.missing');
-  return capital(stateText(r.status ?? ''));
-}
+export type WantedCells = Record<string, string> & { state: 'grabbed' | 'missing' | 'quality' };
 
-export function wantedCells(type: ArrType, kind: Kind, r: WantedRecord, ctx: { instance: string; queue: QueueItem[] }): Record<string, string> {
+export function wantedCells(type: ArrType, kind: Kind, r: WantedRecord, ctx: { instance: string; queue: QueueItem[] }): WantedCells {
   const file = type === 'sonarr' ? r.episodeFile : r.movieFile;
+  const download = type === 'sonarr' ? downloadsOf(ctx.queue, ctx.instance, r.seriesId ?? 0).get(episodeCode(r.seasonNumber, r.episodeNumber)) : movieDownload(ctx.queue, ctx.instance, r.id);
+  const quality = kind === 'cutoff' ? file?.quality?.quality?.name : undefined;
   return {
     airDate: dateText(r.airDateUtc ?? ''),
     lastSearched: dateText(r.lastSearchTime ?? ''),
     inCinemas: dateText(r.inCinemas ?? ''),
     digital: dateText(r.digitalRelease ?? ''),
     physical: dateText(r.physicalRelease ?? ''),
-    runtime: runtimeText(r.runtime),
-    quality: file?.quality?.quality?.name ?? '',
+    year: r.year ? String(r.year) : '',
     languages: (file?.languages ?? []).map((l) => l.name).join(', '),
-    status: statusText(type, kind, r, ctx),
+    status: download ? downloadLabel(download) : quality || t('calendar.status.missing'),
+    state: download ? 'grabbed' : quality ? 'quality' : 'missing',
   };
 }
 
@@ -150,7 +141,7 @@ export function searchAll(type: ArrType, instance: string, kind: Kind): Call {
 
 const two = (n = 0) => String(n).padStart(2, '0');
 
-export const episodeCode = (season?: number, episode?: number) => 'S' + two(season) + 'E' + two(episode);
+export const episodeCode = (season?: number, episode?: number) => `${season ?? 0}x${two(episode)}`;
 
 export function wantedRows(type: ArrType, page: WantedPage): WantedRow[] {
   return page.records.map((r) =>

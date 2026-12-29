@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionEditCall, collectionRows, collectionSearchCall, collectionsUrl, libraryByTmdb, type CollectionRow } from './collections.ts';
+import { collectionEditCall, collectionRows, collectionsEditCall, collectionsUrl, libraryByTmdb, type CollectionRow } from './collections.ts';
 
 const movie = (tmdbId: number, isExisting: boolean, extra: Record<string, unknown> = {}) => ({ tmdbId, title: `M${tmdbId}`, year: 2000 + tmdbId, isExisting, ...extra });
 
@@ -89,24 +89,8 @@ test('an empty edit sends the original unchanged', () => {
   assert.deepEqual(collectionEditCall('r', rowOf(raw), {}).body, raw);
 });
 
-test('the search call picks monitored library movies without a file', () => {
-  const r = rowOf({ id: 1, title: 'T', movies: [movie(10, true), movie(20, false), movie(30, false), movie(40, false)] });
-  const library = [
-    { id: 100, tmdbId: 10, monitored: true, hasFile: false },
-    { id: 200, tmdbId: 20, monitored: true, hasFile: false },
-    { id: 300, tmdbId: 30, monitored: false, hasFile: false },
-    { id: 400, tmdbId: 40, monitored: true, hasFile: true },
-    { id: 500, tmdbId: 50, monitored: true, hasFile: false },
-  ];
-  assert.deepEqual(collectionSearchCall('radarr', r, library), { method: 'POST', path: '/api/i/radarr/api/v3/command', body: { name: 'MoviesSearch', movieIds: [100, 200] } });
-});
-
-test('the search call is null without hits', () => {
-  const r = rowOf({ id: 1, title: 'T', movies: [movie(10, false)] });
-  assert.equal(collectionSearchCall('radarr', r, []), null);
-  assert.equal(collectionSearchCall('radarr', r, [{ id: 1, tmdbId: 10, monitored: false, hasFile: false }]), null);
-  assert.equal(collectionSearchCall('radarr', r, [{ id: 1, tmdbId: 10, monitored: true, hasFile: true }]), null);
-  assert.equal(collectionSearchCall('radarr', rowOf({ id: 2, title: 'E' }), [{ id: 1, tmdbId: 10, monitored: true, hasFile: false }]), null);
+test('a bulk edit sends the ids and only the chosen changes', () => {
+  assert.deepEqual(collectionsEditCall('radarr', [3, 4], { monitored: true, monitorMovies: false }), { method: 'PUT', path: '/api/i/radarr/api/v3/collection', body: { collectionIds: [3, 4], monitored: true, monitorMovies: false } });
 });
 
 test('libraryByTmdb maps tmdb ids to library ids', () => {

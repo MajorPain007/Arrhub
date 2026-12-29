@@ -34,8 +34,8 @@ export const blocklistSorts = (type: ArrType): { key: string; label: string }[] 
 
 export const defaultBlocklistSort = { key: 'date', direction: 'descending' as Direction };
 
-export const blocklistPageUrl = (base: string, page: number, sortKey: string, direction: Direction): string =>
-  `${base}/blocklist?page=${page}&pageSize=50&sortKey=${encodeURIComponent(sortKey)}&sortDirection=${direction}`;
+export const blocklistPageUrl = (base: string, page: number, sortKey: string, direction: Direction, protocol = ''): string =>
+  `${base}/blocklist?page=${page}&pageSize=50&sortKey=${encodeURIComponent(sortKey)}&sortDirection=${direction}${protocol && `&protocols=${protocol}`}`;
 
 export const blocklistAllUrl = (base: string, page: number): string => `${base}/blocklist?page=${page}&pageSize=1000&sortKey=date&sortDirection=descending`;
 

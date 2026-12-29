@@ -1,8 +1,12 @@
 <script lang="ts">
   import { closeDecision } from '../lib/dialog.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import Icon from './Icon.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
+  import Pager from './Pager.svelte';
+  import PathInput from './PathInput.svelte';
+  import SortHead from './SortHead.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
@@ -11,14 +15,21 @@
   import { apiBase } from '../lib/system.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import { linkParts } from '../lib/url.ts';
 
   const cardSections = ['tag', 'releaseprofile', 'appprofile'];
+  const pageSize = 20;
 
   type Rec = Record<string, unknown>;
+  import TagInput from './TagInput.svelte';
 
   let { instance, section, label }: { instance: Instance; section: string; label: string } = $props();
   let def = $derived(recordDef(section, instance.type));
   let base = $derived(apiBase(instance.id, instance.type));
+
+  let tagged = $derived(!!def?.fields.some((f) => f.kind === 'tags'));
+
+  let info = $derived(linkParts(t('rec.pathsInfo', { appName: instance.name })));
 
   let items = $state<Rec[] | null>(null);
   let tags = $state<{ id: number; label: string }[]>([]);
@@ -96,52 +107,84 @@
     await load();
   }
 
-  function toggleTag(id: number, on: boolean) {
-    const list = draft.tags as number[];
-    draft.tags = on ? [...list, id] : list.filter((t) => t !== id);
+  let bulk = $derived(section === 'exclusions');
+  let picked = $state<number[]>([]);
+  let sort = $state('');
+  let ascending = $state(true);
+  let page = $state(1);
+  let bulkOpen = $state(false);
+  let sorted = $derived(sort && items ? [...items].sort((a, b) => String(a[sort]).localeCompare(String(b[sort]), undefined, { numeric: true }) * (ascending ? 1 : -1)) : (items ?? []));
+  let pages = $derived(Math.max(1, Math.ceil(sorted.length / pageSize)));
+  let shown = $derived(bulk ? sorted.slice((Math.min(page, pages) - 1) * pageSize, Math.min(page, pages) * pageSize) : sorted);
+  let allPicked = $derived(shown.length > 0 && shown.every((r) => picked.includes(r.id as number)));
+
+  async function removeMany() {
+    await request('DELETE', `${base}/${def!.path}/bulk`, { ids: $state.snapshot(picked) });
+    picked = [];
+    await load();
   }
 
   let general = $derived(def ? otherFailures(failures, def.fields.map((f) => f.key)) : []);
 </script>
 
-{#if def}
-  <section class={cardSections.includes(section) ? 'cards' : 'rows'}>
+{#snippet tagList(r: Rec)}
+  {#each (r.tags as number[] | undefined) ?? [] as t, n (n)}<span class="badge info">{tags.find((x) => x.id === t)?.label ?? t}</span>{/each}
+{/snippet}
+
+{#if section === 'tag' && items?.length === 0}
+  <Notice kind="info">{t('rec.noTags')}</Notice>
+{:else if def}
+  <section class={cardSections.includes(section) ? 'cards' : `rows ${section}`} class:large={section === 'tag'}>
   <div class="bar">
     <h2>{label}</h2>
-    <button class="btn primary" aria-label={t('arr.addTo', { name: label })} onclick={() => edit(def.fresh())}>{t('arr.add')}</button>
+    {#if !bulk && section !== 'tag'}<button class="btn primary" class:worded={section === 'rootfolder'} aria-label={t('arr.addTo', { name: label })} onclick={() => edit(def.fresh())}>{#if section === 'rootfolder'}<Icon name="disk" /> {t('rec.addRoot')}{:else}<Icon name="plus" />{/if}</button>{/if}
   </div>
+  {#if section === 'remotepathmapping'}<Notice kind="info">{info[0]}<a href="https://wiki.servarr.com/{instance.type}/settings#remote-path-mappings" target="_blank" rel="noopener noreferrer">{info[1]}</a>{info[2]}</Notice>{/if}
 
   {#if error}
     <Notice>{t('arr.loadFailed', { name: label, error })}</Notice>
   {:else if !items}
     <Skeleton rows={3} label={t('arr.loading', { name: label })} />
-  {:else if items.length === 0}
+  {:else if items.length === 0 && !def.columns}
     <p class="dim">{t('arr.empty')}</p>
   {:else}
     <table class="list">
-      <thead><tr><th>{t('common.name')}</th><th>{t('rec.details')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
+      <thead><tr>{#if bulk}<th class="check-col"><input type="checkbox" aria-label={t('arr.select')} checked={allPicked} onchange={(e) => (picked = e.currentTarget.checked ? shown.map((r) => r.id as number) : [])} /></th>{/if}{#if def.columns}{#each def.columns as c}<SortHead label={c.label} by={c.key} {sort} {ascending} onsort={(k) => ((ascending = sort !== k || !ascending), (sort = k))} />{/each}{#if tagged}<th>{t('arr.tags')}</th>{/if}{/if}<th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
       <tbody>
-        {#each items as r (r.id)}
+        {#each shown as r (r.id)}
           <tr>
-            <td data-label={t('common.name')}>{def.title(r)}</td>
-            <td data-label={t('rec.details')}>
-              {def.summary(r)}
-              {#if def.usage}{used[r.id as number] ? t('rec.used', { count: used[r.id as number] }) : t('rec.unused')}{/if}
-              {#each (r.tags as number[] | undefined) ?? [] as t, n (n)}<span class="badge">{tags.find((x) => x.id === t)?.label ?? t}</span>{/each}
-            </td>
+            {#if bulk}<td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: def.title(r) })} value={r.id} bind:group={picked} /></td>{/if}
+            {#if def.columns}
+              {#each def.columns as c}<td data-label={c.label}>{#if c.href}<a href={c.href(instance.id)}>{c.text(r)}</a>{:else}{c.text(r)}{/if}</td>{/each}
+              {#if tagged}<td data-label={t('arr.tags')}>{@render tagList(r)}</td>{/if}
+            {:else}
+              <td data-label={t('common.name')}>{def.title(r)}</td>
+              <td data-label={t('rec.details')}>
+                {#if def.usage}{used[r.id as number] ? t('rec.used', { count: used[r.id as number] }) : t('rec.unused')}{/if}
+                {#each def.badges?.(r) ?? [] as b, n (n)}<span class="badge {b.tone}">{b.text}</span>{/each}
+                {@render tagList(r)}
+              </td>
+            {/if}
             <td class="end">
-              {#if def.editable}<button class="btn small" onclick={() => edit(r)}>{t('common.edit')}</button>{/if}
-              {#if !def.protect?.(r)}<button class="btn small danger" class:twin={def.editable} onclick={() => ((removing = r), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+              {#if def.editable}<button class="btn small" title={t('common.edit')} aria-label={t('arr.editName', { title: def.title(r) })} onclick={() => edit(r)}><Icon name="edit" /></button>{/if}
+              {#if !def.editable && !def.protect?.(r)}<button class="btn small danger" title={t('common.delete')} aria-label={t('arr.deleteTitle', { title: def.title(r) })} onclick={() => ((removing = r), (removeOpen = true))}><Icon name="close" size={12} /></button>{/if}
             </td>
           </tr>
         {/each}
       </tbody>
     </table>
+    {#if bulk}
+      <div class="foot">
+        <button class="btn danger" disabled={!picked.length} onclick={() => (bulkOpen = true)}>{t('common.delete')}</button>
+        <button class="btn ghost" aria-label={t('arr.addTo', { name: label })} onclick={() => edit(def.fresh())}><Icon name="plus" size={12} /></button>
+      </div>
+      <Pager page={Math.min(page, pages)} {pages} total={sorted.length} onpage={(to) => (page = to)} />
+    {/if}
   {/if}
 
   </section>
 
-  <Dialog bind:open title={current.id ? t('arr.editName', { name: def.title(current) }) : t('arr.addTo', { name: label })} {busy} onrequestclose={cancel}>
+  <Dialog bind:open title={current.id ? t('arr.editName', { title: def.title(current) }) : t('arr.addTo', { name: label })} {busy} onrequestclose={cancel}>
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
       {#each def.fields as f (f.key)}
         {@const errs = failuresFor(failures, f.key)}
@@ -150,13 +193,7 @@
             <label class="check"><input type="checkbox" checked={draft[f.key] === true} onchange={(e) => (draft[f.key] = e.currentTarget.checked)} /> {f.label}</label>
           {:else if f.kind === 'tags'}
             <span>{f.label}</span>
-            <div class="choices" role="group" aria-label={f.label}>
-              {#each tags as t (t.id)}
-                <label class="check"><input type="checkbox" checked={(draft.tags as number[]).includes(t.id)} onchange={(e) => toggleTag(t.id, e.currentTarget.checked)} /> {t.label}</label>
-              {:else}
-                <small class="dim">{t('arr.noTags')}</small>
-              {/each}
-            </div>
+            <TagInput {base} bind:tags bind:value={() => draft.tags as number[], (v) => (draft.tags = v)} label={f.label} />
           {:else}
             <label for="rec-{f.key}">{f.label}</label>
             {#if f.kind === 'list'}
@@ -165,6 +202,8 @@
               <select id="rec-{f.key}" class="input" bind:value={draft[f.key]}>
                 {#each f.options ?? [] as o (o.value)}<option value={o.value}>{o.name}</option>{/each}
               </select>
+            {:else if f.kind === 'path'}
+              <PathInput {base} id="rec-{f.key}" bind:value={() => String(draft[f.key] ?? ''), (v) => (draft[f.key] = v)} />
             {:else}
               <input id="rec-{f.key}" class="input" type={f.kind === 'number' ? 'number' : 'text'} bind:value={draft[f.key] as string} autocapitalize="none" spellcheck="false" />
             {/if}
@@ -183,11 +222,15 @@
     </form>
   </Dialog>
 
+  <ConfirmDialog bind:open={bulkOpen} title={t('common.delete')} label={t('common.delete')} danger onconfirm={removeMany}>
+    <p>{t('rec.deleteMany')}</p>
+  </ConfirmDialog>
+
   <ConfirmDialog bind:open={discardOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => void (open = false)}>
     <p>{t('arr.discardText')}</p>
   </ConfirmDialog>
 
-  <ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing ? def.title(removing) : '' })} label={t('common.delete')} danger onconfirm={remove}>
+  <ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: removing ? def.title(removing) : '' })} label={t('common.delete')} danger onconfirm={remove}>
     <p>{section === 'rootfolder' ? t('rec.rootRemove') : t('rec.remove', { instance: instance.name || instance.id })}</p>
   </ConfirmDialog>
 {:else}
@@ -195,10 +238,12 @@
 {/if}
 
 <style>
-  .choices {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 0 var(--s3);
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px;
+    border-top: 1px solid var(--line);
   }
 
   .invalid .input {
@@ -213,11 +258,4 @@
     margin-left: var(--s1);
   }
 
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 </style>

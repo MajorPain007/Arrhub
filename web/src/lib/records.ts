@@ -2,7 +2,7 @@ import type { Option } from './config.ts';
 import { sizeText } from './format.ts';
 import { t } from './i18n.ts';
 
-export type RField = { key: string; label: string; kind: 'text' | 'number' | 'checkbox' | 'select' | 'list' | 'tags'; options?: Option[]; help?: string };
+export type RField = { key: string; label: string; kind: 'text' | 'number' | 'checkbox' | 'select' | 'list' | 'tags' | 'path'; options?: Option[]; help?: string };
 
 export type RecordDef = {
   path: string;
@@ -10,12 +10,15 @@ export type RecordDef = {
   editable: boolean;
   fresh: () => Record<string, unknown>;
   title: (r: Record<string, unknown>) => string;
-  summary: (r: Record<string, unknown>) => string;
+  columns?: { key?: string; label: string; text: (r: Record<string, unknown>) => string; href?: (instance: string) => string }[];
+  badges?: (r: Record<string, unknown>) => { text: string; tone?: string }[];
   protect?: (r: Record<string, unknown>) => boolean;
   usage?: string;
 };
 
 const text = (r: Record<string, unknown>, k: string) => String(r[k] ?? '');
+
+const delayText = (v: unknown) => (Number(v) ? t(Number(v) === 1 ? 'rec.minute' : 'rec.minutes', { delay: Number(v) }) : t('rec.noDelay'));
 
 const delay = (): RecordDef => ({
   path: 'delayprofile',
@@ -51,7 +54,11 @@ const delay = (): RecordDef => ({
     tags: [],
   }),
   title: (r) => (r.id === 1 ? t('rec.default') : t('rec.profile', { id: text(r, 'id') })),
-  summary: (r) => t('rec.delaySummary', { protocol: text(r, 'preferredProtocol'), usenet: r.enableUsenet ? t('rec.minutes', { count: Number(r.usenetDelay) }) : t('rec.off'), torrent: r.enableTorrent ? t('rec.minutes', { count: Number(r.torrentDelay) }) : t('rec.off') }),
+  columns: [
+    { label: t('rec.preferredProtocol'), text: (r) => t(r.enableUsenet && (r.preferredProtocol === 'usenet' || !r.enableTorrent) ? (r.enableTorrent ? 'rec.preferUsenet' : 'rec.onlyUsenet') : r.enableUsenet ? 'rec.preferTorrent' : 'rec.onlyTorrent') },
+    { label: t('rec.usenetDelay'), text: (r) => (r.enableUsenet ? delayText(r.usenetDelay) : '-') },
+    { label: t('rec.torrentDelay'), text: (r) => (r.enableTorrent ? delayText(r.torrentDelay) : '-') },
+  ],
   protect: (r) => r.id === 1,
 });
 
@@ -67,7 +74,11 @@ const release = (): RecordDef => ({
   ],
   fresh: () => ({ name: '', enabled: true, required: [], ignored: [], tags: [], indexerId: 0 }),
   title: (r) => text(r, 'name') || t('rec.profile', { id: text(r, 'id') }),
-  summary: (r) => t('rec.releaseSummary', { state: t(r.enabled ? 'arr.enabled' : 'arr.disabled'), required: (r.required as unknown[]).length, ignored: (r.ignored as unknown[]).length }),
+  badges: (r) => [
+    ...(r.required as string[]).map((text) => ({ text, tone: 'ok' })),
+    ...(r.ignored as string[]).map((text) => ({ text, tone: 'err' })),
+    ...(r.enabled ? [] : [{ text: t('arr.disabled') }]),
+  ],
 });
 
 const mapping = (): RecordDef => ({
@@ -80,7 +91,11 @@ const mapping = (): RecordDef => ({
   ],
   fresh: () => ({ host: '', remotePath: '', localPath: '' }),
   title: (r) => text(r, 'host'),
-  summary: (r) => `${text(r, 'remotePath')} → ${text(r, 'localPath')}`,
+  columns: [
+    { label: t('rec.host'), text: (r) => text(r, 'host') },
+    { label: t('rec.remotePath'), text: (r) => text(r, 'remotePath') },
+    { label: t('rec.localPath'), text: (r) => text(r, 'localPath') },
+  ],
 });
 
 const sonarrExclusion = (): RecordDef => ({
@@ -92,7 +107,10 @@ const sonarrExclusion = (): RecordDef => ({
   ],
   fresh: () => ({ title: '', tvdbId: '' }),
   title: (r) => text(r, 'title'),
-  summary: (r) => t('rec.tvdbSummary', { id: text(r, 'tvdbId') }),
+  columns: [
+    { key: 'title', label: t('rec.title'), text: (r) => text(r, 'title') },
+    { key: 'tvdbId', label: t('rec.tvdbId'), text: (r) => text(r, 'tvdbId') },
+  ],
 });
 
 const radarrExclusion = (): RecordDef => ({
@@ -105,16 +123,24 @@ const radarrExclusion = (): RecordDef => ({
   ],
   fresh: () => ({ movieTitle: '', movieYear: 0, tmdbId: '' }),
   title: (r) => text(r, 'movieTitle'),
-  summary: (r) => t('rec.tmdbSummary', { id: text(r, 'tmdbId') }) + (r.movieYear ? `, ${r.movieYear}` : ''),
+  columns: [
+    { key: 'tmdbId', label: t('rec.tmdbId'), text: (r) => text(r, 'tmdbId') },
+    { key: 'movieTitle', label: t('rec.title'), text: (r) => text(r, 'movieTitle') },
+    { key: 'movieYear', label: t('rec.year'), text: (r) => text(r, 'movieYear') },
+  ],
 });
 
 const root = (): RecordDef => ({
   path: 'rootfolder',
   editable: false,
-  fields: [{ key: 'path', label: t('rec.path'), kind: 'text' }],
+  fields: [{ key: 'path', label: t('rec.path'), kind: 'path' }],
   fresh: () => ({ path: '' }),
   title: (r) => text(r, 'path'),
-  summary: (r) => (r.accessible === false ? t('rec.notAccessible') : t('rec.free', { size: sizeText(Number(r.freeSpace)) })),
+  columns: [
+    { label: t('rec.path'), text: (r) => text(r, 'path'), href: (id) => `#/app/${id}/library/import` },
+    { label: t('rec.freeSpace'), text: (r) => (r.accessible === false ? t('rec.notAccessible') : sizeText(Number(r.freeSpace))) },
+    { label: t('rec.unmapped'), text: (r) => String((r.unmappedFolders as unknown[] | undefined)?.length ?? 0) },
+  ],
 });
 
 const tag = (): RecordDef => ({
@@ -123,7 +149,6 @@ const tag = (): RecordDef => ({
   fields: [{ key: 'label', label: t('rec.label'), kind: 'text', help: t('rec.labelHelp') }],
   fresh: () => ({ label: '' }),
   title: (r) => text(r, 'label'),
-  summary: () => '',
   usage: 'tag/detail',
 });
 
@@ -139,7 +164,7 @@ const appProfile = (): RecordDef => ({
   ],
   fresh: () => ({ name: '', enableRss: true, enableInteractiveSearch: true, enableAutomaticSearch: true, minimumSeeders: 1 }),
   title: (r) => text(r, 'name'),
-  summary: (r) => [r.enableRss && t('prov.can.enableRss'), r.enableInteractiveSearch && t('prov.can.enableInteractiveSearch'), r.enableAutomaticSearch && t('prov.can.enableAutomaticSearch')].filter(Boolean).join(', ') || t('rec.off'),
+  badges: (r) => [r.enableRss && t('prov.can.enableRss'), r.enableAutomaticSearch && t('prov.can.enableAutomaticSearch'), r.enableInteractiveSearch && t('prov.can.enableInteractiveSearch')].filter((x): x is string => !!x).map((text) => ({ text, tone: 'ok' })),
 });
 
 export function recordDef(section: string, type: string): RecordDef | undefined {

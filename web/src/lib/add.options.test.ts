@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addCall, lookupResults, movieMonitors, newItems, tagCall, tagLabel, type AddForm } from './add.ts';
+import { addCall, lookupResults, movieMonitors, newItems, tagLabel, type AddForm } from './add.ts';
 
 const form: AddForm = {
   rootFolder: '/tv', profile: 4, seriesType: 'anime', seasonFolder: false, monitor: 'future', availability: 'inCinemas', tags: [2, 3], search: true,
@@ -59,7 +59,3 @@ test('a tag label with other characters or no content is empty', () => {
   for (const bad of ['', '   ', 'a_b', 'a.b', 'Ärger', 'a/b', 'a&b', 'a,b', 'a\tb x!']) assert.equal(tagLabel(bad), '', JSON.stringify(bad));
 });
 
-test('creating a tag posts the label to the instance tag endpoint', () => {
-  assert.deepEqual(tagCall('sonarr', 'kids'), { method: 'POST', path: '/api/i/sonarr/api/v3/tag', body: { label: 'kids' } });
-  assert.equal(tagCall('my inst/1', 'x').path, '/api/i/my%20inst%2F1/api/v3/tag');
-});

@@ -11,8 +11,6 @@ export const autoTagBase = (id: string): string => `/api/i/${id}/api/v3/autotagg
 
 export const blankAutoTag = (): AutoTag => ({ name: '', removeTagsAutomatically: false, tags: [], specifications: [] });
 
-export const newCondition = (schema: Spec): Spec => ({ ...structuredClone(schema), name: schema.implementationName, negate: false, required: false });
-
 const withDash = (f: Field, list: { value: string | number; name: string }[]) => (list.some((o) => o.value === f.value) ? list : [{ value: f.value as number, name: '–' }, ...list]);
 
 export function fillChoices(fields: Field[], choices: Choices): Field[] {

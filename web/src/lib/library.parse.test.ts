@@ -22,7 +22,7 @@ test('sonarr rows for a single episode, in order', () => {
   assert.deepEqual(parseRows('sonarr', raw), [
     { label: 'Series', value: 'Show (2010)' },
     { label: 'Season', value: '1' },
-    { label: 'Episodes', value: 'S01E02' },
+    { label: 'Episodes', value: '1x02' },
     { label: 'Quality', value: 'Bluray-1080p' },
     { label: 'Release Group', value: 'GRP' },
     { label: 'Languages', value: 'English, German' },
@@ -36,14 +36,14 @@ test('sonarr multiple episodes are joined', () => {
     episodes: [{ seasonNumber: 2, episodeNumber: 9, title: 'a' }, { seasonNumber: 2, episodeNumber: 10, title: 'b' }],
   };
   const rows = parseRows('sonarr', raw);
-  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: 'S02E09, S02E10' });
+  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: '2x09, 2x10' });
   assert.deepEqual(rows.find((r) => r.label === 'Series'), { label: 'Series', value: 'Show' });
 });
 
 test('sonarr episode codes fall back to season and episode numbers', () => {
   const raw = { parsedEpisodeInfo: { seasonNumber: 3, episodeNumbers: [4, 5], quality: q }, series: { title: 'Show' }, episodes: [] };
   const rows = parseRows('sonarr', raw);
-  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: 'S03E04, S03E05' });
+  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: '3x04, 3x05' });
   assert.equal(rows.find((r) => r.label === 'Season'), undefined);
 });
 
@@ -60,7 +60,7 @@ test('sonarr special flag and false flags', () => {
   const rows = parseRows('sonarr', raw);
   assert.deepEqual(rows.find((r) => r.label === 'Special'), { label: 'Special', value: 'Yes' });
   assert.equal(rows.find((r) => r.label === 'Full Season'), undefined);
-  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: 'S00E01' });
+  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: '0x01' });
   assert.deepEqual(rows.find((r) => r.label === 'Season'), { label: 'Season', value: '0' });
 });
 

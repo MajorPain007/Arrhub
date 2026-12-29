@@ -9,7 +9,7 @@
   import { addUrls, lookupResults, searchable, searchDelay, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { detailHref, hrefFor } from '../lib/router.ts';
+  import { detailHref } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
   let { instance, term: initial = '' }: { instance: Instance; term?: string } = $props();
@@ -83,11 +83,14 @@
 <div class="page">
   <form class="searchbar" onsubmit={submit}>
     <button class="btn" type="submit" title={t('add.search')} aria-label={t('add.search')} disabled={!searchable(term)}><Icon name="search" size={20} /></button>
-    <input class="input" type="search" placeholder={type === 'sonarr' ? t('add.findSeries') : t('add.findMovie')} aria-label={type === 'sonarr' ? t('add.findSeries') : t('add.findMovie')} bind:value={term} oninput={typing} />
+    <input class="input" type="search" placeholder={t(`add.example.${type}`)} aria-label={type === 'sonarr' ? t('add.findSeries') : t('add.findMovie')} bind:value={term} oninput={typing} />
     <button class="btn" type="button" title={t('library.clear')} aria-label={t('library.clear')} disabled={!term} onclick={clear}><Icon name="close" size={20} /></button>
   </form>
   {#if !results && !searching && !searchError}
-    <p class="intro">{t('add.hint')} <a href={hrefFor({ page: 'app', id: instance.id, area: 'library', sub: 'import' })}>{t('add.importExisting')}</a></p>
+    <div class="intro">
+      <p>{t(`add.help.${type}`)}</p>
+      <p class="also">{t(`add.also.${type}`)}</p>
+    </div>
   {/if}
 
   {#if searchError}<Notice>{t('release.failed', { error: searchError })}</Notice>{/if}
@@ -108,7 +111,7 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--s3);
+    gap: 30px;
   }
 
   .searchbar {
@@ -120,7 +123,7 @@
     min-width: 0;
     height: 46px;
     border-radius: 0;
-    font-size: var(--fs-xl);
+    font-size: 18px;
   }
 
   .searchbar .btn {
@@ -130,18 +133,30 @@
   }
 
   .searchbar .btn:first-child {
-    border-right: 0;
-    border-radius: var(--radius) 0 0 var(--radius);
+    width: 52px;
+    border-radius: 4px 0 0 4px;
   }
 
   .searchbar .btn:last-child {
-    border-left: 0;
-    border-radius: 0 var(--radius) var(--radius) 0;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .searchbar .btn:disabled {
+    opacity: 1;
   }
 
   .intro {
-    margin: var(--s4) 0;
-    font-size: var(--fs-xl);
+    font-size: 24px;
+    font-weight: 300;
     text-align: center;
+  }
+
+  .intro p {
+    margin: 0;
+  }
+
+  .intro .also {
+    margin-top: 10px;
+    font-size: 16px;
   }
 </style>

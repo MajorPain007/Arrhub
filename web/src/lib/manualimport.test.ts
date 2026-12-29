@@ -10,7 +10,7 @@ function rec(over: Partial<ManualRecord> = {}): ManualRecord {
 }
 
 function row(over: Partial<ManualRow> = {}): ManualRow {
-  return { path: '/dl/x.mkv', name: 'x.mkv', size: 1, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'G', downloadId: 'D', indexerFlags: 0, releaseType: 'unknown', itemId: 5, title: 'Show', season: 1, episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true, ...over };
+  return { path: '/dl/x.mkv', name: 'x.mkv', size: 1, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'G', downloadId: 'D', indexerFlags: 0, releaseType: 'unknown', itemId: 5, title: 'Show', season: 1, episodeIds: [11], episode: '1x02', rejections: [], score: 0, formats: [], selected: true, ...over };
 }
 
 test('manualUrl asks for a folder, a download or a title and encodes the value', () => {
@@ -46,7 +46,7 @@ test('manualRows of an empty list is empty', () => {
 
 test('manualRows maps a recognised sonarr file', () => {
   const [r] = manualRows('sonarr', [rec()]);
-  assert.deepEqual(r, { path: '/dl/a/Show.S01E02.mkv', name: 'Show.S01E02.mkv', size: 100, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'GRP', downloadId: 'D1', indexerFlags: 2, releaseType: 'singleEpisode', itemId: 5, title: 'Show', season: 1, episodeIds: [11], episode: 'S01E02', rejections: [], score: 0, formats: [], selected: true });
+  assert.deepEqual(r, { path: '/dl/a/Show.S01E02.mkv', name: 'Show.S01E02.mkv', size: 100, quality: Q, qualityName: 'Bluray-1080p', languages: L, language: 'English', releaseGroup: 'GRP', downloadId: 'D1', indexerFlags: 2, releaseType: 'singleEpisode', itemId: 5, title: 'Show', season: 1, episodeIds: [11], episode: '1x02', rejections: [], score: 0, formats: [], selected: true });
   assert.equal(r.quality, Q);
   assert.equal(r.languages, L);
 });
@@ -72,7 +72,7 @@ test('manualRows takes the file name from unix and windows paths', () => {
 
 test('manualRows sorts several episodes by season and number', () => {
   const [r] = manualRows('sonarr', [rec({ episodes: [{ id: 3, seasonNumber: 2, episodeNumber: 1 }, { id: 2, seasonNumber: 1, episodeNumber: 10 }, { id: 1, seasonNumber: 1, episodeNumber: 2 }] })]);
-  assert.equal(r.episode, 'S01E02, S01E10, S02E01');
+  assert.equal(r.episode, '1x02, 1x10, 2x01');
   assert.deepEqual(r.episodeIds, [3, 2, 1]);
 });
 
@@ -132,7 +132,7 @@ test('assignEpisodes sets ids and text and selects, or unselects when empty', ()
   const orig = row({ episodeIds: [], episode: '', selected: false });
   const r = assignEpisodes(orig, [{ id: 3, seasonNumber: 2, episodeNumber: 1 }, { id: 1, seasonNumber: 1, episodeNumber: 9 }]);
   assert.deepEqual(r.episodeIds, [3, 1]);
-  assert.equal(r.episode, 'S01E09, S02E01');
+  assert.equal(r.episode, '1x09, 2x01');
   assert.equal(r.selected, true);
   assert.deepEqual(orig.episodeIds, []);
   const none = assignEpisodes(row(), []);

@@ -38,9 +38,9 @@ test('switches are the boolean settings of the provider without the read-only su
     switches(n).map((s) => [s.key, s.label]),
     [
       ['enable', 'Enable'],
-      ['removeCompletedDownloads', 'Remove completed downloads'],
-      ['onGrab', 'On grab'],
-      ['includeHealthWarnings', 'Include health warnings'],
+      ['removeCompletedDownloads', 'Remove Completed Downloads'],
+      ['onGrab', 'On Grab'],
+      ['includeHealthWarnings', 'Include Health Warnings'],
     ],
   );
 });

@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import { dateText } from './format.ts';
 import { when } from './tokens.ts';
 import { useLang } from './i18n.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 test('a token that was never used says never', () => {
-  assert.equal(when(undefined), 'never');
-  assert.equal(when(''), 'never');
+  assert.equal(when(undefined), 'Never');
+  assert.equal(when(''), 'Never');
 });
 
 test('a timestamp is shown as local date and time', () => {
   const shown = when('2026-11-20T10:30:00Z');
-  assert.notEqual(shown, 'never');
+  assert.notEqual(shown, 'Never');
   assert.match(shown, /2026/);
   assert.equal(shown, when('2026-11-20T10:30:00Z'));
   assert.notEqual(shown, when('2026-11-21T10:30:00Z'));
@@ -36,8 +37,8 @@ test('a timestamp at midnight UTC keeps its clock time', () => {
 });
 
 test('a token that was never used says so in the chosen language', () => {
-  useLang('de');
-  assert.equal(when(undefined), 'nie');
+  useLang('de', germanApps);
+  assert.equal(when(undefined), 'Nie');
   useLang('en');
-  assert.equal(when(undefined), 'never');
+  assert.equal(when(undefined), 'Never');
 });

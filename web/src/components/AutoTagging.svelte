@@ -1,16 +1,17 @@
 <script lang="ts">
   import { closeDecision } from '../lib/dialog.ts';
+  import Conditions from './Conditions.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Notice from './Notice.svelte';
-  import SchemaForm from './SchemaForm.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
-  import { autoTagBase, blankAutoTag, conditionSummary, fillChoices, newCondition, type AutoTag, type Choices, type Spec } from '../lib/autotag.ts';
+  import { autoTagBase, blankAutoTag, conditionSummary, fillChoices, type AutoTag, type Choices, type Spec } from '../lib/autotag.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { draftOf, fieldsFrom, type Draft, type Failure } from '../lib/schema.ts';
+  import type { Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
+  import TagInput from './TagInput.svelte';
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(autoTagBase(instance.id));
@@ -21,7 +22,6 @@
   let error = $state('');
   let open = $state(false);
   let editing = $state<AutoTag>(blankAutoTag());
-  let drafts = $state<Draft[]>([]);
   let schemas = $state<Spec[]>([]);
   let choices = $state<Choices>({ profiles: [], roots: [], tags: [] });
   let failures = $state<Failure[]>([]);
@@ -56,32 +56,12 @@
     } catch (e) {
       message = t('autotag.choicesFailed', { error: messageOf(e) });
     }
-    drafts = editing.specifications.map((s) => draftOf(fillChoices(s.fields, choices)));
     start = JSON.stringify(current());
     open = true;
   }
 
   function current(): AutoTag {
-    const tag = $state.snapshot(editing) as AutoTag;
-    const d = $state.snapshot(drafts) as Draft[];
-    return { ...tag, specifications: tag.specifications.map((s, i) => ({ ...s, fields: fieldsFrom(fillChoices(s.fields, choices), d[i] ?? {}).map((f, j) => ({ ...s.fields[j], value: f.value })) })) };
-  }
-
-  function addCondition(implementation: string) {
-    const schema = schemas.find((s) => s.implementation === implementation);
-    if (!schema) return;
-    const spec = newCondition($state.snapshot(schema) as Spec);
-    editing.specifications.push(spec);
-    drafts.push(draftOf(fillChoices(spec.fields, choices)));
-  }
-
-  function removeCondition(i: number) {
-    editing.specifications.splice(i, 1);
-    drafts.splice(i, 1);
-  }
-
-  function toggleTag(id: number, on: boolean) {
-    editing.tags = on ? [...editing.tags, id] : editing.tags.filter((x) => x !== id);
+    return $state.snapshot(editing) as AutoTag;
   }
 
   async function save() {
@@ -118,7 +98,7 @@
   const tagName = (id: number) => tags.find((x) => x.id === id)?.label ?? String(id);
 </script>
 
-<section class="cards">
+<section class="cards large">
 <div class="bar">
   <h3>{t('autotag.title')}</h3>
   <button class="btn primary" aria-label={t('arr.addTo', { name: t('autotag.title') })} onclick={() => edit(blankAutoTag())}>{t('arr.add')}</button>
@@ -151,40 +131,15 @@
 
 </section>
 
-<Dialog bind:open title={editing.id ? t('arr.editName', { name: editing.name }) : t('autotag.add')} {busy} onrequestclose={cancel}>
+<Dialog bind:open title={editing.id ? t('arr.editName', { title: editing.name }) : t('autotag.add')} {busy} onrequestclose={cancel}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
     <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={editing.name} /></label>
-    <label class="check"><input type="checkbox" bind:checked={editing.removeTagsAutomatically} /> {t('autotag.removeAuto')}</label>
+    <div class="field"><label class="check"><input type="checkbox" bind:checked={editing.removeTagsAutomatically} /> {t('autotag.removeAuto')}</label><small class="dim">{t('autotag.removeHelp')}</small></div>
     <div class="field">
       <span>{t('arr.tags')}</span>
-      <div class="tags" role="group" aria-label={t('arr.tags')}>
-        {#each tags as tag (tag.id)}
-          <label class="check"><input type="checkbox" checked={editing.tags.includes(tag.id)} onchange={(e) => toggleTag(tag.id, e.currentTarget.checked)} /> {tag.label}</label>
-        {:else}
-          <small class="dim">{t('arr.noTags')}</small>
-        {/each}
-      </div>
+      <TagInput base={api} bind:tags bind:value={editing.tags} />
     </div>
-    <h3>{t('arr.conditions')}</h3>
-    {#each editing.specifications as s, i (i)}
-      <fieldset>
-        <legend>{s.implementationName}</legend>
-        <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={s.name} /></label>
-        <label class="check"><input type="checkbox" bind:checked={s.negate} /> {t('autotag.negate', { name: s.implementationName })}</label>
-        <label class="check"><input type="checkbox" bind:checked={s.required} /> {t('autotag.required', { name: s.implementationName })}</label>
-        <SchemaForm fields={fillChoices(s.fields, choices)} draft={drafts[i]} failures={[]} original={instance.url} loadOptions={async () => []} />
-        <button type="button" class="btn small danger" onclick={() => removeCondition(i)}>{t('arr.removeCondition')}</button>
-      </fieldset>
-    {:else}
-      <p class="dim">{t('autotag.none')}</p>
-    {/each}
-    <label class="field">
-      <span>{t('arr.addCondition')}</span>
-      <select class="input" value="" onchange={(e) => (addCondition(e.currentTarget.value), (e.currentTarget.value = ''))}>
-        <option value="">{t('autotag.choose')}</option>
-        {#each schemas as s (s)}<option value={s.implementation}>{s.implementationName}</option>{/each}
-      </select>
-    </label>
+    <Conditions bind:specs={editing.specifications} {schemas} kind="autotag" original={instance.url} shown={(fields) => fillChoices(fields, choices)} />
     {#each failures as f, i (i)}<Notice kind={f.isWarning ? 'info' : 'error'}>{f.errorMessage}</Notice>{/each}
     {#if message}<Notice>{message}</Notice>{/if}
     <div class="actions">
@@ -199,7 +154,7 @@
   <p>{t('arr.discardText')}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('autotag.removeText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
@@ -218,29 +173,4 @@
     margin: 0;
   }
 
-  fieldset {
-    margin: 0 0 var(--s3);
-    padding: var(--s3);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
-
-  legend {
-    padding: 0 var(--s2);
-    font-weight: 600;
-  }
-
-  .tags {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 0 var(--s3);
-  }
-
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 </style>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoTagBase, blankAutoTag, conditionSummary, fillChoices, newCondition, type Choices, type Spec } from './autotag.ts';
+import { autoTagBase, blankAutoTag, conditionSummary, fillChoices, type Choices, type Spec } from './autotag.ts';
 import type { Field } from './schema.ts';
 
 const schema: Spec = {
@@ -26,21 +26,6 @@ test('the base path goes through the proxy of the instance', () => {
 test('a blank auto tag', () => {
   assert.deepEqual(blankAutoTag(), { name: '', removeTagsAutomatically: false, tags: [], specifications: [] });
   assert.notEqual(blankAutoTag().tags, blankAutoTag().tags);
-});
-
-test('a new condition is a deep copy named like the implementation, not negated, not required', () => {
-  const c = newCondition(schema);
-  assert.equal(c.name, 'Genre');
-  assert.equal(c.negate, false);
-  assert.equal(c.required, false);
-  assert.equal(c.implementation, 'GenreSpecification');
-  assert.deepEqual(c.fields, schema.fields);
-  assert.notEqual(c.fields, schema.fields);
-  assert.notEqual(c.fields[0], schema.fields[0]);
-  (c.fields[0].value as string[]).push('b');
-  assert.deepEqual(schema.fields[0].value, ['a']);
-  assert.equal(schema.name, '');
-  assert.equal(schema.negate, true);
 });
 
 test('quality profile fields become selects with ids as values', () => {
@@ -82,9 +67,9 @@ test('other fields stay and the input is not changed', () => {
 test('the summary shows negate and required', () => {
   const base = { ...schema, name: 'Kids' };
   assert.equal(conditionSummary({ ...base, negate: false, required: false }), 'Kids');
-  assert.equal(conditionSummary({ ...base, negate: true, required: false }), 'Kids (negated)');
-  assert.equal(conditionSummary({ ...base, negate: false, required: true }), 'Kids (required)');
-  assert.equal(conditionSummary({ ...base, negate: true, required: true }), 'Kids (negated) (required)');
+  assert.equal(conditionSummary({ ...base, negate: true, required: false }), 'Kids Negated');
+  assert.equal(conditionSummary({ ...base, negate: false, required: true }), 'Kids Required');
+  assert.equal(conditionSummary({ ...base, negate: true, required: true }), 'Kids Negated Required');
 });
 
 test('the schema default 0 of a quality profile or tag condition is shown as a dash, not as a raw value', () => {

@@ -287,7 +287,7 @@ func merge(results []*fetched) any {
 	for _, it := range arrItems {
 		slices.SortStableFunc(it.eps, func(a, b episodeRef) int { return cmp.Or(b.season-a.season, b.number-a.number) })
 		for _, e := range it.eps {
-			it.Episodes = append(it.Episodes, fmt.Sprintf("S%02dE%02d", e.season, e.number))
+			it.Episodes = append(it.Episodes, fmt.Sprintf("%dx%02d", e.season, e.number))
 			it.EpisodeTitles = appendNew(it.EpisodeTitles, e.title)
 		}
 	}

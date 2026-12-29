@@ -1,16 +1,17 @@
 <script lang="ts">
   import { closeDecision } from '../lib/dialog.ts';
+  import Conditions from './Conditions.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
+  import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
   import ParseDialog from './ParseDialog.svelte';
-  import SchemaForm from './SchemaForm.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { exportFormat, importFormat, type CustomFormat, type Spec } from '../lib/customformat.ts';
   import type { Instance } from '../lib/instances.ts';
   import type { ArrType } from '../lib/wanted.ts';
-  import { draftOf, fieldsFrom, type Draft, type Failure } from '../lib/schema.ts';
+  import type { Failure } from '../lib/schema.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
   import { offer } from '../lib/pagetools.svelte.ts';
@@ -24,7 +25,6 @@
 
   let open = $state(false);
   let editing = $state<CustomFormat | null>(null);
-  let drafts = $state<Draft[]>([]);
   let start = '';
   let failures = $state<Failure[]>([]);
   let message = $state('');
@@ -55,7 +55,6 @@
 
   function edit(cf: CustomFormat) {
     editing = $state.snapshot(cf) as CustomFormat;
-    drafts = editing.specifications.map((s) => draftOf(s.fields));
     failures = [];
     message = '';
     start = JSON.stringify(current());
@@ -63,22 +62,7 @@
   }
 
   function current(): CustomFormat {
-    const cf = $state.snapshot(editing) as CustomFormat;
-    const d = $state.snapshot(drafts);
-    return { ...cf, specifications: cf.specifications.map((s, i) => ({ ...s, fields: fieldsFrom(s.fields, d[i]) })) };
-  }
-
-  function addSpec(s: Spec) {
-    if (!editing) return;
-    const copy = $state.snapshot(s) as Spec;
-    editing.specifications = [...editing.specifications, { ...copy, name: copy.implementationName ?? copy.implementation }];
-    drafts = [...drafts, draftOf(copy.fields)];
-  }
-
-  function removeSpec(i: number) {
-    if (!editing) return;
-    editing.specifications = editing.specifications.filter((_, j) => j !== i);
-    drafts = drafts.filter((_, j) => j !== i);
+    return $state.snapshot(editing) as CustomFormat;
   }
 
   async function save() {
@@ -142,23 +126,49 @@
     }
   }
 
+  function clone(cf: CustomFormat) {
+    edit({ ...cf, id: undefined, name: t('arr.copyOf', { name: cf.name }) });
+  }
+
   const blank = (): CustomFormat => ({ name: '', includeCustomFormatWhenRenaming: false, specifications: [] });
+
+  let manageOpen = $state(false);
+  let picked = $state<number[]>([]);
+  let rename = $state('');
+  let manageError = $state('');
+  let deleteManyOpen = $state(false);
+
+  async function applyMany() {
+    busy = true;
+    try {
+      await request('PUT', `${base}/bulk`, { ids: $state.snapshot(picked), includeCustomFormatWhenRenaming: rename === 'yes' });
+      manageOpen = false;
+      await load();
+    } catch (e) {
+      manageError = messageOf(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function deleteMany() {
+    await request('DELETE', `${base}/bulk`, { ids: $state.snapshot(picked) });
+    manageOpen = false;
+    await load();
+  }
 
   offer(() => ({
     tools: [
-      { label: t('parse.title'), icon: 'search', onclick: () => (parseOpen = true) },
-      { label: t('cf.import'), icon: 'download', onclick: startImport },
+      { label: t('parse.title'), icon: 'calculator', onclick: () => (parseOpen = true) },
+      { label: t('cf.manage'), icon: 'manage', onclick: () => ((picked = []), (rename = ''), (manageError = ''), (manageOpen = true)) },
     ],
   }));
 </script>
 
-<section class="cards">
+<section class="cards large">
 <div class="bar">
   <h2>{t('section.customformat')}</h2>
-  <span class="group">
-    <button class="btn" onclick={startImport}>{t('cf.import')}</button>
-    <button class="btn primary" onclick={() => edit(blank())}>{t('arr.add')}</button>
-  </span>
+  <button class="btn primary" onclick={() => edit(blank())}>{t('arr.add')}</button>
 </div>
 
 {#if error}
@@ -174,11 +184,11 @@
       {#each items as cf (cf.id)}
         <tr>
           <td data-label={t('common.name')}>{cf.name}</td>
-          <td data-label={t('arr.conditions')}>{cf.specifications.length}</td>
+          <td data-label={t('arr.conditions')}>{#each cf.specifications as s, n (n)}<span class="badge" class:err={s.required} class:info={s.negate && !s.required}>{s.name}</span>{/each}</td>
           <td class="end">
-            <button class="btn small" onclick={() => edit(cf)}>{t('common.edit')}</button>
-            <button class="btn small" onclick={() => showExport(cf)}>{t('cf.export')}</button>
-            <button class="btn small danger" onclick={() => ((removing = cf), (removeOpen = true))}>{t('common.delete')}</button>
+            <button class="btn small" aria-label={t('arr.editName', { title: cf.name })} onclick={() => edit(cf)}>{t('common.edit')}</button>
+            <button class="btn small second" title={t('cf.export')} aria-label="{t('cf.export')} {cf.name}" onclick={() => showExport(cf)}><Icon name="export" /></button>
+            <button class="btn small" title={t('cf.clone')} aria-label="{t('cf.clone')} {cf.name}" onclick={() => clone(cf)}><Icon name="clone" /></button>
           </td>
         </tr>
       {/each}
@@ -188,32 +198,19 @@
 
 </section>
 
-<Dialog bind:open title={editing?.id ? t('arr.editName', { name: editing.name }) : t('cf.add')} {busy} onrequestclose={cancel}>
+<Dialog bind:open title={editing?.id ? t('arr.editName', { title: editing.name }) : t('cf.add')} {busy} onrequestclose={cancel}>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
       <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={editing.name} /></label>
-      <label class="check"><input type="checkbox" bind:checked={editing.includeCustomFormatWhenRenaming} /> {t('cf.includeRename')}</label>
-      {#each editing.specifications as s, i (i)}
-        <fieldset>
-          <legend>{s.implementationName ?? s.implementation}</legend>
-          <label class="field"><span>{t('common.name')}</span><input class="input" bind:value={s.name} /></label>
-          <label class="check"><input type="checkbox" bind:checked={s.negate} /> {t('cf.negate')}</label>
-          <label class="check"><input type="checkbox" bind:checked={s.required} /> {t('cf.required')}</label>
-          <SchemaForm fields={s.fields} draft={drafts[i]} original={instance.url} loadOptions={async () => []} />
-          <button type="button" class="btn small danger" onclick={() => removeSpec(i)}>{t('arr.removeCondition')}</button>
-        </fieldset>
-      {/each}
-      <label class="field">
-        <span>{t('arr.addCondition')}</span>
-        <select class="input" onchange={(e) => ((e.currentTarget.value && addSpec(schema[Number(e.currentTarget.value) - 1])), (e.currentTarget.value = ''))}>
-          <option value="">–</option>
-          {#each schema as s, i (i)}<option value={i + 1}>{s.implementationName ?? s.implementation}</option>{/each}
-        </select>
-      </label>
+      <div class="field"><label class="check"><input type="checkbox" bind:checked={editing.includeCustomFormatWhenRenaming} /> {t('cf.includeRename')}</label><small class="dim">{t('cf.includeHelp', { 'Custom Formats': '{Custom Formats}' })}</small></div>
+      <Conditions bind:specs={editing.specifications} schemas={schema} kind="cf" original={instance.url} />
       {#each failures as f, i (i)}<Notice kind="error">{f.errorMessage}</Notice>{/each}
       {#if message}<Notice>{message}</Notice>{/if}
       <div class="actions">
-        {#if editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+        <span class="left group">
+          {#if editing.id}<button type="button" class="btn danger" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
+          <button type="button" class="btn" disabled={busy} onclick={startImport}>{t('cf.import')}</button>
+        </span>
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
         <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>
@@ -238,29 +235,50 @@
   </div>
 </Dialog>
 
+<Dialog bind:open={manageOpen} title={t('cf.manageTitle')} wide {busy}>
+  <table class="list">
+    <thead><tr><th class="check-col"><span class="sr">{t('arr.select')}</span></th><th>{t('common.name')}</th><th>{t('cf.includeRename')}</th></tr></thead>
+    <tbody>
+      {#each items ?? [] as cf (cf.id)}
+        <tr>
+          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: cf.name })} value={cf.id} bind:group={picked} /></td>
+          <td data-label={t('common.name')}>{cf.name}</td>
+          <td data-label={t('cf.includeRename')}>{t(cf.includeCustomFormatWhenRenaming ? 'arr.yes' : 'arr.no')}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+  <label class="field">
+    <span>{t('cf.includeRename')}</span>
+    <select class="input" bind:value={rename}>
+      <option value="">{t('prov.noChange')}</option>
+      <option value="yes">{t('arr.yes')}</option>
+      <option value="no">{t('arr.no')}</option>
+    </select>
+  </label>
+  {#if manageError}<Notice>{manageError}</Notice>{/if}
+  <div class="actions">
+    <button type="button" class="btn danger left" disabled={busy || !picked.length} onclick={() => (deleteManyOpen = true)}>{t('common.delete')}</button>
+    <button type="button" class="btn" disabled={busy} onclick={() => (manageOpen = false)}>{t('common.close')}</button>
+    <button type="button" class="btn primary" disabled={busy || !picked.length || !rename} onclick={applyMany}>{t('prov.apply')}</button>
+  </div>
+</Dialog>
+
+<ConfirmDialog bind:open={deleteManyOpen} title={t('cf.deleteMany')} label={t('common.delete')} danger onconfirm={deleteMany}>
+  <p>{t('cf.deleteManyText', { count: picked.length })}</p>
+</ConfirmDialog>
+
 <ParseDialog bind:open={parseOpen} type={instance.type as ArrType} instance={instance.id} />
 
 <ConfirmDialog bind:open={discardOpen} title={t('arr.discardTitle')} label={t('arr.discard')} danger onconfirm={async () => void (open = false)}>
   <p>{editing?.name ? t('arr.discardNamed', { name: editing.name }) : t('arr.discardText')}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('cf.removeText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>
-  fieldset {
-    margin: 0 0 var(--s3);
-    padding: var(--s2) var(--s3);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
-
-  legend {
-    padding: 0 var(--s1);
-    color: var(--dim);
-  }
-
   .group {
     display: flex;
     gap: var(--s2);
@@ -271,11 +289,4 @@
     font-size: var(--fs-s);
   }
 
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 </style>

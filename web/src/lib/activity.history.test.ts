@@ -12,11 +12,11 @@ test('events', () => {
 });
 
 test('fields and defaults', () => {
-  assert.deepEqual(historyFields, [
+  assert.deepEqual(historyFields.map((f) => ({ key: f.key, label: f.label })), [
     { key: 'episodeTitle', label: 'Episode Title' },
     { key: 'languages', label: 'Languages' },
     { key: 'quality', label: 'Quality' },
-    { key: 'formats', label: 'Custom Formats' },
+    { key: 'formats', label: 'Formats' },
     { key: 'score', label: 'Score' },
     { key: 'client', label: 'Download Client' },
     { key: 'indexer', label: 'Indexer' },

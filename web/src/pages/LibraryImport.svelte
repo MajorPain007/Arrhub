@@ -1,13 +1,17 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
   import { onDestroy, untrack } from 'svelte';
+  import BulkBar from '../components/BulkBar.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
+  import PathInput from '../components/PathInput.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { lookupResults, monitorLabel, monitorOptions, movieMonitors, availabilities, seriesTypes } from '../lib/add.ts';
   import { stateText } from '../lib/facts.ts';
+  import { sizeText } from '../lib/format.ts';
+  import { apiBase } from '../lib/system.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { applyDefaults, canImport, doubled, importCall, folderTerm, importRow, importUrls, unmappedOf, type ImportDefaults, type ImportRow, type RootFolderRecord } from '../lib/libimport.ts';
@@ -25,7 +29,10 @@
   let rows = $state<ImportRow[]>([]);
   let waiting = $state<string[]>([]);
   let error = $state('');
-  let confirming = $state(false);
+  let busy = $state(false);
+  let added = $state('');
+  let dropping = $state<RootFolderRecord | null>(null);
+  let askDrop = $state(false);
   let defaults = $state<ImportDefaults>({ monitor: untrack(() => (instance.type === 'sonarr' ? 'all' : 'movieOnly')), profile: 0, seriesType: 'standard', seasonFolder: true, availability: 'announced' });
   let stop: AbortController | undefined;
   let again: AbortController | undefined;
@@ -44,9 +51,9 @@
       roots = r;
       profiles = p;
       defaults.profile ||= p[0]?.id ?? 0;
-      if (!r.some((x) => x.path === root)) root = r[0]?.path ?? '';
+      if (!r.some((x) => x.path === root)) root = '';
       error = '';
-      void match();
+      if (root) void match();
     } catch (e) {
       error = messageOf(e);
     }
@@ -106,6 +113,26 @@
     row.selected = canImport(row);
   }
 
+  function choose(path: string) {
+    root = path;
+    void match();
+  }
+
+  async function addRoot() {
+    try {
+      const made = await request<RootFolderRecord>('POST', urls.rootFolders, { path: added });
+      await load();
+      choose(made.path);
+    } catch (e) {
+      error = messageOf(e);
+    }
+  }
+
+  async function dropRoot() {
+    await request('DELETE', `${urls.rootFolders}/${dropping!.id}`);
+    await load();
+  }
+
   const setAll = () => (rows = applyDefaults(rows, defaults));
   function toggleAll() {
     const value = !all;
@@ -113,10 +140,17 @@
   }
 
   async function run() {
-    const call = importCall(type, instance.id, rows, root);
-    await request(call.method, call.path, call.body);
-    toast(t(`libimport.done.${type}`, { count: chosen.length }), true);
-    await load();
+    busy = true;
+    try {
+      const call = importCall(type, instance.id, rows, root);
+      await request(call.method, call.path, call.body);
+      toast(t(`libimport.done.${type}`, { count: chosen.length }), true);
+      await load();
+    } catch (e) {
+      error = messageOf(e);
+    } finally {
+      busy = false;
+    }
   }
 </script>
 
@@ -125,37 +159,38 @@
   {#if !roots && !error}
     <Skeleton rows={3} />
   {:else if roots}
-    {#if roots.length === 0}
-      <Notice kind="info">{t('add.noRootFolderHint')}</Notice>
+    {#if !root}
+      <h2>{t(`libimport.header.${type}`, { appName: instance.name })}</h2>
+      <div class="tips">
+        <strong>{t('libimport.tips')}</strong>
+        <ul>
+          <li>{t(`libimport.quality.${type}`, { 0: 'movie.2008.bluray.mkv' })}</li>
+          <li>{t(`libimport.root.${type}`, { appName: instance.name, goodFolderExample: '/tv shows', badFolderExample: '/tv shows/the simpsons', 0: '/movies', 1: '/movies/the matrix' })}</li>
+          <li>{t('libimport.notDownloads')}</li>
+        </ul>
+      </div>
+      {#if roots.length}
+        <h3>{t('libimport.roots')}</h3>
+        <table class="list">
+          <thead><tr><th>{t('rec.path')}</th><th class="num">{t('libimport.free')}</th><th class="num">{t('libimport.unmapped')}</th><th class="drop"></th></tr></thead>
+          <tbody>
+            {#each roots as f (f.id)}
+              <tr>
+                <td data-label={t('rec.path')}><button type="button" class="open" onclick={() => choose(f.path)}>{f.path}</button></td>
+                <td data-label={t('libimport.free')}>{f.freeSpace === undefined ? '-' : sizeText(f.freeSpace)}</td>
+                <td data-label={t('libimport.unmapped')}>{f.unmappedFolders?.length ?? 0}</td>
+                <td class="drop"><button type="button" class="open plain" title={t('libimport.removeRoot')} aria-label="{t('libimport.removeRoot')}: {f.path}" onclick={() => ((dropping = f), (askDrop = true))}><Icon name="close" size={12} /></button></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+      <div><PathInput base={apiBase(instance.id, type)} bind:value={added} button={t('libimport.choose')} onchange={addRoot} /></div>
     {:else}
-      <label class="field">
-        <span>{t('add.rootFolder')}</span>
-        <select class="input" bind:value={root} onchange={() => match()}>
-          {#each roots as f (f.id)}<option value={f.path}>{f.path}</option>{/each}
-        </select>
-      </label>
       {#if rows.length === 0}
         <p class="dim">{t(`libimport.noFolders.${type}`, { root })}</p>
+        <div><button class="btn" onclick={() => (root = '')}>{t('common.back')}</button></div>
       {:else}
-        <div class="bulk" role="group" aria-label={t('libimport.setAll')}>
-          <span class="dim">{t('libimport.forAll')}</span>
-          <select class="input" aria-label={t('add.monitor')} bind:value={defaults.monitor} onchange={setAll}>
-            {#each monitors as m (m)}<option value={m}>{monitorLabel(m)}</option>{/each}
-          </select>
-          <select class="input" aria-label={t('lib.col.profile')} bind:value={defaults.profile} onchange={setAll}>
-            {#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-          </select>
-          {#if type === 'sonarr'}
-            <select class="input" aria-label={t('lib.col.type')} bind:value={defaults.seriesType} onchange={setAll}>
-              {#each seriesTypes as s (s)}<option value={s}>{stateText(s)}</option>{/each}
-            </select>
-            <label class="check"><input type="checkbox" bind:checked={defaults.seasonFolder} onchange={setAll} />{t('add.seasonFolders')}</label>
-          {:else}
-            <select class="input" aria-label={t('lib.col.minAvailability')} bind:value={defaults.availability} onchange={setAll}>
-              {#each availabilities as a (a)}<option value={a}>{stateText(a)}</option>{/each}
-            </select>
-          {/if}
-        </div>
         {#if waiting.length}<p class="dim" role="status">{t('libimport.lookingUp', { n: waiting.length, count: rows.length })}</p>{/if}
         <table class="list">
           <thead>
@@ -207,21 +242,27 @@
           </tbody>
         </table>
         {#if twice.size}<Notice>{t('libimport.twice', { count: twice.size })}</Notice>{/if}
-        <div class="actions">
-          <span class="dim count" role="status">{t('files.selected', { n: chosen.length, count: rows.length })}</span>
-          <button class="btn primary" disabled={!chosen.length || waiting.length > 0} onclick={() => (confirming = true)}><Icon name="plus" size={16} />{t('libimport.import')} {chosen.length || ''}</button>
-        </div>
+        <BulkBar label={t('libimport.setAll')}>
+          <label>{t('add.monitor')}<select class="input" bind:value={defaults.monitor} onchange={setAll}>{#each monitors as m (m)}<option value={m}>{monitorLabel(m)}</option>{/each}</select></label>
+          <label>{t('lib.col.profile')}<select class="input" bind:value={defaults.profile} onchange={setAll}>{#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
+          {#if type === 'sonarr'}
+            <label>{t('lib.col.type')}<select class="input" bind:value={defaults.seriesType} onchange={setAll}>{#each seriesTypes as s (s)}<option value={s}>{stateText(s)}</option>{/each}</select></label>
+            <label>{t('add.seasonFolders')}<input type="checkbox" bind:checked={defaults.seasonFolder} onchange={setAll} /></label>
+          {:else}
+            <label>{t('lib.col.minAvailability')}<select class="input" bind:value={defaults.availability} onchange={setAll}>{#each availabilities as a (a)}<option value={a}>{stateText(a)}</option>{/each}</select></label>
+          {/if}
+          <div class="end">
+            {t('files.selected', { n: chosen.length, count: rows.length })}
+            <span><button class="btn" onclick={() => (root = '')}>{t('common.back')}</button><button class="btn primary" disabled={!chosen.length || waiting.length > 0 || busy} onclick={run}>{t('libimport.import')} {chosen.length || ''}</button></span>
+          </div>
+        </BulkBar>
       {/if}
     {/if}
   {/if}
 </div>
 
-<ConfirmDialog bind:open={confirming} title={t(`libimport.ask.${type}`, { count: chosen.length })} label={t('libimport.import')} onconfirm={run}>
-  <ul class="doomed">
-    {#each chosen.slice(0, 8) as r (r.path)}<li>{r.name} <span class="dim">{t('libimport.as', { title: `${r.choice?.title ?? ''} ${r.choice?.year || ''}` })}</span></li>{/each}
-    {#if chosen.length > 8}<li class="dim">{t('files.andMore', { count: chosen.length - 8 })}</li>{/if}
-  </ul>
-  <p>{t('libimport.hint')}</p>
+<ConfirmDialog bind:open={askDrop} title={t('libimport.removeRoot')} label={t('common.delete')} danger onconfirm={dropRoot}>
+  <p>{t('libimport.removeRootAsk', { path: dropping?.path ?? '' })}</p>
 </ConfirmDialog>
 
 <style>
@@ -231,20 +272,51 @@
     gap: var(--s3);
   }
 
-  .bulk,
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s2);
+  h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 300;
+    line-height: 34px;
+    text-align: center;
   }
 
-  .bulk .input {
-    width: auto;
+  h3 {
+    margin: 20px 0 0;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--line3);
+    font-size: 21px;
+    font-weight: 400;
   }
 
-  .count {
-    margin-right: auto;
+  .tips strong {
+    font-size: 20px;
+    font-weight: 400;
+  }
+
+  .tips ul {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  .open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--acc);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .open.plain {
+    color: inherit;
+  }
+
+  .num {
+    width: 150px;
+  }
+
+  .drop {
+    width: 45px;
   }
 
   .pick {
@@ -278,9 +350,4 @@
     background: color-mix(in srgb, var(--acc) 12%, transparent);
   }
 
-  .doomed {
-    margin: 0 0 var(--s3);
-    padding-left: var(--s4);
-    overflow-wrap: anywhere;
-  }
 </style>

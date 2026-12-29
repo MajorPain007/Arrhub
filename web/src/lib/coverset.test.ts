@@ -17,16 +17,15 @@ test('Poster and Backdrop hand srcset, sizes and the narrow source to the image'
 });
 
 test('the poster shelves let the browser pick the size by the column width', () => {
-  for (const n of ['Activity', 'Dashboard']) {
-    const s = read(`./pages/${n}.svelte`);
-    const lifts = s.match(/<Poster lift src=[^\n]*\/>/g) ?? [];
-    assert.ok(lifts.length > 0, n);
-    for (const t of lifts) {
-      assert.match(t, /srcset=\{coverSet\(a\.instance, a\.id, 'poster', a\.posterVersion\)\}/, n);
-      assert.match(t, /sizes="\(max-width: 768px\) 30vw, (min\(15vw, 220px\)|15vw)"/, n);
-    }
-    assert.match(s, /<Backdrop src=\{added\[0\] \? heroUrl\(added\[0\]\.instance, added\[0\]\.id, added\[0\]\.fanartVersion\) : ''\} narrow=\{added\[0\] \? fanartUrl\(added\[0\]\.instance, added\[0\]\.id, added\[0\]\.fanartVersion\) : ''\}>/, n);
+  const n = 'Dashboard';
+  const s = read(`./pages/${n}.svelte`);
+  const lifts = s.match(/<Poster lift src=[^\n]*\/>/g) ?? [];
+  assert.ok(lifts.length > 0, n);
+  for (const t of lifts) {
+    assert.match(t, /srcset=\{coverSet\(a\.instance, a\.id, 'poster', a\.posterVersion\)\}/, n);
+    assert.match(t, /sizes="\(max-width: 768px\) 30vw, (min\(15vw, 220px\)|15vw)"/, n);
   }
+  assert.match(s, /<Backdrop src=\{added\[0\] \? heroUrl\(added\[0\]\.instance, added\[0\]\.id, added\[0\]\.fanartVersion\) : ''\} narrow=\{added\[0\] \? fanartUrl\(added\[0\]\.instance, added\[0\]\.id, added\[0\]\.fanartVersion\) : ''\}>/, n);
   assert.match(read('./pages/Detail.svelte'), /<Backdrop src=\{heroUrl\(instance\.id, id, versions\.fanart\)\} narrow=\{fanartUrl\(instance\.id, id, versions\.fanart\)\}/);
 });
 

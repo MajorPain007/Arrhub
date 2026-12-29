@@ -42,7 +42,7 @@
 
   async function load() {
     try {
-      items = await request<Profile[]>('GET', base);
+      items = (await request<Profile[]>('GET', base)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -228,16 +228,16 @@
   let formats = $derived((editing?.formatItems ?? []).filter((f) => f.name.toLowerCase().includes(filter.trim().toLowerCase())));
 </script>
 
-<section class="cards">
+<section class="cards large profiles">
 <div class="bar">
-  <h2>{t('section.qualityprofile')}</h2>
+  <h2>{t('qp.heading')}</h2>
   <button class="btn primary" onclick={add}>{t('arr.add')}</button>
 </div>
 
 {#if error}
-  <Notice>{t('arr.loadFailed', { name: t('section.qualityprofile'), error })}</Notice>
+  <Notice>{t('arr.loadFailed', { name: t('qp.heading'), error })}</Notice>
 {:else if !items}
-  <Skeleton rows={3} label={t('arr.loading', { name: t('section.qualityprofile') })} />
+  <Skeleton rows={3} label={t('arr.loading', { name: t('qp.heading') })} />
 {:else}
   <table class="list">
     <thead><tr><th>{t('common.name')}</th><th>{t('qp.cutoff')}</th><th>{t('qp.upgrades')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
@@ -245,11 +245,11 @@
       {#each items as p (p.id)}
         <tr>
           <td data-label={t('common.name')}>{p.name}</td>
-          <td class="qualities">{#each p.items.filter((i) => i.allowed).reverse() as q (itemKey(q))}<span class="badge" class:cutoff={p.upgradeAllowed && itemId(q) === p.cutoff}>{itemName(q)}</span> {/each}</td>
+          <td class="allowed">{#each p.items.filter((i) => i.allowed) as q (itemKey(q))}<span class="badge" class:cutoff={p.upgradeAllowed && itemId(q) === p.cutoff}>{itemName(q)}</span> {/each}</td>
         
           <td class="end">
             <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>
-            <button class="btn small" onclick={() => clone(p)}>{t('qp.clone')}</button>
+            <button class="btn small" title={t('qp.clone')} aria-label={t('qp.clone')} onclick={() => clone(p)}><Icon name="clone" size={12} /></button>
             <button class="btn small danger" onclick={() => askRemove(p)}>{t('common.delete')}</button>
           </td>
         </tr>
@@ -260,7 +260,7 @@
 
 </section>
 
-<Dialog bind:open wide title={editing?.id ? t('arr.editName', { name: editing.name }) : t('qp.add')} {busy} onrequestclose={cancel}>
+<Dialog bind:open wide title={editing?.id ? t('arr.editName', { title: editing.name }) : t('qp.add')} {busy} onrequestclose={cancel}>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
       <section class="general card">
@@ -370,7 +370,7 @@
   <p>{editing?.name ? t('arr.discardNamed', { name: editing.name }) : t('arr.discardText')}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('qp.removeText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
@@ -586,14 +586,6 @@
 
   .left {
     margin-right: auto;
-  }
-
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   @media (max-width: 768px) {

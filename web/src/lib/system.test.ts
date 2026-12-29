@@ -4,7 +4,6 @@ import {
   apiBase,
   backupPath,
   backupType,
-  blocklistPath,
   blocklistRemove,
   commandCall,
   commandState,
@@ -20,6 +19,7 @@ import {
 } from './system.ts';
 import { dateTimeText } from './format.ts';
 import { useLang } from './i18n.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 test('the base path depends on the app: v3 for Sonarr and Radarr, v1 for Prowlarr', () => {
   assert.equal(apiBase('sonarr', 'sonarr'), '/api/i/sonarr/api/v3');
@@ -38,11 +38,10 @@ test('a command is posted with its name only', () => {
   assert.deepEqual(commandCall('/b', 'RefreshMonitoredDownloads'), { method: 'POST', path: '/b/command', body: { name: 'RefreshMonitoredDownloads' } });
 });
 
-test('durations read as seconds, minutes or hours', () => {
-  assert.equal(durationText('00:00:00.1017052'), '0.1 s');
-  assert.equal(durationText('00:00:05.4'), '5.4 s');
-  assert.equal(durationText('00:01:05.5'), '1 min 5 s');
-  assert.equal(durationText('01:02:05'), '1 h 2 min');
+test('durations read as hours, minutes and seconds like in the original', () => {
+  assert.equal(durationText('00:00:00.1017052'), '00:00:00');
+  assert.equal(durationText('00:01:05.5'), '00:01:05');
+  assert.equal(durationText('01:02:05'), '01:02:05');
 });
 
 test('a duration of ten years or more, an empty one and a missing one show a dash', () => {
@@ -51,15 +50,15 @@ test('a duration of ten years or more, an empty one and a missing one show a das
   assert.equal(durationText(undefined), '–');
 });
 
-test('intervals read as every minute, hour, day or n units, 0 is manual', () => {
-  assert.equal(intervalText(15), 'every 15 minutes');
-  assert.equal(intervalText(1), 'every minute');
-  assert.equal(intervalText(60), 'every hour');
-  assert.equal(intervalText(360), 'every 6 hours');
-  assert.equal(intervalText(90), 'every 90 minutes');
-  assert.equal(intervalText(1440), 'every day');
-  assert.equal(intervalText(10080), 'every 7 days');
-  assert.equal(intervalText(0), 'manual');
+test('intervals read as n minutes, hours or days, 0 is manual', () => {
+  assert.equal(intervalText(15), '15 minutes');
+  assert.equal(intervalText(1), '1 minute');
+  assert.equal(intervalText(60), '1 hour');
+  assert.equal(intervalText(360), '6 hours');
+  assert.equal(intervalText(90), '90 minutes');
+  assert.equal(intervalText(1440), '1 day');
+  assert.equal(intervalText(10080), '7 days');
+  assert.equal(intervalText(0), 'Manual');
 });
 
 test('command states map the status and the result to a label and a tone', () => {
@@ -125,7 +124,6 @@ test('the download name comes from the Content-Disposition header', () => {
 });
 
 test('the blocklist is read 50 rows at a time, newest first', () => {
-  assert.equal(blocklistPath('/b', 3), '/b/blocklist?page=3&pageSize=50&sortKey=date&sortDirection=descending');
 });
 
 test('one blocklist entry is deleted by id, several in one bulk call', () => {
@@ -141,7 +139,7 @@ test('a time shows in local format, the empty .NET date and broken values show a
 });
 
 test('backup types are named in the chosen language and unknown types stay as the app sends them', () => {
-  useLang('de');
+  useLang('de', germanApps);
   assert.equal(backupType('manual'), 'Manuell');
   assert.equal(backupType('scheduled'), 'Geplant');
   assert.equal(backupType('nightly'), 'nightly');

@@ -2024,69 +2024,6 @@
         }
       }
     },
-    "/api/settings/formats": {
-      "get": {
-        "tags": [
-          "Activity"
-        ],
-        "summary": "Date, time, number and weekday formats of the interface",
-        "description": "The formats chosen in Settings, the same for all devices. An empty value means like the system: each device takes it from its own region settings. Read only, also for read tokens.",
-        "x-arrhub-access": "read",
-        "responses": {
-          "200": {
-            "description": "Chosen formats.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Formats"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooMany"
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Activity"
-        ],
-        "summary": "Save the formats of the interface",
-        "description": "Replaces the chosen formats and writes arrhub.json. Each field is empty (like the system) or one of the listed values; anything else is answered with 400 and nothing is saved.",
-        "x-arrhub-access": "full",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Formats"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Saved."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooMany"
-          }
-        }
-      }
-    },
     "/api/widget": {
       "get": {
         "tags": [
@@ -2996,7 +2933,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Episodes of a Sonarr item, for example S01E02."
+            "description": "Episodes of a Sonarr item, for example 1x02."
           },
           "queueIds": {
             "type": "array",
@@ -3439,6 +3376,25 @@
           "cutoffUnmet": {
             "type": "boolean",
             "description": "true when the file of the episode or movie has not reached the quality cutoff; missing otherwise."
+          },
+          "premiere": {
+            "type": "boolean",
+            "description": "true for the first episode of a season; missing otherwise."
+          },
+          "monitored": {
+            "type": "boolean",
+            "description": "Whether the episode or movie is monitored."
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Genres of a Radarr movie."
+          },
+          "certification": {
+            "type": "string",
+            "description": "Certification of a Radarr movie, for example PG-13."
           }
         }
       },
@@ -3715,59 +3671,6 @@
                 "apps"
               ]
             }
-          }
-        }
-      },
-      "Formats": {
-        "type": "object",
-        "required": [
-          "date",
-          "time",
-          "decimal",
-          "weekStart"
-        ],
-        "properties": {
-          "date": {
-            "type": "string",
-            "description": "Date pattern, empty = like the system.",
-            "enum": [
-              "",
-              "DD.MM.YYYY",
-              "YYYY-MM-DD",
-              "MM/DD/YYYY",
-              "MM/D/YYYY",
-              "DD/MM/YYYY",
-              "DD-MM-YYYY",
-              "DD MMM YYYY",
-              "MMM D YYYY"
-            ]
-          },
-          "time": {
-            "type": "string",
-            "description": "Clock, empty = like the system.",
-            "enum": [
-              "",
-              "24h",
-              "12h"
-            ]
-          },
-          "decimal": {
-            "type": "string",
-            "description": "Decimal separator, empty = like the system.",
-            "enum": [
-              "",
-              "comma",
-              "point"
-            ]
-          },
-          "weekStart": {
-            "type": "string",
-            "description": "First day of the week, empty = like the system.",
-            "enum": [
-              "",
-              "monday",
-              "sunday"
-            ]
           }
         }
       },

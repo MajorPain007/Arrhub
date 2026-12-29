@@ -21,7 +21,7 @@ test('Add shows posters in a dialog and searches while typing', () => {
 
 test('the dialog has the new options and can create tags', () => {
   const dialog = read('components/AddDialog.svelte');
-  for (const word of ['monitorNewItems', 'searchCutoff', 'movieMonitor', 'tagCall']) assert.match(dialog, new RegExp(`\\b${word}\\b`), word);
+  for (const word of ['monitorNewItems', 'searchCutoff', 'movieMonitor', 'TagInput']) assert.match(dialog, new RegExp(`\\b${word}\\b`), word);
 });
 
 test('the shell opens the Library Import page', () => {
@@ -40,6 +40,6 @@ test('none of the new screens loads a remote image', () => {
     const src = read(f);
     assert.doesNotMatch(src, /remoteUrl/, f);
     const lines = src.split('\n').filter((l) => /<img|\bsrc\b/.test(l));
-    for (const l of lines) assert.doesNotMatch(l, /https?:\/\//, `${f}: ${l.trim()}`);
+    for (const l of lines) assert.doesNotMatch(l, /https?:[/]{2}/, `${f}: ${l.trim()}`);
   }
 });

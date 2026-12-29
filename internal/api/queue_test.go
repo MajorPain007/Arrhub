@@ -67,7 +67,7 @@ type queueReply struct {
 
 const sonarrTVQueue = `{"page":1,"pageSize":1000,"totalRecords":1,"records":[
 {"id":1,"seriesId":5,"episodeId":9,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":2,"title":"Ep"},
-"title":"Show.S01E02.1080p-GRP","quality":{"quality":{"name":"WEBDL-1080p"}},"size":1000,"sizeleft":250,"timeleft":"00:10:00",
+"title":"Show.1x02.1080p-GRP","quality":{"quality":{"name":"WEBDL-1080p"}},"size":1000,"sizeleft":250,"timeleft":"00:10:00",
 "status":"downloading","trackedDownloadState":"downloading","statusMessages":[{"title":"x","messages":["warn text"]}],
 "errorMessage":"","downloadId":"SABnzbd_nzo_abc","protocol":"usenet","downloadClient":"SABnzbd"}]}`
 
@@ -85,7 +85,7 @@ const radarrQueue = `{"page":1,"pageSize":1000,"totalRecords":1,"records":[
 "statusMessages":[],"errorMessage":"disk almost full","downloadId":"SABNZBD_NZO_MOV","protocol":"usenet","downloadClient":"SABnzbd"}]}`
 
 const sabQueue = `{"queue":{"paused":true,"kbpersec":"1024.0","speedlimit":"50","speedlimit_abs":"5242880","slots":[
-{"nzo_id":"SABnzbd_nzo_abc","filename":"Show.S01E02","cat":"tv","mb":"1000.0","mbleft":"250.0","percentage":"75","timeleft":"0:10:00","status":"Downloading","priority":"Normal"},
+{"nzo_id":"SABnzbd_nzo_abc","filename":"Show.1x02","cat":"tv","mb":"1000.0","mbleft":"250.0","percentage":"75","timeleft":"0:10:00","status":"Downloading","priority":"Normal"},
 {"nzo_id":"SABnzbd_nzo_mov","filename":"Film.2024","cat":"movies","mb":"2000.0","mbleft":"500.0","percentage":"75","timeleft":"0:01:30","status":"Downloading","priority":"High"},
 {"nzo_id":"SABnzbd_nzo_orphan","filename":"Manual.Download","cat":"*","mb":"100.0","mbleft":"40.0","percentage":"60","timeleft":"0:00:20","status":"Queued","priority":"Low"}]}}`
 
@@ -167,10 +167,10 @@ func TestQueueMergesAllInstancesIntoOneListWithArrAndSabAsOneRow(t *testing.T) {
 	}
 
 	tv := itemFor(t, r, "tv", "Show")
-	if tv.Type != "sonarr" || tv.Release != "Show.S01E02.1080p-GRP" || tv.SeriesID != 5 || tv.DownloadID != "SABnzbd_nzo_abc" {
+	if tv.Type != "sonarr" || tv.Release != "Show.1x02.1080p-GRP" || tv.SeriesID != 5 || tv.DownloadID != "SABnzbd_nzo_abc" {
 		t.Errorf("tv row = %+v", tv)
 	}
-	if !slices.Equal(tv.Episodes, []string{"S01E02"}) || !slices.Equal(tv.QueueIDs, []int{1}) {
+	if !slices.Equal(tv.Episodes, []string{"1x02"}) || !slices.Equal(tv.QueueIDs, []int{1}) {
 		t.Errorf("tv episodes/queueIds = %v/%v", tv.Episodes, tv.QueueIDs)
 	}
 	if tv.Quality != "WEBDL-1080p" || tv.Status != "downloading" || tv.State != "downloading" {
@@ -201,7 +201,7 @@ func TestQueueMergesAllInstancesIntoOneListWithArrAndSabAsOneRow(t *testing.T) {
 	}
 
 	for _, it := range r.Items {
-		if it.Title == "Show.S01E02" || it.Title == "Film.2024" {
+		if it.Title == "Show.1x02" || it.Title == "Film.2024" {
 			t.Errorf("sab slot %q appears as its own row although an arr record owns it", it.Title)
 		}
 	}
@@ -231,8 +231,8 @@ func TestQueueSeasonPackBecomesOneRowWithAllEpisodes(t *testing.T) {
 	if p.Title != "Anime Show" || p.SeriesID != 7 || p.DownloadID != "pack-id-1" || p.Type != "sonarr" {
 		t.Errorf("pack row = %+v", p)
 	}
-	if !slices.Equal(p.Episodes, []string{"S02E02", "S02E01"}) {
-		t.Errorf("episodes = %v, want [S02E02 S02E01]", p.Episodes)
+	if !slices.Equal(p.Episodes, []string{"2x02", "2x01"}) {
+		t.Errorf("episodes = %v, want [2x02 2x01]", p.Episodes)
 	}
 	ids := slices.Clone(p.QueueIDs)
 	slices.Sort(ids)
@@ -492,7 +492,7 @@ func queueWith(t *testing.T, instType, body string) queueReply {
 func TestQueueRowCarriesImportStateAndTrackedStatusAndMessages(t *testing.T) {
 	r := queueWith(t, "sonarr", `{"records":[
 {"id":1,"seriesId":5,"episodeId":9,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":2,"title":"Ep"},
-"title":"Show.S01E02-GRP","size":1000,"sizeleft":0,"status":"completed","trackedDownloadState":"importBlocked","trackedDownloadStatus":"warning",
+"title":"Show.1x02-GRP","size":1000,"sizeleft":0,"status":"completed","trackedDownloadState":"importBlocked","trackedDownloadStatus":"warning",
 "statusMessages":[{"title":"x","messages":["No files found are eligible for import"]}],"downloadId":"d1"}]}`)
 	it := itemFor(t, r, "a", "Show")
 	if it.State != "importBlocked" || it.Tracked == nil || *it.Tracked != "warning" {
@@ -547,13 +547,13 @@ func TestQueueSeasonPackGetsTheWorstTrackedStatus(t *testing.T) {
 
 func TestQueueRecordWithoutSeriesBecomesARowTitledWithTheRelease(t *testing.T) {
 	r := queueWith(t, "sonarr", `{"records":[
-{"id":40,"title":"Unknown.Show.S01E01-GRP","size":10,"sizeleft":0,"status":"completed","trackedDownloadState":"importBlocked","trackedDownloadStatus":"warning",
+{"id":40,"title":"Unknown.Show.1x01-GRP","size":10,"sizeleft":0,"status":"completed","trackedDownloadState":"importBlocked","trackedDownloadStatus":"warning",
 "statusMessages":[{"title":"x","messages":["Series title mismatch"]}],"downloadId":"u1"}]}`)
 	if len(r.Items) != 1 {
 		t.Fatalf("items = %d, want 1: %+v", len(r.Items), r.Items)
 	}
 	it := r.Items[0]
-	if it.Title != "Unknown.Show.S01E01-GRP" || it.Release != it.Title || it.SeriesID != 0 {
+	if it.Title != "Unknown.Show.1x01-GRP" || it.Release != it.Title || it.SeriesID != 0 {
 		t.Errorf("row = %+v, want title and release = release title, no series", it)
 	}
 	if it.State != "importBlocked" || it.Tracked == nil || *it.Tracked != "warning" {

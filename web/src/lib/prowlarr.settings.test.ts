@@ -10,17 +10,18 @@ import { areaBase, switches, syncAppsCall, syncLevels, type Provider } from './p
 import { hostRisky } from './host.ts';
 import { infoFor } from './fieldinfo.ts';
 import { read } from '../testkit.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const order = ['indexerproxy', 'applications', 'appprofile', 'downloadclient', 'notification', 'tag', 'host', 'ui'];
 
 test('Prowlarr settings follow the original: proxies, apps, sync profiles, download clients, notifications, tags, general, UI', () => {
   assert.deepEqual(sectionsFor('prowlarr').map((s) => s.key), order);
   useLang('en');
-  assert.deepEqual(sectionsFor('prowlarr').map(sectionLabel), ['Indexer Proxies', 'Apps', 'Sync Profiles', 'Download Clients', 'Notifications', 'Tags', 'General', 'UI']);
-  useLang('de');
+  assert.deepEqual(sectionsFor('prowlarr').map(sectionLabel), ['Indexer Proxies', 'Applications', 'Sync Profiles', 'Download Clients', 'Notifications', 'Tags', 'General', 'UI']);
+  useLang('de', germanApps);
   assert.deepEqual(sectionsFor('prowlarr').map(sectionLabel), ['Indexer-Proxies', 'Anwendungen', 'Sync-Profile', 'Download-Clients', 'Benachrichtigungen', 'Tags', 'Allgemein', 'Oberfläche']);
   useLang('en');
-  assert.equal(sectionLabel(sectionsFor('sonarr').find((s) => s.key === 'notification')!), 'Connect');
+  assert.equal(sectionLabel(sectionsFor('sonarr').find((s) => s.key === 'notification')!), 'Connections');
 });
 
 test('the Prowlarr menu has Settings before System and every settings page opens', () => {
@@ -53,7 +54,7 @@ test('the sync level offers the three levels of Prowlarr in both languages', () 
     { value: 'addOnly', name: 'Add and Remove Only' },
     { value: 'fullSync', name: 'Full Sync' },
   ]);
-  useLang('de');
+  useLang('de', germanApps);
   assert.deepEqual(syncLevels().map((l) => l.name), ['Deaktiviert', 'Nur hinzufügen und entfernen', 'Vollständige Synchronisierung']);
   useLang('en');
 });
@@ -63,7 +64,7 @@ test('an indexer proxy shows no health switches, a notification does', () => {
   assert.deepEqual(switches(proxy), []);
   const note = { name: '', implementation: 'Discord', implementationName: 'Discord', fields: [], onGrab: false, supportsOnGrab: true, includeManualGrabs: false, onHealthIssue: false, supportsOnHealthIssue: true, includeHealthWarnings: false, tags: [] } as Provider;
   assert.deepEqual(switches(note).map((s) => s.key), ['onGrab', 'includeManualGrabs', 'onHealthIssue', 'includeHealthWarnings']);
-  useLang('de');
+  useLang('de', germanApps);
   assert.equal(switches(note)[1].label, 'Manuelle Abrufe einbeziehen');
   useLang('en');
 });
@@ -85,7 +86,7 @@ test('Prowlarr general: port, bind address, login, API key, SSL and URL base nee
 });
 
 test('every field of the Prowlarr general and UI settings has a German label', () => {
-  useLang('de');
+  useLang('de', germanApps);
   for (const k of prowlarrHost) assert.ok(infoFor('host', k, 'prowlarr')?.label, k);
   assert.equal(infoFor('host', 'historyCleanupDays', 'prowlarr')!.label, 'Verlaufsbereinigung');
   for (const k of ['firstDayOfWeek', 'calendarWeekColumnHeader', 'shortDateFormat', 'longDateFormat', 'timeFormat', 'showRelativeDates', 'enableColorImpairedMode', 'uiLanguage', 'theme']) assert.ok(infoFor('ui', k, 'prowlarr')?.label, k);

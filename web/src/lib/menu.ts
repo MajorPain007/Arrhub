@@ -61,19 +61,17 @@ export function isActive(m: MenuItem, at: { area?: Area; sub: string }, group = 
   return m.area === at.area && (group || (m.sub ?? '') === at.sub);
 }
 
-export type BarIcon = 'rss' | 'gauge' | 'history' | 'tv' | 'film' | 'calendar' | 'activity' | 'search' | 'settings' | 'server' | 'home' | 'logs' | 'diagnostics' | 'api';
+export type BarIcon = 'play' | 'calendar' | 'clock' | 'alert' | 'settings' | 'system' | 'gauge' | 'search' | 'home' | 'logs' | 'diagnostics' | 'api';
 
 export type BarEntry = { label: string; icon: BarIcon; href: string; active: boolean; queue?: string };
 
-const areaIcons: Record<Area, BarIcon> = { library: 'tv', calendar: 'calendar', activity: 'activity', wanted: 'search', stats: 'gauge', history: 'history', settings: 'settings', system: 'server', indexers: 'rss', search: 'search' };
-
-const iconOf = (type: string, area: Area): BarIcon => (area === 'library' && type === 'radarr' ? 'film' : areaIcons[area]);
+const areaIcons: Record<Area, BarIcon> = { library: 'play', calendar: 'calendar', activity: 'clock', wanted: 'alert', stats: 'gauge', history: 'clock', settings: 'settings', system: 'system', indexers: 'play', search: 'search' };
 
 export function overviewSidebar(route: Route): { top: BarEntry[]; bottom: BarEntry[] } {
   const page = route.page;
   const entry = (label: string, icon: BarIcon, to: Route, queue?: string): BarEntry => ({ label, icon, href: hrefFor(to), active: to.page === page, ...(queue === undefined ? {} : { queue }) });
   return {
-    top: [entry(t('menu.dashboard'), 'home', { page: 'overview' }), entry(t('menu.activity'), 'activity', { page: 'activity' }, ''), entry(t('menu.calendar'), 'calendar', { page: 'calendar' }), entry(t('menu.logs'), 'logs', { page: 'logs' })],
+    top: [entry(t('menu.dashboard'), 'home', { page: 'overview' }), entry(t('menu.activity'), 'clock', { page: 'activity' }, ''), entry(t('menu.calendar'), 'calendar', { page: 'calendar' }), entry(t('menu.logs'), 'logs', { page: 'logs' })],
     bottom: [entry(t('menu.settings'), 'settings', { page: 'settings' }), entry(t('menu.diagnostics'), 'diagnostics', { page: 'diagnostics' }), entry(t('menu.api'), 'api', { page: 'api' })],
   };
 }
@@ -95,7 +93,7 @@ export function sidebarOf(route: Route, apps: { id: string; type: string; name: 
       const items = open
         ? appMenu(a.type).map((m) => {
             const on = isActive(m, at, true);
-            return { label: m.label, area: m.area, icon: iconOf(a.type, m.area), href: hrefFor(routeOf(a.id, m)), active: on, ...(m.area === 'activity' && !on ? { queue: a.id } : {}), children: on ? (m.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(a.id, c)), active: isActive(c, at), ...(queueItem(c) ? { queue: a.id } : {}) })) : [] };
+            return { label: m.label, area: m.area, icon: areaIcons[m.area], href: hrefFor(routeOf(a.id, m)), active: on, ...(m.area === 'activity' && !on ? { queue: a.id } : {}), children: on ? (m.children ?? []).map((c) => ({ label: c.label, href: hrefFor(routeOf(a.id, c)), active: isActive(c, at), ...(queueItem(c) ? { queue: a.id } : {}) })) : [] };
           })
         : [];
       return { ...a, href: hrefFor({ page: 'app', id: a.id }), active: open, open, items };

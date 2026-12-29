@@ -1,4 +1,5 @@
 import type { Call } from './activity.ts';
+import { proxiedImage } from './add.ts';
 import { messageOf } from './api.ts';
 import { poll, type Visibility } from './poll.ts';
 import { formatRows } from './releases.ts';
@@ -185,6 +186,7 @@ export type DetailItem = {
   year: number;
   status: string;
   monitored: boolean;
+  isAvailable?: boolean;
   overview?: string;
   network?: string;
   studio?: string;
@@ -341,16 +343,18 @@ export const creditsUrl = (instance: string, movieId: number): string => `${base
 
 export const extraFilesUrl = (instance: string, movieId: number): string => `${base(instance)}/extrafile?movieId=${movieId}`;
 
-type Credit = { personName: string; character?: string; job?: string; department?: string; type: string; order?: number };
+type Credit = { personName: string; character?: string; job?: string; department?: string; type: string; order?: number; images?: { url?: string }[] };
+export type Person = { name: string; role: string; photo: string };
 
-export function creditRows(raw: Credit[]): { cast: { name: string; role: string }[]; crew: { name: string; role: string }[] } {
+export function creditRows(raw: Credit[], instance: string): { cast: Person[]; crew: Person[] } {
+  const photo = (c: Credit) => proxiedImage(instance, c.images?.[0]?.url);
   const named = raw.filter((c) => c.personName);
   const cast = named
     .filter((c) => c.type === 'cast')
     .map((c, i) => ({ c, i }))
     .sort((a, b) => (a.c.order ?? Infinity) - (b.c.order ?? Infinity) || a.i - b.i)
-    .map(({ c }) => ({ name: c.personName, role: c.character ?? '' }));
-  const crew = named.filter((c) => c.type === 'crew').map((c) => ({ name: c.personName, role: c.job ?? c.department ?? '' }));
+    .map(({ c }) => ({ name: c.personName, role: c.character ?? '', photo: photo(c) }));
+  const crew = named.filter((c) => c.type === 'crew').map((c) => ({ name: c.personName, role: c.job ?? c.department ?? '', photo: photo(c) }));
   return { cast, crew };
 }
 

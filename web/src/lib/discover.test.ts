@@ -1,55 +1,50 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverFilters, discoverRaw, discoverState, discoverUrl, type DiscoverFilter } from './discover.ts';
+import type { Result } from './add.ts';
+import { addAllCall, discoverUrl, excludeCall, filterSuggestions, keptDiscover, sortSuggestions, suggestionOf, type Suggestion } from './discover.ts';
 
-test('the url asks for recommendations and encodes the instance', () => {
-  assert.equal(discoverUrl('radarr'), '/api/i/radarr/api/v3/importlist/movie?includeRecommendations=true&includeTrending=true&includePopular=true');
-  assert.equal(discoverUrl('a b/1'), '/api/i/a%20b%2F1/api/v3/importlist/movie?includeRecommendations=true&includeTrending=true&includePopular=true');
+const make = (id: number, raw: Record<string, unknown> = {}): Suggestion => suggestionOf({ key: String(id), title: `M${id}`, year: 2000 + id, raw } as unknown as Result);
+const keys = (list: Suggestion[]) => list.map((s) => s.key);
+
+test('the url says which suggestions Radarr adds and encodes the instance', () => {
+  assert.equal(discoverUrl('a b/1', { recommendations: true, trending: false, popular: true }), '/api/i/a%20b%2F1/api/v3/importlist/movie?includeRecommendations=true&includeTrending=false&includePopular=true');
 });
 
-test('the filters come in a fixed order with labels', () => {
-  assert.deepEqual(discoverFilters, [
-    { key: 'all', label: 'All' },
-    { key: 'recommendations', label: 'Recommendations' },
-    { key: 'trending', label: 'Trending' },
-    { key: 'popular', label: 'Popular' },
-    { key: 'lists', label: 'From lists' },
-  ]);
+test('the filters show all, popular, trending or neither added nor excluded movies', () => {
+  const list = [make(1, { isTrending: true }), make(2, { isPopular: true, isExisting: true }), make(3, { isExcluded: true }), make(4)];
+  assert.deepEqual(keys(filterSuggestions(list, 'all')), ['1', '2', '3', '4']);
+  assert.deepEqual(keys(filterSuggestions(list, 'popular')), ['2']);
+  assert.deepEqual(keys(filterSuggestions(list, 'trending')), ['1']);
+  assert.deepEqual(keys(filterSuggestions(list, 'fresh')), ['1', '4']);
 });
 
-const items = [
-  { id: 1, isRecommendation: true },
-  { id: 2, isTrending: true },
-  { id: 3, isPopular: true },
-  { id: 4, lists: [1] },
-  { id: 5, lists: [] },
-  { id: 6 },
-  { id: 7, isRecommendation: true, isTrending: true, isPopular: true, lists: [2, 3] },
-  { id: 8, isRecommendation: false, isTrending: false, isPopular: false },
-];
-
-const ids = (filter: DiscoverFilter) => discoverRaw(items, filter).map((r) => r.id);
-
-test('each filter keeps the matching entries in order', () => {
-  assert.deepEqual(ids('all'), [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual(ids('recommendations'), [1, 7]);
-  assert.deepEqual(ids('trending'), [2, 7]);
-  assert.deepEqual(ids('popular'), [3, 7]);
-  assert.deepEqual(ids('lists'), [4, 7]);
+test('gaps in the answer of Radarr become empty values', () => {
+  const s = make(1, { genres: null, ratings: { tmdb: {} } });
+  assert.deepEqual([s.studio, s.genres, s.certification, s.ratings], ['', [], '', { tmdb: 0, imdb: 0, tomato: 0 }]);
 });
 
-test('empty input gives empty output for every filter', () => {
-  for (const f of discoverFilters) assert.deepEqual(discoverRaw([], f.key), []);
+test('suggestions sort in both directions, equal ones by title', () => {
+  const list = [make(1, { popularity: 5, status: 'released' }), make(2, { popularity: 9, status: 'announced' }), make(3, { popularity: 5, status: 'inCinemas' })];
+  assert.deepEqual(keys(sortSuggestions(list, 'popularity', true)), ['2', '1', '3']);
+  assert.deepEqual(keys(sortSuggestions(list, 'popularity', false)), ['1', '3', '2']);
+  assert.deepEqual(keys(sortSuggestions(list, 'status', false)), ['2', '3', '1']);
 });
 
-test('a non-array lists value does not count', () => {
-  assert.deepEqual(discoverRaw([{ id: 1, lists: 'x' }, { id: 2, lists: null }, { id: 3, lists: 1 }], 'lists'), []);
+test('stored options keep new defaults, broken ones start fresh', () => {
+  assert.equal(keptDiscover(null).filter, 'fresh');
+  assert.equal(keptDiscover('{oops').view, 'overview');
+  const kept = keptDiscover(JSON.stringify({ view: 'table', options: { imdb: true } }));
+  assert.deepEqual([kept.view, kept.options.imdb, kept.options.year], ['table', true, true]);
 });
 
-test('the state is added, excluded or new', () => {
-  assert.equal(discoverState({ isExisting: true }), 'added');
-  assert.equal(discoverState({ isExisting: true, isExcluded: true }), 'added');
-  assert.equal(discoverState({ isExcluded: true }), 'excluded');
-  assert.equal(discoverState({ isExisting: false, isExcluded: false }), 'new');
-  assert.equal(discoverState({}), 'new');
+test('excluding sends TMDb id, title and year, adding one entry per movie', () => {
+  const chosen = [make(1), make(2)];
+  assert.deepEqual(excludeCall('radarr', chosen), {
+    method: 'POST',
+    path: '/api/i/radarr/api/v3/exclusions/bulk',
+    body: [{ tmdbId: 1, movieTitle: 'M1', movieYear: 2001 }, { tmdbId: 2, movieTitle: 'M2', movieYear: 2002 }],
+  });
+  const add = addAllCall('radarr', chosen, { movieMonitor: 'movieOnly', profile: 4, availability: 'released', rootFolder: '/movies', search: false });
+  assert.equal(add.path, '/api/i/radarr/api/v3/importlist/movie');
+  assert.equal((add.body as unknown[]).length, 2);
 });

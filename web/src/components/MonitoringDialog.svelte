@@ -21,12 +21,11 @@
   }
 </script>
 
-<ConfirmDialog bind:open title={t('monitoring.title', { title })} label={t('monitoring.save')} onconfirm={save}>
-  <p>{t('monitoring.intro', { title })}</p>
-  <label class="field">
-    <span>{t('add.monitor')}</span>
+<ConfirmDialog bind:open title={t('monitoring.header')} label={t('monitoring.save')} plain onconfirm={save}>
+  <label class="field slim">
+    <span>{t('monitoring.label')}</span>
     <select class="input" bind:value={monitor}>
-      <option value="">{t('monitoring.chooseOption')}</option>
+      <option value="">{t('library.noChange')}</option>
       {#each monitorOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
     </select>
   </label>

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import Pager from '../components/Pager.svelte';
   import { t } from '../lib/i18n.ts';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
-  import Empty from '../components/Empty.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
   import Icon from '../components/Icon.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
   import Menu from '../components/Menu.svelte';
+  import MenuItem from '../components/MenuItem.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -16,12 +17,11 @@
   import type { Instance } from '../lib/instances.ts';
   import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
-    import { startSearch } from '../lib/searches.svelte.ts';
+  import { startSearch } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import {
     defaultWantedView,
     interactiveTarget,
-    
     searchAll,
     searchSelected,
     storedWantedFields,
@@ -31,7 +31,6 @@
     wantedFieldsKey,
     wantedPageCount,
     wantedRows,
-    
     wantedUrl,
     type ArrType,
     type Kind,
@@ -66,7 +65,6 @@
   const label = (k: Kind) => (k === 'missing' ? t('calendar.status.missing') : t('lib.quick.cutoff'));
   const per = (text: 'searchStarted' | 'unmonitored' | 'unmonitorAsk' | 'unmonitorHint') => `wanted.${text}.${type}` as const;
 
-  const labeled = ['inCinemas', 'digital', 'physical', 'runtime', 'lastSearched'];
 
   let latest = 0;
 
@@ -136,7 +134,7 @@
     }
   }
 
-  const interactive = (row: WantedRow) => startSearch(instance.id, type, interactiveTarget(type, row), `${row.title} · ${row.detail}`);
+  const interactive = (row: WantedRow) => startSearch(instance.id, type, interactiveTarget(type, row), type === 'radarr' ? `${row.title} (${row.detail})` : `${row.title} - ${row.detail.replace(' ', ' - ')}`);
 
   function sortBy(key: string) {
     restart(() => {
@@ -167,16 +165,15 @@
     ...(selected.length ? [{ label: t('lib.searchSelected'), icon: 'search' as const, disabled: busy || selected.length === 0, onclick: searchChosen }] : []),
     ...(!selected.length ? [{ label: t('lib.searchAll'), icon: 'search' as const, disabled: busy, onclick: () => (allOpen = true) }] : []),
     { label: t('wanted.unmonitorSelected'), icon: 'bookmark', part: 1, disabled: busy || selected.length === 0, onclick: () => (unmonitorOpen = true) },
-    ...(kind === 'missing' ? [{ label: t('wanted.manualImport'), icon: 'inbox' as const, part: 2, onclick: () => (importOpen = true) }] : []),
-    { label: t('wanted.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
+    ...(kind === 'missing' ? [{ label: t('wanted.manualImport'), icon: 'user' as const, part: 2, onclick: () => (importOpen = true) }] : []),
+    { label: t('wanted.options'), icon: 'options', end: true, onclick: () => (optioning = true) },
   ]}
 >
-  <Menu label={t('wanted.filter')} icon="filter" iconly>
+  <Menu label={t('wanted.filter')} icon="filter" iconly active={filter === 'monitored'}>
     {#each ['monitored', 'unmonitored'] as const as f (f)}
-      <button class="btn" class:primary={filter === f} aria-pressed={filter === f} onclick={() => restart(() => (filter = f))}>{f === 'monitored' ? t('wanted.monitored') : t('calendar.status.unmonitored')}</button>
+      <MenuItem label={f === 'monitored' ? t('wanted.monitored') : t('calendar.status.unmonitored')} on={filter === f} onclick={() => restart(() => (filter = f))} />
     {/each}
   </Menu>
-
 </Toolbar>
 <div class="page">
   {#if error}
@@ -189,23 +186,17 @@
   {#if data === null && !error}
     <Skeleton rows={3} label={t('wanted.loading', { kind: label(kind) })} />
   {:else if data && rows.length === 0}
-    <Empty icon="check" text={kind === 'missing' ? t('wanted.noneMissing') : t('wanted.noneCutoff')} />
+    <Notice kind="info">{kind === 'missing' ? t('wanted.noneMissing') : t('wanted.noneCutoff')}</Notice>
   {/if}
 
-  {#if rows.length}<WantedTable {type} instance={instance.id} {rows} {cells} columns={wantedFields(type, kind).filter((f) => fields.includes(f.key))} total={data?.totalRecords ?? 0} bind:selected sort={{ sort: sortKey, ascending: direction === 'ascending', onsort: sortBy }} {controls} />{/if}
+  {#if rows.length}<WantedTable {type} instance={instance.id} {rows} {cells} columns={wantedFields(type, kind).filter((f) => fields.includes(f.key))} total={data?.totalRecords ?? 0} bind:selected sort={{ sort: sortKey, ascending: direction === 'ascending', onsort: sortBy }} onoptions={() => (optioning = true)} {controls} />{/if}
 
-  {#if data && wantedPageCount(data) > 1}
-    <div class="pager">
-      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>{t('wanted.previous')}</button>
-      <span class="dim">{t('pager.page', { page: data.page, pages: wantedPageCount(data) })}</span>
-      <button class="btn small" disabled={page >= wantedPageCount(data)} onclick={() => (page += 1)}>{t('wanted.next')}</button>
-    </div>
-  {/if}
+  {#if data && rows.length}<Pager page={data.page} pages={wantedPageCount(data)} total={data.totalRecords} onpage={(to) => (page = to)} />{/if}
 </div>
 
 {#snippet controls(row: WantedRow)}
-          <button class="btn small ghost" title={t('episode.autoSearch')} aria-label={t('wanted.autoSearchOf', { title: `${row.title} ${row.detail}` })} disabled={busy} onclick={() => searchOne(row)}><Icon name="search" size={16} /></button>
-          <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: `${row.title} ${row.detail}` })} onclick={() => interactive(row)}><Icon name="user" size={16} /></button>
+          <button class="btn small ghost" title={t('episode.autoSearch')} aria-label={t('wanted.autoSearchOf', { title: `${row.title} ${row.detail}` })} disabled={busy} onclick={() => searchOne(row)}><Icon name="search" size={12} /></button>
+          <button class="btn small ghost" title={t('detail.interactive')} aria-label={t('wanted.interactiveOf', { title: `${row.title} ${row.detail}` })} onclick={() => interactive(row)}><Icon name="user" size={12} /></button>
 {/snippet}
 
 <ConfirmDialog bind:open={allOpen} title={t('wanted.searchAllAsk', { kind: label(kind) })} label={t('lib.searchAll')} onconfirm={searchEverything}>
@@ -216,7 +207,7 @@
   <p>{t(per('unmonitorHint'), { name: instance.name || instance.id, count: selected.length })}</p>
 </ConfirmDialog>
 
-<FieldPicker bind:open={optioning} title={t('wanted.optionsTitle')} options={wantedFields(type, kind)} value={fields} onchange={setFields} />
+<FieldPicker bind:open={optioning} title={t('library.tableOptions')} options={wantedFields(type, kind)} value={fields} onchange={setFields} />
 
 <ImportDialog bind:open={importOpen} {instance} />
 
@@ -225,13 +216,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--s2);
-    max-width: 1100px;
-  }
-
-  .pager {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--s3);
   }
 </style>

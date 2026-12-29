@@ -39,9 +39,9 @@ test('Activity shows Import only for canImport rows and hints at Manual Import w
   assert.doesNotMatch(src, /\{#if problem && item\.downloadId\}/);
 });
 
-test('Activity switches Needs attention off when nothing needs attention and selects only shown rows', () => {
+test('Needs attention is a choice of the Filter menu and only shown rows are selected', () => {
   const src = read('pages/Activity.svelte');
-  assert.match(src, /\{#if needs > 0\}\s*<div class="filter" \{@attach \(\) => \(\) => \(onlyAttention = false\)\}>/);
+  assert.match(src, /<MenuItem label=\{t\('act\.needsCount'[^\n]* on=\{onlyAttention\}/);
   assert.match(src, /selectedOf\(own,/);
   assert.match(src, /const own = shown\.filter/);
   assert.doesNotMatch(src, /queue\.items\.filter\(\(i\) => i\.sab\?\.instance === d\.instance\)/);

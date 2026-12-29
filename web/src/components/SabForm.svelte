@@ -144,7 +144,7 @@
   <Skeleton rows={4} label={t('arr.loading', { name: def.label })} />
 {:else}
   <form onsubmit={(e) => (e.preventDefault(), submit())} novalidate>
-    {#each def.groups as g (g.label)}
+    {#each def.groups as g}
       <div class="group">
         <h3>{g.label}</h3>
         {#if g.test || g.defaults || g.backup}

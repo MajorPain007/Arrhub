@@ -12,8 +12,18 @@ const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
 
 const kept: Record<string, string[]> = {
   'components/AuthCard.svelte': ['arr', 'hub'],
+  'components/Blocklist.svelte': ['Usenet', 'Torrent'],
+  'components/CustomFormats.svelte': ['Custom Formats'],
+  'components/IndexerIndex.svelte': ['/ /api'],
+  'components/ProviderArea.svelte': [' - Copy'],
+  'components/RecordArea.svelte': ['rows '],
   'components/SabRSS.svelte': ['Feed'],
+  'components/TagInput.svelte': ['Backspace', 'Tab'],
   'components/SabServers.svelte': [' (SSL)', 'SSL'],
+  'lib/applang.ts': ['English', 'German', 'French', 'Spanish', 'Italian', 'Dutch', 'Portuguese', 'Polish', 'Czech', 'Slovak', 'Hungarian', 'Romanian', 'Bulgarian', 'Croatian', 'Serbian', 'Bosnian', 'Greek', 'Turkish', 'Russian', 'Ukrainian', 'Lithuanian', 'Estonian', 'Finnish', 'Swedish', 'Danish', 'Norwegian', 'Icelandic', 'Catalan', 'Arabic', 'Hebrew', 'Persian', 'Hindi', 'Tamil', 'Thai', 'Vietnamese', 'Indonesian', 'Japanese', 'Korean', 'Chinese'],
+  'lib/manualimport.ts': ['Move'],
+  'lib/releases.ts': ['Freeleech', 'Halfleech', 'Double Upload', 'Internal', 'Scene', 'Freeleech 75%', 'Freeleech 25%', 'Nuked', 'Subtitles'],
+  'pages/LibraryImport.svelte': ['/tv shows', '/tv shows/the simpsons', '/movies/the matrix'],
   'lib/clientlog.ts': [', memory  MB of  MB', 'tab probably crashed or was ended by the browser', 'last sign of life ', '. , x, last , first ', 'page: ', 'version: ', 'browser: ', 'message: ', 'arrhub browser errors ()'],
   'lib/contrast.ts': ['unknown color '],
   'lib/epcolumns.ts': ['Freeleech', 'Halfleech', 'Internal', 'Scene', 'Nuked'],

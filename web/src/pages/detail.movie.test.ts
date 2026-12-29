@@ -29,7 +29,7 @@ test('deleting a movie file goes through a confirm dialog', () => {
 
 test('the movie detail has its section headings', () => {
   const src = detail();
-  for (const key of ['files', 'extraFiles', 'cast', 'crew']) assert.ok(src.includes(`<h3>{t('detail.${key}')}</h3>`), key);
+  for (const key of ['files', 'cast', 'crew']) assert.ok(src.includes(`<h3>{t('detail.${key}')}</h3>`), key);
 });
 
 test('the files dialog can preselect and the detail renders no raw html', () => {

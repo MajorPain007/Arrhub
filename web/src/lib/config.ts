@@ -1,4 +1,5 @@
 import { infoFor, rankOf } from './fieldinfo.ts';
+import { locale } from './format.ts';
 import { t, type Key } from './i18n.ts';
 import { hostRisky } from './host.ts';
 
@@ -11,7 +12,9 @@ export type CfgField = {
   options?: Option[];
   risky: boolean;
   help?: string;
+  more?: string;
   warn?: string;
+  note?: string;
   unit?: string;
   advanced: boolean;
   group: string;
@@ -39,6 +42,8 @@ const choices: Record<string, (string | number)[]> = {
   multiEpisodeStyle: [0, 1, 2, 3, 4, 5],
 };
 
+const countries = ['us', 'au', 'br', 'ca', 'fr', 'de', 'gb', 'in', 'ie', 'it', 'nz', 'ro', 'es'];
+
 const colons = ['delete', 'dash', 'spaceDash', 'spaceDashSpace', 'smart'];
 
 const syncLevels: Record<string, string[]> = {
@@ -46,11 +51,12 @@ const syncLevels: Record<string, string[]> = {
   radarr: ['disabled', 'logOnly', 'keepAndUnmonitor', 'removeAndKeep', 'removeAndDelete'],
 };
 
-function optionsFor(key: string, type: string, value: unknown): Option[] | undefined {
+export function optionsFor(key: string, type: string, value: unknown): Option[] | undefined {
   if (key === 'colonReplacementFormat') {
     if (type === 'sonarr') return opts(key, [...colons, 'custom']).map((o, i) => ({ ...o, value: i }));
     return opts(key, colons);
   }
+  if (key === 'certificationCountry') return countries.map((value) => ({ value, name: new Intl.DisplayNames([locale()], { type: 'region' }).of(value.toUpperCase()) ?? value }));
   if (key === 'fileDate') return opts(key, type === 'sonarr' ? ['none', 'localAirDate', 'utcAirDate'] : ['none', 'cinemas', 'release']);
   const list = key === 'listSyncLevel' ? syncLevels[type] : choices[key];
   return list && typeof value === typeof list[0] ? opts(key === 'listSyncLevel' ? `${key}.${type}` : key, list) : undefined;
@@ -63,21 +69,40 @@ function labelOf(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const absent = ['firstDayOfWeek', 'calendarWeekColumnHeader'];
+
 export function fieldsOf(config: Config, type: string, risk: (key: string) => boolean = () => false, path = ''): CfgField[] {
   return Object.keys(config)
-    .filter((key) => key !== 'id')
+    .filter((key) => key !== 'id' && !(type === 'prowlarr' && absent.includes(key)))
     .map((key, order) => {
       const v = config[key];
       const options = optionsFor(key, type, v);
       const kind = secrets.has(key) ? 'secret' : options ? 'select' : typeof v === 'boolean' ? 'checkbox' : typeof v === 'number' ? 'number' : 'text';
       const info = infoFor(path, key, type);
-      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, risky: risk(key), help: info?.help, warn: info?.warn, unit: info?.unit, advanced: info?.advanced ?? true, group: info?.group ?? t('fi.group.other') } as CfgField };
+      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, risky: risk(key), help: info?.help, more: info?.more, warn: info?.warn, note: info?.note, unit: info?.unit, advanced: info?.advanced ?? true, group: info?.group ?? t('fi.group.other') } as CfgField };
     })
     .sort((a, b) => a.rank - b.rank || a.order - b.order)
     .map((x) => x.field);
 }
 
+const oidc = (c: Config) => c.authenticationMethod === 'oidc';
+const account = (c: Config) => ['basic', 'forms'].includes(String(c.authenticationMethod));
+const ssl = (c: Config) => c.enableSsl === true;
+
 const whenOf: Record<string, (c: Config) => boolean> = {
+  sslPort: ssl,
+  sslCertPath: ssl,
+  sslCertPassword: ssl,
+  sslKeyPath: ssl,
+  oidcAuthority: oidc,
+  oidcClientId: oidc,
+  oidcClientSecret: oidc,
+  oidcUserIdentifier: oidc,
+  oidcScopes: oidc,
+  username: account,
+  password: account,
+  passwordConfirmation: account,
+  updateScriptPath: (c) => c.updateMechanism === 'script',
   proxyType: (c) => c.proxyEnabled === true,
   proxyHostname: (c) => c.proxyEnabled === true,
   proxyPort: (c) => c.proxyEnabled === true,
@@ -110,8 +135,6 @@ export function groupsOf(fields: CfgField[]): { title: string; fields: CfgField[
 export const hostFieldsOf = (config: Config, type: string): CfgField[] => fieldsOf(config, type, hostRisky, 'host');
 
 export const shownValue = (v: unknown): string => (v === '' || v === null || v === undefined ? '–' : typeof v === 'boolean' ? t(v ? 'arr.yes' : 'arr.no') : String(v));
-
-export const shownChoice = (f: CfgField, v: unknown): string => f.options?.find((o) => o.value === v)?.name ?? shownValue(v);
 
 export function draftOfConfig(config: Config): Config {
   return Object.fromEntries(Object.entries(config).map(([k, v]) => [k, typeof v === 'boolean' ? v : (v ?? '')]));

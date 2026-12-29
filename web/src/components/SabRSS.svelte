@@ -324,7 +324,7 @@
   {/if}
 {/if}
 
-<Dialog bind:open={editOpen} title={t('arr.editName', { name: editing?.name ?? '' })} {busy}>
+<Dialog bind:open={editOpen} title={t('arr.editName', { title: editing?.name ?? '' })} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), saveUri())} novalidate>
     <div class="field">
       <label for="rss-uri">{t('sab.rss.urls')}</label>
@@ -342,7 +342,7 @@
   </form>
 </Dialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: removing })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('sab.rss.deleteText')}</p>
 </ConfirmDialog>
 

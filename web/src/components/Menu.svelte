@@ -3,7 +3,7 @@
   import Dismiss from './Dismiss.svelte';
   import Icon from './Icon.svelte';
 
-  let { label, icon, align = 'right', iconly = false, children }: { label: string; icon: 'sort' | 'filter' | 'view' | 'settings' | 'more'; align?: 'left' | 'right'; iconly?: boolean; children: Snippet } = $props();
+  let { label, icon, align = 'right', iconly = false, active = false, children }: { label: string; icon?: 'sort' | 'filter' | 'view' | 'settings' | 'more'; align?: 'left' | 'right'; iconly?: boolean; active?: boolean; children: Snippet } = $props();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
@@ -20,8 +20,8 @@
 <Dismiss bind:open {root} {button} />
 
 <div class="menu" bind:this={root}>
-  <button class="btn tool" class:iconly bind:this={button} aria-expanded={open} title={label} onclick={() => (open = !open)}>
-    <Icon name={icon} size={18} /><span class="label">{label}</span>
+  <button class="btn tool" class:iconly class:wordy={!icon} bind:this={button} aria-expanded={open} title={label} onclick={() => (open = !open)}>
+    {#if icon}<Icon name={icon} size={18} />{/if}<span class="label">{label}</span>{#if active}<span class="dot"></span>{/if}{#if icon !== 'more'}<span class="caret"><Icon name="caret" size={11} /></span>{/if}
   </button>
   {#if open}
     <div class="panel" class:left={align === 'left'} role="group" aria-label={label} onclickcapture={picked} {@attach fit}>{@render children()}</div>

@@ -1,5 +1,5 @@
 import { sabCall, type Call } from './activity.ts';
-import { dateTimeText, numberText, sizeText } from './format.ts';
+import { dateText, dateTimeText, locale, sizeText } from './format.ts';
 import { has, t } from './i18n.ts';
 
 export function apiBase(id: string, type: string): string {
@@ -19,17 +19,21 @@ export function durationText(s: string | undefined): string {
   if (!m) return dash;
   const days = Number(m[1] ?? 0);
   if (days > 3650) return dash;
-  const total = ((days * 24 + Number(m[2])) * 60 + Number(m[3])) * 60 + Number(m[4]);
-  if (total < 60) return t('sys.seconds', { s: numberText(total) });
-  if (total < 3600) return t('sys.minutes', { m: Math.floor(total / 60), s: Math.floor(total % 60) });
-  return t('sys.hours', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) });
+  const two = (v: string | number) => String(v).padStart(2, '0');
+  return `${days ? `${days}.` : ''}${two(m[2])}:${m[3]}:${two(Math.floor(Number(m[4])))}`;
+}
+
+export function uptimeText(start: string | undefined, now: number): string {
+  const total = Math.max(0, Math.floor((now - Date.parse(start ?? '')) / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  const days = Math.floor(total / 86400);
+  return Number.isNaN(total) ? '' : `${days ? `${days}.` : ''}${two(Math.floor((total % 86400) / 3600))}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`;
 }
 
 export function intervalText(minutes: number): string {
   if (!minutes) return t('sys.manual');
-  if (minutes % 1440 === 0) return t('sys.everyDay', { count: minutes / 1440 });
-  if (minutes % 60 === 0) return t('sys.everyHour', { count: minutes / 60 });
-  return t('sys.everyMinute', { count: minutes });
+  const [value, unit] = minutes % 1440 === 0 ? [minutes / 1440, 'day'] : minutes % 60 === 0 ? [minutes / 60, 'hour'] : [minutes, 'minute'];
+  return new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(value);
 }
 
 export type Tone = 'ok' | 'err' | 'busy' | 'dim';
@@ -71,8 +75,8 @@ const clearNames: Record<LogClear, string> = { events: 'ClearLog', files: 'Delet
 
 export const clearCall = (base: string, what: LogClear): Call => commandCall(base, clearNames[what]);
 
-export function logPagePath(base: string, page: number, level?: string): string {
-  return `${base}/log?page=${page}&pageSize=50&sortKey=time&sortDirection=descending` + (level ? `&level=${level}` : '');
+export function logPagePath(base: string, page: number, level?: string, downward = true): string {
+  return `${base}/log?page=${page}&pageSize=50&sortKey=time&sortDirection=${downward ? 'descending' : 'ascending'}` + (level ? `&level=${level}` : '');
 }
 
 export function tailLines(text: string, max: number): { text: string; dropped: number } {
@@ -98,10 +102,6 @@ export function downloadName(disposition: string | null, fallback: string): stri
   return name.split(/[\\/]/).pop() || fallback;
 }
 
-export function blocklistPath(base: string, page: number): string {
-  return `${base}/blocklist?page=${page}&pageSize=50&sortKey=date&sortDirection=descending`;
-}
-
 export function blocklistRemove(base: string, ids: number[]): Call {
   return ids.length === 1 ? { method: 'DELETE', path: `${base}/blocklist/${ids[0]}` } : { method: 'DELETE', path: `${base}/blocklist/bulk`, body: { ids } };
 }
@@ -112,8 +112,13 @@ export function backupType(type: string): string {
 }
 
 export function whenText(iso: string | undefined): string {
-  const t = Date.parse(iso ?? '');
-  return Number.isNaN(t) || t < 86400000 ? dash : dateTimeText(new Date(t));
+  const at = Date.parse(iso ?? '');
+  return Number.isNaN(at) || at < 86400000 ? dash : dateTimeText(new Date(at));
+}
+
+export function dayCell(iso: string | undefined): string {
+  const at = Date.parse(iso ?? '');
+  return Number.isNaN(at) || at < 86400000 ? dash : dateText(new Date(at));
 }
 
 export const restoreCall = (base: string, id: number): Call => ({ method: 'POST', path: `${base}/system/backup/restore/${id}` });
@@ -141,12 +146,28 @@ export function restoreVerdict(status: number): 'ok' | 'key' | 'wait' {
   return status === 401 || status === 403 ? 'key' : 'wait';
 }
 
-export type AppLinkKey = 'home' | 'wiki' | 'source';
+export type AppLinkKey = 'home' | 'wiki' | 'reddit' | 'discord' | 'donations' | 'source' | 'requests';
 
 const homes: Record<string, string> = { sonarr: 'https://sonarr.tv', radarr: 'https://radarr.video', prowlarr: 'https://prowlarr.com' };
 
 export const appLinks = (type: string): [AppLinkKey, string][] => [
   ['home', homes[type]],
-  ['wiki', 'https://wiki.servarr.com/' + type],
-  ['source', 'https://github.com/' + type],
+  ['wiki', `https://wiki.servarr.com/${type}`],
+  ['reddit', `https://www.reddit.com/r/${type}`],
+  ['discord', `${homes[type]}/discord`],
+  ['donations', `${homes[type]}/donate`],
+  ['source', `https://github.com/${type}/${type}`],
+  ['requests', `https://github.com/${type}/${type}/issues`],
 ];
+
+const healthPlaces: [RegExp, string][] = [
+  [/^(Indexer|Proxy)/, 'indexer'],
+  [/^(DownloadClient|RemotePath|ImportMechanism)/, 'downloadclient'],
+  [/^Notification/, 'notification'],
+  [/^ImportList/, 'importlist'],
+  [/^(Application)/, 'applications'],
+  [/^(Update|ApiKey|AllowedHosts|TrustedNetworks|Certificate)/, 'host'],
+  [/^(RootFolder|RecyclingBin|MediaManagement)/, 'mediamanagement'],
+];
+
+export const healthPlace = (source: string): string | undefined => healthPlaces.find(([pattern]) => pattern.test(source))?.[1];

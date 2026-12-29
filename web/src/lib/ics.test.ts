@@ -6,7 +6,7 @@ import type { CalendarItem } from './calendar.ts';
 const now = new Date(Date.UTC(2026, 10, 6, 12, 0, 5));
 
 const episode = (over: Partial<CalendarItem> = {}): CalendarItem => ({
-  key: 'tv/1', instance: 'tv', type: 'sonarr', kind: 'episode', title: 'Zeta', episode: 'S01E02', episodeTitle: 'Ep Two',
+  key: 'tv/1', instance: 'tv', type: 'sonarr', kind: 'episode', title: 'Zeta', episode: '1x02', episodeTitle: 'Ep Two',
   date: '2026-11-20T01:00:00Z', status: 'missing', seriesId: 5, id: 1, ...over,
 });
 
@@ -46,7 +46,7 @@ test('an episode event has UID, stamp, start in UTC and an end after the runtime
   assert.ok(ev.includes('DTSTAMP:20261106T120005Z'));
   assert.ok(ev.includes('DTSTART:20261120T010000Z'));
   assert.ok(ev.includes('DTEND:20261120T012400Z'));
-  assert.ok(ev.includes('SUMMARY:Zeta - S01E02 - Ep Two'));
+  assert.ok(ev.includes('SUMMARY:Zeta - 1x02 - Ep Two'));
 });
 
 test('an episode without runtime lasts thirty minutes', () => {
@@ -61,7 +61,7 @@ test('an episode that runs over midnight ends on the next day', () => {
 });
 
 test('a cinema date is an all-day event ending on the next day', () => {
-  for (const [kind, label] of [['cinema', 'In cinemas'], ['digital', 'Digital release'], ['physical', 'Physical release']] as const) {
+  for (const [kind, label] of [['cinema', 'In Cinemas'], ['digital', 'Digital Release'], ['physical', 'Physical Release']] as const) {
     const [ev] = events(icsOf([movie({ kind })], now));
     assert.ok(ev.includes('UID:movies/8/digital@arrhub'));
     assert.ok(ev.includes('DTSTART;VALUE=DATE:20261125'), kind);
@@ -80,14 +80,14 @@ test('an all-day event at the end of a month ends on the first of the next month
 });
 
 test('parts without a value are left out of the summary', () => {
-  assert.ok(events(icsOf([episode({ episodeTitle: undefined })], now))[0].includes('SUMMARY:Zeta - S01E02'));
+  assert.ok(events(icsOf([episode({ episodeTitle: undefined })], now))[0].includes('SUMMARY:Zeta - 1x02'));
   assert.ok(events(icsOf([episode({ episode: undefined })], now))[0].includes('SUMMARY:Zeta - Ep Two'));
   assert.ok(events(icsOf([episode({ episode: undefined, episodeTitle: undefined })], now))[0].includes('SUMMARY:Zeta'));
 });
 
 test('commas, semicolons, backslashes and line breaks are escaped', () => {
   const [ev] = events(icsOf([episode({ title: 'A, B; C\\D', episodeTitle: 'one\ntwo' })], now));
-  assert.ok(ev.includes('SUMMARY:A\\, B\\; C\\\\D - S01E02 - one\\ntwo'));
+  assert.ok(ev.includes('SUMMARY:A\\, B\\; C\\\\D - 1x02 - one\\ntwo'));
 });
 
 test('lines longer than 75 characters are folded with CRLF and a space', () => {
@@ -95,11 +95,11 @@ test('lines longer than 75 characters are folded with CRLF and a space', () => {
   const physical = text.split('\r\n');
   assert.ok(physical.every((l) => l.length <= 75), physical.filter((l) => l.length > 75).join('|'));
   assert.ok(physical.some((l) => l.startsWith(' ')));
-  assert.ok(lines(text).includes(`SUMMARY:${'T'.repeat(200)} - S01E02 - Ep Two`));
+  assert.ok(lines(text).includes(`SUMMARY:${'T'.repeat(200)} - 1x02 - Ep Two`));
 });
 
 test('a line of exactly 75 characters is not folded', () => {
-  const title = 'x'.repeat(75 - 'SUMMARY:'.length - ' - S01E02 - Ep Two'.length);
+  const title = 'x'.repeat(75 - 'SUMMARY:'.length - ' - 1x02 - Ep Two'.length);
   const text = icsOf([episode({ title })], now);
   const summary = text.split('\r\n').filter((l) => l.startsWith('SUMMARY:'));
   assert.equal(summary.length, 1);

@@ -5,10 +5,10 @@
 </script>
 
 <script lang="ts">
+  import Pager from '../components/Pager.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
-  import Empty from '../components/Empty.svelte';
   import HistoryTable from '../components/HistoryTable.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
@@ -152,7 +152,7 @@
           { label: t('hist.purgeMenu'), icon: 'trash' as const, part: 1, onclick: askPurge },
         ]
       : []),
-    { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
+    { label: t('calendar.options'), icon: 'options', end: true, onclick: () => (optioning = true) },
   ]}
 >
   <Menu label={t('wanted.filter')} icon="filter" iconly>{@render choices()}</Menu>
@@ -185,18 +185,12 @@
   {#if history === null && !error}
     <Skeleton rows={3} label={t('hist.loading')} />
   {:else if history?.items.length === 0}
-    <Empty icon="inbox" text={t('hist.empty')} />
+    <Notice kind="info">{t('hist.empty')}</Notice>
   {/if}
 
-  {#if history?.items.length}<HistoryTable items={history.items} {instances} {only} {fields} pick={!!inSab} bind:selected {controls} />{/if}
+  {#if history?.items.length}<HistoryTable items={history.items} {instances} {only} {fields} pick={!!inSab} bind:selected onoptions={() => (optioning = true)} {controls} />{/if}
 
-  {#if history && historyPages(history) > 1}
-    <div class="pager">
-      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>{t('calendar.previous')}</button>
-      <span class="dim">{t('pager.page', { page: history.page, pages: historyPages(history) })}</span>
-      <button class="btn small" disabled={page >= historyPages(history)} onclick={() => (page += 1)}>{t('calendar.next')}</button>
-    </div>
-  {/if}
+  {#if history?.items.length}<Pager page={history.page} pages={historyPages(history)} total={history.total} onpage={(to) => (page = to)} />{/if}
 </section>
 
 {#snippet choices()}
@@ -227,7 +221,7 @@
 {#snippet controls(item: HistoryItem)}
           {#if hasDetails(item)}
             <button class="btn small ghost" aria-label={t('act.detailsOf', { name: item.title })} title={t('diag.details')} onclick={() => { info = item; infoOpen = true; }}>
-              <Icon name="file" size={16} />
+              <Icon name="info" size={12} />
             </button>
           {/if}
           {#if item.event === 'failed' && item.nzoId}
@@ -237,24 +231,25 @@
             {#if inSab}
               <button class="btn small" disabled={busy[item.key]} onclick={() => act(item, sabMarkCompleted(item.instance, [item.nzoId!]), t('hist.markedCompleted', { name: item.title }))}>{t('hist.markCompleted')}</button>
             {/if}
-          {:else if item.event === 'grabbed' && item.historyId}
-            <button class="btn small" disabled={busy[item.key]} onclick={() => { failing = item; failOpen = true; }}>{t('hist.markFailed')}</button>
           {/if}
           {#if inSab && item.nzoId}
             <button class="btn small ghost" disabled={busy[item.key]} aria-label={t('hist.deleteItem', { name: item.title })} title={t('common.delete')} onclick={() => askDelete([item])}><Icon name="trash" size={16} /></button>
           {/if}
 {/snippet}
 
-<FieldPicker bind:open={optioning} title={t('hist.options')} options={historyFields} value={fields} onchange={setFields} />
+<FieldPicker bind:open={optioning} title={t('library.tableOptions')} options={historyFields} value={fields} onchange={setFields} />
 
-<Dialog bind:open={infoOpen} title="{info?.title ?? ''} {info?.episode ?? ''}" wide>
+<Dialog bind:open={infoOpen} title={info ? eventLabel(info.event) : ''}>
   <dl class="details">
-    {#each info ? historyDetails(info) : [] as d (d.label)}
+    {#each info ? historyDetails(info) : [] as d}
       <dt>{d.label}</dt>
       <dd>{#if d.label === t('act.col.infoUrl') && safeLink(d.value)}<a href={safeLink(d.value)} target="_blank" rel="noreferrer noopener">{d.value}</a>{:else if d.label === t('act.col.published')}{whenText(d.value)}{:else}{d.value}{/if}</dd>
     {/each}
   </dl>
-  <div class="actions"><button class="btn primary" onclick={() => (infoOpen = false)}>{t('common.close')}</button></div>
+  <div class="actions">
+    {#if info?.event === 'grabbed' && info.historyId}<button class="btn danger left" disabled={busy[info.key]} onclick={() => { failing = info; infoOpen = false; failOpen = true; }}>{t('hist.markFailed')}</button>{/if}
+    <button class="btn" onclick={() => (infoOpen = false)}>{t('common.close')}</button>
+  </div>
 </Dialog>
 
 <ConfirmDialog bind:open={failOpen} title={t('hist.markFailedTitle', { name: failing?.title ?? '' })} label={t('hist.markFailed')} danger onconfirm={markAsFailed}>
@@ -321,12 +316,5 @@
   .details dd {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-
-  .pager {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--s3);
   }
 </style>

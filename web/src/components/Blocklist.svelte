@@ -1,8 +1,14 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import Pager from './Pager.svelte';
   import { hrefFor } from '../lib/router.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
+  import FieldPicker from './FieldPicker.svelte';
   import Icon from './Icon.svelte';
+  import Menu from './Menu.svelte';
+  import MenuItem from './MenuItem.svelte';
+  import OptionsHead from './OptionsHead.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import SortHead from './SortHead.svelte';
@@ -29,7 +35,8 @@
     type Direction,
   } from '../lib/blocklist.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { apiBase, blocklistRemove, whenText } from '../lib/system.ts';
+  import { apiBase, blocklistRemove, dayCell, whenText } from '../lib/system.ts';
+  import { keepFields, storedFields } from '../lib/tablefields.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -53,11 +60,25 @@
   let clearing = $state(false);
   let info = $state<BlocklistEntry | null>(null);
   let infoOpen = $state(false);
+  let optioning = $state(false);
+  let protocol = $state('');
+  let columns = $derived([
+    { key: 'title', label: type === 'sonarr' ? t('act.col.series') : t('act.col.movie') },
+    ...(type === 'sonarr' ? [{ key: 'episode', label: t('act.col.episode') }] : []),
+    { key: 'sourceTitle', label: t('act.col.sourceTitle') },
+    { key: 'languages', label: t('act.col.languages') },
+    { key: 'quality', label: t('act.col.quality') },
+    { key: 'formats', label: t('act.col.customFormats') },
+    { key: 'indexer', label: t('act.col.indexer') },
+    { key: 'date', label: t('act.col.date') },
+  ]);
+  let fields = $state(untrack(() => storedFields('blocklist', columns.map((c) => c.key), ['indexer'])));
+  const on = (key: string) => fields.includes(key);
 
   async function load() {
     const mine = ++latest;
     try {
-      const res = await request<{ records: BlocklistEntry[]; totalRecords: number }>('GET', blocklistPageUrl(base, page, sortKey, direction));
+      const res = await request<{ records: BlocklistEntry[]; totalRecords: number }>('GET', blocklistPageUrl(base, page, sortKey, direction, protocol));
       if (mine !== latest) return;
       items = res.records;
       total = res.totalRecords;
@@ -108,75 +129,68 @@
     chosen = on ? [...chosen, id] : chosen.filter((x) => x !== id);
   }
 
-  load();</script>
+  load();
+</script>
 
 <Toolbar
   label={t('menu.activity')}
   actions={[
-    { label: t('act.refresh'), icon: 'refresh', onclick: () => void load() },
-    { label: t('act.removeSelected'), icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
-    { label: t('blocklist.clear'), icon: 'close', danger: true, disabled: total === 0, onclick: () => (clearing = true) },
+    { label: t('act.removeSelected'), icon: 'close', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
+    { label: t('blocklist.clear'), icon: 'trash', danger: true, disabled: total === 0, onclick: () => (clearing = true) },
+    { label: t('wanted.options'), icon: 'options', end: true, onclick: () => (optioning = true) },
   ]}
-/>
-
-<div class="bar tools">
-  <h2>{t('menu.blocklist')}</h2>
-  <label class="field inline"><span>{t('act.sortBy')}</span>
-    <select class="input" value={sortKey} onchange={(e) => { sortKey = e.currentTarget.value; page = 1; void load(); }}>
-      {#each sorts as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
-    </select>
-  </label>
-  <button class="btn small" aria-label={direction === 'ascending' ? t('act.sortDescending') : t('act.sortAscending')} onclick={() => sortBy(sortKey)}><Icon name="sort" size={16} />{direction === 'ascending' ? t('act.ascending') : t('act.descending')}</button>
-</div>
+>
+  <Menu label={t('wanted.filter')} icon="filter" iconly active={protocol !== ''}>
+    {#each [['', t('log.all')], ['usenet', 'Usenet'], ['torrent', 'Torrent']] as [value, label] (value)}<MenuItem {label} on={protocol === value} onclick={() => ((protocol = value), (page = 1), load())} />{/each}
+  </Menu>
+</Toolbar>
 
 {#if error}
   <Notice>{t('blocklist.failed', { error })}</Notice>
 {:else if !items}
   <Skeleton rows={3} label={t('blocklist.loading')} />
 {:else if items.length === 0}
-  <p class="dim">{t('blocklist.empty')}</p>
+  <Notice kind="info">{t('blocklist.empty')}</Notice>
 {:else}
   <table class="list">
     <thead>
       <tr>
-        <th><span class="sr">{t('act.select')}</span></th>
-        <SortHead label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')} by={sorts[1].key} {...sort} />
-        {#if type === 'sonarr'}<th>{t('act.col.episode')}</th>{/if}
-        <SortHead label={t('act.col.sourceTitle')} by={'sourceTitle'} {...sort} />
-        <SortHead label={t('act.col.languages')} by={'languages'} {...sort} />
-        <SortHead label={t('act.col.quality')} by={'quality'} {...sort} />
-        <th>{t('act.col.customFormats')}</th>
-        <SortHead label={t('act.col.indexer')} by={'indexer'} {...sort} />
-        <SortHead label={t('act.col.date')} by={'date'} {...sort} />
-        <th><span class="sr">{t('act.actions')}</span></th>
+        <th><input type="checkbox" aria-label={t('act.selectAllShown')} checked={items.every((e) => chosen.includes(e.id))} onchange={(ev) => (chosen = ev.currentTarget.checked ? items!.map((e) => e.id) : [])} /></th>
+        {#if on('title')}<SortHead label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')} by={sorts[1].key} {...sort} />{/if}
+        {#if type === 'sonarr' && on('episode')}<th>{t('act.col.episode')}</th>{/if}
+        {#if on('sourceTitle')}<SortHead label={t('act.col.sourceTitle')} by={'sourceTitle'} {...sort} />{/if}
+        {#if on('languages')}<SortHead label={t('act.col.languages')} by={'languages'} {...sort} />{/if}
+        {#if on('quality')}<SortHead label={t('act.col.quality')} by={'quality'} {...sort} />{/if}
+        {#if on('formats')}<th>{t('act.col.customFormats')}</th>{/if}
+        {#if on('indexer')}<SortHead label={t('act.col.indexer')} by={'indexer'} {...sort} />{/if}
+        {#if on('date')}<SortHead label={t('act.col.date')} by={'date'} {...sort} />{/if}
+        <OptionsHead onoptions={() => (optioning = true)} />
       </tr>
     </thead>
     <tbody>
       {#each items as e (e.id)}
         <tr>
           <td><input type="checkbox" aria-label={t('act.selectItem', { name: e.sourceTitle })} checked={chosen.includes(e.id)} onchange={(ev) => toggle(e.id, ev.currentTarget.checked)} /></td>
-          <td data-label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')}>{#if blocklistRoute(type, instance.id, e)}<a class="link" href={hrefFor(blocklistRoute(type, instance.id, e)!)}>{blocklistTitle(e)}</a>{:else}{blocklistTitle(e)}{/if}</td>
-          {#if type === 'sonarr'}<td data-label={t('act.col.episode')}>{episodes ? episodeLabel(e.episodeIds, episodes) : '?'}</td>{/if}
-          <td data-label={t('act.col.sourceTitle')} class="msg">{e.sourceTitle}{#if e.message}<br /><small class="dim">{e.message}</small>{/if}</td>
-          <td data-label={t('act.col.languages')}>{blocklistLanguages(e)}</td>
-          <td data-label={t('act.col.quality')}>{blocklistQuality(e)}</td>
-          <td data-label={t('act.col.customFormats')}>{blocklistFormats(e)}</td>
-          <td data-label={t('act.col.indexer')}>{e.indexer ?? ''}</td>
-          <td data-label={t('act.col.date')}>{whenText(e.date)}</td>
+          {#if on('title')}<td data-label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')}>{#if blocklistRoute(type, instance.id, e)}<a class="link" href={hrefFor(blocklistRoute(type, instance.id, e)!)}>{blocklistTitle(e)}</a>{:else}{blocklistTitle(e)}{/if}</td>{/if}
+          {#if type === 'sonarr' && on('episode')}<td data-label={t('act.col.episode')}>{episodes ? episodeLabel(e.episodeIds, episodes) : '?'}</td>{/if}
+          {#if on('sourceTitle')}<td data-label={t('act.col.sourceTitle')} class="msg">{e.sourceTitle}{#if e.message}<br /><small class="dim">{e.message}</small>{/if}</td>{/if}
+          {#if on('languages')}<td data-label={t('act.col.languages')}><span class="badge">{blocklistLanguages(e)}</span></td>{/if}
+          {#if on('quality')}<td data-label={t('act.col.quality')}><span class="badge">{blocklistQuality(e)}</span></td>{/if}
+          {#if on('formats')}<td data-label={t('act.col.customFormats')}>{blocklistFormats(e)}</td>{/if}
+          {#if on('indexer')}<td data-label={t('act.col.indexer')}>{e.indexer ?? ''}</td>{/if}
+          {#if on('date')}<td data-label={t('act.col.date')} title={whenText(e.date)}>{dayCell(e.date)}</td>{/if}
           <td class="acts">
-            <button class="btn tool small ghost" aria-label={t('act.detailsOf', { name: e.sourceTitle })} title={t('diag.details')} onclick={() => { info = e; infoOpen = true; }}><Icon name="file" size={16} /></button>
-            <button class="btn tool small ghost" aria-label={t('blocklist.removeItem', { name: e.sourceTitle })} title={t('act.remove')} onclick={() => askRemove([e.id])}><Icon name="trash" size={16} /></button>
+            <button class="btn tool small ghost" aria-label={t('act.detailsOf', { name: e.sourceTitle })} title={t('diag.details')} onclick={() => { info = e; infoOpen = true; }}><Icon name="info" size={12} /></button>
+            <button class="btn tool small ghost" aria-label={t('blocklist.removeItem', { name: e.sourceTitle })} title={t('act.remove')} onclick={() => askRemove([e.id])}><Icon name="close" size={12} /></button>
           </td>
         </tr>
       {/each}
     </tbody>
   </table>
-  <div class="bar">
-    <button class="btn small" disabled={page <= 1} onclick={() => ((page -= 1), load())}>{t('pager.newer')}</button>
-    <span class="dim">{t('pager.page', { page, pages: Math.max(1, Math.ceil(total / 50)) })}</span>
-    <button class="btn small" disabled={page * 50 >= total} onclick={() => ((page += 1), load())}>{t('pager.older')}</button>
-  </div>
+  <Pager {page} pages={Math.max(1, Math.ceil(total / 50))} {total} onpage={(to) => ((page = to), load())} />
 {/if}
+
+<FieldPicker bind:open={optioning} title={t('library.tableOptions')} options={columns} value={fields} onchange={(next) => (fields = keepFields('blocklist', next))} />
 
 <ConfirmDialog bind:open title={t('blocklist.removeTitle')} label={t('act.remove')} danger onconfirm={remove}>
   <p>{clearText(instance.name || instance.id, removing.length)}</p>
@@ -188,7 +202,7 @@
 
 <Dialog bind:open={infoOpen} title={t('blocklist.entry')} wide>
   <dl class="details">
-    {#each info ? blocklistDetails(info) : [] as d (d.label)}
+    {#each info ? blocklistDetails(info) : [] as d}
       <dt>{d.label}</dt>
       <dd>{d.value}</dd>
     {/each}
@@ -203,17 +217,6 @@
 
   .acts {
     white-space: nowrap;
-  }
-
-  .inline {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--s2);
-    margin: 0;
-  }
-
-  .bar .btn {
-    min-height: var(--tap);
   }
 
   .details {
@@ -232,11 +235,4 @@
     overflow-wrap: anywhere;
   }
 
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 </style>

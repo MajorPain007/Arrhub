@@ -6,12 +6,13 @@
   import RiskyDialog from './RiskyDialog.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
+  import { languageOptions } from '../lib/applang.ts';
   import { advanced } from '../lib/advanced.svelte.ts';
-  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, shownValue, toConfig, type Config } from '../lib/config.ts';
+  import { draftOfConfig, fieldsOf, groupsOf, hostFieldsOf, shownFields, shownValue, toConfig, type Config, type Option } from '../lib/config.ts';
   import { movesApp, riskyChanges } from '../lib/host.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { examplesPath } from '../lib/naming.ts';
-  import { has, t } from '../lib/i18n.ts';
+  import { examplesOf, examplesPath } from '../lib/naming.ts';
+  import { t } from '../lib/i18n.ts';
   import { offer } from '../lib/pagetools.svelte.ts';
   import { failuresFor, otherFailures, type Failure } from '../lib/schema.ts';
   import { apiBase } from '../lib/system.ts';
@@ -34,12 +35,15 @@
   let latest = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  let fields = $derived(config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)) : []);
+  let languages = $state<Option[]>([]);
+  let fields = $derived(
+    config ? (isHost ? hostFieldsOf(config, instance.type) : fieldsOf(config, instance.type, undefined, path)).map((f) => (languages.length && /^(ui|movieInfo)Language$/.test(f.key) ? { ...f, kind: 'select' as const, options: languages } : f)) : [],
+  );
   $effect(() => {
     dirty = config !== null && JSON.stringify(draft) !== start;
   });
   let editable = $derived(fields.filter((f) => !isHost || f.key !== 'apiKey'));
-  let groups = $derived(groupsOf(shownFields(editable.map((f) => (failuresFor(failures, f.key).length ? { ...f, advanced: false } : f)), draft, advanced.on)));
+  let groups = $derived(groupsOf(shownFields(fields.map((f) => (failuresFor(failures, f.key).length ? { ...f, advanced: false } : f)), draft, advanced.on)));
   let titled = $derived(groups.length > 1 || groups[0]?.title !== t('fi.group.options'));
   let inputs = $state<Record<string, HTMLInputElement | null>>({});
   let tokenKey = $state('');
@@ -53,6 +57,7 @@
 
   async function load() {
     try {
+      if (path === 'ui') languages = await languageOptions(instance);
       config = await request<Config>('GET', `${base}/config/${path}`);
       draft = draftOfConfig(config);
       start = JSON.stringify(draft);
@@ -117,7 +122,6 @@
 
   offer(() => ({ dirty, busy, save: submit }));
 
-  const hasText = (v: unknown) => typeof v === 'string' && v !== '';
 </script>
 
 {#if !(embedded && config && groups.length === 0)}
@@ -131,11 +135,14 @@
   <Skeleton rows={4} label={t('arr.loading', { name: label })} />
 {:else}
   <form onsubmit={(e) => (e.preventDefault(), submit())} novalidate>
-    {#each groups as g (g.title)}
+    {#each groups as g}
       {#if titled}<h3>{g.title}</h3>{/if}
       {#each g.fields as f (f.key)}
         {@const errs = failuresFor(failures, f.key)}
-        <div class="field" class:invalid={errs.length > 0}>
+        {#if isHost && f.key === 'apiKey'}
+          <ResetKey {instance} />
+        {:else}
+        <div class="field" class:slim={path !== 'mediamanagement' && path !== 'naming'} class:invalid={errs.length > 0}>
           {#if f.kind === 'checkbox'}
             <label class="check"><input type="checkbox" checked={draft[f.key] === true} onchange={(e) => ((draft[f.key] = e.currentTarget.checked), changed())} /> {f.label}</label>
           {:else}
@@ -150,6 +157,7 @@
                 <input
                   id="cfg-{f.key}"
                   class="input"
+                  class:mono={isFormat(f.key)}
                   type={f.kind === 'number' ? 'number' : f.kind === 'secret' ? 'password' : 'text'}
                   autocomplete="off"
                   autocapitalize="none"
@@ -163,28 +171,16 @@
               </div>
             {/if}
           {/if}
-          {#if f.risky}<small class="warn">{t('risky.field')}</small>{/if}
-          {#if f.help}<small class="dim">{f.help}</small>{/if}
-          {#if f.warn}<small class="warn">{f.warn}</small>{/if}
+          {#each [f.help, f.more].filter(Boolean) as h (h)}<small class="dim">{h}</small>{/each}
+          {#each path === 'naming' ? examplesOf(f.key, examples) : [] as x}<small class="dim" aria-live="polite">{t(x.label)}: {x.text}</small>{/each}
+          {#each [f.warn, f.note].filter(Boolean) as w (w)}<small class="warn">{w}</small>{/each}
           {#each errs as x, i (i)}<small class="error">{x.errorMessage}</small>{/each}
         </div>
+        {/if}
       {/each}
     {/each}
 
-    {#if path === 'naming'}
-      <h3>{t('naming.examples')}</h3>
-      {#if Object.entries(draft).some(([k, v]) => k.startsWith('rename') && v === false)}<p class="dim">{t('naming.renameOff')}</p>{/if}
-      {#if exampleError}<Notice>{t('naming.examplesFailed', { error: exampleError })}</Notice>{/if}
-      <dl class="examples" aria-live="polite">
-        {#each Object.entries(examples).filter(([, v]) => hasText(v)) as [k, v] (k)}
-          {@const name = `naming.${k}`}
-          <dt>{has(name) ? t(name) : k}</dt>
-          <dd>{v}</dd>
-        {/each}
-      </dl>
-    {/if}
-
-    {#if isHost && 'apiKey' in config}<ResetKey {instance} />{/if}
+    {#if exampleError}<Notice>{t('naming.examplesFailed', { error: exampleError })}</Notice>{/if}
 
     {#each general as f, i (i)}<Notice>{f.errorMessage}</Notice>{/each}
     {#if message}<Notice>{message}</Notice>{/if}
@@ -209,21 +205,6 @@
   .bar h3 {
     flex: 1;
     margin: 0;
-  }
-
-  .examples {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--s1) var(--s3);
-  }
-
-  dt {
-    color: var(--dim);
-    text-transform: capitalize;
-  }
-
-  dd {
-    overflow-wrap: anywhere;
   }
 
   .invalid .input {
@@ -251,11 +232,5 @@
 
   .unit {
     color: var(--dim);
-  }
-
-  @media (max-width: 480px) {
-    .examples {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

@@ -1,5 +1,4 @@
 import type { Call } from './activity.ts';
-import { command } from './wanted.ts';
 
 export type CollectionMovie = { tmdbId: number; title: string; year: number; isExisting: boolean; raw: Record<string, unknown> };
 
@@ -16,6 +15,7 @@ export type CollectionRow = {
   rootFolderPath: string;
   minimumAvailability: string;
   tags: number[];
+  genres: string[];
   movies: CollectionMovie[];
   raw: Record<string, unknown>;
 };
@@ -48,6 +48,7 @@ function rowOf(r: Record<string, unknown>): CollectionRow {
     rootFolderPath: String(r.rootFolderPath ?? ''),
     minimumAvailability: String(r.minimumAvailability ?? ''),
     tags: (r.tags as number[] | undefined) ?? [],
+    genres: [...new Set(movies.flatMap((m) => (Array.isArray(m.raw.genres) ? m.raw.genres.map(String) : [])))].slice(0, 3),
     movies,
     raw: r,
   };
@@ -59,10 +60,8 @@ export const collectionRows = (raw: Record<string, unknown>[]): CollectionRow[] 
 
 export const collectionEditCall = (instance: string, row: CollectionRow, edit: Edit): Call => ({ method: 'PUT', path: `${collectionsUrl(instance)}/${row.id}`, body: { ...row.raw, ...edit } });
 
-export function collectionSearchCall(instance: string, row: CollectionRow, library: { id: number; tmdbId: number; monitored: boolean; hasFile: boolean }[]): Call | null {
-  const tmdb = new Set(row.movies.map((m) => m.tmdbId));
-  const movieIds = library.filter((m) => tmdb.has(m.tmdbId) && m.monitored && !m.hasFile).map((m) => m.id);
-  return movieIds.length ? command(instance, { name: 'MoviesSearch', movieIds }) : null;
-}
+export type CollectionChange = Edit & { monitorMovies?: boolean };
+
+export const collectionsEditCall = (instance: string, collectionIds: number[], change: CollectionChange): Call => ({ method: 'PUT', path: collectionsUrl(instance), body: { collectionIds, ...change } });
 
 export const libraryByTmdb = (library: { id: number; tmdbId: number }[]): Map<number, number> => new Map(library.map((m) => [m.tmdbId, m.id]));

@@ -118,7 +118,7 @@
 {/if}
 </section>
 
-<Dialog bind:open title={name ? t('arr.editName', { name }) : t('sab.sort.add')} {busy}>
+<Dialog bind:open title={name ? t('arr.editName', { title: name }) : t('sab.sort.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
     <div class="field"><label for="sort-name">{t('common.name')}</label><input id="sort-name" class="input" bind:value={draft.name} disabled={!!name} autocomplete="off" /></div>
     <div class="field"><label class="check"><input type="checkbox" bind:checked={draft.is_active} /> {t('sab.sort.active')}</label></div>
@@ -145,7 +145,7 @@
     </div>
     <details class="key">
       <summary>{t('sab.key.label')}</summary>
-      {#each sortPatternKey() as g (g.label)}
+      {#each sortPatternKey() as g}
         <table class="list">
           <thead><tr><th>{g.label}</th><th>{t('sab.sort.pattern')}</th><th>{t('sab.sort.result')}</th></tr></thead>
           <tbody>
@@ -163,7 +163,7 @@
   </form>
 </Dialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: String(removing?.name ?? '') })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: String(removing?.name ?? '') })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('sab.sort.deleteText')}</p>
 </ConfirmDialog>
 

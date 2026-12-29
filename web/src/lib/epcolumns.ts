@@ -32,8 +32,6 @@ const inOrder = (list: string[]) => episodeColumns.map((c) => c.key).filter((k) 
 
 export const storedEpisodeColumns = (raw: string | null): string[] => inOrder(known(episodeColumns.map((c) => c.key), raw, []));
 
-export const toggleEpisodeColumn = (list: string[], key: string): string[] => inOrder(list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
-
 const names = (list?: { name?: string }[]) => (list ?? []).map((x) => x.name).filter(Boolean).join(', ');
 
 export function episodeCell(key: string, e: Episode): string {

@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte';
   import Dialog from './Dialog.svelte';
   import PasswordDialog from './PasswordDialog.svelte';
+  import PowerDialog from './PowerDialog.svelte';
   import TwoFactor from './TwoFactor.svelte';
   import SearchBox from './SearchBox.svelte';
   import type { AuthStatus } from '../lib/auth.ts';
@@ -14,11 +15,16 @@
   import { look } from '../lib/look.svelte.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
+  import type { Power } from '../lib/system.ts';
 
   let { title, status, instances, onlogout, onstatus, current }: { title: string; status: AuthStatus; instances: Instance[] | null; onlogout: () => void; onstatus: () => Promise<void>; current: string } = $props();
   let userOpen = $state(false);
   let passwordOpen = $state(false);
   let mfaOpen = $state(false);
+  let powerOpen = $state(false);
+  let power = $state<Power>('restart');
+  let signedIn = $derived(status.mode !== 'none' && !!status.username);
+  let app = $derived(instances?.find((i) => i.id === current));
   let banner = $state(false);
   let bar: HTMLElement | undefined = $state();
   let barWidth = $state(0);
@@ -71,14 +77,21 @@
   <h1>{title}</h1>
   <Guard small><SearchBox {instances} {current} {compact} {mid} /></Guard>
   <Guard small><ActivityBadge tight={mid} {tiny} /></Guard>
-  {#if status.mode !== 'none' && status.username}
+  {#if signedIn || app}
     <div class="user">
-      <button class="btn ghost" aria-label={status.username} aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}><span class="name">{status.username}</span><Icon name="chevron" size={16} /></button>
+      <button class="btn ghost" aria-label={status.username || t('header.menu')} title={status.username || t('header.menu')} aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}><Icon name="user" /></button>
       {#if userOpen}
         <div class="dropdown" role="menu">
-          <button role="menuitem" onclick={() => (passwordOpen = true)}>{t('header.changePassword')}</button>
-          {#if !status.twoFactor}<button role="menuitem" onclick={() => (mfaOpen = true)}>{t('mfa.enable')}</button>{/if}
-          <button role="menuitem" onclick={onlogout}>{t('header.logout')}</button>
+          {#if app}
+            <button role="menuitem" onclick={() => ((power = 'restart'), (powerOpen = true))}><Icon name="history" /> {t('power.restart')}</button>
+            <button role="menuitem" onclick={() => ((power = 'shutdown'), (powerOpen = true))}><Icon name="power" /> {t('power.shutdown')}</button>
+          {/if}
+          {#if app && signedIn}<hr />{/if}
+          {#if signedIn}
+            <button role="menuitem" onclick={() => (passwordOpen = true)}><Icon name="edit" /> {t('header.changePassword')}</button>
+            {#if !status.twoFactor}<button role="menuitem" onclick={() => (mfaOpen = true)}><Icon name="user" /> {t('mfa.enable')}</button>{/if}
+            <button role="menuitem" onclick={onlogout}><Icon name="logout" /> {t('header.logout')}</button>
+          {/if}
         </div>
       {/if}
     </div>
@@ -91,6 +104,7 @@
   </div>
 {/if}
 
+{#if app}<PowerDialog bind:open={powerOpen} instance={app} {power} />{/if}
 <PasswordDialog bind:open={passwordOpen} />
 <Dialog bind:open={mfaOpen} guard title={t('mfa.title')}><TwoFactor enabled={!!status.twoFactor} onchange={onstatus} /></Dialog>
 
@@ -135,18 +149,7 @@
     position: relative;
   }
 
-  .user .name {
-    max-width: 96px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   @media (min-width: 769px) {
-    .squeeze .user .name {
-      display: none;
-    }
-
     .squeeze h1 {
       min-width: 0;
       max-width: 40px;
@@ -168,7 +171,17 @@
     box-shadow: 0 8px 24px var(--shade);
   }
 
+  .dropdown hr {
+    width: 100%;
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--line2);
+  }
+
   .dropdown button {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
     min-height: var(--tap);
     padding: var(--s2) var(--s3);
     border: 0;

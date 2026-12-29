@@ -18,7 +18,7 @@
   }
 </script>
 
-<div class="field">
+<div class="field slim">
   <span>{t('resetkey.label')}</span>
   <div class="actions"><button type="button" class="btn small" onclick={() => (open = true)}>{t('resetkey.button')}</button></div>
   {#if adopted === true}

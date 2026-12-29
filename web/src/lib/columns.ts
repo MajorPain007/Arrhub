@@ -1,6 +1,6 @@
 import { dateText, numberText, sizeText } from './format.ts';
 import { columnLabel, type LibDownload, type LibItem } from './library.ts';
-import { has, t } from './i18n.ts';
+import { has, t, type Key } from './i18n.ts';
 import { capital, runtimeText, stateText } from './facts.ts';
 import { known } from './pick.ts';
 import type { ArrType } from './wanted.ts';
@@ -50,14 +50,22 @@ const info: Record<ArrType, string[]> = {
   radarr: ['year', 'studio', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags', 'progress'],
 };
 
-function infoLabel(key: string): string {
-  const own = `lib.info.${key}`;
-  return has(own) ? t(own) : columnLabel(key);
-}
-
 const cardInfo = ['title', 'monitored'];
 
-export const infoOptions = (type: ArrType): { key: string; label: string }[] => [...cardInfo, ...info[type]].map((key) => ({ key, label: infoLabel(key) }));
+const posterInfo: Record<ArrType, string[]> = {
+  sonarr: ['progress', 'title', 'monitored', 'profile', 'tags'],
+  radarr: ['progress', 'title', 'monitored', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags'],
+};
+
+export type InfoOption = { key: string; label: string; help: string };
+
+export function infoOptions(type: ArrType, poster: boolean): InfoOption[] {
+  const keys = poster ? posterInfo[type] : [...cardInfo, ...info[type]];
+  return keys.map((key) => {
+    const help = [`lib.showHelp.${key}`, `lib.showHelp.${key}.${type}`].find(has);
+    return { key, label: t(`lib.show.${key}` as Key), help: poster && help ? t(help as Key) : '' };
+  });
+}
 
 export const infoKey = (type: ArrType) => `arrhub.library.info.${type}`;
 

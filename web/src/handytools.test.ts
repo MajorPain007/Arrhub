@@ -1,12 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyAfter, read, rules, styleOf } from './testkit.ts';
+import { mediaBlocks, read, rules, styleOf } from './testkit.ts';
 
-function mobile(css: string): { selector: string; body: string }[] {
-  const at = css.indexOf('@media (max-width: 768px)');
-  if (at < 0) return [];
-  return rules(bodyAfter(css, css.indexOf('{', at)));
-}
+const mobile = (css: string) => rules(mediaBlocks(css).filter((b) => b.query.trim() === '(max-width: 768px)').map((b) => b.css).join('\n'));
 
 const find = (rs: { selector: string; body: string }[], test: (s: string) => boolean) => rs.filter((r) => test(r.selector)).map((r) => r.body).join('\n');
 
@@ -25,6 +21,6 @@ test('library rows are two-column cards on phones', () => {
 });
 
 test('menu and icon know more', () => {
-  assert.match(read('components/Menu.svelte'), /icon:[^;]*'more'/);
-  assert.match(read('components/Icon.svelte'), /\bmore\b/);
+  assert.match(read('components/Menu.svelte'), /icon\?:[^;]*'more'/);
+  assert.match(read('lib/icons.ts'), /\bmore\b/);
 });

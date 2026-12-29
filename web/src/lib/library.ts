@@ -103,7 +103,7 @@ export type SortKey = string;
 export type SortContext = { profiles: Map<number, string>; tags: Map<number, string> };
 
 const sortKeys: Record<ArrType, string[]> = {
-  sonarr: ['monitored', 'title', 'network', 'language', 'profile', 'next', 'previous', 'added', 'seasons', 'episodes', 'count', 'latest', 'path', 'size', 'tags', 'rating', 'year'],
+  sonarr: ['monitored', 'title', 'network', 'language', 'profile', 'next', 'previous', 'added', 'seasons', 'episodes', 'count', 'latest', 'path', 'size', 'tags', 'rating'],
   radarr: ['monitored', 'title', 'studio', 'profile', 'added', 'year', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'popularity', 'path', 'size', 'certification', 'originalTitle', 'language', 'runtime', 'minAvailability', 'collection', 'tags'],
 };
 
@@ -114,7 +114,7 @@ const columnOnly: Record<ArrType, string[]> = {
 
 export const columnLabel = (key: string): string => t(`lib.col.${key}` as Key);
 
-export const sortOptions = (type: ArrType): { key: SortKey; label: string }[] => sortKeys[type].map((key) => ({ key, label: columnLabel(key) }));
+export const sortOptions = (type: ArrType): { key: SortKey; label: string }[] => sortKeys[type].map((key) => ({ key, label: key === 'size' ? t('lib.sort.size') : columnLabel(key) }));
 
 export const sortStoreKey = (type: ArrType) => `arrhub.library.sort.${type}`;
 
@@ -500,6 +500,10 @@ export const bulkEditDefaults = () => ({ moveFiles: false });
 export const bulkDeleteDefaults = () => ({ exclusion: false });
 
 export const holdMs = 450;
+
+export const posterSizes = { small: 108, medium: 127, large: 152 };
+export type PosterSize = keyof typeof posterSizes;
+export const posterSize = (tile: number): PosterSize => (tile < 118 ? 'small' : tile < 140 ? 'medium' : 'large');
 
 export const tileRange = { min: 80, max: 320 };
 

@@ -361,7 +361,7 @@ func (a *api) fetchHistory(ctx context.Context, in config.Instance, n int, extra
 			it.Title = it.Release
 		}
 		if rec.Episode != nil {
-			it.Episode = fmt.Sprintf("S%02dE%02d", rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber)
+			it.Episode = fmt.Sprintf("%dx%02d", rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber)
 			it.EpisodeTitle = a.scrub(rec.Episode.Title)
 		}
 		h.items = append(h.items, it)

@@ -97,7 +97,7 @@
 {/if}
 </section>
 
-<Dialog bind:open title={name ? t('arr.editName', { name }) : t('sab.cat.add')} {busy}>
+<Dialog bind:open title={name ? t('arr.editName', { title: name }) : t('sab.cat.add')} {busy}>
   <form onsubmit={(e) => (e.preventDefault(), save())} novalidate>
     <div class="field"><label for="cat-name">{t('common.name')}</label><input id="cat-name" class="input" bind:value={draft.name} disabled={!!name} autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
     <div class="field">
@@ -124,6 +124,6 @@
   </form>
 </Dialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: String(removing?.name ?? '') })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: String(removing?.name ?? '') })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('sab.cat.deleteText')}</p>
 </ConfirmDialog>

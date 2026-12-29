@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
@@ -6,13 +7,17 @@
   import { poll } from '../lib/poll.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { t } from '../lib/i18n.ts';
-  import { apiBase, commandCall, commandState, durationText, intervalText, whenText } from '../lib/system.ts';
+  import { apiBase, commandCall, commandState, durationText, intervalText, whenText, type Tone } from '../lib/system.ts';
+  import { sinceText } from '../lib/format.ts';
 
   type Task = { id: number; name: string; taskName: string; interval: number; lastExecution: string; nextExecution: string; lastDuration: string };
-  type Command = { id: number; name: string; commandName: string; status: string; result?: string; queued: string; duration?: string; message?: string };
+  type Command = { id: number; name: string; commandName: string; status: string; result?: string; queued: string; started?: string; ended?: string; trigger?: string; duration?: string; message?: string };
 
   let { instance }: { instance: Instance } = $props();
   let base = $derived(apiBase(instance.id, instance.type));
+
+  const stateIcon: Record<Tone, 'check' | 'close' | 'refresh' | 'pause'> = { ok: 'check', err: 'close', busy: 'refresh', dim: 'pause' };
+  const nextText = (at: string) => (Date.parse(at) > Date.now() ? sinceText(at) : t('tasks.now'));
 
   let tasks = $state<Task[] | null>(null);
   let commands = $state<Command[]>([]);
@@ -57,7 +62,7 @@
   $effect(() => poll(loadCommands, 3000));
 </script>
 
-<div class="bar"><h2>{t('section.tasks')}</h2></div>
+<div class="bar"><h2>{t('tasks.scheduled')}</h2></div>
 
 {#if error}
   <Notice>{t('arr.loadFailed', { name: t('section.tasks'), error })}</Notice>
@@ -71,10 +76,10 @@
         <tr>
           <td data-label={t('tasks.task')}>{task.name}</td>
           <td data-label={t('tasks.interval')}>{intervalText(task.interval)}</td>
-          <td data-label={t('tasks.last')}>{whenText(task.lastExecution)}</td>
+          <td data-label={t('tasks.last')} title={whenText(task.lastExecution)}>{task.interval ? sinceText(task.lastExecution) : '-'}</td>
           <td data-label={t('tasks.lastDuration')}>{durationText(task.lastDuration)}</td>
-          <td data-label={t('tasks.next')}>{whenText(task.nextExecution)}</td>
-          <td class="end"><button class="btn small" onclick={() => run(task)}>{t('tasks.run')}</button></td>
+          <td data-label={t('tasks.next')} title={whenText(task.nextExecution)}>{task.interval ? nextText(task.nextExecution) : '-'}</td>
+          <td class="end"><button class="btn ghost row" title={t('tasks.run')} aria-label="{t('tasks.run')} {task.name}" onclick={() => run(task)}><Icon name="refresh" size={12} /></button></td>
         </tr>
       {/each}
     </tbody>
@@ -86,15 +91,17 @@
   <p class="dim">{t('tasks.noCommands')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>{t('tasks.command')}</th><th>{t('tasks.queued')}</th><th>{t('tasks.duration')}</th><th>{t('arr.status')}</th></tr></thead>
+    <thead><tr><th class="icons"><span class="sr">{t('arr.status')}</span></th><th>{t('tasks.command')}</th><th>{t('tasks.queued')}</th><th>{t('tasks.started')}</th><th>{t('tasks.ended')}</th><th>{t('tasks.duration')}</th></tr></thead>
     <tbody>
       {#each commands as c (c.id)}
         {@const s = commandState(c)}
         <tr>
+          <td class="icons" data-label={t('arr.status')}><Icon name={c.trigger === 'manual' ? 'user' : c.trigger === 'scheduled' ? 'clock' : 'rocket'} /> <span class={s.tone} title={s.label}><Icon name={stateIcon[s.tone]} /></span><span class="sr">{s.label}</span></td>
           <td data-label={t('tasks.command')}>{c.commandName || c.name}{#if c.message}<br /><small class="dim">{c.message}</small>{/if}</td>
-          <td data-label={t('tasks.queued')}>{whenText(c.queued)}</td>
-          <td data-label={t('tasks.duration')}>{durationText(c.duration)}</td>
-          <td data-label={t('arr.status')}><span class="badge" class:ok={s.tone === 'ok'} class:err={s.tone === 'err'}>{s.label}</span></td>
+          <td data-label={t('tasks.queued')} title={whenText(c.queued)}>{sinceText(c.queued)}</td>
+          <td data-label={t('tasks.started')} title={whenText(c.started)}>{sinceText(c.started ?? '')}</td>
+          <td data-label={t('tasks.ended')} title={whenText(c.ended)}>{sinceText(c.ended ?? '')}</td>
+          <td data-label={t('tasks.duration')}>{c.duration ? durationText(c.duration) : ''}</td>
         </tr>
       {/each}
     </tbody>
@@ -102,11 +109,17 @@
 {/if}
 
 <style>
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .icons {
+    width: 50px;
+    white-space: nowrap;
   }
+
+  .ok {
+    color: var(--ok);
+  }
+
+  .err {
+    color: var(--err);
+  }
+
 </style>

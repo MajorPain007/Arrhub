@@ -32,7 +32,7 @@ func TestWidgetNextAppointmentWorksInATimeZoneEastOfUTC(t *testing.T) {
 	})
 	e := newEnv(t)
 	addInstance(t, e, "tv", "sonarr", "TV", up.URL, sonarrKey)
-	if got := wgGet(t, e); got.NextTitle != "Zeta S01E02" {
-		t.Errorf("nextTitle = %q, want %q", got.NextTitle, "Zeta S01E02")
+	if got := wgGet(t, e); got.NextTitle != "Zeta 1x02" {
+		t.Errorf("nextTitle = %q, want %q", got.NextTitle, "Zeta 1x02")
 	}
 }

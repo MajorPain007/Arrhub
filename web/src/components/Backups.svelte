@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
@@ -9,7 +10,7 @@
   import { t } from '../lib/i18n.ts';
   import { offer } from '../lib/pagetools.svelte.ts';
   import { sizeText } from '../lib/format.ts';
-  import { apiBase, backupPath, backupType, commandCall, deleteBackupCall, powerCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
+  import { apiBase, backupPath, backupType, commandCall, dayCell, deleteBackupCall, powerCall, restoreCall, restoreUploadPath, restoreVerdict, uploadProblem, whenText } from '../lib/system.ts';
 
   type Backup = { id: number; name: string; type: string; size: number; time: string };
 
@@ -147,19 +148,13 @@
 
   offer(() => ({
     tools: [
-      { label: t('backup.create'), icon: 'save', disabled: busy || waiting, onclick: create },
+      { label: t('backup.create'), icon: 'zip', disabled: busy || waiting, onclick: create },
       { label: t('backup.restoreFile'), icon: 'history', disabled: busy || waiting, onclick: () => picker.click() },
     ],
   }));
 </script>
 
-<div class="bar tools">
-  <h2>{t('backup.title')}</h2>
-  <button class="btn" disabled={busy || waiting} onclick={() => picker.click()}>{t('backup.restoreFile')}</button>
-  <button class="btn primary" disabled={busy || waiting} onclick={create}>{busy ? t('common.working') : t('backup.create')}</button>
-  <input bind:this={picker} class="file" type="file" accept=".zip,application/zip" aria-label={t('backup.file')} onchange={picked} />
-</div>
-<p class="dim">{t('backup.intro')}</p>
+<input bind:this={picker} class="file" type="file" accept=".zip,application/zip" aria-label={t('backup.file')} onchange={picked} />
 
 {#if after}<Notice kind={after.kind === 'ok' ? 'ok' : after.kind === 'wait' ? 'info' : 'error'}>{after.text}</Notice>{/if}
 
@@ -171,18 +166,17 @@
   <p class="dim">{t('backup.none')}</p>
 {:else}
   <table class="list">
-    <thead><tr><th>{t('common.name')}</th><th>{t('arr.type')}</th><th>{t('backup.size')}</th><th>{t('backup.created')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
+    <thead><tr><th class="icons"><span class="sr">{t('arr.type')}</span></th><th>{t('common.name')}</th><th>{t('backup.size')}</th><th>{t('log.time')}</th><th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
     <tbody>
       {#each items as b (b.id)}
         <tr>
-          <td class="long" data-label={t('common.name')}>{b.name}</td>
-          <td data-label={t('arr.type')}>{backupType(b.type)}</td>
+          <td class="icons" title={backupType(b.type)}><Icon name={b.type === 'manual' ? 'user' : b.type === 'update' ? 'updates' : 'clock'} /><span class="sr">{backupType(b.type)}</span></td>
+          <td class="long" data-label={t('common.name')}><button class="btn linkish" onclick={() => download(b)}>{b.name}</button></td>
           <td data-label={t('backup.size')}>{sizeText(b.size)}</td>
-          <td data-label={t('backup.created')}>{whenText(b.time)}</td>
+          <td data-label={t('log.time')} title={whenText(b.time)}>{dayCell(b.time)}</td>
           <td class="end">
-            <button class="btn small" onclick={() => download(b)}>{t('backup.download')}</button>
-            <button class="btn small" disabled={waiting} onclick={() => ((restoring = b), (restoreOpen = true))}>{t('backup.restore')}</button>
-            <button class="btn small danger" disabled={waiting} onclick={() => ((removing = b), (removeOpen = true))}>{t('common.delete')}</button>
+            <button class="btn ghost row" title={t('backup.restore')} aria-label="{t('backup.restore')} {b.name}" disabled={waiting} onclick={() => ((restoring = b), (restoreOpen = true))}><Icon name="history" size={12} /></button>
+            <button class="btn ghost row" title={t('common.delete')} aria-label="{t('common.delete')} {b.name}" disabled={waiting} onclick={() => ((removing = b), (removeOpen = true))}><Icon name="trash" size={12} /></button>
           </td>
         </tr>
       {/each}
@@ -198,20 +192,17 @@
   <p>{t('backup.uploadText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
-<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { name: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
+<ConfirmDialog bind:open={removeOpen} title={t('arr.deleteTitle', { title: removing?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('backup.removeText', { instance: instance.name || instance.id })}</p>
 </ConfirmDialog>
 
 <style>
+  .icons {
+    width: 30px;
+  }
+
   .file {
     display: none;
   }
 
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 </style>

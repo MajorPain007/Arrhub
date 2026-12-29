@@ -177,8 +177,8 @@ func TestWidgetSumsOnlyInstancesThatAreShownOnTheDashboard(t *testing.T) {
 func TestWidgetNextAppointmentIgnoresDashboardHidingButHonoursCalendarHiding(t *testing.T) {
 	s := newWidgetSetup(t)
 	got := wgGet(t, s.e)
-	if got.NextTitle != "Alpha S02E04" {
-		t.Errorf("nextTitle = %q, want %q (anime is hidden on the dashboard only, quiet is hidden in the calendar)", got.NextTitle, "Alpha S02E04")
+	if got.NextTitle != "Alpha 2x04" {
+		t.Errorf("nextTitle = %q, want %q (anime is hidden on the dashboard only, quiet is hidden in the calendar)", got.NextTitle, "Alpha 2x04")
 	}
 	at, err := time.Parse(time.RFC3339, got.NextDate)
 	if err != nil {

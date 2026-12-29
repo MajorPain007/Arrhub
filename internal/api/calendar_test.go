@@ -165,7 +165,7 @@ func TestCalendarCopiesFields(t *testing.T) {
 	r := getCalendar(t, s.e, calendarNovember)
 
 	ep := calendarFind(t, r, "tv", 1, "")
-	if ep.Type != "sonarr" || ep.Kind != "episode" || ep.Title != "Zeta" || ep.Episode != "S01E02" || ep.EpisodeTitle != "Ep Two" {
+	if ep.Type != "sonarr" || ep.Kind != "episode" || ep.Title != "Zeta" || ep.Episode != "1x02" || ep.EpisodeTitle != "Ep Two" {
 		t.Errorf("episode = %+v", ep)
 	}
 	if ep.SeriesID != 5 || ep.MovieID != 0 || ep.ID != 1 || ep.Date != "2026-11-20T01:00:00Z" {
@@ -173,7 +173,7 @@ func TestCalendarCopiesFields(t *testing.T) {
 	}
 
 	an := calendarFind(t, r, "anime", 11, "")
-	if an.Title != "Alpha" || an.Episode != "S02E04" || an.EpisodeTitle != "Cour" || an.SeriesID != 7 {
+	if an.Title != "Alpha" || an.Episode != "2x04" || an.EpisodeTitle != "Cour" || an.SeriesID != 7 {
 		t.Errorf("anime episode = %+v", an)
 	}
 

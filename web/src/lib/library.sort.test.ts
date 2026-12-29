@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as lib from './library.ts';
 
-const sonarrKeys = 'monitored title network language profile next previous added seasons episodes count latest path size tags rating year'.split(' ');
+const sonarrKeys = 'monitored title network language profile next previous added seasons episodes count latest path size tags rating'.split(' ');
 const radarrKeys = 'monitored title studio profile added year inCinemas digital physical tmdb imdb tomato trakt popularity path size certification originalTitle language runtime minAvailability collection tags'.split(' ');
 
 const sonarr = (rows: Record<string, unknown>[]) =>
@@ -14,7 +14,7 @@ const order = (items: lib.LibItem[], key: string, dir: 'asc' | 'desc' = 'asc', c
 
 test('sortOptions lists the Sonarr keys in order', () => {
   const o = lib.sortOptions('sonarr');
-  assert.equal(o.length, 17);
+  assert.equal(o.length, sonarrKeys.length);
   assert.deepEqual(o.map((x) => x.key), sonarrKeys);
   assert.equal(o[0].label, 'Monitored/Status');
   assert.equal(o.find((x) => x.key === 'count')?.label, 'Episode Count');

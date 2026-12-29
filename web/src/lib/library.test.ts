@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useLang } from './i18n.ts';
 import { bulkDeleteCall, clampTile, factsOf, fanartUrl, progressOf, pinchTile, storedView, views, storedTile, tileRange, wheelTile, bulkDeleteDefaults, bulkEditCall, bulkEditDefaults, filterItems, hasChange, latestHead, jumpTargets, libraryOrder, letterOf, libraryItems, libraryStats, libraryUrls, loadLists, noFilter, rssSyncCall, sortItems, sortOptions, statuses, updateAllCall, type BulkChange, type LibItem } from './library.ts';
+import { germanApps } from '../lang/apps.sample.ts';
 
 const item = (o: Partial<LibItem>): LibItem => ({
   id: 1, title: 'A', year: 2000, status: 'ended', monitored: true, added: '2020-01-01T00:00:00Z', size: 0, profileId: 1, tagIds: [], missing: false, info: '', episodes: 0, files: 0, overview: '', maker: '', seasons: 0, banner: false, logo: false, next: '', ...o,
@@ -98,7 +99,7 @@ test('statuses lists each status once, sorted', () => {
 
 test('the header shows the latest title, else a loading, error or empty text', () => {
   assert.deepEqual(latestHead('ready', 'Show'), { eyebrow: 'Latest addition', title: 'Show' });
-  assert.equal(latestHead('loading').title, 'Loading…');
+  assert.equal(latestHead('loading').title, 'Loading');
   assert.equal(latestHead('unreachable').title, 'The libraries could not be loaded');
   assert.equal(latestHead('ready').title, 'Nothing yet');
 });
@@ -321,7 +322,7 @@ test('rss sync encodes the instance id', () => {
 });
 
 test('sort options list the fields of the original per type', () => {
-  assert.equal(sortOptions('sonarr').length, 17);
+  assert.equal(sortOptions('sonarr').length, 16);
   assert.equal(sortOptions('radarr')[0].key, 'monitored');
   assert.deepEqual(sortOptions('sonarr').slice(1, 3), [{ key: 'title', label: 'Title' }, { key: 'network', label: 'Network' }]);
 });
@@ -478,7 +479,7 @@ test('the library order lists ids by title ascending like the title sort', () =>
 });
 
 test('library texts follow the language with German plurals', () => {
-  useLang('de');
+  useLang('de', germanApps);
   try {
     assert.deepEqual(sortOptions('radarr').slice(0, 3).map((o) => o.label), ['Überwacht/Status', 'Titel', 'Studio']);
     assert.deepEqual(views.slice(0, 2).map((v) => v.label), ['Tabelle', 'Poster']);

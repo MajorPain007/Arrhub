@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 
 const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
-test('a search result that is in the library is one link with poster, title and the In library mark', () => {
+test('the title of a search result in the library links to it, any other opens the Add dialog', () => {
   const list = read('components/ResultList.svelte');
-  assert.match(list, /<a class="hit" href=\{known\.href\} aria-label="[^"]*">\s*<Poster[^>]*\/>\s*\{@render text\(r\)\}\s*<span class="badge ok">\{known\.label\}<\/span>\s*<\/a>/);
-  assert.match(list, /\{#snippet text\(r: R\)\}[\s\S]*?<strong>\{r\.title\}<\/strong>[\s\S]*?\{\/snippet\}/);
-  for (const f of ['pages/Add.svelte', 'pages/Discover.svelte']) assert.match(read(f), /label: t\('add\.inLibrary'\), href: detailHref\(/, f);
+  assert.match(list, /\{#if known\?\.href\}<a class="hit" href=\{known\.href\}>\{r\.title\}<\/a>\{:else\}<button type="button" class="hit" onclick=\{\(\) => onadd\(r\)\}>\{r\.title\}<\/button>\{\/if\}/);
+  assert.match(read('pages/Add.svelte'), /label: t\('add\.inLibrary'\), href: detailHref\(/);
+  assert.match(read('pages/Discover.svelte'), /<a href=\{detailHref\(instance\.id, id\)\}/);
 });
 
 test('Collections link the title of a movie in the library', () => {
@@ -28,8 +28,9 @@ test('the detail address is built in one place', () => {
   }
 });
 
-test('Discover shows the own cover of a movie that is in the library', () => {
-  assert.match(read('pages/Discover.svelte'), /lookupResults\('radarr', shown, instance\.id\)\.map\(\(r\) => \{\s*const id = ids\.get\(Number\(r\.key\)\);\s*return id \? \{ \.\.\.r, poster: posterUrl\(\{ instance: instance\.id, movieId: id \}\) \} : r;\s*\}\)/);
+test('Discover and Collections show the own cover of a movie that is in the library', () => {
+  assert.match(read('pages/Discover.svelte'), /return id \? posterUrl\(\{ instance: instance\.id, movieId: id \}\) : hostedPoster\(s\.raw\.images\);/);
+  assert.match(read('pages/Collections.svelte'), /id \? posterUrl\(\{ instance: instance\.id, movieId: id \}\) : hostedPoster\(m\.raw\.images\)/);
 });
 
 test('History works out the route of a row once', () => {
@@ -43,9 +44,3 @@ test('the poster link of a row is styled once in app.css', () => {
   assert.match(read('app.css'), /^a\.thumb \{\n  display: block;\n  flex: none;\n\}/m);
 });
 
-test('a result card in the library is named by title, year and label only, and both In library badges look alike', () => {
-  const s = read('components/ResultList.svelte');
-  assert.match(s, /<a class="hit" href=\{known\.href\} aria-label="\{r\.title\}\{r\.year \? ` \$\{r\.year\}` : ''\}, \{known\.label\}">/);
-  assert.equal(s.match(/<span class="badge ok">\{known\.label\}<\/span>/g)?.length, 2);
-  assert.doesNotMatch(s, /<span class="badge">/);
-});

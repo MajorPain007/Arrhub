@@ -4,13 +4,15 @@
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Notice from './Notice.svelte';
   import { stateText } from '../lib/facts.ts';
-  import { addCall, addUrls, availabilities, monitorLabel, monitorOptions, movieMonitors, newItems, seriesTypes, tagCall, tagLabel, type AddForm, type Folder, type Result } from '../lib/add.ts';
+  import { addCall, addUrls, availabilities, monitorLabel, monitorOptions, movieMonitors, newItems, seriesTypes, type AddForm, type Folder, type Result } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { isAnime, type Choice } from '../lib/mediasearch.ts';
   import type { Named, Tag } from '../lib/library.ts';
   import { detailHref } from '../lib/router.ts';
   import type { ArrType } from '../lib/wanted.ts';
+  import { apiBase } from '../lib/system.ts';
+  import TagInput from './TagInput.svelte';
 
   let { open = $bindable(false), instance, result, choices, onchoice }: { open?: boolean; instance: Instance; result: Result | null; choices?: Choice[]; onchoice?: (c: Choice) => void } = $props();
   let type = $derived(instance.type as ArrType);
@@ -70,26 +72,6 @@
       form.profile ||= p[0]?.id ?? 0;
     } catch (e) {
       if (instance.id === id) setupError = messageOf(e);
-    }
-  }
-
-  const toggleTag = (id: number) => (form.tags = form.tags.includes(id) ? form.tags.filter((x) => x !== id) : [...form.tags, id]);
-
-  async function createTag() {
-    tagError = '';
-    const label = tagLabel(newTag);
-    if (!label) {
-      tagError = t('add.tagRule');
-      return;
-    }
-    try {
-      const call = tagCall(instance.id, label);
-      const created = await request<Tag>(call.method, call.path, call.body);
-      tags = [...tags.filter((x) => x.id !== created.id), created];
-      form.tags = [...form.tags.filter((x) => x !== created.id), created.id];
-      newTag = '';
-    } catch (e) {
-      tagError = messageOf(e);
     }
   }
 
@@ -160,35 +142,9 @@
     </label>
     <label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />{t('add.seasonFolders')}</label>
   {/if}
-  <div class="field" role="group" aria-label={t('lib.col.tags')}>
-    <span>{t('lib.col.tags')}</span>
-    <div class="tags">
-      {#each tags as tag (tag.id)}
-        <label class="check"><input type="checkbox" checked={form.tags.includes(tag.id)} onchange={() => toggleTag(tag.id)} />{tag.label}</label>
-      {/each}
-    </div>
-    <div class="newtag">
-      <input class="input" type="text" placeholder={t('add.newTag')} aria-label={t('add.newTag')} bind:value={newTag} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), void createTag())} />
-      <button class="btn small" type="button" disabled={!newTag.trim()} onclick={createTag}>{t('add.addTag')}</button>
-    </div>
-    {#if tagError}<span class="dim">{tagError}</span>{/if}
-  </div>
+  <div class="field"><span>{t('lib.col.tags')}</span><TagInput base={apiBase(instance.id, type)} bind:tags bind:value={form.tags} /></div>
   <label class="check"><input type="checkbox" bind:checked={form.search} />{type === 'sonarr' ? t('add.searchMissingEpisodes') : t('add.searchMissingMovie')}</label>
   {#if type === 'sonarr'}
     <label class="check"><input type="checkbox" bind:checked={form.searchCutoff} />{t('add.searchCutoff')}</label>
   {/if}
 </ConfirmDialog>
-
-<style>
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s1) var(--s3);
-  }
-
-  .newtag {
-    display: flex;
-    gap: var(--s2);
-    margin-top: var(--s2);
-  }
-</style>

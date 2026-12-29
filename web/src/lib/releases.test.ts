@@ -29,26 +29,20 @@ test('releasesUrl encodes the instance id', () => {
   assert.equal(releasesUrl('a b/c', { kind: 'movie', id: 5 }), '/api/i/a%20b%2Fc/api/v3/release?movieId=5');
 });
 
-test('ageLabel counts minutes below one hour', () => {
-  assert.equal(ageLabel(0), '0 min');
-  assert.equal(ageLabel(59), '59 min');
+test('ageLabel counts minutes up to two hours', () => {
+  assert.equal(ageLabel(0), '0 minutes');
+  assert.equal(ageLabel(37.4833333), '37 minutes');
+  assert.equal(ageLabel(119), '119 minutes');
 });
 
-test('ageLabel switches to hours at 60 minutes and rounds down', () => {
-  assert.equal(ageLabel(60), '1 h');
-  assert.equal(ageLabel(119), '1 h');
-  assert.equal(ageLabel(1439), '23 h');
+test('ageLabel counts hours with one decimal up to two days', () => {
+  assert.equal(ageLabel(120), '2.0 hours');
+  assert.equal(ageLabel(2879), '48.0 hours');
 });
 
-test('ageLabel switches to days at 1440 minutes and rounds down', () => {
-  assert.equal(ageLabel(1440), '1 d');
-  assert.equal(ageLabel(525599), '364 d');
-});
-
-test('ageLabel switches to years with one decimal at 525600 minutes', () => {
-  assert.equal(ageLabel(525600), '1.0 y');
-  assert.equal(ageLabel(1051200), '2.0 y');
-  assert.equal(ageLabel(788400), '1.5 y');
+test('ageLabel counts days from two days on and rounds down', () => {
+  assert.equal(ageLabel(2880), '2 days');
+  assert.equal(ageLabel(788400), '547 days');
 });
 
 test('releaseRows fills defaults for missing fields', () => {
@@ -61,7 +55,7 @@ test('releaseRows fills defaults for missing fields', () => {
   assert.equal(r.language, '');
   assert.equal(r.size, 10);
   assert.equal(r.ageMinutes, 90);
-  assert.equal(r.age, '1 h');
+  assert.equal(r.age, '90 minutes');
   assert.equal(r.seeders, null);
   assert.equal(r.leechers, null);
   assert.equal(r.score, 0);
@@ -183,11 +177,6 @@ test('grabCall sends the same body for rejected releases and never an override',
   assert.deepEqual(grabCall('s', r, { kind: 'movie', id: 5 }).body, { guid: 'a', indexerId: 4, movieId: 5 });
 });
 
-test('ageLabel rounds fractional minutes down', () => {
-  assert.equal(ageLabel(37.4833333), '37 min');
-  assert.equal(ageLabel(59.6), '59 min');
-});
-
 test('scores carry a sign like Sonarr, zero only with custom formats', () => {
   assert.equal(signedScore(40, 2), '+40');
   assert.equal(signedScore(-10, 1), '-10');
@@ -251,9 +240,9 @@ test('releaseChoices skips empty values', () => {
   assert.deepEqual(releaseChoices([row({ indexer: '', language: '', protocol: '' })]), { quality: ['q'], indexer: [], protocol: [], language: [] });
 });
 
-test('filterActive is false only for the empty filter and ignores the search text', () => {
+test('filterActive is false only for the empty filter', () => {
   assert.equal(filterActive(noFilter), false);
-  assert.equal(filterActive({ ...noFilter, text: 'x' }), false);
+  assert.equal(filterActive({ ...noFilter, text: 'x' }), true);
   assert.equal(filterActive({ ...noFilter, hideRejected: true }), true);
   assert.equal(filterActive({ ...noFilter, quality: 'q' }), true);
   assert.equal(filterActive({ ...noFilter, minGB: 0 }), true);

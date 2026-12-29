@@ -36,8 +36,8 @@ test('episodes url', () => {
 
 test('episode label', () => {
   const eps = [{ id: 1, seasonNumber: 1, episodeNumber: 10 }, { id: 2, seasonNumber: 1, episodeNumber: 2 }, { id: 3, seasonNumber: 12, episodeNumber: 1 }];
-  assert.equal(episodeLabel([3, 1, 2], eps), 'S01E02, S01E10, S12E01');
-  assert.equal(episodeLabel([2, 99], eps), 'S01E02');
+  assert.equal(episodeLabel([3, 1, 2], eps), '1x02, 1x10, 12x01');
+  assert.equal(episodeLabel([2, 99], eps), '1x02');
   assert.equal(episodeLabel([99], eps), '');
   assert.equal(episodeLabel(undefined, eps), '');
 });
