@@ -5,10 +5,12 @@
   import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
+  import SortHead from './SortHead.svelte';
   import Toolbar from './Toolbar.svelte';
   import { send } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
   import {
     blocklistAllIds,
     blocklistClearCalls,
@@ -103,6 +105,8 @@
     void load();
   }
 
+  let sort = $derived({ sort: sortKey, ascending: direction === 'ascending', onsort: sortBy });
+
   function toggle(id: number, on: boolean) {
     chosen = on ? [...chosen, id] : chosen.filter((x) => x !== id);
   }
@@ -121,7 +125,7 @@
   ]}
 />
 
-<div class="bar">
+<div class="bar tools">
   <h2>{t('menu.blocklist')}</h2>
   <label class="field inline"><span>{t('act.sortBy')}</span>
     <select class="input" value={sortKey} onchange={(e) => { sortKey = e.currentTarget.value; page = 1; void load(); }}>
@@ -142,14 +146,14 @@
     <thead>
       <tr>
         <th><span class="sr">{t('act.select')}</span></th>
-        <th>{type === 'sonarr' ? t('act.col.series') : t('act.col.movie')}</th>
+        <SortHead label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')} by={look.arr ? sorts[1].key : undefined} {...sort} />
         {#if type === 'sonarr'}<th>{t('act.col.episode')}</th>{/if}
-        <th>{t('act.col.sourceTitle')}</th>
-        <th>{t('act.col.languages')}</th>
-        <th>{t('act.col.quality')}</th>
+        <SortHead label={t('act.col.sourceTitle')} by={look.arr ? 'sourceTitle' : undefined} {...sort} />
+        <SortHead label={t('act.col.languages')} by={look.arr ? 'languages' : undefined} {...sort} />
+        <SortHead label={t('act.col.quality')} by={look.arr ? 'quality' : undefined} {...sort} />
         <th>{t('act.col.customFormats')}</th>
-        <th>{t('act.col.indexer')}</th>
-        <th>{t('act.col.date')}</th>
+        <SortHead label={t('act.col.indexer')} by={look.arr ? 'indexer' : undefined} {...sort} />
+        <SortHead label={t('act.col.date')} by={look.arr ? 'date' : undefined} {...sort} />
         <th><span class="sr">{t('act.actions')}</span></th>
       </tr>
     </thead>

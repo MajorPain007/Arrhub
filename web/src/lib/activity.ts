@@ -88,6 +88,8 @@ export type History = {
 
 export const historyEvents = ['grabbed', 'imported', 'failed', 'deleted', 'renamed', 'ignored', 'completed', 'other'];
 
+export const eventLabel = (ev: string) => (historyEvents.includes(ev) ? t(`hist.event.${ev}` as 'hist.event.other') : ev);
+
 const field = (key: string, text: Key) => ({
   key,
   get label() {
@@ -112,8 +114,10 @@ export const defaultHistoryFields = (): string[] => ['episodeTitle', 'languages'
 
 export const historyFieldsKey = 'arrhub.history.fields';
 
-export function storedHistoryFields(raw: string | null): string[] {
-  const list = known(historyFields.map((f) => f.key), raw, defaultHistoryFields());
+export const arrHistoryFields = (): string[] => ['episodeTitle', 'quality', 'formats'];
+
+export function storedHistoryFields(raw: string | null, fallback = defaultHistoryFields()): string[] {
+  const list = known(historyFields.map((f) => f.key), raw, fallback);
   return historyFields.map((f) => f.key).filter((k) => list.includes(k));
 }
 
@@ -269,8 +273,10 @@ export const defaultQueueFields = (): string[] => ['episodeTitle', 'languages', 
 export const queueFieldsKey = 'arrhub.queue.fields';
 export const queueUnknownKey = 'arrhub.queue.unknown';
 
-export function storedQueueFields(raw: string | null): string[] {
-  const list = known(queueFields.map((f) => f.key), raw, defaultQueueFields());
+export const arrQueueFields = (): string[] => ['episodeTitle', 'quality', 'formats', 'timeLeft'];
+
+export function storedQueueFields(raw: string | null, fallback = defaultQueueFields()): string[] {
+  const list = known(queueFields.map((f) => f.key), raw, fallback);
   return queueFields.map((f) => f.key).filter((k) => list.includes(k));
 }
 

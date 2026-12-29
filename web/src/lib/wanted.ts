@@ -68,6 +68,23 @@ export const wantedSorts = (type: ArrType): { key: string; label: string }[] =>
         { key: 'movies.lastSearchTime', label: t('wanted.lastSearched') },
       ];
 
+const sortedBy: Record<string, string> = {
+  airDate: 'episodes.airDateUtc',
+  status: 'movieMetadata.status',
+  inCinemas: 'movieMetadata.inCinemas',
+  digital: 'movieMetadata.digitalRelease',
+  physical: 'movieMetadata.physicalRelease',
+  runtime: 'movieMetadata.runtime',
+};
+
+export function wantedSortKey(type: ArrType, field: string): string | undefined {
+  const key = field === 'title' ? wantedSorts(type)[0].key : field === 'lastSearched' ? wantedSorts(type).at(-1)!.key : sortedBy[field];
+  return wantedSorts(type).some((s) => s.key === key) ? key : undefined;
+}
+
+export const arrWantedFields = (type: ArrType, kind: Kind): string[] =>
+  type === 'sonarr' ? ['airDate', 'status'] : kind === 'missing' ? ['status', 'inCinemas', 'digital', 'physical'] : ['status', 'quality'];
+
 export const defaultWantedView = (type: ArrType): WantedView =>
   type === 'sonarr' ? { filter: 'monitored', sortKey: 'episodes.airDateUtc', direction: 'descending' } : { filter: 'monitored', sortKey: 'movieMetadata.sortTitle', direction: 'ascending' };
 
@@ -91,9 +108,9 @@ export function wantedFields(type: ArrType, kind: Kind): { key: string; label: s
 
 export const wantedFieldsKey = (type: ArrType) => `arrhub.wanted.fields.${type}`;
 
-export function storedWantedFields(type: ArrType, kind: Kind, raw: string | null): string[] {
+export function storedWantedFields(type: ArrType, kind: Kind, raw: string | null, fallback?: string[]): string[] {
   const all = wantedFields(type, kind).map((f) => f.key);
-  const list = known(all, raw, all);
+  const list = known(all, raw, fallback ?? all);
   return all.filter((k) => list.includes(k));
 }
 

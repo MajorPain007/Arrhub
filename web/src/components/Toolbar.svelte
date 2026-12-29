@@ -25,8 +25,10 @@
   let trail: HTMLElement | undefined = $state();
   let fit = $state(Number.MAX_SAFE_INTEGER);
   let cut = $derived(menuOnly && narrow.on ? 0 : fit);
-  let shown = $derived(actions.slice(0, cut));
-  let rest = $derived(actions.slice(cut));
+  let ends = $derived(look.arr ? actions.filter((a) => a.end) : []);
+  let main = $derived(ends.length ? actions.filter((a) => !a.end) : actions);
+  let shown = $derived(main.slice(0, cut));
+  let rest = $derived(main.slice(cut));
 
   let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
   let collapsed = $derived(!narrow.on && !look.arr && mode.segments === 'menu');
@@ -40,14 +42,14 @@
     const natural = seg?.querySelector('nav')?.offsetWidth ?? 0;
     const room = roomFor(bar.clientWidth, parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), seg?.offsetWidth ?? 0, trail.offsetWidth, gap);
     fit = fitCount(
-      actions.map(() => tap),
+      main.map(() => tap),
       room,
       gap,
       tap,
     );
     if (!narrow.on && !look.arr) {
       dock.seg = natural;
-      dock.rest = trail.offsetWidth + (actions.length ? tap + gap : 0);
+      dock.rest = trail.offsetWidth + (main.length ? tap + gap : 0);
     }
   }
 
@@ -76,12 +78,16 @@
   });
 </script>
 
+{#snippet tool(a: Tool, sep: boolean)}
+  <button class="btn tool ghost" class:on={a.pressed} class:sep class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} />{#if look.arr}<span class="caption">{a.label}</span>{/if}</button>
+{/snippet}
+
 {#key docked}
 <div class="toolbar {docked ? '' : 'float'}" class:docked class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={docked ? dock.slot : null}>
   <div class="lead">
     <span class="segments" class:phone bind:this={seg}><Segment segments={tabs} {collapsed} label={t('nav.sections', { name: label })} /></span>
     {#each shown as a, i (a.label)}
-      <button class="btn tool ghost" class:on={a.pressed} class:sep={i > 0 && a.group !== shown[i - 1].group} class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} />{#if look.arr}<span class="caption">{a.label}</span>{/if}</button>
+      {@render tool(a, i > 0 && a.group !== shown[i - 1].group)}
     {/each}
     {#if rest.length}
       <Menu label={t('common.more')} icon="more" align="left" iconly>
@@ -91,7 +97,7 @@
       </Menu>
     {/if}
   </div>
-  <div class="trail" bind:this={trail}>{@render children?.()}</div>
+  <div class="trail" bind:this={trail}>{#each ends as a (a.label)}{@render tool(a, false)}{/each}{@render children?.()}</div>
 </div>
 {/key}
 

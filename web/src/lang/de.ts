@@ -1354,6 +1354,7 @@ export const de: Partial<Record<Key, Text>> = {
   'act.col.episode': 'Episode',
   'act.col.sourceTitle': 'Quellentitel',
   'act.col.indexer': 'Indexer',
+  'act.col.progress': 'Fortschritt',
   'act.col.quality': 'Qualität',
   'act.col.languages': 'Sprachen',
   'act.col.customFormats': 'Eigene Formate',

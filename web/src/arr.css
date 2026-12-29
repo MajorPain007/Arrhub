@@ -721,3 +721,50 @@ html[data-look="arr"] .badge.cutoff {
   border-color: var(--ok);
   background: var(--ok);
 }
+
+html[data-look="arr"] .pagebar {
+  display: flex;
+}
+
+html[data-look="arr"] .pagebar .toolbar {
+  flex: 1;
+}
+
+html[data-look="arr"] .pagebar .toolbar:has(+ .toolbar:not(.quiet)) {
+  flex: none;
+}
+
+html[data-look="arr"] .list .acts {
+  text-align: right;
+  white-space: nowrap;
+}
+
+html[data-look="arr"] .list .acts .btn {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--txt);
+}
+
+html[data-look="arr"] .list .acts .btn:hover {
+  color: var(--acc);
+}
+
+
+html[data-look="arr"] .list td.progress {
+  width: 130px;
+  min-width: 90px;
+}
+
+@media (max-width: 768px) {
+  html[data-look="arr"] .list td {
+    padding: 4px 8px;
+    border-top: 0;
+  }
+
+  html[data-look="arr"] .list td:empty {
+    display: none;
+  }
+}

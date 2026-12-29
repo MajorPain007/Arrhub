@@ -10,13 +10,17 @@
   import Dialog from '../components/Dialog.svelte';
   import FieldPicker from '../components/FieldPicker.svelte';
   import Empty from '../components/Empty.svelte';
+  import HistoryTable from '../components/HistoryTable.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
+  import Menu from '../components/Menu.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { archiveShown, hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
+  import Toolbar from '../components/Toolbar.svelte';
+  import { archiveShown, arrHistoryFields, eventLabel, hasDetails, historyDetails, historyEvents, historyFieldText, historyFields, historyFieldsKey, historyPages, historyRoute, historyUrl, markFailed, posterUrl, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
   import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
   import { read, write } from '../lib/pick.ts';
@@ -36,7 +40,9 @@
   let event = $state('');
   let failing = $state<HistoryItem | null>(null);
   let failOpen = $state(false);
-  let fields = $state(storedHistoryFields(read(historyFieldsKey)));
+  const fieldsKey = look.arr ? `${historyFieldsKey}.arr` : historyFieldsKey;
+  const startFields = look.arr ? arrHistoryFields() : undefined;
+  let fields = $state(storedHistoryFields(read(fieldsKey), startFields));
   let optioning = $state(false);
   let info = $state<HistoryItem | null>(null);
   let infoOpen = $state(false);
@@ -102,7 +108,7 @@
 
   function setFields(next: string[]) {
     fields = storedHistoryFields(JSON.stringify(next));
-    write(historyFieldsKey, fields);
+    write(fieldsKey, fields);
   }
 
   async function many(call: Call, done: string) {
@@ -130,7 +136,6 @@
   }
 
   const count = (n: number) => t('hist.jobs', { count: n });
-  const eventLabel = (ev: string) => (historyEvents.includes(ev) ? t(`hist.event.${ev}` as 'hist.event.other') : ev);
 
   async function markAsFailed() {
     const item = failing!;
@@ -141,30 +146,28 @@
   }
 </script>
 
+{#if look.arr}
+  <Toolbar
+    label={t('menu.history')}
+    phone
+    actions={[
+      { label: t('act.refresh'), icon: 'refresh', onclick: () => void load(true) },
+      ...(inSab && !archive
+        ? [
+            { label: t('hist.retryAllFailed'), icon: 'refresh' as const, group: 1, onclick: () => (retryAllOpen = true) },
+            { label: t('hist.purgeMenu'), icon: 'trash' as const, group: 1, onclick: askPurge },
+          ]
+        : []),
+      { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
+    ]}
+  >
+    <Menu label={t('wanted.filter')} icon="filter" iconly>{@render choices()}</Menu>
+  </Toolbar>
+{/if}
+
 <section>
-  <div class="filters">
-    {#if !only}
-      <label class="field"><span>{t('logs.instance')}</span>
-        <select class="input" value={instance} onchange={(e) => filter(() => (picked = e.currentTarget.value))}>
-          <option value="">{t('hist.allInstances')}</option>
-          {#each sources as i (i.id)}<option value={i.id}>{i.name || i.id}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    <label class="field"><span>{t('hist.event')}</span>
-      <select class="input" value={event} onchange={(e) => filter(() => (event = e.currentTarget.value))}>
-        <option value="">{t('hist.allEvents')}</option>
-        {#each historyEvents as ev (ev)}<option value={ev}>{eventLabel(ev)}</option>{/each}
-      </select>
-    </label>
-    {#if inSab}
-      <label class="field"><span>{t('common.show')}</span>
-        <select class="input" value={archive ? 'archive' : 'history'} onchange={(e) => filter(() => (archivedFor = e.currentTarget.value === 'archive' ? only! : ''))}>
-          <option value="history">{t('menu.history')}</option>
-          <option value="archive">{t('hist.archive')}</option>
-        </select>
-      </label>
-    {/if}
+  {#if !look.arr}<div class="filters">
+    {@render choices()}
     <button class="btn small" onclick={() => load(true)}><Icon name="refresh" size={16} />{t('act.refresh')}</button>
     <button class="btn small" onclick={() => (optioning = true)}><Icon name="settings" size={16} />{t('calendar.options')}</button>
     {#if inSab && only}
@@ -173,7 +176,7 @@
         <button class="btn small danger" onclick={askPurge}><Icon name="trash" size={16} />{t('hist.purgeMenu')}</button>
       {/if}
     {/if}
-  </div>
+  </div>{/if}
 
   {#if inSab && only && chosen.length}
     <div class="selection">
@@ -203,6 +206,9 @@
     <Empty icon="inbox" text={t('hist.empty')} />
   {/if}
 
+  {#if look.arr}
+    {#if history?.items.length}<HistoryTable items={history.items} {instances} {only} {fields} pick={!!inSab} bind:selected {controls} />{/if}
+  {:else}
   <div class="list">
     {#each history?.items ?? [] as item, i (item.key)}
       {@const route = historyRoute(item)}
@@ -226,6 +232,48 @@
           {#if item.message}<span class="warning">{item.message}</span>{/if}
         </div>
         <div class="buttons">
+          {@render controls(item)}
+        </div>
+      </div>
+    {/each}
+  </div>
+  {/if}
+
+  {#if history && historyPages(history) > 1}
+    <div class="pager">
+      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>{t('calendar.previous')}</button>
+      <span class="dim">{t('pager.page', { page: history.page, pages: historyPages(history) })}</span>
+      <button class="btn small" disabled={page >= historyPages(history)} onclick={() => (page += 1)}>{t('calendar.next')}</button>
+    </div>
+  {/if}
+</section>
+
+{#snippet choices()}
+    {#if !only}
+      <label class="field"><span>{t('logs.instance')}</span>
+        <select class="input" value={instance} onchange={(e) => filter(() => (picked = e.currentTarget.value))}>
+          <option value="">{t('hist.allInstances')}</option>
+          {#each sources as i (i.id)}<option value={i.id}>{i.name || i.id}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    <label class="field"><span>{t('hist.event')}</span>
+      <select class="input" value={event} onchange={(e) => filter(() => (event = e.currentTarget.value))}>
+        <option value="">{t('hist.allEvents')}</option>
+        {#each historyEvents as ev (ev)}<option value={ev}>{eventLabel(ev)}</option>{/each}
+      </select>
+    </label>
+    {#if inSab}
+      <label class="field"><span>{t('common.show')}</span>
+        <select class="input" value={archive ? 'archive' : 'history'} onchange={(e) => filter(() => (archivedFor = e.currentTarget.value === 'archive' ? only! : ''))}>
+          <option value="history">{t('menu.history')}</option>
+          <option value="archive">{t('hist.archive')}</option>
+        </select>
+      </label>
+    {/if}
+{/snippet}
+
+{#snippet controls(item: HistoryItem)}
           {#if hasDetails(item)}
             <button class="btn small ghost" aria-label={t('act.detailsOf', { name: item.title })} title={t('diag.details')} onclick={() => { info = item; infoOpen = true; }}>
               <Icon name="file" size={16} />
@@ -244,19 +292,7 @@
           {#if inSab && item.nzoId}
             <button class="btn small ghost" disabled={busy[item.key]} aria-label={t('hist.deleteItem', { name: item.title })} title={t('common.delete')} onclick={() => askDelete([item])}><Icon name="trash" size={16} /></button>
           {/if}
-        </div>
-      </div>
-    {/each}
-  </div>
-
-  {#if history && historyPages(history) > 1}
-    <div class="pager">
-      <button class="btn small" disabled={page <= 1} onclick={() => (page -= 1)}>{t('calendar.previous')}</button>
-      <span class="dim">{t('pager.page', { page: history.page, pages: historyPages(history) })}</span>
-      <button class="btn small" disabled={page >= historyPages(history)} onclick={() => (page += 1)}>{t('calendar.next')}</button>
-    </div>
-  {/if}
-</section>
+{/snippet}
 
 <FieldPicker bind:open={optioning} title={t('hist.options')} options={historyFields} value={fields} onchange={setFields} />
 

@@ -1354,6 +1354,7 @@ export const en = {
   'act.col.episode': 'Episode',
   'act.col.sourceTitle': 'Source Title',
   'act.col.indexer': 'Indexer',
+  'act.col.progress': 'Progress',
   'act.col.quality': 'Quality',
   'act.col.languages': 'Languages',
   'act.col.customFormats': 'Custom Formats',

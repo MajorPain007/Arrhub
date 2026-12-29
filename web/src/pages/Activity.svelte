@@ -10,6 +10,7 @@
   import Notice from '../components/Notice.svelte';
   import Poster from '../components/Poster.svelte';
   import Progress from '../components/Progress.svelte';
+  import QueueTable from '../components/QueueTable.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import AddNzbDialog from '../components/AddNzbDialog.svelte';
   import Toolbar from '../components/Toolbar.svelte';
@@ -38,6 +39,7 @@
     type BlocklistMode,
     type RemovalMethod,
     arrOwned,
+    arrQueueFields,
     itemRoute,
     sabControls,
     attentionCount,
@@ -63,6 +65,7 @@
   } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
+  import { look } from '../lib/look.svelte.ts';
   import { coverSet, heroUrl } from '../lib/detail.ts';
   import { fanartUrl } from '../lib/library.ts';
   import { latestHead } from '../lib/library.ts';
@@ -83,13 +86,15 @@
   });
   let queue = $derived(live.queue && only ? queueFor(live.queue, only) : live.queue);
   let inSab = $derived(instances?.some((i) => i.id === only && i.type === 'sabnzbd') ?? false);
-  let library = $derived(!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr')));
+  let library = $derived(!look.arr && (!only || instances?.some((i) => i.id === only && (i.type === 'sonarr' || i.type === 'radarr'))));
   let error = $derived(live.error);
   let actionError = $state('');
   let errorKey = '';
   let busy = $state<Record<string, boolean>>({});
   let onlyAttention = $state(false);
-  let fields = $state(storedQueueFields(read(queueFieldsKey)));
+  const fieldsKey = look.arr ? `${queueFieldsKey}.arr` : queueFieldsKey;
+  const startFields = look.arr ? arrQueueFields() : undefined;
+  let fields = $state(storedQueueFields(read(fieldsKey), startFields));
   let showUnknown = $state(storedShowUnknown(read(queueUnknownKey)));
   let optioning = $state(false);
   let importing = $state<QueueItem | null>(null);
@@ -227,7 +232,7 @@
 
   function setFields(next: string[]) {
     fields = storedQueueFields(JSON.stringify(next));
-    write(queueFieldsKey, fields);
+    write(fieldsKey, fields);
   }
 
   function setUnknown(on: boolean) {
@@ -303,9 +308,9 @@
       ? [
           ...(inSab ? [{ label: t('act.addNzb'), icon: 'plus' as const, onclick: () => (adding = true) }] : []),
           { label: t('act.refresh'), icon: 'refresh', onclick: () => void reloadQueue() },
-          { label: t('act.grabSelected'), icon: 'download', disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
-          { label: t('act.removeSelected'), icon: 'trash', danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
-          { label: t('calendar.options'), icon: 'settings', onclick: () => (optioning = true) },
+          { label: t('act.grabSelected'), icon: 'download', group: 1, disabled: grabbable.length === 0 || busy.grab, onclick: () => void grab() },
+          { label: t('act.removeSelected'), icon: 'trash', group: 1, danger: true, disabled: chosen.length === 0, onclick: () => askRemove(chosen) },
+          { label: t('calendar.options'), icon: 'settings', end: true, onclick: () => (optioning = true) },
         ]
       : []}
   />
@@ -391,7 +396,7 @@
       </div>
     {/if}
 
-    {#if shown.length > 0}
+    {#if shown.length > 0 && !look.arr}
       <div class="selectbar">
         <label class="check"><input type="checkbox" checked={shown.every((i) => selected[i.key])} onchange={() => toggleShown(shown)} aria-label={t('act.selectAllShown')} />{t('act.selectAll')}</label>
         {#if chosen.length}<span class="dim">{t('act.selected', { count: chosen.length })}</span>{/if}
@@ -403,6 +408,9 @@
     {:else if queue?.items.length === 0}
       <Empty icon="download" text={t('act.queueEmpty')} />
     {/if}
+    {#if look.arr}
+      {#if shown.length}<QueueTable items={shown} {instances} {only} {fields} bind:selected {hold} {controls} />{/if}
+    {:else}
     <Guard>
     <div class="queue">
       {#each shown as item, i (item.key)}
@@ -412,16 +420,7 @@
         {@const route = itemRoute(item)}
         <div class="row scrim rise" class:problem style:--i={i}>
           {#if sab}
-            <button
-              class="btn small lead"
-              class:primary={paused(item)}
-              disabled={busy[item.key]}
-              aria-label={paused(item) ? t('act.resumeItem', { name: item.title }) : t('act.pauseItem', { name: item.title })}
-              title={paused(item) ? t('act.resume') : t('act.pause')}
-              onclick={() => act(item.key, sabItem(sab.instance, sab.nzoId, paused(item) ? 'resume' : 'pause'), paused(item) ? t('act.resumed', { name: item.title }) : t('act.pausedOne', { name: item.title }))}
-            >
-              <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
-            </button>
+            {@render hold(item, sab)}
           {:else}
             <span class="lead" aria-hidden="true"></span>
           {/if}
@@ -453,6 +452,33 @@
             {/if}
           </div>
           <div class="buttons">
+            {@render controls(item)}
+          </div>
+        </div>
+      {/each}
+    </div>
+    </Guard>
+    {/if}
+    </Guard>
+  </section>
+  {/if}
+</div>
+
+{#snippet hold(item: QueueItem, sab: NonNullable<QueueItem['sab']>)}
+            <button
+              class="btn small lead"
+              class:primary={paused(item)}
+              disabled={busy[item.key]}
+              aria-label={paused(item) ? t('act.resumeItem', { name: item.title }) : t('act.pauseItem', { name: item.title })}
+              title={paused(item) ? t('act.resume') : t('act.pause')}
+              onclick={() => act(item.key, sabItem(sab.instance, sab.nzoId, paused(item) ? 'resume' : 'pause'), paused(item) ? t('act.resumed', { name: item.title }) : t('act.pausedOne', { name: item.title }))}
+            >
+              <Icon name={paused(item) ? 'play' : 'pause'} size={16} />
+            </button>
+{/snippet}
+
+{#snippet controls(item: QueueItem)}
+  {@const sab = item.sab}
             {#if canImport(item) && !item.downloadId}
               <span class="dim">{t('act.importHint')}</span>
             {:else if canImport(item)}
@@ -484,15 +510,7 @@
             <button class="btn small ghost" disabled={busy[item.key]} aria-label={t('act.removeItem', { name: item.title })} title={t('act.remove')} onclick={() => askRemove([item])}>
               <Icon name="trash" size={16} />
             </button>
-          </div>
-        </div>
-      {/each}
-    </div>
-    </Guard>
-    </Guard>
-  </section>
-  {/if}
-</div>
+{/snippet}
 
 {#if importing && importInstance}
   <ImportDialog bind:open={importOpen} instance={importInstance} downloadId={importing.downloadId!} title={importing.title} ondone={reloadQueue} />
