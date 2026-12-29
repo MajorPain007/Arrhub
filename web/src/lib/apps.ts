@@ -1,5 +1,5 @@
 import type { AppRoute, Area } from './router.ts';
-import { prowlarrSections, sabSections, sabSystem, systemSections } from './settings.ts';
+import { arrSystem, prowlarrSections, sabSections, sabSystem } from './settings.ts';
 
 export type AppPage = 'library' | 'add' | 'libimport' | 'collections' | 'discover' | 'detail' | 'calendar' | 'queue' | 'history' | 'blocklist' | 'wanted' | 'stats' | 'indexerhistory' | 'settings' | 'system' | 'indexers' | 'search';
 
@@ -25,7 +25,7 @@ export function pageOf(type: string, route: AppRoute): AppPage | null {
   if (type === 'prowlarr' && area === 'stats' && sub === '') return 'stats';
   if (type === 'prowlarr' && area === 'history' && sub === '') return 'indexerhistory';
   if (type === 'prowlarr' && area === 'settings' && (sub === '' || prowlarrSections.some((s) => s.key === sub))) return 'settings';
-  if (type === 'prowlarr' && area === 'system' && (sub === '' || systemSections.some((s) => s.key === sub))) return 'system';
+  if (type === 'prowlarr' && area === 'system' && (sub === '' || arrSystem.some((s) => s.key === sub))) return 'system';
   return null;
 }
 

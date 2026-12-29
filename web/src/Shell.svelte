@@ -37,6 +37,7 @@
   import { typeLabels, type Instance } from './lib/instances.ts';
   import { pageOf } from './lib/apps.ts';
   import type { Latest, Overview } from './lib/overview.ts';
+  import { dock } from './lib/dock.svelte.ts';
   import { look } from './lib/look.svelte.ts';
   import { navigationHeld } from './lib/leave.ts';
   import { poll } from './lib/poll.ts';
@@ -104,6 +105,7 @@
 
   function navigated() {
     if (navigationHeld()) return;
+    look.menu = false;
     const moved = legacyTarget(location.hash);
     if (moved) history.replaceState(history.state, '', moved);
     route = parseHash(location.hash);
@@ -117,7 +119,7 @@
 
 <svelte:window onhashchange={navigated} />
 
-<div class="shell" bind:this={shell}>
+<div class="shell" style="--app: var(--app-{instance?.type ?? 'none'}, var(--acc))" bind:this={shell}>
   <Ambient src={look.arr ? '' : backdrop.src} tint={backdrop.tint} />
   <Guard small><Sidebar {route} {instances} /></Guard>
   <Guard small><BottomNav {route} {instances} /></Guard>
@@ -125,7 +127,9 @@
     <div class="top" bind:clientHeight={top}>
       <AppStrip {route} {instances} />
       <Header {title} {status} {instances} {onlogout} {onstatus} current={route.page === 'app' ? route.id : ''} />
-      {#if route.page === 'app' && instance && page}
+      {#if look.arr}
+        <div class="pagebar" bind:this={dock.slot}></div>
+      {:else if route.page === 'app' && instance && page}
         <PageTabs {instance} {route} />
       {/if}
     </div>

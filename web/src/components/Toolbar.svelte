@@ -6,6 +6,8 @@
   import Segment from './Segment.svelte';
   import { dock } from '../lib/dock.svelte.ts';
   import type { SideLink } from '../lib/menu.ts';
+  import { parseHash } from '../lib/router.ts';
+  import { look } from '../lib/look.svelte.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { barMode, fitCount, roomFor } from '../lib/toolbar.ts';
 
@@ -18,6 +20,8 @@
     return { update: (next: HTMLElement | null) => next?.append(node), destroy: () => node.remove() };
   }
 
+  let docked = $derived(look.arr || !narrow.on);
+  let tabs = $derived(look.arr && parseHash(location.hash).page === 'app' ? [] : segments);
   let bar: HTMLElement | undefined = $state();
   let seg: HTMLElement | undefined = $state();
   let trail: HTMLElement | undefined = $state();
@@ -27,7 +31,7 @@
   let rest = $derived(actions.slice(cut));
 
   let mode = $derived(barMode(dock.barWidth, dock.seg, dock.rest));
-  let collapsed = $derived(!narrow.on && mode.segments === 'menu');
+  let collapsed = $derived(!narrow.on && !look.arr && mode.segments === 'menu');
   let frame = 0;
 
   function measure() {
@@ -43,14 +47,14 @@
       gap,
       tap,
     );
-    if (!narrow.on) {
+    if (!narrow.on && !look.arr) {
       dock.seg = natural;
       dock.rest = trail.offsetWidth + (actions.length ? tap + gap : 0);
     }
   }
 
   $effect(() => {
-    if (narrow.on) return;
+    if (narrow.on || look.arr) return;
     return () => {
       dock.seg = 0;
       dock.rest = 0;
@@ -74,12 +78,12 @@
   });
 </script>
 
-{#key narrow.on}
-<div class="toolbar {narrow.on ? 'float' : ''}" class:docked={!narrow.on} class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={narrow.on ? null : dock.slot}>
+{#key docked}
+<div class="toolbar {docked ? '' : 'float'}" class:docked class:quiet={!phone && actions.length === 0 && !children} role="toolbar" aria-label={label} bind:this={bar} use:place={docked ? dock.slot : null}>
   <div class="lead">
-    <span class="segments" class:phone bind:this={seg}><Segment {segments} {collapsed} label={t('nav.sections', { name: label })} /></span>
+    <span class="segments" class:phone bind:this={seg}><Segment segments={tabs} {collapsed} label={t('nav.sections', { name: label })} /></span>
     {#each shown as a, i (a.label)}
-      <button class="btn tool ghost" class:on={a.pressed} class:sep={i > 0 && a.group !== shown[i - 1].group} class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} /></button>
+      <button class="btn tool ghost" class:on={a.pressed} class:sep={i > 0 && a.group !== shown[i - 1].group} class:danger={a.danger} title={a.label} aria-label={a.label} aria-pressed={a.pressed} disabled={a.disabled} onclick={a.onclick}><Icon name={a.icon} size={18} />{#if look.arr}<span class="caption">{a.label}</span>{/if}</button>
     {/each}
     {#if rest.length}
       <Menu label={t('common.more')} icon="more" align="left" iconly>

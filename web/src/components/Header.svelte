@@ -12,6 +12,7 @@
   import { bannerShown, dismissBanner } from '../lib/banner.ts';
   import { dock } from '../lib/dock.svelte.ts';
   import { barMode, slotNeed } from '../lib/toolbar.ts';
+  import { look } from '../lib/look.svelte.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
   import { hrefFor } from '../lib/router.ts';
 
@@ -65,8 +66,12 @@
 <svelte:window onclick={() => (userOpen = false)} onkeydown={(e) => e.key === 'Escape' && (userOpen = false)} />
 
 <header class="float" class:squeeze bind:this={bar}>
+  {#if look.arr}
+    <a class="brand" href={hrefFor({ page: 'overview' })}><img src="/icon.svg" alt="" width="32" height="32" /><span>arrhub</span></a>
+    <button class="btn ghost burger" aria-label={t('nav.main')} aria-expanded={look.menu} onclick={(e) => { e.stopPropagation(); look.menu = !look.menu; }}><Icon name="menu" size={22} /></button>
+  {/if}
   <h1>{title}</h1>
-  <div class="slot" style:min-width="{slotMin}px" bind:this={dock.slot}></div>
+  {#if !look.arr}<div class="slot" style:min-width="{slotMin}px" bind:this={dock.slot}></div>{/if}
   <Guard small><SearchBox {instances} {current} {compact} {mid} /></Guard>
   <Guard small><ActivityBadge tight={mid} {tiny} /></Guard>
   {#if status.mode !== 'none' && status.username}

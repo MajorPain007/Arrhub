@@ -1092,6 +1092,8 @@ export const en = {
   'section.backup': 'Backup',
   'section.updates': 'Updates',
   'section.logs': 'Logs',
+  'section.events': 'Events',
+  'section.logfiles': 'Log Files',
   'section.general': 'General',
   'section.folders': 'Folders',
   'section.servers': 'Servers',

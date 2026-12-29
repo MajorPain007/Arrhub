@@ -1092,6 +1092,8 @@ export const de: Partial<Record<Key, Text>> = {
   'section.backup': 'Sicherung',
   'section.updates': 'Updates',
   'section.logs': 'Protokolle',
+  'section.events': 'Ereignisse',
+  'section.logfiles': 'Logdateien',
   'section.general': 'Allgemein',
   'section.folders': 'Ordner',
   'section.servers': 'Server',

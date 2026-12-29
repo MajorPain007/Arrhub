@@ -61,3 +61,339 @@ html[data-look="arr"][data-theme="light"][data-theme] {
   --app-prowlarr: #8a3d06;
   --app-sabnzbd: #705600;
 }
+
+html[data-look="arr"] {
+  --side-open: 210px;
+  --header: 60px;
+}
+
+html[data-look="arr"] .shell > nav:not(.side),
+html[data-look="arr"] .top > nav {
+  display: none;
+}
+
+html[data-look="arr"] .ambient {
+  display: none;
+}
+
+html[data-look="arr"] .top > header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 25;
+  height: calc(var(--header) + var(--safe-top));
+  margin: 0;
+  padding: var(--safe-top) calc(20px + var(--safe-right)) 0 0;
+  border: 0;
+  background: var(--panel);
+}
+
+html[data-look="arr"] .top {
+  padding-top: calc(var(--header) + var(--safe-top));
+}
+
+html[data-look="arr"] .top h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+html[data-look="arr"] .brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: var(--side-open);
+  padding-left: 18px;
+  color: var(--txt);
+  font-size: 18px;
+}
+
+html[data-look="arr"] .burger {
+  display: none;
+}
+
+html[data-look="arr"] .search {
+  flex: 0 1 240px;
+  margin-right: auto;
+}
+
+html[data-look="arr"] .search .input {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-look="arr"] .search .results {
+  right: auto;
+  left: 0;
+}
+
+html[data-look="arr"] .pagebar {
+  min-height: 60px;
+  padding: 0 calc(20px + var(--safe-right)) 0 calc(10px + var(--safe-left));
+  background: var(--bar);
+}
+
+html[data-look="arr"] .pagebar:not(:has(.toolbar:not(.quiet))) {
+  display: none;
+}
+
+html[data-look="arr"] .pagebar .toolbar {
+  --tap: 60px;
+  height: 60px;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+
+html[data-look="arr"] .pagebar .lead,
+html[data-look="arr"] .pagebar .trail {
+  height: 60px;
+  gap: 0;
+}
+
+html[data-look="arr"] .pagebar .tool {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 60px;
+  min-width: 60px;
+  height: 60px;
+  padding: 6px 2px 0;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--txt);
+  font-weight: 400;
+}
+
+html[data-look="arr"] .pagebar .tool:hover,
+html[data-look="arr"] .pagebar .tool.on {
+  color: var(--app);
+}
+
+html[data-look="arr"] .pagebar .tool svg {
+  width: 21px;
+  height: 21px;
+}
+
+html[data-look="arr"] .pagebar .tool .caption,
+html[data-look="arr"] .pagebar .tool .label {
+  position: static;
+  display: -webkit-box;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  clip-path: none;
+  font-size: 11px;
+  line-height: 12px;
+  text-align: center;
+  white-space: normal;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+html[data-look="arr"] .pagebar .tool.sep {
+  margin-left: 21px;
+}
+
+html[data-look="arr"] .pagebar .tool.sep::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: -11px;
+  border-left: 1px solid var(--line3);
+  content: "";
+}
+
+html[data-look="arr"] .pagebar .tool.sep {
+  position: relative;
+}
+
+html[data-look="arr"] .pagebar .panel,
+html[data-look="arr"] .pagebar .segments {
+  --tap: 35px;
+}
+
+html[data-look="arr"] .side {
+  top: calc(var(--header) + var(--safe-top));
+  z-index: 15;
+  height: calc(100dvh - var(--header) - var(--safe-top));
+  margin: calc(var(--header) + var(--safe-top)) 0 0;
+  padding: 0;
+  border: 0;
+  background: var(--panel);
+}
+
+html[data-look="arr"] .side {
+  overflow-y: auto;
+}
+
+html[data-look="arr"] .side .scroll {
+  flex: none;
+  gap: 0;
+  overflow: visible;
+}
+
+html[data-look="arr"] .side .foot {
+  gap: 0;
+  padding: 0;
+}
+
+html[data-look="arr"] .pagebar .input {
+  height: 32px;
+  min-height: 32px;
+}
+
+html[data-look="arr"] .side .head,
+html[data-look="arr"] .side .toggle {
+  display: none;
+}
+
+html[data-look="arr"] .side .row,
+html[data-look="arr"] .side .sub {
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 18px 0 15px;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  color: var(--txt);
+  font-size: var(--fs);
+  font-weight: 400;
+}
+
+html[data-look="arr"] .side .row .icon {
+  width: 18px;
+  color: inherit;
+}
+
+html[data-look="arr"] .side .row .icon.tinted {
+  color: var(--app);
+}
+
+html[data-look="arr"] .side .row:hover,
+html[data-look="arr"] .side .sub:hover {
+  background: none;
+  color: var(--app, var(--acc));
+}
+
+html[data-look="arr"] .side .row[aria-current='page'],
+html[data-look="arr"] .side .row.open {
+  border-left-color: var(--app, var(--acc));
+  background: var(--panel2);
+  color: var(--app, var(--acc));
+}
+
+html[data-look="arr"] .side .outline {
+  gap: 0;
+  margin: 0;
+  border-left: 3px solid var(--app);
+}
+
+html[data-look="arr"] .side .sub {
+  padding-left: 24px;
+  border-left: 0;
+}
+
+html[data-look="arr"] .side .sub.deep {
+  min-height: 38px;
+  padding-left: 50px;
+}
+
+html[data-look="arr"] .side .sub.on {
+  background: var(--panel2);
+}
+
+html[data-look="arr"] .side .sub[aria-current='page'] {
+  color: var(--app);
+}
+
+html[data-look="arr"] .side .sub.deep[aria-current='page'] {
+  background: none;
+}
+
+html[data-look="arr"] .side .ill,
+html[data-look="arr"] .side .qc {
+  min-width: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--warn);
+  color: var(--on-acc);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+html[data-look="arr"] .side .qc {
+  background: var(--acc);
+}
+
+html[data-look="arr"] .side .ill.err {
+  background: var(--err);
+}
+
+html[data-look="arr"] main.content {
+  padding: 20px calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+}
+
+html[data-look="arr"] .enter,
+html[data-look="arr"] .list tbody tr {
+  animation: none;
+}
+
+html[data-look="arr"] .sheet {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 768px) {
+  html[data-look="arr"] {
+    --bottom-nav: 0px;
+  }
+
+  html[data-look="arr"] .brand {
+    width: auto;
+    padding-left: 14px;
+  }
+
+  html[data-look="arr"] .brand span {
+    display: none;
+  }
+
+  html[data-look="arr"] .burger {
+    display: inline-flex;
+    width: 44px;
+    padding: 0;
+  }
+
+  html[data-look="arr"] .side {
+    position: fixed;
+    left: 0;
+    z-index: 24;
+    width: min(280px, 85vw);
+    margin: 0;
+  }
+
+  html[data-look="arr"] .side.drawn {
+    display: flex;
+    box-shadow: 0 0 0 100vmax var(--shade);
+  }
+
+  html[data-look="arr"] .pagebar .lead > .segments {
+    display: inline-flex;
+  }
+
+  html[data-look="arr"] main.content {
+    padding-right: calc(10px + var(--safe-right));
+    padding-left: calc(10px + var(--safe-left));
+  }
+}

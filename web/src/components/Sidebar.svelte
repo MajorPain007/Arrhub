@@ -6,18 +6,21 @@
   import QueueCount from './QueueCount.svelte';
   import { appIcons } from '../lib/apps.ts';
   import { health, watchHealth } from '../lib/health.svelte.ts';
-  import { breathes, stateOf, tipOf } from '../lib/health.ts';
+  import { breathes, healthLabel, healthTitle, stateOf, tipOf } from '../lib/health.ts';
   import { groupByType, type Instance } from '../lib/instances.ts';
+  import { look } from '../lib/look.svelte.ts';
   import { sidebarOf } from '../lib/menu.ts';
   import type { Route } from '../lib/router.ts';
 
   let { route, instances }: { route: Route; instances: Instance[] | null } = $props();
   let list = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
-  let side = $derived(sidebarOf(route, list.map((i) => ({ id: i.id, type: i.type, name: i.name || i.id }))));
+  let side = $derived(sidebarOf(route, list.map((i) => ({ id: i.id, type: i.type, name: i.name || i.id })), look.arr));
   let types = $derived(new Map(list.map((i) => [i.id, i.type])));
 
   const storeKey = 'arrhub.side.shut';
-  let shut = $state(read());
+  let wanted = $state(read());
+  let shut = $derived(wanted && !look.arr);
+  let root: HTMLElement | undefined = $state();
 
   function read(): boolean {
     try {
@@ -28,9 +31,9 @@
   }
 
   function toggle() {
-    shut = !shut;
+    wanted = !wanted;
     try {
-      localStorage.setItem(storeKey, shut ? '1' : '0');
+      localStorage.setItem(storeKey, wanted ? '1' : '0');
     } catch {
       return;
     }
@@ -47,7 +50,9 @@
   </a>
 {/snippet}
 
-<nav class="side float" class:shut aria-label={t('nav.main')}>
+<svelte:window onclick={(e) => look.menu && !root?.contains(e.target as Node) && (look.menu = false)} onkeydown={(e) => e.key === 'Escape' && (look.menu = false)} />
+
+<nav class="side float" class:shut class:drawn={look.menu} bind:this={root} aria-label={t('nav.main')}>
   <div class="scroll">
     <p class="head">arrhub</p>
     {#each side.arrhub as e (e.href)}{@render entry(e)}{/each}
@@ -63,7 +68,8 @@
         {#if a.open && !shut}
           <div class="outline" aria-label={t('nav.appMenu', { name: a.name })}>
             {#each a.items as m (m.label)}
-              <a class="sub" href={m.href} aria-current={m.active && !m.children.length ? 'page' : undefined} class:on={m.active}>{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}</a>
+              {@const ill = look.arr && m.area === 'system' ? health[a.id] : undefined}
+              <a class="sub" href={m.href} aria-current={m.active && !m.children.some((c) => c.active) ? 'page' : undefined} class:on={m.active}>{#if look.arr}<Icon name={m.icon} size={16} />{/if}{m.label}{#if m.queue !== undefined}<QueueCount id={m.queue} />{/if}{#if ill && healthLabel(ill)}<b class="ill" class:err={ill.errors > 0} title={healthTitle(ill)}>{healthLabel(ill)}</b>{/if}</a>
               {#each m.children as c (c.label)}
                 <a class="sub deep" href={c.href} aria-current={c.active ? 'page' : undefined}>{c.label}{#if c.queue !== undefined}<QueueCount id={c.queue} />{/if}</a>
               {/each}

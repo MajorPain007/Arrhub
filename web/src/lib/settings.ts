@@ -44,6 +44,36 @@ export const prowlarrSections: SettingsSection[] = [
   { key: 'ui', kind: 'config' },
 ];
 
+export const arrSystem: SettingsSection[] = [...systemSections.slice(0, -1), { key: 'logs', kind: 'logs', name: 'events' }, { key: 'logfiles', kind: 'logs' }];
+
+const joined: Record<string, string[]> = {
+  mediamanagement: ['naming', 'mediamanagement', 'rootfolder'],
+  qualityprofile: ['qualityprofile', 'delayprofile', 'releaseprofile'],
+  downloadclient: ['downloadclient', 'remotepathmapping'],
+  importlist: ['importlist', 'exclusions'],
+  applications: ['applications', 'appprofile'],
+};
+
+const arrOrder = ['mediamanagement', 'qualityprofile', 'qualitydefinition', 'customformat', 'indexer', 'downloadclient', 'importlist', 'notification', 'metadata', 'metadatasource', 'tag', 'host', 'ui'];
+const prowlarrOrder = ['indexerproxy', 'applications', 'downloadclient', 'notification', 'tag', 'host', 'ui'];
+
+export type SettingsPage = { key: string; label: string; parts: SettingsSection[] };
+
+const single = (s: SettingsSection): SettingsPage => ({ key: s.key, label: sectionLabel(s), parts: [s] });
+
+export function pagesOf(type: string, group: 'settings' | 'system', merged = false): SettingsPage[] {
+  if (type === 'sabnzbd') return (group === 'system' ? sabSystem : sabSections).map(single);
+  if (group === 'system') return (merged ? arrSystem : systemSections).map(single);
+  const list = sectionsFor(type);
+  if (!merged) return list.map(single);
+  return (type === 'prowlarr' ? prowlarrOrder : arrOrder).flatMap((key) => {
+    const first = list.find((s) => s.key === key);
+    if (!first) return [];
+    const parts = (joined[key] ?? [key]).flatMap((k) => list.filter((s) => s.key === k));
+    return [{ key, label: key === 'indexerproxy' ? t('section.indexer') : sectionLabel(first), parts }];
+  });
+}
+
 export const sectionsFor = (type: string): SettingsSection[] => (type === 'prowlarr' ? prowlarrSections : sections.filter((s) => !s.only || s.only === type));
 
 export const sabSections: SettingsSection[] = [
