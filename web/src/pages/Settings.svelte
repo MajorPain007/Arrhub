@@ -12,6 +12,7 @@
   import TwoFactor from '../components/TwoFactor.svelte';
   import TokenDialog from '../components/TokenDialog.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
+  import { look } from '../lib/look.svelte.ts';
   import { applyGlass, GLASS_LEVELS, glassOf, saveGlass, supportsRefraction, type Glass } from '../lib/glass.ts';
   import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus, Mode, OidcInput, OidcSettings } from '../lib/auth.ts';
@@ -223,12 +224,14 @@
   <h2>{t('settings.appearance')}</h2>
   <LangPicker />
   <ThemePicker />
-  <fieldset class="optionrow">
-    <legend class="dim">{t('settings.glass')}</legend>
-    {#each GLASS_LEVELS as g (g)}
-      <button class="btn" class:primary={glass === g} aria-pressed={glass === g} onclick={() => pickGlass(g)}>{t(`settings.glass.${g}`)}</button>
-    {/each}
-  </fieldset>
+  {#if !look.arr}
+    <fieldset class="optionrow">
+      <legend class="dim">{t('settings.glass')}</legend>
+      {#each GLASS_LEVELS as g (g)}
+        <button class="btn" class:primary={glass === g} aria-pressed={glass === g} onclick={() => pickGlass(g)}>{t(`settings.glass.${g}`)}</button>
+      {/each}
+    </fieldset>
+  {/if}
   <p class="dim">{t('settings.browserOnly')}</p>
 </section>
 

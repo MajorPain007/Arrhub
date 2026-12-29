@@ -864,6 +864,9 @@ export const de: Partial<Record<Key, Text>> = {
   'lang.en': 'English',
   'lang.de': 'Deutsch',
 
+  'look.legend': 'Oberfläche',
+  'look.arrhub': 'arrhub',
+  'look.arr': 'Wie Sonarr und Radarr',
   'theme.legend': 'Design',
   'theme.dark': 'Dunkel',
   'theme.light': 'Hell',

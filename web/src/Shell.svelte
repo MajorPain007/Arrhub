@@ -37,6 +37,7 @@
   import { typeLabels, type Instance } from './lib/instances.ts';
   import { pageOf } from './lib/apps.ts';
   import type { Latest, Overview } from './lib/overview.ts';
+  import { look } from './lib/look.svelte.ts';
   import { navigationHeld } from './lib/leave.ts';
   import { poll } from './lib/poll.ts';
   import { hrefFor, legacyTarget, parseHash, type Route } from './lib/router.ts';
@@ -117,7 +118,7 @@
 <svelte:window onhashchange={navigated} />
 
 <div class="shell" bind:this={shell}>
-  <Ambient src={backdrop.src} tint={backdrop.tint} />
+  <Ambient src={look.arr ? '' : backdrop.src} tint={backdrop.tint} />
   <Guard small><Sidebar {route} {instances} /></Guard>
   <Guard small><BottomNav {route} {instances} /></Guard>
   <div class="main">

@@ -864,6 +864,9 @@ export const en = {
   'lang.en': 'English',
   'lang.de': 'Deutsch',
 
+  'look.legend': 'Interface',
+  'look.arrhub': 'arrhub',
+  'look.arr': 'Like Sonarr and Radarr',
   'theme.legend': 'Theme',
   'theme.dark': 'Dark',
   'theme.light': 'Light',
