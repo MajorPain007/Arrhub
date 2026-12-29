@@ -3,7 +3,7 @@
   import Poster from './Poster.svelte';
   import { posterUrl } from '../lib/activity.ts';
   import { request } from '../lib/api.ts';
-  import { t } from '../lib/i18n.ts';
+  import { frame as t } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
   import { loadLists, type SearchList } from '../lib/library.ts';
   import { detailHref } from '../lib/router.ts';

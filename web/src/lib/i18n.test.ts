@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { langOf, own as texts, saveLang, translate, useApp, useLang, type Text } from './i18n.ts';
 import { appKeys } from '../lang/apps.ts';
+import { appMenu, overviewSidebar } from './menu.ts';
 
 function storeWith(value: string | null): Pick<Storage, 'getItem'> {
   return { getItem: (k) => (k === 'arrhub.lang' ? value : null) };
@@ -98,6 +99,21 @@ test('the texts of the open app win, then Sonarr, then Radarr, then the own text
     assert.equal(translate('en', names[0] as never), 'from Sonarr');
     useLang('en', {});
     assert.equal(translate('en', names[0] as never), (texts.en as Record<string, Text>)[names[0]]);
+  } finally {
+    useApp();
+    useLang('en');
+  }
+});
+
+test('the menu of arrhub keeps its words whichever app is open, the menu of the app uses its own', () => {
+  try {
+    useLang('de', { sonarr: { Overview: 'Überblick', Logs: 'Protokolle', AddNew: 'Neue hinzufügen' }, radarr: { Overview: 'Übersicht', Logs: 'Logs', AddNew: 'Neu hinzufügen' } });
+    const menu = () => overviewSidebar({ page: 'overview' }).top.map((e) => e.label);
+    const before = menu();
+    assert.ok(before.includes('Überblick') && before.includes('Protokolle'));
+    useApp('radarr');
+    assert.deepEqual(menu(), before);
+    assert.equal(appMenu('radarr')[0].children![0].label, 'Neu hinzufügen');
   } finally {
     useApp();
     useLang('en');

@@ -1,6 +1,6 @@
 import { homeArea } from './apps.ts';
 import { hrefFor, type AppRoute, type Area, type Route } from './router.ts';
-import { t } from './i18n.ts';
+import { frame, t } from './i18n.ts';
 import { pagesOf } from './settings.ts';
 
 export type MenuItem = { label: string; area: Area; sub?: string; children?: MenuItem[] };
@@ -71,8 +71,8 @@ export function overviewSidebar(route: Route): { top: BarEntry[]; bottom: BarEnt
   const page = route.page;
   const entry = (label: string, icon: BarIcon, to: Route, queue?: string): BarEntry => ({ label, icon, href: hrefFor(to), active: to.page === page, ...(queue === undefined ? {} : { queue }) });
   return {
-    top: [entry(t('menu.dashboard'), 'home', { page: 'overview' }), entry(t('menu.activity'), 'clock', { page: 'activity' }, ''), entry(t('menu.calendar'), 'calendar', { page: 'calendar' }), entry(t('menu.logs'), 'logs', { page: 'logs' })],
-    bottom: [entry(t('menu.settings'), 'settings', { page: 'settings' }), entry(t('menu.diagnostics'), 'diagnostics', { page: 'diagnostics' }), entry(t('menu.api'), 'api', { page: 'api' })],
+    top: [entry(frame('menu.dashboard'), 'home', { page: 'overview' }), entry(frame('menu.activity'), 'clock', { page: 'activity' }, ''), entry(frame('menu.calendar'), 'calendar', { page: 'calendar' }), entry(frame('menu.logs'), 'logs', { page: 'logs' })],
+    bottom: [entry(frame('menu.settings'), 'settings', { page: 'settings' }), entry(frame('menu.diagnostics'), 'diagnostics', { page: 'diagnostics' }), entry(frame('menu.api'), 'api', { page: 'api' })],
   };
 }
 

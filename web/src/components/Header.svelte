@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../lib/i18n.ts';
+  import { frame as t } from '../lib/i18n.ts';
   import ActivityBadge from './ActivityBadge.svelte';
   import Guard from './Guard.svelte';
   import Icon from './Icon.svelte';

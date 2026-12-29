@@ -38,18 +38,17 @@ export type AppTexts = Record<string, Record<string, string>>;
 
 let fromApps: AppTexts = {};
 let open = '';
-let current: Record<string, string> = {};
 
-const merge = () => (current = Object.assign({}, fromApps.prowlarr, fromApps.radarr, fromApps.sonarr, fromApps[open]));
+const order = ['sonarr', 'radarr', 'prowlarr'];
 
-function appText(key: Key): string | undefined {
+function appText(key: Key, app: string): string | undefined {
   const names = (appKeys[key] ?? '').split('|');
-  const hit = (texts: Record<string, string> = {}) => names.map((n) => texts[n]).find(Boolean);
-  return hit(fromApps[open]) ?? hit(current);
+  const hit = (apps: string[]) => names.map((n) => apps.map((a) => fromApps[a]?.[n]).find(Boolean)).find(Boolean);
+  return hit([app]) ?? hit(order);
 }
 
-export function translate(lang: Lang, key: Key, vars: Vars = {}): string {
-  const text = (appText(key) ?? own[lang][key] ?? en[key]) as Text;
+export function translate(lang: Lang, key: Key, vars: Vars = {}, app = open): string {
+  const text = (appText(key, app) ?? own[lang][key] ?? en[key]) as Text;
   const form = typeof text === 'string' ? text : new Intl.PluralRules(lang).select(Number(vars.count)) === 'one' ? text.one : text.other;
   return form.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all));
 }
@@ -69,14 +68,12 @@ export function lang(): Lang {
 export function useLang(next: Lang, texts: AppTexts = {}): void {
   active = next;
   fromApps = texts;
-  merge();
   changed();
 }
 
 export function useApp(type = ''): void {
   if (type === open) return;
   open = type;
-  merge();
   changed();
 }
 
@@ -86,4 +83,8 @@ export function has(key: string): key is Key {
 
 export function t(key: Key, vars?: Vars): string {
   return translate(lang(), key, vars);
+}
+
+export function frame(key: Key, vars?: Vars): string {
+  return translate(lang(), key, vars, '');
 }
