@@ -31,17 +31,28 @@ function label(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const needs: Record<string, string[]> = {
+  onUpgrade: ['onDownload'],
+  onEpisodeFileDeleteForUpgrade: ['onEpisodeFileDelete'],
+  onMovieFileDeleteForUpgrade: ['onMovieFileDelete'],
+  includeHealthWarnings: ['onHealthIssue', 'onHealthRestored'],
+};
+
 export function switches(provider: Provider): { key: string; label: string }[] {
   return Object.keys(provider)
     .filter((k) => typeof provider[k] === 'boolean' && !k.startsWith('supports'))
     .filter((k) => provider[`supports${k.charAt(0).toUpperCase()}${k.slice(1)}`] !== false)
-    .filter((k) => k !== 'includeHealthWarnings' || provider.supportsOnHealthIssue !== false)
+    .filter((k) => !needs[k] || needs[k].some((n) => provider[n] === true))
     .map((k) => ({ key: k, label: has(`prov.switch.${k}`) ? t(`prov.switch.${k}` as Key) : label(k) }));
 }
 
 export function isDisabled(provider: Provider): boolean {
   const flags = Object.keys(provider).filter((k) => typeof provider[k] === 'boolean' && (k === 'enable' || /^enable[A-Z]/.test(k)));
   return flags.length > 0 && flags.every((k) => provider[k] === false);
+}
+
+export function triggersOf(provider: Provider): string[] {
+  return switches(provider).filter((s) => s.key.startsWith('on') && provider[s.key] === true).map((s) => s.label);
 }
 
 export function hasTags(provider: Provider): boolean {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { areaBase, deleteCall, isDisabled, saveCall, switches, testCall, type Provider } from './providers.ts';
+import { areaBase, deleteCall, isDisabled, saveCall, switches, testCall, triggersOf, type Provider } from './providers.ts';
 
 const sab: Provider = {
   id: 22,
@@ -40,9 +40,17 @@ test('switches are the boolean settings of the provider without the read-only su
       ['enable', 'Enable'],
       ['removeCompletedDownloads', 'Remove Completed Downloads'],
       ['onGrab', 'On Grab'],
-      ['includeHealthWarnings', 'Include Health Warnings'],
     ],
   );
+  assert.deepEqual(switches({ ...n, onHealthRestored: true }).map((s) => s.key).slice(-2), ['includeHealthWarnings', 'onHealthRestored']);
+});
+
+test('a connection shows its active triggers, one that depends on another only together with it', () => {
+  const off = { ...sab, enable: undefined, onGrab: false, onDownload: false, onUpgrade: true, onMovieFileDelete: false, onMovieFileDeleteForUpgrade: true, onHealthIssue: false, includeHealthWarnings: true };
+  assert.deepEqual(triggersOf(off), []);
+  assert.deepEqual(triggersOf({ ...off, onGrab: true, onDownload: true }), ['On Grab', 'On File Import', 'On File Upgrade']);
+  assert.deepEqual(triggersOf({ ...off, onDownload: true, onUpgrade: false }), ['On File Import']);
+  assert.deepEqual(triggersOf({ ...off, onGrab: true, supportsOnGrab: false }), []);
 });
 
 test('a provider counts as disabled when all of its enable switches are off', () => {

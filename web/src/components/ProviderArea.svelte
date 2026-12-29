@@ -12,7 +12,7 @@
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { draftExtras, extraFields, missingExtras, withExtras } from '../lib/importlist.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageChange, manageFlagsOf, optionAreas, priorityOf, saveCall, switches, syncAppsCall, syncLevels, testAllCall, testAllResults, tagModes, testCall, toolAreas, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
+  import { areaBase, bulkDeleteCall, bulkEditCall, capabilitiesOf, deleteCall, hasTags, isDisabled, manageChange, manageFlagsOf, optionAreas, priorityOf, saveCall, switches, syncAppsCall, syncLevels, testAllCall, testAllResults, tagModes, testCall, toolAreas, triggersOf, type Area, type Provider, type TagMode, type TestResult } from '../lib/providers.ts';
   import { draftOf, fieldsFrom, optionsOf, otherFailures, type Draft, type Failure } from '../lib/schema.ts';
   import { apiBase, commandState } from '../lib/system.ts';
   import { categoriesOf, languageText, languagesOf, newIndexer, pickDefinitions, privacies, privacyText, protocols, protocolText, toneOf, type DefinitionFilter, type IndexerLists, type IndexerStatus } from '../lib/prowlarr.ts';
@@ -368,7 +368,9 @@
             {#if area === 'indexer'}<td data-label={t('prov.capabilities')}>{#each capabilitiesOf(p) as c (c)}<span class="badge">{c}</span> {:else}–{/each}</td>{/if}
             {#if hasPriority && tools}<td data-label={t('prov.priority')}>{#if Number(p.priority) > 1}<span class="badge">{t('prov.priority')}: {p.priority}</span>{/if}</td>{/if}
             <td data-label={t('arr.status')}>
-              {#if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
+              {#if area === 'notification'}
+                {#each triggersOf(p) as on, n (n)}<span class="badge ok">{on}</span> {:else}<span class="badge">{t('arr.disabled')}</span>{/each}
+              {:else if isDisabled(p)}<span class="badge">{t('arr.disabled')}</span>{:else}<span class="badge ok">{t('arr.enabled')}</span>{/if}
               {#if p.id && results[p.id]}{@const r = results[p.id]}{#if r.ok}<span class="badge ok">{t('prov.testPassed')}</span>{:else}<span class="badge err" title={r.messages.join(' ')}>{t('prov.testFailed')}</span><small class="error">{r.messages.join(' ')}</small>{/if}{/if}
             </td>
             <td class="end">
@@ -439,7 +441,7 @@
   <div class="actions">
     <button type="button" class="btn" disabled={manageBusy} onclick={() => (manageOpen = false)}>{t('common.close')}</button>
     {#if !hub}<button type="button" class="btn danger" disabled={manageBusy || picked.length === 0} onclick={() => (deleteManyOpen = true)}>{t('common.delete')}</button>{/if}
-    <button type="button" class="btn primary" disabled={manageBusy || !canApply} onclick={applyMany}>{manageBusy ? t('common.working') : t('prov.apply')}</button>
+    <button type="button" class="btn primary" disabled={manageBusy || !canApply} onclick={applyMany}>{manageBusy ? t('common.loading') : t('prov.apply')}</button>
   </div>
 </Dialog>
 
@@ -566,7 +568,7 @@
       <div class="actions">
         {#if editing.id}<button type="button" class="btn danger left" disabled={busy} onclick={() => ((removing = editing), (removeOpen = true))}>{t('common.delete')}</button>{/if}
         <button type="button" class="btn" disabled={busy} onclick={cancel}>{t('common.cancel')}</button>
-        <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? t('common.working') : t('prov.test')}</button>
+        <button type="button" class="btn" disabled={busy} onclick={runTest}>{busy ? t('common.loading') : t('prov.test')}</button>
         <button class="btn primary" disabled={busy}>{t('arr.save')}</button>
       </div>
     </form>

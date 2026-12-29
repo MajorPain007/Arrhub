@@ -62,7 +62,7 @@ test('the sync level offers the three levels of Prowlarr in both languages', () 
 test('an indexer proxy shows no health switches, a notification does', () => {
   const proxy = { name: '', implementation: 'FlareSolverr', implementationName: 'FlareSolverr', fields: [], onHealthIssue: false, supportsOnHealthIssue: false, includeHealthWarnings: false, tags: [] } as Provider;
   assert.deepEqual(switches(proxy), []);
-  const note = { name: '', implementation: 'Discord', implementationName: 'Discord', fields: [], onGrab: false, supportsOnGrab: true, includeManualGrabs: false, onHealthIssue: false, supportsOnHealthIssue: true, includeHealthWarnings: false, tags: [] } as Provider;
+  const note = { name: '', implementation: 'Discord', implementationName: 'Discord', fields: [], onGrab: false, supportsOnGrab: true, includeManualGrabs: false, onHealthIssue: true, supportsOnHealthIssue: true, includeHealthWarnings: false, tags: [] } as Provider;
   assert.deepEqual(switches(note).map((s) => s.key), ['onGrab', 'includeManualGrabs', 'onHealthIssue', 'includeHealthWarnings']);
   useLang('de', germanApps);
   assert.equal(switches(note)[1].label, 'Manuelle Abrufe einbeziehen');
