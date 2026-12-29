@@ -58,7 +58,7 @@
   let optioning = $state(false);
   let targets = $state<number[]>([]);
   let view = $state<View>(stored());
-  let tile = $state(storedTile(readTile(), narrow.on ? 140 : 130));
+  let tile = $state(storedTile(readTile(), narrow.on ? 140 : 152));
   let settled = $state(untrack(() => clampTile(tile)));
 
   let saved = $state<CustomFilter[]>(readFilters());
@@ -737,15 +737,14 @@
     {#if shown.length > limit}
       {#key limit}<div class="more" use:more></div>{/key}
     {/if}
-    <div class="counts">
+    <div class="summary">
+      <ul class="legend" aria-label={t('library.legend')}>
+        {#each legendOf(type) as l (l.label)}<li><span class="swatch {l.kind}"></span>{l.label}</li>{/each}
+      </ul>
       {#each statsColumns(type, libraryStats(shown)) as column, n (n)}
         <dl>{#each column as c (c.label)}<dt>{c.label}</dt><dd>{c.value}</dd>{/each}</dl>
       {/each}
     </div>
-  
-    <ul class="legend" aria-label={t('library.legend')}>
-      {#each legendOf(type) as l (l.label)}<li><span class="swatch {l.kind}"></span>{l.label}</li>{/each}
-    </ul>
   {/if}
 </div>
 </div>

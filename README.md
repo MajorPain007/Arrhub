@@ -20,6 +20,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, i
 - **Settings and system pages** of Sonarr, Radarr, SABnzbd and Prowlarr, following the menus of the original apps. SABnzbd needs version 5.2 or newer.
 - **Prowlarr**: indexers (add from the definitions, test, bulk edit), statistics, release search with grab and download, and history.
 - **Login** or no login behind another authentication layer, **API tokens** (`read`/`full`) with OpenAPI description, a **Homepage** widget and a **diagnostics** page.
+- **Laid out like Sonarr and Radarr**: menus, toolbars and settings sit where you know them. A glass look with the same layout is in Settings → Appearance.
 - Search across all instances, dark and light mode, works on phones.
 
 ## Quick start

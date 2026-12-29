@@ -102,11 +102,13 @@ html[data-look="glass"] .content {
 }
 
 html[data-look="glass"] .content:has(> .sheet),
-html[data-look="glass"] .content .enter:not(.sheet) :is(.counts, .legend) {
+html[data-look="glass"] .enter:not(.sheet) .summary,
+html[data-look="glass"] .enter:not(.sheet) div.legend {
   background: linear-gradient(var(--scrim), var(--scrim)), var(--glass);
 }
 
-html[data-look="glass"] .content .enter:not(.sheet) :is(.counts, .legend) {
+html[data-look="glass"] .enter:not(.sheet) .summary,
+html[data-look="glass"] .enter:not(.sheet) div.legend {
   padding: var(--s3) var(--s4);
   border-radius: var(--radius);
 }
@@ -862,14 +864,14 @@ html[data-look] .lib .card :is(.poster, img) {
   border-radius: 0;
 }
 
-html[data-look] .lib .counts {
+html[data-look] .lib .summary {
   display: flex;
   flex-wrap: wrap;
-  order: 2;
-  gap: 12px 60px;
+  justify-content: space-between;
+  gap: 12px 30px;
 }
 
-html[data-look] .lib .counts dl {
+html[data-look] .lib .summary dl {
   display: grid;
   grid-template-columns: auto auto;
   align-content: start;
@@ -877,14 +879,13 @@ html[data-look] .lib .counts dl {
   margin: 0;
 }
 
-html[data-look] .lib .counts dd {
+html[data-look] .lib .summary dd {
   margin: 0;
   text-align: right;
 }
 
 html[data-look] .lib .legend {
   flex-direction: column;
-  order: 1;
   padding: 0;
   border: 0;
   background: none;

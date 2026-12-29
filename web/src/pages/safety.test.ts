@@ -96,7 +96,7 @@ test('Detail locks its buttons until a command ends', () => {
     'busy = true;',
     'busy = false;',
     'busy = false;',
-    "detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? t('detail.collapseAll') : t('detail.expandAll')) : a.label, group: a.group, icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
+    "detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? t('detail.collapseAll') : t('detail.expandAll')) : a.label, group: a.group, end: a.key === 'expand', icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item, onclick: doing[a.key] })),",
     'disabled={busy}',
     'disabled={busy}',
     'disabled={busy}',
