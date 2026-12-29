@@ -1,6 +1,6 @@
 import { appKeys } from '../lang/apps.ts';
 import { request } from './api.ts';
-import { appLanguage, appTexts, commonLang, isArr, setAppLanguage, uiConfig, type LanguageFailure } from './applang.ts';
+import { appLanguage, commonLang, isArr, setAppLanguage, uiConfig } from './applang.ts';
 import { useFormats } from './format.ts';
 import { lang, langOf, saveLang, useLang, type AppTexts, type Lang } from './i18n.ts';
 import type { Instance } from './instances.ts';
@@ -51,45 +51,53 @@ export function useSavedLang(saved: Lang | undefined): void {
   show(saved);
 }
 
-async function loadTexts(arrs: Instance[], types: string[], next: Lang): Promise<void> {
-  const old = kept();
-  if (old?.lang === next && old.build === build && old.day === today()) return;
-  const firsts = [...new Set(arrs.map((i) => i.type))].map((type) => arrs.find((i) => i.type === type)!);
-  const answers = await Promise.allSettled(firsts.map(appTexts));
+const fetchTexts = () => request<AppTexts>('GET', '/api/language/texts');
+
+async function loadTexts(instances: Instance[], next: Lang): Promise<void> {
+  let all = await fetchTexts();
+  const missing = instances.filter((i) => isArr(i) && !all[i.type]);
+  if (next !== 'en' && missing.length) {
+    await setAppLanguage(missing, next);
+    all = await fetchTexts();
+  }
   const wanted = new Set(Object.values(appKeys).flatMap((k) => k.split('|')));
-  const texts: AppTexts = old?.lang === next ? old.texts : {};
-  answers.forEach((a, n) => {
-    if (a.status === 'fulfilled') texts[firsts[n].type] = Object.fromEntries(Object.entries(a.value).filter(([k]) => wanted.has(k)));
-  });
-  keep(TEXTS, JSON.stringify({ lang: next, build, day: types.every((type) => texts[type]) ? today() : '', texts } satisfies Kept));
+  const texts = Object.fromEntries(Object.entries(all).map(([type, words]) => [type, Object.fromEntries(Object.entries(words).filter(([k]) => wanted.has(k)))]));
+  const complete = next === 'en' || instances.every((i) => !isArr(i) || all[i.type]);
+  keep(TEXTS, JSON.stringify({ lang: next, build, day: complete ? today() : '', texts } satisfies Kept));
 }
 
-async function applyLang(instances: Instance[], next: Lang): Promise<LanguageFailure[]> {
-  const failed = await setAppLanguage(instances, next);
-  const arrs = instances.filter(isArr);
-  await loadTexts(arrs.filter((i) => !failed.some((f) => f.instance === i)), arrs.map((i) => i.type), next);
+async function useNewLang(instances: Instance[], next: Lang): Promise<void> {
+  await loadTexts(instances, next);
   saveLang(localStorage, next);
   show(next);
+}
+
+const store = (next: Lang) => request('PUT', '/api/language', { language: next });
+
+export async function chooseLang(instances: Instance[], next: Lang): Promise<string[]> {
+  await store(next);
+  localStorage.removeItem(PICKED);
+  const failed = await setAppLanguage(instances, next);
+  await useNewLang(instances, next);
   return failed;
 }
 
-export async function chooseLang(instances: Instance[], next: Lang): Promise<LanguageFailure[]> {
-  await request('PUT', '/api/language', { language: next });
-  localStorage.removeItem(PICKED);
-  return applyLang(instances, next);
-}
-
 export async function followLang(instances: Instance[], saved: Lang | undefined): Promise<void> {
-  if (saved && !localStorage.getItem(PICKED)) {
-    await applyLang(instances, lang());
-    return;
-  }
   if (localStorage.getItem(PICKED)) {
     await chooseLang(instances, lang());
     return;
   }
+  const texts = kept();
+  const types = instances.filter(isArr).map((i) => i.type);
+  if (saved && texts?.lang === lang() && texts.build === build && texts.day === today() && (lang() === 'en' || types.every((type) => texts.texts[type]))) return;
+  if (saved) {
+    await useNewLang(instances, lang());
+    return;
+  }
   const answers = await Promise.allSettled(instances.filter(isArr).map(appLanguage));
-  await chooseLang(instances, commonLang(answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []))) ?? lang());
+  const next = commonLang(answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []))) ?? lang();
+  await store(next);
+  await useNewLang(instances, next);
 }
 
 export async function prepareLang(saved: Lang | undefined): Promise<void> {

@@ -25,7 +25,7 @@ One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, i
 - **Prowlarr**: indexers (add from the definitions, test, bulk edit), statistics, release search with grab and download, and history.
 - **Login** or no login behind another authentication layer, **API tokens** (`read`/`full`) with OpenAPI description, a **Homepage** widget and a **diagnostics** page.
 - **Looks and works like Sonarr and Radarr**: menus, toolbars, tables and settings sit where you know them. A glass look with the same layout is in Settings → Appearance.
-- **One language for all apps**: English or German, picked once in arrhub. arrhub sets it in Sonarr, Radarr, Prowlarr and SABnzbd and changes an app back that uses another one. Texts, date and time formats come from the apps themselves.
+- **One language for all apps**: English or German, picked once in arrhub. arrhub sets it in Sonarr, Radarr, Prowlarr and SABnzbd at that moment. An app you change later keeps its own language. Texts, date and time formats come from the apps themselves.
 - Search across all instances, dark and light mode, works on phones.
 
 ## Quick start

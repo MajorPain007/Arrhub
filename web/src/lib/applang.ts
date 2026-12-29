@@ -37,11 +37,6 @@ export async function appLanguage(i: Instance): Promise<Lang | undefined> {
   return languageOf(config, list);
 }
 
-export async function appTexts(i: Instance): Promise<Record<string, string>> {
-  const answer = await request<{ strings?: Record<string, string>; Strings?: Record<string, string> } & Record<string, string>>('GET', `${apiBase(i.id, i.type)}/localization`);
-  return answer.strings ?? answer.Strings ?? answer;
-}
-
 async function setOne(i: Instance, lang: Lang): Promise<void> {
   if (i.type === 'sabnzbd') {
     const now = sectionCall(i.id, 'misc');
@@ -57,11 +52,9 @@ async function setOne(i: Instance, lang: Lang): Promise<void> {
   await request('PUT', `${apiBase(i.id, i.type)}/config/ui/${config.id}`, { ...config, uiLanguage });
 }
 
-export type LanguageFailure = { instance: Instance; error: string };
-
-export async function setAppLanguage(instances: Instance[], lang: Lang): Promise<LanguageFailure[]> {
+export async function setAppLanguage(instances: Instance[], lang: Lang): Promise<string[]> {
   const results = await Promise.allSettled(instances.map((i) => setOne(i, lang)));
-  return results.flatMap((r, n) => (r.status === 'rejected' ? [{ instance: instances[n], error: messageOf(r.reason) }] : []));
+  return results.flatMap((r, n) => (r.status === 'rejected' ? [`${instances[n].name}: ${messageOf(r.reason)}`] : []));
 }
 
 export const languageOptions = async (i: Instance): Promise<Option[]> => (await listOf(i)).filter((l) => l.id > 0).map((l) => ({ value: l.id, name: l.name }));

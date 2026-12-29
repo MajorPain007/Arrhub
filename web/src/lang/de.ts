@@ -248,7 +248,7 @@ export const de: Partial<Record<Key, Text>> = {
   'common.name': 'Name',
 
   'lang.legend': 'Sprache',
-  'lang.help': 'Gilt für arrhub und alle Apps. Steht eine App auf einer anderen Sprache, stellt arrhub sie beim Öffnen um. Datum und Uhrzeit folgen den Einstellungen der jeweiligen App.',
+  'lang.help': 'Gilt für arrhub und wird einmal in allen Apps eingestellt. Stellst du eine App danach selbst um, bleibt es dabei. Datum und Uhrzeit folgen den Einstellungen der jeweiligen App.',
   'lang.saved': 'Sprache in allen Apps eingestellt',
   'lang.failed': 'Nicht jede App hat die Sprache übernommen: {error}',
   'lang.title': 'Sprache / Language',

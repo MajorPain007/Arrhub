@@ -153,7 +153,7 @@
   async function pickLang(next: Lang) {
     langBusy = true;
     try {
-      langError = (await chooseLang(instances ?? [], next)).map((f) => `${f.instance.name}: ${f.error}`).join(' ');
+      langError = (await chooseLang(instances ?? [], next)).join(' ');
       await onstatus();
       if (!langError) toast(t('lang.saved'));
     } catch (e) {

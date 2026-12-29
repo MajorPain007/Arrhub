@@ -804,7 +804,7 @@ export const en = {
   'common.name': 'Name',
 
   'lang.legend': 'Language',
-  'lang.help': 'Used by arrhub and every app. An app set to another language is changed back when arrhub opens. Date and time formats follow the settings of each app.',
+  'lang.help': 'Used by arrhub and set once in every app. An app you change later keeps its own language. Date and time formats follow the settings of each app.',
   'lang.saved': 'Language set in all apps',
   'lang.failed': 'Not every app took the language: {error}',
   'lang.title': 'Sprache / Language',

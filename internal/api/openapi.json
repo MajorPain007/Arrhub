@@ -2030,7 +2030,7 @@
           "Instances"
         ],
         "summary": "Save the language",
-        "description": "Language of arrhub, the same for all devices. The web interface then sets it in every app. GET /api/auth/status returns it.",
+        "description": "Language of arrhub, the same for all devices. The web interface sets it in every app once, when it is chosen. GET /api/auth/status returns it.",
         "x-arrhub-access": "full",
         "requestBody": {
           "required": true,
@@ -2066,6 +2066,40 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          }
+        }
+      }
+    },
+    "/api/language/texts": {
+      "get": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Texts of the apps in the saved language",
+        "description": "Interface texts of Sonarr, Radarr and Prowlarr in the language of arrhub, by app type. Apps that use this language are asked for their current texts; for the others the last known ones are returned, so arrhub keeps its language when an app changes its own. A type is missing while its texts were never available in this language.",
+        "x-arrhub-access": "read",
+        "responses": {
+          "200": {
+            "description": "Texts by app type and key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"

@@ -94,4 +94,4 @@ These are used by [`compose.example.yml`](../compose.example.yml) and set in `.e
 
 The example publishes port 9797 and joins an external Docker network `proxy` in which the instances are reachable by container name. Adjust the network to your setup. `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES` are commented out. Behind a reverse proxy remove the `#` there and in `.env`, see [Reverse proxy](advanced.md#reverse-proxy).
 
-The container needs no capabilities and runs with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change, and a short check file on start.
+The container needs no capabilities and runs with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change, `texts.json` with the interface texts of the apps when these change, and a short check file on start.
