@@ -56,9 +56,9 @@ test('a stored choice wins over the browser language', () => {
   assert.equal(langOf(storeWith('de'), []), 'de');
 });
 
-test('any language of the apps can be stored, an empty value is no choice', () => {
-  assert.equal(langOf(storeWith('fr'), ['de-DE']), 'fr');
-  assert.equal(langOf(storeWith('pt_BR'), ['en-US']), 'pt_BR');
+test('a stored language arrhub does not offer, or an empty value, is no choice', () => {
+  assert.equal(langOf(storeWith('fr'), ['de-DE']), 'de');
+  assert.equal(langOf(storeWith('pt_BR'), ['en-US']), 'en');
   assert.equal(langOf(storeWith(''), ['de']), 'de');
 });
 
@@ -90,14 +90,14 @@ test('the texts of the open app win, then Sonarr, then Radarr, then the own text
   const names = Object.entries(appKeys).find(([, v]) => !v!.includes('|'))!;
   const apps = { sonarr: { [names[1]!]: 'from Sonarr' }, radarr: { [names[1]!]: 'from Radarr' } };
   try {
-    useLang('fr', apps);
-    assert.equal(translate('fr', names[0] as never), 'from Sonarr');
+    useLang('en', apps);
+    assert.equal(translate('en', names[0] as never), 'from Sonarr');
     useApp('radarr');
-    assert.equal(translate('fr', names[0] as never), 'from Radarr');
+    assert.equal(translate('en', names[0] as never), 'from Radarr');
     useApp('sabnzbd');
-    assert.equal(translate('fr', names[0] as never), 'from Sonarr');
-    useLang('fr', {});
-    assert.equal(translate('fr', names[0] as never), translate('en', names[0] as never));
+    assert.equal(translate('en', names[0] as never), 'from Sonarr');
+    useLang('en', {});
+    assert.equal(translate('en', names[0] as never), (texts.en as Record<string, Text>)[names[0]]);
   } finally {
     useApp();
     useLang('en');
@@ -107,8 +107,8 @@ test('the texts of the open app win, then Sonarr, then Radarr, then the own text
 test('a text with alternatives takes the first name an app knows', () => {
   const [key, names] = Object.entries(appKeys).find(([, v]) => v!.includes('|'))!;
   try {
-    useLang('fr', { radarr: { [names!.split('|')[1]]: 'second name' } });
-    assert.equal(translate('fr', key as never), 'second name');
+    useLang('en', { radarr: { [names!.split('|')[1]]: 'second name' } });
+    assert.equal(translate('en', key as never), 'second name');
   } finally {
     useLang('en');
   }

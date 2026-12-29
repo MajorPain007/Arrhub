@@ -8,8 +8,8 @@
 
 <label class="field">
   <span>{t('lang.legend')}</span>
-  <select class="input" value={lang()} {disabled} onchange={(e) => onpick(e.currentTarget.value)}>
-    {#each appLanguages as l (l)}<option value={l} lang={l.replace('_', '-')}>{endonym(l)}</option>{/each}
+  <select class="input" value={lang()} {disabled} onchange={(e) => onpick(e.currentTarget.value as Lang)}>
+    {#each appLanguages as l (l)}<option value={l} lang={l}>{endonym(l)}</option>{/each}
   </select>
   <small class="dim">{t('lang.help')}</small>
 </label>

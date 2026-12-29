@@ -20,7 +20,7 @@ const kept: Record<string, string[]> = {
   'components/SabRSS.svelte': ['Feed'],
   'components/TagInput.svelte': ['Backspace', 'Tab'],
   'components/SabServers.svelte': [' (SSL)', 'SSL'],
-  'lib/applang.ts': ['English', 'German', 'French', 'Spanish', 'Italian', 'Dutch', 'Portuguese', 'Polish', 'Czech', 'Slovak', 'Hungarian', 'Romanian', 'Bulgarian', 'Croatian', 'Serbian', 'Bosnian', 'Greek', 'Turkish', 'Russian', 'Ukrainian', 'Lithuanian', 'Estonian', 'Finnish', 'Swedish', 'Danish', 'Norwegian', 'Icelandic', 'Catalan', 'Arabic', 'Hebrew', 'Persian', 'Hindi', 'Tamil', 'Thai', 'Vietnamese', 'Indonesian', 'Japanese', 'Korean', 'Chinese'],
+  'lib/applang.ts': ['English', 'German'],
   'lib/manualimport.ts': ['Move'],
   'lib/releases.ts': ['Freeleech', 'Halfleech', 'Double Upload', 'Internal', 'Scene', 'Freeleech 75%', 'Freeleech 25%', 'Nuked', 'Subtitles'],
   'pages/LibraryImport.svelte': ['/tv shows', '/tv shows/the simpsons', '/movies/the matrix'],

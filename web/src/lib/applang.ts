@@ -3,55 +3,13 @@ import { messageOf, request } from './api.ts';
 import type { Option } from './config.ts';
 import type { Instance } from './instances.ts';
 import type { Lang } from './i18n.ts';
-import { sabLanguages, sectionCall } from './sab.ts';
+import { sectionCall } from './sab.ts';
 import { apiBase } from './system.ts';
 import type { Formats } from './format.ts';
 
-const names: Record<string, string> = {
-  en: 'English',
-  de: 'German',
-  fr: 'French',
-  es: 'Spanish',
-  es_MX: 'Spanish (Latino)',
-  it: 'Italian',
-  nl: 'Dutch',
-  pt: 'Portuguese',
-  pt_BR: 'Portuguese (Brazil)',
-  pl: 'Polish',
-  cs: 'Czech',
-  sk: 'Slovak',
-  hu: 'Hungarian',
-  ro: 'Romanian',
-  bg: 'Bulgarian',
-  hr: 'Croatian',
-  sr: 'Serbian',
-  bs: 'Bosnian',
-  el: 'Greek',
-  tr: 'Turkish',
-  ru: 'Russian',
-  uk: 'Ukrainian',
-  lt: 'Lithuanian',
-  et: 'Estonian',
-  fi: 'Finnish',
-  sv: 'Swedish',
-  da: 'Danish',
-  nb_NO: 'Norwegian',
-  is: 'Icelandic',
-  ca: 'Catalan',
-  ar: 'Arabic',
-  he: 'Hebrew',
-  fa: 'Persian',
-  hi: 'Hindi',
-  ta: 'Tamil',
-  th: 'Thai',
-  vi: 'Vietnamese',
-  id: 'Indonesian',
-  ja: 'Japanese',
-  ko: 'Korean',
-  zh_CN: 'Chinese',
-};
+const names: Record<Lang, string> = { en: 'English', de: 'German' };
 
-export const appLanguages: Lang[] = Object.keys(names);
+export const appLanguages = Object.keys(names) as Lang[];
 
 export type UiConfig = Formats & { id: number; uiLanguage: number | string };
 type AppLanguage = { id: number; name: string };
@@ -61,20 +19,20 @@ const plain = (name: string) => name.replace(/\s/g, '').toLowerCase();
 export const isArr = (i: Instance): boolean => i.type !== 'sabnzbd';
 
 export function languageId(list: AppLanguage[], lang: Lang): number | undefined {
-  return list.find((l) => plain(l.name) === plain(names[lang] ?? ''))?.id;
+  return list.find((l) => plain(l.name) === plain(names[lang]))?.id;
 }
 
-export function languageOf(config: UiConfig, list: AppLanguage[]): Lang {
-  if (typeof config.uiLanguage === 'string') return config.uiLanguage;
-  const name = list.find((l) => l.id === config.uiLanguage)?.name ?? '';
-  return appLanguages.find((l) => plain(names[l]) === plain(name)) ?? 'en';
+export function languageOf(config: UiConfig, list: AppLanguage[]): Lang | undefined {
+  return appLanguages.find((l) => config.uiLanguage === (typeof config.uiLanguage === 'string' ? l : languageId(list, l)));
 }
+
+export const commonLang = (langs: (Lang | undefined)[]): Lang => (langs.every((l) => l === 'de') ? 'de' : 'en');
 
 const listOf = (i: Instance) => (i.type === 'prowlarr' ? Promise.resolve([]) : request<AppLanguage[]>('GET', `${apiBase(i.id, i.type)}/language`));
 
 export const uiConfig = (i: Instance): Promise<UiConfig> => request<UiConfig>('GET', `${apiBase(i.id, i.type)}/config/ui`);
 
-export async function appLanguage(i: Instance): Promise<Lang> {
+export async function appLanguage(i: Instance): Promise<Lang | undefined> {
   const [config, list] = await Promise.all([uiConfig(i), listOf(i)]);
   return languageOf(config, list);
 }
@@ -86,12 +44,10 @@ export async function appTexts(i: Instance): Promise<Record<string, string>> {
 
 async function setOne(i: Instance, lang: Lang): Promise<void> {
   if (i.type === 'sabnzbd') {
-    const code = lang === 'nb_NO' ? 'nb' : lang;
-    if (!sabLanguages.includes(code)) return;
     const now = sectionCall(i.id, 'misc');
     const saved = await request<{ config: { misc: { language: string } } }>(now.method, now.path);
-    if (saved.config.misc.language === code) return;
-    const c = sabCall(i.id, [['mode', 'set_config'], ['section', 'misc'], ['keyword', 'language'], ['value', code]]);
+    if (saved.config.misc.language === lang) return;
+    const c = sabCall(i.id, [['mode', 'set_config'], ['section', 'misc'], ['keyword', 'language'], ['value', lang]]);
     await request(c.method, c.path, c.body);
     return;
   }

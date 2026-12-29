@@ -7,9 +7,9 @@ export type Text = string | { one: string; other: string };
 export type Key = keyof typeof en;
 export type Vars = Record<string, string | number>;
 
-export type Lang = string;
+export type Lang = 'en' | 'de';
 
-export const own: Record<string, Partial<Record<Key, Text>>> = { en, de };
+export const own: Record<Lang, Partial<Record<Key, Text>>> = { en, de };
 
 const KEY = 'arrhub.lang';
 
@@ -22,7 +22,8 @@ function stored(storage: Pick<Storage, 'getItem'>): string | null {
 }
 
 export function langOf(storage: Pick<Storage, 'getItem'>, languages: readonly string[]): Lang {
-  return stored(storage) || (/^de(-|$)/i.test(languages[0] ?? '') ? 'de' : 'en');
+  const kept = stored(storage);
+  return kept === 'en' || kept === 'de' ? kept : /^de(-|$)/i.test(languages[0] ?? '') ? 'de' : 'en';
 }
 
 export function saveLang(storage: Pick<Storage, 'setItem'>, lang: Lang): void {
@@ -48,8 +49,8 @@ function appText(key: Key): string | undefined {
 }
 
 export function translate(lang: Lang, key: Key, vars: Vars = {}): string {
-  const text = (appText(key) ?? own[lang]?.[key] ?? en[key]) as Text;
-  const form = typeof text === 'string' ? text : new Intl.PluralRules(lang.replace('_', '-')).select(Number(vars.count)) === 'one' ? text.one : text.other;
+  const text = (appText(key) ?? own[lang][key] ?? en[key]) as Text;
+  const form = typeof text === 'string' ? text : new Intl.PluralRules(lang).select(Number(vars.count)) === 'one' ? text.one : text.other;
   return form.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all));
 }
 

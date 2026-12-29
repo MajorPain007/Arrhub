@@ -1,5 +1,5 @@
 import { appKeys } from '../lang/apps.ts';
-import { appLanguage, appTexts, isArr, setAppLanguage, uiConfig } from './applang.ts';
+import { appLanguage, appTexts, commonLang, isArr, setAppLanguage, uiConfig } from './applang.ts';
 import { useFormats } from './format.ts';
 import { lang, langOf, saveLang, useLang, type AppTexts, type Lang } from './i18n.ts';
 import type { Instance } from './instances.ts';
@@ -30,7 +30,7 @@ function keep(key: string, value: string): void {
 function show(next: Lang): void {
   const texts = kept();
   useLang(next, texts?.lang === next ? texts.texts : {});
-  document.documentElement.lang = next.replace('_', '-');
+  document.documentElement.lang = next;
 }
 
 export function startLang(): void {
@@ -43,30 +43,30 @@ export function pickLang(next: Lang): void {
   show(next);
 }
 
-async function loadTexts(instances: Instance[], next: Lang): Promise<void> {
+async function loadTexts(arrs: Instance[], types: string[], next: Lang): Promise<void> {
   const old = kept();
   if (old?.lang === next && old.day === today()) return;
-  const firsts = ['sonarr', 'radarr', 'prowlarr'].flatMap((type) => instances.find((i) => i.type === type) ?? []);
-  const answers = await Promise.allSettled(firsts.map(async (i) => ((await appLanguage(i)) === next ? appTexts(i) : {})));
+  const firsts = [...new Set(arrs.map((i) => i.type))].map((type) => arrs.find((i) => i.type === type)!);
+  const answers = await Promise.allSettled(firsts.map(appTexts));
   const wanted = new Set(Object.values(appKeys).flatMap((k) => k.split('|')));
-  const used = (all: Record<string, string>) => Object.fromEntries(Object.entries(all).filter(([k]) => wanted.has(k)));
-  const texts = Object.fromEntries(answers.map((a, n) => [firsts[n].type, a.status === 'fulfilled' ? used(a.value) : {}]));
-  if (Object.values(texts).some((x) => Object.keys(x).length)) keep(TEXTS, JSON.stringify({ lang: next, day: today(), texts } satisfies Kept));
+  const texts: AppTexts = old?.lang === next ? old.texts : {};
+  answers.forEach((a, n) => {
+    if (a.status === 'fulfilled') texts[firsts[n].type] = Object.fromEntries(Object.entries(a.value).filter(([k]) => wanted.has(k)));
+  });
+  keep(TEXTS, JSON.stringify({ lang: next, day: types.every((type) => texts[type]) ? today() : '', texts } satisfies Kept));
 }
 
 export async function followApps(instances: Instance[]): Promise<string[]> {
   const failed = localStorage.getItem(PICKED) ? await setAppLanguage(instances, lang()) : [];
   if (instances.length && !failed.length) localStorage.removeItem(PICKED);
-  for (const i of instances.filter(isArr)) {
-    try {
-      const next = await appLanguage(i);
-      await loadTexts(instances, next);
-      saveLang(localStorage, next);
-      show(next);
-      break;
-    } catch {
-      continue;
-    }
+  const arrs = instances.filter(isArr);
+  const langs = await Promise.all(arrs.map((i) => appLanguage(i).catch(() => null)));
+  const reached = langs.filter((l) => l !== null);
+  if (reached.length) {
+    const next = commonLang(reached);
+    await loadTexts(arrs.filter((_, n) => langs[n] === next), arrs.map((i) => i.type), next);
+    saveLang(localStorage, next);
+    show(next);
   }
   return failed;
 }

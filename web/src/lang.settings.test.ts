@@ -5,7 +5,7 @@ import { markupOf, read } from './testkit.ts';
 const picker = read('components/LangPicker.svelte');
 const state = read('lib/locale.ts').replace(/\s+/g, ' ');
 
-test('LangPicker offers every language of the apps in its own spelling', () => {
+test('LangPicker offers its languages in their own spelling', () => {
   const markup = markupOf(picker);
   assert.match(markup, /<select [^>]*value=\{lang\(\)\}[^>]*onchange=/);
   assert.match(markup, /\{#each appLanguages as l \(l\)\}<option value=\{l\} lang=[^>]*>\{endonym\(l\)\}<\/option>/);
