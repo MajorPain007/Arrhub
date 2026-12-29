@@ -35,10 +35,11 @@
     if (!bar || !trail) return;
     const cs = getComputedStyle(bar);
     const tap = parseFloat(cs.getPropertyValue('--tap')) || 34;
-    const gap = parseFloat(cs.columnGap) || 8;
+    const gap = parseFloat(cs.columnGap) || 0;
+    const sep = parseFloat(cs.getPropertyValue('--sep')) || 0;
     const room = roomFor(bar.clientWidth, parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), seg?.offsetWidth ?? 0, trail.offsetWidth, gap);
     fit = fitCount(
-      main.map(() => tap),
+      main.map((a, i) => tap + (i > 0 && groupOf(a) !== groupOf(main[i - 1]) ? sep : 0)),
       room,
       gap,
       tap,
@@ -109,7 +110,7 @@
   }
 
   .tool.sep {
-    margin-left: var(--s3);
+    margin-left: var(--sep);
   }
 
   .tool.on {

@@ -64,7 +64,7 @@
     <ul class="issues">
       {#each health as h, i (i)}
         <li class:err={h.type.toLowerCase() === 'error'}>
-          <span class="badge" class:err={h.type.toLowerCase() === 'error'}>{h.type}</span>
+          <span class="badge" class:err={h.type.toLowerCase() === 'error'} class:warn={h.type.toLowerCase() === 'warning'}>{h.type}</span>
           {h.message}
           {#if h.wikiUrl}<AppLink href={h.wikiUrl} text={t('common.more')} />{/if}
         </li>

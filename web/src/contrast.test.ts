@@ -192,9 +192,7 @@ test('the app colours stay readable as text on every glass frame in both modes o
 });
 
 test('the glass sheet with scrim of the pages with changing backgrounds keeps every colour readable over white and black pictures in light and dark', () => {
-  const shell = readFileSync(join(srcDir, 'Shell.svelte'), 'utf8');
-  assert.match(shell, /\.sheet \{[^}]*background:\s*var\(--glass\)/);
-  assert.match(shell, /class:scrim=\{sheet\}/);
+  assert.match(readFileSync(join(srcDir, 'arr.css'), 'utf8'), /\.content:has\(> \.sheet\),[^{]*\{\s*background: linear-gradient\(var\(--scrim\), var\(--scrim\)\), var\(--glass\);/);
   const bad: string[] = [];
   for (const c of cases()) {
     const surface = composite(c.v['--scrim'], composite(c.v['--glass'], backdrop(c)));

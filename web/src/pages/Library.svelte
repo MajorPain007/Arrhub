@@ -743,7 +743,7 @@
       {/each}
     </div>
   
-    <ul class="legend scrim" aria-label={t('library.legend')}>
+    <ul class="legend" aria-label={t('library.legend')}>
       {#each legendOf(type) as l (l.label)}<li><span class="swatch {l.kind}"></span>{l.label}</li>{/each}
     </ul>
   {/if}

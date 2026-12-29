@@ -1005,9 +1005,5 @@
     .cell::before {
       content: attr(data-label) ': ';
     }
-
-    .etitle {
-      flex-basis: calc(100% - 140px);
-    }
   }
 </style>

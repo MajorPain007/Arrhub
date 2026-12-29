@@ -97,7 +97,21 @@ html[data-look="glass"] :is(.cards tbody tr, .cards .bar .btn.primary, .lib .gri
   box-shadow: var(--lg-edge);
 }
 
-html[data-look="glass"] table.list {
+html[data-look="glass"] .content {
+  background: var(--scrim);
+}
+
+html[data-look="glass"] .content:has(> .sheet),
+html[data-look="glass"] .content .enter:not(.sheet) :is(.counts, .legend) {
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--glass);
+}
+
+html[data-look="glass"] .content .enter:not(.sheet) :is(.counts, .legend) {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+}
+
+html[data-look="glass"] .enter:not(.sheet) table.list {
   border-radius: var(--radius);
   background: var(--glass);
 }
@@ -182,6 +196,8 @@ html[data-look] .pagebar:not(:has(.toolbar:not(.quiet))) {
 
 html[data-look] .pagebar .toolbar {
   --tap: 60px;
+  --sep: 21px;
+  min-width: 0;
   height: 60px;
   margin: 0;
   padding: 0;
@@ -235,10 +251,6 @@ html[data-look] .pagebar .tool .label {
   hyphens: auto;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-html[data-look] .pagebar .tool.sep {
-  margin-left: 21px;
 }
 
 html[data-look] .pagebar .tool.sep::before {
@@ -389,12 +401,6 @@ html[data-look] .list tbody tr {
   animation: none;
 }
 
-html[data-look] .sheet {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
 @media (max-width: 768px) {
   html[data-look] {
     --pad: 10px;
@@ -521,6 +527,10 @@ html[data-look] .badge {
 html[data-look] .badge.ok {
   border-color: var(--ok);
   background: var(--ok);
+}
+
+html[data-look] .badge.warn {
+  background: var(--fill-warn);
 }
 
 html[data-look] .badge.err {
@@ -799,6 +809,34 @@ html[data-look] .list td.progress {
 
   html[data-look] .list td:empty {
     display: none;
+  }
+
+  html[data-look] .list td[data-label] {
+    align-items: baseline;
+  }
+
+  html[data-look] .list td[data-label]::before {
+    flex-basis: 110px;
+    hyphens: auto;
+  }
+
+  html[data-look] .list.episodes tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+  }
+
+  html[data-look] .list.episodes .etitle {
+    flex: 1 1 calc(100% - 110px);
+  }
+
+  html[data-look] .list.episodes .cell {
+    flex: 1 1 100%;
+  }
+
+  html[data-look] .list.episodes .acts {
+    margin-left: auto;
   }
 }
 

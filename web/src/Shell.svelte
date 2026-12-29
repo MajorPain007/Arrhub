@@ -129,7 +129,7 @@
         <Notice>{t('settings.instancesFailed', { error })}</Notice>
       {/if}
       {#key hrefFor(route)}
-      <div class="enter" class:sheet class:scrim={sheet}>
+      <div class="enter" class:sheet>
       <Guard>
       {#if route.page === 'app'}
         {#if instance && page}
@@ -234,17 +234,9 @@
 
   .sheet {
     flex: 0 0 auto;
-    padding: var(--s4);
-    border: 1px solid var(--line2);
-    border-radius: var(--radius);
-    background: var(--glass);
   }
 
   @media (max-width: 768px) {
-    .sheet {
-      padding: var(--s3);
-    }
-
     .content {
       padding-bottom: calc(var(--s4) + var(--safe-bottom));
     }
