@@ -111,7 +111,7 @@ Below that, "Browser errors" lists what went wrong in the web interface on your 
 
 ## Security details
 
-- The browser talks only to arrhub. arrhub adds the API key when it forwards a request and removes cookies, `Authorization` and keys sent by the browser.
+- The browser talks only to arrhub, with one exception: posters of movies in Radarr's collections and discover load from `https://image.tmdb.org`, as in Radarr, so TMDb sees the address of the browser. arrhub adds the API key when it forwards a request and removes cookies, `Authorization` and keys sent by the browser.
 - arrhub replaces secrets in instance answers with `(hidden)`: the API keys of all instances, key fields in the host settings, secrets in download URLs (parameters named like `key`, `pass`, `token`, `secret`, `auth`, the Newznab `r`, keys and passkeys in the path, tracker URLs of magnet links, user info) in history, release and queue answers, and SABnzbd notification tokens, passwords and feed URLs. Images pass unchanged.
 - Not hidden yet: indexer secrets in Prowlarr search results and indexer `additionalParameters` (for a session), the first characters of keys in the full SABnzbd log, URL-encoded secrets inside another URL and parameter names with `-` or `.`.
 - The host, port, login, certificates and URL base of an app can lock arrhub out, so arrhub changes them only after a warning (API: header `X-Arrhub-Confirm: risky`, otherwise 403). API keys are renewed with `POST /api/instances/{id}/resetkey`, never through the proxy. Restoring a SABnzbd config backup is blocked, restoring Sonarr, Radarr or Prowlarr backups is not.

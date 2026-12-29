@@ -6,9 +6,13 @@ One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, i
 
 ![Overview](docs/overview.webp)
 
-| Library | Activity |
+| Series page | Activity |
 |---|---|
-| ![Library](docs/library.webp) | ![Activity](docs/activity.webp) |
+| ![Series page](docs/library.webp) | ![Activity](docs/activity.webp) |
+
+| Settings | Glass look |
+|---|---|
+| ![Settings](docs/settings.webp) | ![Glass look](docs/glass.webp) |
 
 ## Features
 
@@ -20,7 +24,8 @@ One web interface for all your Sonarr, Radarr, SABnzbd and Prowlarr instances, i
 - **Settings and system pages** of Sonarr, Radarr, SABnzbd and Prowlarr, following the menus of the original apps. SABnzbd needs version 5.2 or newer.
 - **Prowlarr**: indexers (add from the definitions, test, bulk edit), statistics, release search with grab and download, and history.
 - **Login** or no login behind another authentication layer, **API tokens** (`read`/`full`) with OpenAPI description, a **Homepage** widget and a **diagnostics** page.
-- **Laid out like Sonarr and Radarr**: menus, toolbars and settings sit where you know them. A glass look with the same layout is in Settings → Appearance.
+- **Looks and works like Sonarr and Radarr**: menus, toolbars, tables and settings sit where you know them. A glass look with the same layout is in Settings → Appearance.
+- **One language for all apps**: pick it once in arrhub and it is set in Sonarr, Radarr, Prowlarr and SABnzbd. Texts, date and time formats come from the apps themselves.
 - Search across all instances, dark and light mode, works on phones.
 
 ## Quick start
@@ -56,7 +61,7 @@ The full list, including the variables of the example compose file: [docs/config
 
 ## Security
 
-- The browser talks only to arrhub. API keys and other secrets in the answers of the instances are replaced by `(hidden)`. The remaining gaps are listed in [docs/advanced.md](docs/advanced.md#security-details).
+- The browser talks only to arrhub, except for posters of movies in Radarr's collections and discover, which load from `image.tmdb.org` as in Radarr. API keys and other secrets in the answers of the instances are replaced by `(hidden)`. The remaining gaps are listed in [docs/advanced.md](docs/advanced.md#security-details).
 - Use the login, or `none` only behind another authentication layer: with `none`, everyone who can reach arrhub controls all instances.
 - Sign-in with an OIDC provider such as Pocket ID is possible, with the local login as emergency access. See [OIDC](docs/configuration.md#oidc).
 - Put arrhub behind a reverse proxy with TLS, set `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES`, and do not expose it to the internet without login.
@@ -74,3 +79,7 @@ docker compose up -d arrhub
 ```
 
 The version is shown on the diagnostics page and in the log.
+
+## Credits
+
+The license texts are in `web/public/assets/licenses/` and inside the image. The bundled font [Roboto](https://github.com/googlefonts/roboto-classic) is licensed under the SIL Open Font License 1.1, the icons are from [Font Awesome Free](https://fontawesome.com) (icons CC BY 4.0, code MIT). The background pictures are listed in [web/BACKDROPS.md](web/BACKDROPS.md). arrhub is an independent project and contains no code or logos of Sonarr, Radarr, Prowlarr or SABnzbd.
