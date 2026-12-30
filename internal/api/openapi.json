@@ -1836,6 +1836,35 @@
                 "1"
               ]
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sorts by this column instead of mixing by time, always fresh from the app. Needs instance set to a Sonarr or Radarr instance; languages and quality only work with Radarr. Like the default order, it covers at most 500 events.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "title",
+                "date",
+                "languages",
+                "quality"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "Direction for sort.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ascending",
+                "descending"
+              ],
+              "default": "descending"
+            }
           }
         ],
         "responses": {
@@ -3036,6 +3065,10 @@
           "seriesId": {
             "type": "integer",
             "description": "Sonarr series; poster at /api/i/{instance}/MediaCover/{seriesId}/poster-250.jpg."
+          },
+          "episodeId": {
+            "type": "integer",
+            "description": "Sonarr episode, only if the download holds exactly one."
           },
           "movieId": {
             "type": "integer",

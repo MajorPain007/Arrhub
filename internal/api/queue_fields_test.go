@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
 type queueFieldsItem struct {
+	EpisodeID         int      `json:"episodeId"`
 	Title             string   `json:"title"`
 	EpisodeTitles     []string `json:"episodeTitles"`
 	Languages         []string `json:"languages"`
@@ -57,6 +59,9 @@ const simpsonsRecord = `{"id":5,"seriesId":2,"episodeId":962,"seasonNumber":38,"
 
 func TestQueueSonarrRowCarriesTheNewFields(t *testing.T) {
 	it, _ := fieldsOf(t, "sonarr", `{"records":[`+simpsonsRecord+`]}`)
+	if it.EpisodeID != 962 {
+		t.Errorf("episodeId = %d, want 962", it.EpisodeID)
+	}
 	if !slices.Equal(it.EpisodeTitles, []string{"Dream Scenari-Moe"}) || !slices.Equal(it.Languages, []string{"English"}) || !slices.Equal(it.Formats, []string{"x265"}) {
 		t.Errorf("episodeTitles/languages/formats = %v/%v/%v", it.EpisodeTitles, it.Languages, it.Formats)
 	}
@@ -198,5 +203,13 @@ func TestOpenAPIQueueItemSchemaKnowsTheActivityFields(t *testing.T) {
 		if typ == "array" && p.Items.Type != "string" {
 			t.Errorf("QueueItem.%s items = %q, want string", name, p.Items.Type)
 		}
+	}
+}
+
+func TestQueueRowOfSeveralEpisodesHasNoEpisodeID(t *testing.T) {
+	second := strings.NewReplacer(`"id":5`, `"id":6`, `"episodeId":962`, `"episodeId":963`, `"episodeNumber":7`, `"episodeNumber":8`).Replace(simpsonsRecord)
+	it, raw := fieldsOf(t, "sonarr", `{"records":[`+simpsonsRecord+`,`+second+`]}`)
+	if _, ok := raw["episodeId"]; ok || it.EpisodeID != 0 {
+		t.Errorf("episodeId = %d, want none for two episodes", it.EpisodeID)
 	}
 }

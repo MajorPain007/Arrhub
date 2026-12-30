@@ -38,6 +38,7 @@ type queueItem struct {
 	Episodes      []string `json:"episodes,omitempty"`
 	QueueIDs      []int    `json:"queueIds,omitempty"`
 	SeriesID      int      `json:"seriesId,omitempty"`
+	EpisodeID     int      `json:"episodeId,omitempty"`
 	MovieID       int      `json:"movieId,omitempty"`
 	PosterVersion string   `json:"posterVersion,omitempty"`
 	DownloadID    string   `json:"downloadId,omitempty"`
@@ -89,11 +90,12 @@ type queueError struct {
 
 type arrQueue struct {
 	Records []struct {
-		ID       int    `json:"id"`
-		SeriesID int    `json:"seriesId"`
-		MovieID  int    `json:"movieId"`
-		Title    string `json:"title"`
-		Series   struct {
+		ID        int    `json:"id"`
+		SeriesID  int    `json:"seriesId"`
+		EpisodeID int    `json:"episodeId"`
+		MovieID   int    `json:"movieId"`
+		Title     string `json:"title"`
+		Series    struct {
 			Title  string       `json:"title"`
 			Images []coverImage `json:"images"`
 		} `json:"series"`
@@ -226,6 +228,7 @@ func (a *api) fetchJSON(ctx context.Context, in config.Instance, path, query str
 }
 
 type episodeRef struct {
+	id             int
 	season, number int
 	title          string
 }
@@ -274,7 +277,7 @@ func merge(results []*fetched) any {
 			}
 			it.Tracked = worse(it.Tracked, rec.TrackedDownloadStatus)
 			if rec.Episode != nil {
-				it.eps = append(it.eps, episodeRef{rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber, rec.Episode.Title})
+				it.eps = append(it.eps, episodeRef{rec.EpisodeID, rec.Episode.SeasonNumber, rec.Episode.EpisodeNumber, rec.Episode.Title})
 			}
 			for _, m := range rec.StatusMessages {
 				it.Warnings = appendNew(it.Warnings, m.Messages...)
@@ -285,6 +288,9 @@ func merge(results []*fetched) any {
 		}
 	}
 	for _, it := range arrItems {
+		if len(it.eps) == 1 {
+			it.EpisodeID = it.eps[0].id
+		}
 		slices.SortStableFunc(it.eps, func(a, b episodeRef) int { return cmp.Or(b.season-a.season, b.number-a.number) })
 		for _, e := range it.eps {
 			it.Episodes = append(it.Episodes, fmt.Sprintf("%dx%02d", e.season, e.number))

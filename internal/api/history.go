@@ -122,9 +122,16 @@ type sabHistory struct {
 }
 
 var historyQueries = map[string]string{
-	"sonarr":  "page=1&pageSize=%d&sortKey=date&sortDirection=descending&includeSeries=true&includeEpisode=true",
-	"radarr":  "page=1&pageSize=%d&sortKey=date&sortDirection=descending&includeMovie=true",
+	"sonarr":  "page=1&pageSize=%d&includeSeries=true&includeEpisode=true",
+	"radarr":  "page=1&pageSize=%d&includeMovie=true",
 	"sabnzbd": "mode=history&output=json&limit=%d",
+}
+
+const newestFirst = "&sortKey=date&sortDirection=descending"
+
+var historySorts = map[string]map[string]string{
+	"sonarr": {"title": "series.sortTitle", "date": "date"},
+	"radarr": {"title": "movieMetadata.sortTitle", "date": "date", "languages": "languages", "quality": "quality"},
 }
 
 type historyResult struct {
@@ -185,6 +192,24 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, http.StatusBadRequest, "archive=1 needs instance set to a SABnzbd instance")
 		return
 	}
+	extra := ""
+	if archive == "1" {
+		extra = "&archive=1"
+	}
+	order := cmp.Or(q.Get("order"), "descending")
+	if order != "ascending" && order != "descending" {
+		respond.Error(w, http.StatusBadRequest, "order must be ascending or descending")
+		return
+	}
+	if sort := q.Get("sort"); sort != "" {
+		in, _ := a.cfg.Instance(only)
+		key, ok := historySorts[in.Type][sort]
+		if !ok {
+			respond.Error(w, http.StatusBadRequest, fmt.Sprintf("sort %q needs instance set to an app that can sort by it: title and date work with Sonarr and Radarr, languages and quality with Radarr", sort))
+			return
+		}
+		extra = "&sortKey=" + key + "&sortDirection=" + order
+	}
 	var results []*historyResult
 	for _, in := range a.cfg.Instances() {
 		if _, ok := historyQueries[in.Type]; ok && (only == "" || only == in.ID) {
@@ -202,8 +227,8 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 	var wg sync.WaitGroup
 	for _, h := range results {
 		wg.Go(func() {
-			if archive == "1" {
-				*h = a.fetchHistory(r.Context(), h.in, need, "&archive=1")
+			if extra != "" {
+				*h = a.fetchHistory(r.Context(), h.in, need, extra)
 				return
 			}
 			*h = a.historyOf(r.Context(), h.in, need, fresh != "")
@@ -211,7 +236,7 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 	}
 	wg.Wait()
 	for _, h := range results {
-		if archive == "" && h.err == "" && !h.complete() {
+		if extra == "" && h.err == "" && !h.complete() {
 			a.fillHistory(r.Context(), h.in)
 		}
 	}
@@ -233,7 +258,9 @@ func (a *api) history(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	slices.SortStableFunc(items, func(x, y historyItem) int { return cmp.Compare(y.at.UnixNano(), x.at.UnixNano()) })
+	if q.Get("sort") == "" {
+		slices.SortStableFunc(items, func(x, y historyItem) int { return cmp.Compare(y.at.UnixNano(), x.at.UnixNano()) })
+	}
 	total := len(items)
 	if event == "" {
 		total = counted
@@ -307,6 +334,9 @@ func (a *api) keepHistory(h historyResult) {
 
 func (a *api) fetchHistory(ctx context.Context, in config.Instance, n int, extra string) historyResult {
 	h := historyResult{in: in, asked: n, at: time.Now()}
+	if extra == "" && in.Type != "sabnzbd" {
+		extra = newestFirst
+	}
 	query := fmt.Sprintf(historyQueries[in.Type], n) + extra
 	if in.Type == "sabnzbd" {
 		var s sabHistory
