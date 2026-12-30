@@ -1913,6 +1913,7 @@ export const en = {
   'detail.seriesMonitoring': 'Series Monitoring',
   'detail.expandAll': 'Expand All',
   'detail.collapseAll': 'Collapse All',
+  'detail.hideEpisodes': 'Hide Episodes',
   'detail.changeFailed': 'The change could not be saved: {error}',
   'detail.notStarted': '{label} could not be started: {error}',
   'detail.started': '{label} started',

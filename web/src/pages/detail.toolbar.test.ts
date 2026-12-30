@@ -31,3 +31,9 @@ test('the column cells carry their label and show it on the phone', () => {
   assert.match(src, /class="cell"[^>]*data-label=\{label\}/);
   assert.match(src, /@media \(max-width: 768px\) \{[^}]*\.cell::before \{\s*content: attr\(data-label\) ': ';/);
 });
+
+test('a click anywhere in the head of a season opens it, the open season closes at its end too', () => {
+  assert.match(src, /\.toggle::after \{\s+position: absolute;\s+inset: 0;/);
+  assert.match(src, /\.season-head \{\s+position: relative;/);
+  assert.match(src, /class="fold"[^\n]+onclick=\{\(\) => toggle\(g\.number\)\}/);
+});

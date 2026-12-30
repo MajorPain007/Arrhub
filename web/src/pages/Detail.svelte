@@ -515,6 +515,7 @@
             </tbody>
           </table>
           {/if}
+          <button class="fold" title={t('detail.hideEpisodes')} aria-label={t('detail.hideEpisodes')} onclick={() => toggle(g.number)}><Icon name="collapse" size={20} /></button>
         {/if}
       </section>
       </Guard>
@@ -808,7 +809,8 @@
   .steps a:hover,
   .mark:hover,
   .icon:hover,
-  .toggle:hover {
+  .toggle:hover,
+  .fold:hover {
     color: var(--app);
   }
 
@@ -872,6 +874,8 @@
   }
 
   .season-head {
+    position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
@@ -888,7 +892,13 @@
   }
 
   .icons {
-    justify-content: flex-end;
+    position: relative;
+    justify-self: end;
+  }
+
+  .season-head .mark {
+    position: relative;
+    z-index: 1;
   }
 
   .sname {
@@ -908,6 +918,26 @@
     width: 30px;
     min-height: 30px;
     padding: 0;
+  }
+
+  .toggle::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  .fold {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 10px 15px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 4px 4px;
+    background: var(--cover);
+    color: inherit;
+    cursor: pointer;
   }
 
   .episodes {
@@ -1112,6 +1142,7 @@
 
     .season-head .icons {
       grid-column: 1 / -1;
+      justify-self: stretch;
       justify-content: space-between;
     }
 

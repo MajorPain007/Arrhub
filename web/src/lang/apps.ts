@@ -951,6 +951,7 @@ export const appKeys: Partial<Record<keyof typeof en, string>> = {
   'detail.seriesMonitoring': 'SeriesMonitoring',
   'detail.expandAll': 'ExpandAll',
   'detail.collapseAll': 'CollapseAll',
+  'detail.hideEpisodes': 'HideEpisodes',
   'detail.monitoredClick': 'ToggleMonitoredToUnmonitored',
   'detail.unmonitoredClick': 'ToggleUnmonitoredToMonitored',
   'detail.notMonitored': 'NotMonitored',
