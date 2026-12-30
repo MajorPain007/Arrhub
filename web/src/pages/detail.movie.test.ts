@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 const detail = () => read('./Detail.svelte');
-const filesDialog = () => read('../components/FilesDialog.svelte');
 
 test('the movie detail uses the movie helpers and keeps the shared queue', () => {
   const src = detail();
@@ -32,11 +31,6 @@ test('the movie detail has its section headings', () => {
   for (const key of ['files', 'cast', 'crew']) assert.ok(src.includes(`<h3>{t('detail.${key}')}</h3>`), key);
 });
 
-test('the files dialog can preselect and the detail renders no raw html', () => {
-  assert.ok(filesDialog().includes('preselect'));
-  assert.equal(detail().includes('{@html'), false);
-});
-
 test('deleting a file only asks, and removes it from the confirmation', () => {
   const src = detail();
   const ask = src.match(/function askDeleteFile\([^)]*\)\s*\{[^}]*\}/);
@@ -46,10 +40,9 @@ test('deleting a file only asks, and removes it from the confirmation', () => {
   assert.match(src, /<ConfirmDialog bind:open=\{deletingFile\}[^>]*onconfirm=\{removeFile\}/);
 });
 
-test('the file dialog is preselected only by the edit button of a file', () => {
+test('the edit button of a movie file opens the dialog for this one file', () => {
   const src = detail();
-  assert.match(src, /<FilesDialog[^>]*preselect=\{fileEdit\}/);
-  assert.match(src, /fileEdit = pick;/);
-  assert.match(src, /dialog\('files', undefined, fileId\)/);
-  assert.equal(src.includes("files: () => dialog('files'),"), true);
+  assert.match(src, /<MovieFileDialog bind:open=\{editingFile\}[^>]*file=\{movieFiles\.find\(\(f\) => f\.id === fileEdit\)\}/);
+  assert.ok(src.includes("files: () => dialog('files'),"));
+  assert.equal(src.includes('{@html'), false);
 });

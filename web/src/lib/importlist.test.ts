@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftExtras, extraFields, missingExtras, withExtras } from './importlist.ts';
+import { draftExtras, extraFields, missingExtras, refreshText, withExtras } from './importlist.ts';
 import { hasTags, type Provider } from './providers.ts';
 
 const keys = (type: string) => extraFields(type).map((e) => e.key);
@@ -8,23 +8,23 @@ const values = (type: string, key: string) => extraFields(type).find((e) => e.ke
 
 test('Sonarr lists have these extra fields in this order', () => {
   assert.deepEqual(extraFields('sonarr').map((e) => [e.key, e.kind]), [
-    ['rootFolderPath', 'root'],
-    ['qualityProfileId', 'profile'],
+    ['searchForMissingEpisodes', 'checkbox'],
     ['shouldMonitor', 'select'],
     ['monitorNewItems', 'select'],
+    ['rootFolderPath', 'root'],
+    ['qualityProfileId', 'profile'],
     ['seriesType', 'select'],
     ['seasonFolder', 'checkbox'],
-    ['searchForMissingEpisodes', 'checkbox'],
   ]);
 });
 
 test('Radarr lists have these extra fields in this order', () => {
   assert.deepEqual(extraFields('radarr').map((e) => [e.key, e.kind]), [
-    ['rootFolderPath', 'root'],
-    ['qualityProfileId', 'profile'],
     ['monitor', 'select'],
-    ['minimumAvailability', 'select'],
     ['searchOnAdd', 'checkbox'],
+    ['minimumAvailability', 'select'],
+    ['qualityProfileId', 'profile'],
+    ['rootFolderPath', 'root'],
   ]);
 });
 
@@ -96,10 +96,9 @@ test('missing extras are an empty root folder and no profile, in field order', (
   assert.deepEqual(missingExtras('sonarr', { rootFolderPath: '', qualityProfileId: 0 }), ['rootFolderPath', 'qualityProfileId']);
   assert.deepEqual(missingExtras('sonarr', { rootFolderPath: '   ', qualityProfileId: '' }), ['rootFolderPath', 'qualityProfileId']);
   assert.deepEqual(missingExtras('radarr', { rootFolderPath: '/tv', qualityProfileId: null }), ['qualityProfileId']);
-  assert.deepEqual(missingExtras('radarr', {}), ['rootFolderPath', 'qualityProfileId']);
+  assert.deepEqual(missingExtras('radarr', {}), ['qualityProfileId', 'rootFolderPath']);
   assert.deepEqual(missingExtras('radarr', { rootFolderPath: '/tv', qualityProfileId: 2 }), []);
   assert.deepEqual(missingExtras('prowlarr', {}), []);
-  assert.deepEqual(keys('radarr').slice(0, 2), ['rootFolderPath', 'qualityProfileId']);
 });
 
 const base: Provider = { name: 'x', implementation: 'i', implementationName: 'I', fields: [] };
@@ -116,4 +115,10 @@ test('a select value the app sends but the list does not offer falls back to the
   assert.equal(draftExtras({ shouldMonitor: 'unknown' }, 'sonarr').shouldMonitor, 'all');
   assert.equal(draftExtras({ minimumAvailability: 'tba' }, 'radarr').minimumAvailability, 'announced');
   assert.equal(draftExtras({ minimumAvailability: 'released' }, 'radarr').minimumAvailability, 'released');
+});
+
+test('the refresh hint reads the time span of the app', () => {
+  assert.equal(refreshText('12:00:00'), 'List will refresh every 12 hour(s)');
+  assert.equal(refreshText('1.06:00:00'), 'List will refresh every 30 hour(s)');
+  assert.equal(refreshText('00:30:00'), 'List will refresh every 30 minute(s)');
 });

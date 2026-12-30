@@ -99,7 +99,7 @@ test('exactly one entry and at most one child is active in every area', () => {
     for (const m of appMenu(a.type)) {
       const app = sidebarOf({ page: 'app', id: a.id, area: m.area }, apps).apps.find((x) => x.id === a.id)!;
       assert.equal(app.items.filter((i) => i.active).length, 1, `${a.type} ${m.label}`);
-      assert.equal(app.items.flatMap((i) => i.children).filter((c) => c.active).length, m.children && !['library', 'indexers'].includes(m.area) ? 1 : 0, `${a.type} ${m.label}`);
+      assert.equal(app.items.flatMap((i) => i.children).filter((c) => c.active).length, m.children && !['library', 'indexers', ...(a.type === 'sabnzbd' ? [] : ['settings'])].includes(m.area) ? 1 : 0, `${a.type} ${m.label}`);
     }
   }
 });

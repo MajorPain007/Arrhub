@@ -1,7 +1,7 @@
 import { has, t, type Key } from './i18n.ts';
 import { typeLabels } from './instances.ts';
 
-export type FieldInfo = { label: string; help?: string; more?: string; warn?: string; note?: string; unit?: string; advanced: boolean; group: string };
+export type FieldInfo = { label: string; help?: string; more?: string; warn?: string; note?: string; unit?: string; link?: string; advanced: boolean; group: string };
 
 type Entry = { key: string; group: string; unit?: string; advanced?: boolean; only?: string; note?: 'restart' | 'reload' };
 
@@ -139,6 +139,17 @@ const importlist: Entry[] = [
 
 const metadata: Entry[] = [e('options', 'certificationCountry')];
 
+const wiki: Record<string, string> = {
+  allowedHosts: 'settings#host',
+  trustedNetworks: 'settings#security',
+  authenticationMethod: 'faq#forced-authentication',
+  branch: 'settings#updates',
+  updateMechanism: 'settings#updates',
+  preferIndexerFlags: 'settings#indexer-flags',
+  'rssSyncInterval.sonarr': 'faq#how-does-sonarr-find-episodes',
+  'rssSyncInterval.radarr': 'faq#how-does-radarr-work',
+};
+
 const tables: Record<string, Entry[]> = { metadata, mediamanagement, naming, ui, host, indexer, downloadclient, importlist };
 
 const indexOf = (path: string, key: string, type: string): number => tables[path]?.findIndex((x) => x.key === key && (!x.only || x.only === type)) ?? -1;
@@ -152,7 +163,8 @@ export function infoFor(path: string, key: string, type: string): FieldInfo | un
   const x = tables[path]?.[indexOf(path, key, type)];
   if (!x) return undefined;
   const text = `fi.${x.key}`;
-  return { label: say(text, type)!, help: say(`${text}.help`, type), more: say(`${text}.more`, type), warn: say(`${text}.warn`, type), note: x.note && t(`fi.${x.note}`), unit: x.unit && say(`fi.unit.${x.unit}`, type), advanced: x.advanced === true, group: say(`fi.group.${x.group}`, type)! };
+  const page = wiki[x.key] ?? wiki[`${x.key}.${type}`];
+  return { label: say(text, type)!, help: say(`${text}.help`, type), more: say(`${text}.more`, type), warn: say(`${text}.warn`, type), note: x.note && t(`fi.${x.note}`), unit: x.unit && say(`fi.unit.${x.unit}`, type), link: page && `https://wiki.servarr.com/${type}/${page}`, advanced: x.advanced === true, group: say(`fi.group.${x.group}`, type)! };
 }
 
 export const rankOf = (path: string, key: string, type: string): number => {

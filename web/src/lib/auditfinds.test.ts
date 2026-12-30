@@ -68,5 +68,5 @@ test('an empty last page goes back to one that exists and a signed out browser s
   assert.match(read('pages/Wanted.svelte'), /page = Math\.min\(page, wantedPageCount\(fresh\)\)/);
   assert.match(read('pages/ActivityHistory.svelte'), /page = Math\.min\(page, historyPages\(h\)\)/);
   assert.match(read('App.svelte'), /else closeSearches\(\);/);
-  assert.match(read('App.svelte'), /<Shell[^\n]*\n  <SearchDialog \/>\n  <SearchPills \/>\n\{\/if\}/);
+  assert.match(read('App.svelte'), /<Shell[^\n]*\n  <EpisodePopup \/>\n  <SearchDialog \/>\n  <SearchPills \/>\n\{\/if\}/);
 });

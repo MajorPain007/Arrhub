@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileRows, presetOf, type FileRecord } from './files.ts';
+import { presetOf, qualityText, type FileRecord } from './files.ts';
 import { useLang } from './i18n.ts';
 
 useLang('en');
@@ -15,5 +15,5 @@ test('the edit dialog starts with what all chosen files share', () => {
 });
 
 test('the quality column names Proper and Real', () => {
-  assert.deepEqual(fileRows([file(1, [], 3), file(2, [], 3, 2), file(3, [], 3, 2, 1)]).map((r) => r.quality), ['WEB-DL', 'WEB-DL Proper', 'WEB-DL Proper Real']);
+  assert.deepEqual([file(1, [], 3), file(2, [], 3, 2), file(3, [], 3, 2, 1)].map((f) => qualityText(f.quality)), ['WEB-DL', 'WEB-DL Proper', 'WEB-DL Proper Real']);
 });

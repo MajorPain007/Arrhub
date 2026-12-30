@@ -7,7 +7,7 @@
   import type { Instance } from '../lib/instances.ts';
   import { loadLists, type SearchList } from '../lib/library.ts';
   import { detailHref } from '../lib/router.ts';
-  import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from '../lib/search.ts';
+  import { addTargets, libraryCache, moveActive, partialNote, searchHits, focusesSearch } from '../lib/search.ts';
 
   let { instances, current, compact = false, mid = false }: { instances: Instance[] | null; current: string; compact?: boolean; mid?: boolean } = $props();
   let term = $state('');
@@ -68,7 +68,7 @@
   }
 
   function window_(e: KeyboardEvent) {
-    if (slashFocuses({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target as HTMLElement | null })) {
+    if (focusesSearch({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target as HTMLElement | null })) {
       e.preventDefault();
       open = true;
       input?.focus();

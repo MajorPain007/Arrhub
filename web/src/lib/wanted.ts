@@ -91,9 +91,6 @@ export function unmonitorCall(type: ArrType, instance: string, ids: number[]): C
 
 export const interactiveTarget = (type: ArrType, row: { id: number }): ReleaseTarget => (type === 'sonarr' ? { kind: 'episode', id: row.id } : { kind: 'movie', id: row.id });
 
-export const rowRoute = (type: ArrType, instance: string, row: { id: number; seriesId?: number; movieId?: number }): AppRoute =>
-  type === 'sonarr' ? { page: 'app', id: instance, area: 'library', item: row.seriesId, episode: row.id } : { page: 'app', id: instance, area: 'library', item: row.movieId };
-
 export function wantedFields(type: ArrType, kind: Kind): { key: string; label: string }[] {
   const dates = type === 'sonarr' ? [{ key: 'airDate', label: t('wanted.airDate') }] : ['year', ...(kind === 'missing' ? ['inCinemas', 'digital', 'physical'] : [])].map((key) => ({ key, label: columnLabel(key) }));
   const languages = kind === 'cutoff' ? [{ key: 'languages', label: t('act.col.languages') }] : [];

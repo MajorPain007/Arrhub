@@ -7,6 +7,7 @@
   import PasswordDialog from './PasswordDialog.svelte';
   import PowerDialog from './PowerDialog.svelte';
   import TwoFactor from './TwoFactor.svelte';
+  import Shortcuts from './Shortcuts.svelte';
   import SearchBox from './SearchBox.svelte';
   import type { AuthStatus } from '../lib/auth.ts';
   import type { Instance } from '../lib/instances.ts';
@@ -22,6 +23,7 @@
   let passwordOpen = $state(false);
   let mfaOpen = $state(false);
   let powerOpen = $state(false);
+  let keysOpen = $state(false);
   let power = $state<Power>('restart');
   let signedIn = $derived(status.mode !== 'none' && !!status.username);
   let app = $derived(instances?.find((i) => i.id === current));
@@ -77,16 +79,17 @@
   <h1>{title}</h1>
   <Guard small><SearchBox {instances} {current} {compact} {mid} /></Guard>
   <Guard small><ActivityBadge tight={mid} {tiny} /></Guard>
-  {#if signedIn || app}
     <div class="user">
       <button class="btn ghost" aria-label={status.username || t('header.menu')} title={status.username || t('header.menu')} aria-haspopup="menu" aria-expanded={userOpen} onclick={(e) => { e.stopPropagation(); userOpen = !userOpen; }}><Icon name="user" /></button>
       {#if userOpen}
         <div class="dropdown" role="menu">
+          <button role="menuitem" onclick={() => (keysOpen = true)}><Icon name="keyboard" /> {t('keys.title')}</button>
+          {#if app}<hr />{/if}
           {#if app}
             <button role="menuitem" onclick={() => ((power = 'restart'), (powerOpen = true))}><Icon name="history" /> {t('power.restart')}</button>
             <button role="menuitem" onclick={() => ((power = 'shutdown'), (powerOpen = true))}><Icon name="power" /> {t('power.shutdown')}</button>
           {/if}
-          {#if app && signedIn}<hr />{/if}
+          {#if signedIn}<hr />{/if}
           {#if signedIn}
             <button role="menuitem" onclick={() => (passwordOpen = true)}><Icon name="edit" /> {t('header.changePassword')}</button>
             {#if !status.twoFactor}<button role="menuitem" onclick={() => (mfaOpen = true)}><Icon name="user" /> {t('mfa.enable')}</button>{/if}
@@ -95,7 +98,6 @@
         </div>
       {/if}
     </div>
-  {/if}
 </header>
 {#if status.mode === 'none' && banner}
   <div class="nologin" role="alert">
@@ -105,6 +107,7 @@
 {/if}
 
 {#if app}<PowerDialog bind:open={powerOpen} instance={app} {power} />{/if}
+<Shortcuts bind:open={keysOpen} movie={app?.type === 'radarr'} />
 <PasswordDialog bind:open={passwordOpen} />
 <Dialog bind:open={mfaOpen} guard title={t('mfa.title')}><TwoFactor enabled={!!status.twoFactor} onchange={onstatus} /></Dialog>
 

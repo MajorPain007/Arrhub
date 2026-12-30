@@ -13,7 +13,9 @@ test('every form of a settings page offers its save to the toolbar', () => {
 test('the toolbar saves every changed part and only those', () => {
   const src = read('components/PageTools.svelte');
   assert.match(src, /changed = \$derived\(forms\.filter\(\(p\) => p\.dirty\)\)/);
-  assert.match(src, /onclick: \(\) => changed\.forEach\(\(p\) => p\.save\?\.\(\)\)/);
+  assert.match(src, /onclick: save \}/);
+  assert.match(src, /e\.key !== 's' \|\| !\(e\.ctrlKey \|\| e\.metaKey\)/);
+  assert.match(src, /const save = \(\) => changed\.some\(\(p\) => p\.busy\) \|\| changed\.forEach\(\(p\) => p\.save\?\.\(\)\)/);
 });
 
 test('leaving asks as soon as one part of the page has changes', () => {

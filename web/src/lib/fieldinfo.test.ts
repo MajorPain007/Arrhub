@@ -139,3 +139,10 @@ test('script and extra file settings belong to Importing', () => {
   assert.equal(infoFor('mediamanagement', 'scriptImportPath', 'sonarr')!.label, 'Import Script Path');
   assert.equal(infoFor('mediamanagement', 'extraFileExtensions', 'radarr')!.group, 'Importing');
 });
+
+test('fields the originals explain in the wiki carry the link', () => {
+  assert.equal(infoFor('host', 'allowedHosts', 'prowlarr')?.link, 'https://wiki.servarr.com/prowlarr/settings#host');
+  assert.equal(infoFor('indexer', 'rssSyncInterval', 'sonarr')?.link, 'https://wiki.servarr.com/sonarr/faq#how-does-sonarr-find-episodes');
+  assert.equal(infoFor('indexer', 'rssSyncInterval', 'radarr')?.link, 'https://wiki.servarr.com/radarr/faq#how-does-radarr-work');
+  assert.equal(infoFor('host', 'port', 'sonarr')?.link, undefined);
+});

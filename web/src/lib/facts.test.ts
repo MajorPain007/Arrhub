@@ -120,16 +120,16 @@ test('a movie download is found by instance and movie id or is null', () => {
 });
 
 test('movie ratings come in a fixed order with their own formats', () => {
-  assert.deepEqual(movieRatings({ trakt: { value: 8.73541 }, imdb: { value: 8.8 }, rottenTomatoes: { value: 87 }, tmdb: { value: 8.372 } }), [
-    { name: 'TMDb', text: '84%' },
-    { name: 'IMDb', text: '8.8' },
+  assert.deepEqual(movieRatings({ trakt: { value: 8.73541, votes: 7 }, imdb: { value: 8.8, votes: 9 }, rottenTomatoes: { value: 87 }, tmdb: { value: 8.372, votes: 5 } }), [
+    { name: 'TMDb', text: '84%', votes: 5 },
+    { name: 'IMDb', text: '8.8', votes: 9 },
     { name: 'RT', text: '87%' },
-    { name: 'Trakt', text: '87%' },
+    { name: 'Trakt', text: '87%', votes: 7 },
   ]);
 });
 
 test('movie ratings without a value, metacritic and no input are left out', () => {
-  assert.deepEqual(movieRatings({ tmdb: { value: 0 }, imdb: {}, metacritic: { value: 70 }, trakt: { value: 7 } }), [{ name: 'Trakt', text: '70%' }]);
+  assert.deepEqual(movieRatings({ tmdb: { value: 0 }, imdb: {}, metacritic: { value: 70 }, trakt: { value: 7, votes: 1 } }), [{ name: 'Trakt', text: '70%', votes: 1 }]);
   assert.deepEqual(movieRatings(undefined), []);
   assert.deepEqual(movieRatings({}), []);
 });

@@ -14,6 +14,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import SortHead from '../components/SortHead.svelte';
   import Toolbar from '../components/Toolbar.svelte';
+  import { picker } from '../lib/picker.ts';
   import { posterUrl, send } from '../lib/activity.ts';
   import { addUrls, availabilities, hostedPoster, lookupResults, monitorLabel, movieMonitors, type Folder } from '../lib/add.ts';
   import { messageOf, request } from '../lib/api.ts';
@@ -89,12 +90,15 @@
     void load();
   });
 
-  const toggle = (k: string) => (chosen = chosen.includes(k) ? chosen.filter((c) => c !== k) : [...chosen, k]);
+  const range = picker<string>();
+  const toggle = (k: string, shift: boolean) => (chosen = range(chosen, shown.map((s) => s.key), k, shift));
 
   function choose(s: Suggestion) {
     picked = s;
     open = true;
   }
+
+  type Face = 'poster' | 'title' | 'overview';
 
   function askExclude(list: Suggestion[]) {
     doomed = list;
@@ -143,10 +147,10 @@
 </Toolbar>
 
 {#snippet pick(s: Suggestion)}
-  <input class="pick" type="checkbox" checked={chosen.includes(s.key)} aria-label={t('library.selectOf', { title: s.title })} onchange={() => toggle(s.key)} />
+  <input class="pick" type="checkbox" checked={chosen.includes(s.key)} aria-label={t('library.selectOf', { title: s.title })} onclick={(e) => toggle(s.key, e.shiftKey)} />
 {/snippet}
 
-{#snippet opener(s: Suggestion, inner: 'poster' | 'title')}
+{#snippet opener(s: Suggestion, inner: Face)}
   {@const id = ids.get(Number(s.key))}
   {#if id}
     <a href={detailHref(instance.id, id)} aria-label={s.title}>{@render face(s, inner)}</a>
@@ -155,8 +159,8 @@
   {/if}
 {/snippet}
 
-{#snippet face(s: Suggestion, inner: 'poster' | 'title')}
-  {#if inner === 'poster'}<Poster src={posterOf(s)} title={s.title} caption />{:else}{s.title}{/if}
+{#snippet face(s: Suggestion, inner: Face)}
+  {#if inner === 'poster'}<Poster src={posterOf(s)} title={s.title} caption />{:else}{s[inner]}{/if}
 {/snippet}
 
 {#snippet states(s: Suggestion)}
@@ -191,7 +195,7 @@
             {#if s.trending}<span class="badge info">{t('discover.trending')}</span>{/if}
           </p>
           <div class="cols">
-            <p class="overview">{s.overview}</p>
+            <div class="overview">{@render opener(s, 'overview')}</div>
             <ul>
               {#if kept.options.year && s.year}<li title={t('discover.sort.year')}><Icon name="calendar" size={14} />{s.year}</li>{/if}
               {#if kept.options.studio && s.studio}<li title={t('discover.sort.studio')}><Icon name="studio" size={14} />{s.studio}</li>{/if}
@@ -232,7 +236,7 @@
         <tbody>
           {#each shown as s (s.key)}
             <tr>
-              <td class="tick"><input type="checkbox" checked={chosen.includes(s.key)} aria-label={t('library.selectOf', { title: s.title })} onchange={() => toggle(s.key)} /></td>
+              <td class="tick"><input type="checkbox" checked={chosen.includes(s.key)} aria-label={t('library.selectOf', { title: s.title })} onclick={(e) => toggle(s.key, e.shiftKey)} /></td>
               <td class="tick">{@render states(s)}</td>
               <td data-label={t('discover.sort.title')}>{@render opener(s, 'title')}</td>
               <td data-label={t('discover.sort.studio')}>{s.studio}</td>
@@ -302,6 +306,7 @@
   .art > button,
   .art > a,
   h3 > button,
+  .overview > button,
   td > button,
   .tools > button {
     display: inline-block;
@@ -353,6 +358,11 @@
     line-height: 36px;
   }
 
+  .tools > button {
+    margin: -5px -6px;
+    padding: 5px 6px;
+  }
+
   .tools {
     display: inline-flex;
     gap: 9px;
@@ -374,10 +384,18 @@
     gap: 24px;
   }
 
-  .overview {
-    display: -webkit-box;
+  h3 > :is(a, button) {
     flex: 1;
-    margin: 0;
+    min-width: 0;
+  }
+
+  .overview {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .overview > :is(a, button) {
+    display: -webkit-box;
     overflow: hidden;
     -webkit-line-clamp: 5;
     line-clamp: 5;

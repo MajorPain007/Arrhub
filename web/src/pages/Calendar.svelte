@@ -44,6 +44,7 @@
   import { uiConfig, type UiConfig } from '../lib/applang.ts';
   import { optionsFor } from '../lib/config.ts';
   import { downloadsOf, movieDownload } from '../lib/facts.ts';
+  import { openEpisode } from '../lib/episode.svelte.ts';
   import { dayName, firstWeekday, locale, longDateText, shortDateText, weekdayText } from '../lib/format.ts';
   import { t } from '../lib/i18n.ts';
   import { icsOf } from '../lib/ics.ts';
@@ -207,6 +208,10 @@
     return displayStatus(item, downloading, now);
   }
 
+  function open(e: MouseEvent, item: CalendarItem) {
+    if (item.kind === 'episode' && item.episodeTitle !== undefined) openEpisode(e, calendarRoute(item));
+  }
+
   const finales = ['series', 'season', 'midseason'];
   const finaleOf = (item: CalendarItem) => (item.finale ? t(finales.includes(item.finale) ? (`calendar.finale.${item.finale}` as 'calendar.finale.series') : 'calendar.finale') : '');
 </script>
@@ -220,7 +225,7 @@
 
 {#snippet event(item: CalendarItem)}
   {@const status = statusOf(item)}
-  <a class="event st-{status}" class:full={options.color} href={hrefFor(calendarRoute(item))} title="{item.title} · {displayLabel(status, item.type)}">
+  <a class="event st-{status}" class:full={options.color} href={hrefFor(calendarRoute(item))} onclick={(e) => open(e, item)} title="{item.title} · {displayLabel(status, item.type)}">
     <span class="et"><span class="cut">{item.title}</span>{@render marks(item)}</span>
     {#if item.kind === 'episode'}
       {#if options.info && item.episode}<span class="ei"><span class="cut">{item.episodeTitle ?? ''}</span><span>{item.episode}</span></span>{/if}
@@ -234,7 +239,7 @@
 
 {#snippet line(item: CalendarItem, day: string)}
   {@const status = statusOf(item)}
-  <a class="line" href={hrefFor(calendarRoute(item))} title={displayLabel(status, item.type)}>
+  <a class="line" href={hrefFor(calendarRoute(item))} onclick={(e) => open(e, item)} title={displayLabel(status, item.type)}>
     <strong>{day}</strong>
     {#if item.kind !== 'episode'}<span class="kind" title={kindLabel(item.kind)}><Icon name={item.kind === 'cinema' ? 'ticket' : item.kind === 'digital' ? 'file' : 'disc'} size={14} /><span class="sr">{kindLabel(item.kind)}</span></span>{/if}
     <span class="rest st-{status}">

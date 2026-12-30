@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupSeasons, newestFirst, type Episode } from './detail.ts';
-import { fileRows, renameRows, type FileEpisode, type FileRecord, type RenameRecord } from './files.ts';
+import { renameRows, type RenameRecord } from './files.ts';
 import { read } from '../testkit.ts';
 
 const at = (seasonNumber: number, episodeNumber: number) => ({ seasonNumber, episodeNumber });
@@ -19,13 +19,6 @@ test('the episodes of a season are listed from the last to the first', () => {
   assert.deepEqual(groups[1].episodes.map((e) => e.episodeNumber), [10, 2, 1]);
 });
 
-test('Manage episodes lists the newest episode file first and keeps files without an episode at the end by name', () => {
-  const rec = (id: number, relativePath: string): FileRecord => ({ id, relativePath, path: `/tv/${relativePath}`, size: 1 });
-  const eps: FileEpisode[] = [{ id: 1, seasonNumber: 1, episodeNumber: 1, title: 'a', episodeFileId: 1 }, { id: 2, seasonNumber: 1, episodeNumber: 2, title: 'b', episodeFileId: 2 }, { id: 3, seasonNumber: 0, episodeNumber: 1, title: 's', episodeFileId: 3 }];
-  const rows = fileRows([rec(3, 'Specials/s.mkv'), rec(1, 'Season 1/a.mkv'), rec(9, 'z.mkv'), rec(2, 'Season 1/b.mkv'), rec(8, 'y.mkv')], undefined, eps);
-  assert.deepEqual(rows.map((r) => r.id), [2, 1, 3, 8, 9]);
-});
-
 test('the rename preview lists the newest episode first', () => {
   const raw: RenameRecord[] = [
     { episodeFileId: 1, seasonNumber: 1, episodeNumbers: [1], existingPath: 'a', newPath: 'a2' },
@@ -35,6 +28,6 @@ test('the rename preview lists the newest episode first', () => {
   assert.deepEqual(renameRows('sonarr', raw).map((r) => r.fileId), [2, 1, 3]);
 });
 
-test('the Manual Import episode choice uses the same order', () => {
-  assert.match(read('pages/ManualImport.svelte'), /list\.sort\(newestFirst\)/);
+test('Manage Episodes starts with the newest file like Sonarr, Radarr and an import with the first name', () => {
+  assert.match(read('pages/ManualImport.svelte'), /key: 'name', up: untrack\(\(\) => item === undefined \|\| instance\.type !== 'sonarr'\)/);
 });

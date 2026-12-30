@@ -12,7 +12,7 @@ test('ScoreCell exists with score and formats props', () => {
   assert.match(src, /\$props\(\)/);
 });
 
-for (const file of ['components/SearchDialog.svelte', 'components/FilesDialog.svelte', 'components/EpisodeDialog.svelte', 'pages/Detail.svelte']) {
+for (const file of ['components/SearchDialog.svelte', 'pages/ManualImport.svelte', 'components/EpisodeDialog.svelte', 'pages/Detail.svelte']) {
   test(`${file} uses ScoreCell`, () => {
     assert.match(read(file), /<ScoreCell\b/);
   });
@@ -25,21 +25,13 @@ test('SearchDialog no longer has its own tooltip', () => {
   assert.doesNotMatch(src, /class="tip"/);
 });
 
-test('FilesDialog has a sortable Score column and a scores prop', () => {
-  const src = read('components/FilesDialog.svelte');
-  assert.match(src, /Score/);
-  assert.match(src, /aria-sort/);
-  assert.match(src, /sortByScore/);
-  assert.match(src, /\bscores\b/);
-});
-
 test('EpisodeDialog has a scores prop', () => {
   assert.match(read('components/EpisodeDialog.svelte'), /\bscores\b/);
 });
 
-test('Detail passes scores to FilesDialog and EpisodeDialog', () => {
+test('Detail passes scores to EpisodeDialog', () => {
   const src = read('pages/Detail.svelte');
-  for (const tag of ['FilesDialog', 'EpisodeDialog']) {
+  for (const tag of ['EpisodeDialog']) {
     const m = src.match(new RegExp(`<${tag}\\b[\\s\\S]*?/>`));
     assert.ok(m, `<${tag} not found in Detail.svelte`);
     assert.match(m[0], /\bscores\b/, `<${tag} gets no scores`);

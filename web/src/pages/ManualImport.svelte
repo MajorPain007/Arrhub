@@ -1,54 +1,83 @@
 <script lang="ts">
+  import { picker } from '../lib/picker.ts';
   import { t } from '../lib/i18n.ts';
-  import { onDestroy, type Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
+  import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Icon from '../components/Icon.svelte';
+  import ImportField from '../components/ImportField.svelte';
+  import Loading from '../components/Loading.svelte';
   import Notice from '../components/Notice.svelte';
   import PathInput from '../components/PathInput.svelte';
+  import Popover from '../components/Popover.svelte';
   import ScoreCell from '../components/ScoreCell.svelte';
-  import Skeleton from '../components/Skeleton.svelte';
+  import SortHead from '../components/SortHead.svelte';
   import { sinceText, sizeText } from '../lib/format.ts';
   import { messageOf, request } from '../lib/api.ts';
-  import { awaitCommand, base, commandStatusUrl, newestFirst, type Episode } from '../lib/detail.ts';
+  import { awaitCommand, base, commandStatusUrl } from '../lib/detail.ts';
+  import { qualityText, type Named } from '../lib/files.ts';
+  import type { icons } from '../lib/icons.ts';
   import type { Instance } from '../lib/instances.ts';
-  import { assignEpisodes, assignItem, assignSeason, canImport, seasonsOf, selectAll, episodeLabel, defaultImportMode, importCall, manualRows, manualUrl, moveCall, readRecent, type Recent, queueDownloads, queueUrl, unassignedRows, type ImportMode, type ManualRecord, type ManualRow, type Source } from '../lib/manualimport.ts';
+  import { changed, judgeCall, manualRows, manualUrl, missing, moveCall, readRecent, savedMode, rejudged, removeCall, saveCalls, sortManual, type Change, type Field, type ImportMode, type ManualRecord, type ManualRow, type Recent, type Source } from '../lib/manualimport.ts';
   import { read, write } from '../lib/pick.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
-  type Title = { id: number; title: string; path: string };
-
-  let { instance, queued, item, ondone, onscan, footer = $bindable() }: { instance: Instance; queued?: string; item?: number; ondone: () => void; onscan?: (folder: string) => void; footer?: Snippet } = $props();
+  let { instance, queued, item, season, modal, onclose, ondone, onscan, footer = $bindable() }: { instance: Instance; queued?: string; item?: number; season?: number; modal: string; onclose: () => void; ondone?: () => void; onscan?: (folder: string) => void; footer?: Snippet } = $props();
   let type = $derived(instance.type as ArrType);
-  let fixed = $derived<Source | null>(queued ? { downloadId: queued } : item === undefined ? null : type === 'sonarr' ? { seriesId: item } : { movieId: item });
+  let manage = $derived(item !== undefined);
+  let fixed = $derived<Source | null>(queued ? { downloadId: queued } : item === undefined ? null : type === 'sonarr' ? { seriesId: item, seasonNumber: season } : { movieId: item });
   let recentKey = $derived(`arrhub.import.recent.${instance.id}`);
   let recent = $state<Recent[]>([]);
   let folder = $state('');
-  let download = $state('');
-  let downloads = $state<{ id: string; title: string }[]>([]);
-  let titles = $state<Title[]>([]);
-  let using = $state('');
-  let episodes = $state<Record<number, Episode[]>>({});
   let rows = $state<ManualRow[] | null>(null);
   let source = $state<Source | null>(null);
   let scanning = $state(false);
+  let judging = $state<number[]>([]);
   let error = $state('');
-  let listError = $state('');
-  let mode = $state<ImportMode>(defaultImportMode());
-  let importing = $state(false);
-  const leave = new AbortController();
+  let refused = $state('');
+  let mode = $state(savedMode(read('arrhub.import.mode')));
+  let busy = $state(false);
+  let deleting = $state(false);
+  let order = $state({ key: 'name', up: untrack(() => item === undefined || instance.type !== 'sonarr') });
+  let field = $state<Field>('quality');
+  let targets = $state<ManualRow[]>([]);
+  let bulk = $state(false);
+  let picking = $state(false);
+  let flagNames = $state<Named[]>([]);
   let latest = 0;
+  let judgement = 0;
 
-  let chosen = $derived((rows ?? []).filter((r) => r.selected && canImport(type, r)));
-  let importable = $derived((rows ?? []).filter((r) => canImport(type, r)).length);
-  let titleOf = $derived(new Map(titles.map((t) => [t.id, t])));
-  const itemLabel = $derived(t(type === 'sonarr' ? 'act.col.series' : 'act.col.movie'));
+  const pick = picker<number>();
 
-  onDestroy(() => {
-    leave.abort();
-  });
+  let shown = $derived(rows ? sortManual(rows, order.key, order.up) : []);
+  let chosen = $derived(shown.filter((r) => r.selected));
+  let flagged = $derived(!!rows?.some((r) => r.indexerFlags));
+  let sameSeason = $derived(chosen.every((r) => r.season !== null && r.season === chosen[0].season));
+  let fields = $derived<{ field: Field; off?: boolean }[]>([
+    ...(manage ? [] : [{ field: 'item' as const }]),
+    ...(type === 'sonarr' ? [{ field: 'season' as const, off: chosen.some((r) => !r.item) }, { field: 'episodes' as const, off: !sameSeason }] : []),
+    { field: 'quality' },
+    { field: 'releaseGroup' },
+    { field: 'languages' },
+    { field: 'indexerFlags' },
+    ...(type === 'sonarr' ? [{ field: 'releaseType' as const }] : []),
+  ]);
+  let heads = $derived<{ label: string; by?: string; icon?: keyof typeof icons }[]>([
+    { label: t('manual.col.name'), by: 'name' },
+    ...(manage ? [] : [{ label: t(type === 'sonarr' ? 'act.col.series' : 'act.col.movie'), by: 'item' }]),
+    ...(type === 'sonarr' ? [{ label: t('lib.season') }, { label: t('manual.col.episodes') }] : []),
+    { label: t('act.col.group') },
+    { label: t('act.col.quality'), by: 'quality' },
+    { label: t('act.col.languages'), by: 'languages' },
+    { label: t('act.col.size'), by: 'size' },
+    ...(type === 'sonarr' ? [{ label: t('manual.col.releaseType'), by: 'releaseType' }] : []),
+    { label: t('episode.score'), by: 'score', icon: 'score' },
+    ...(flagged ? [{ label: t('release.col.flags'), by: 'flags', icon: 'flag' as const }] : []),
+    { label: t('manual.col.rejections'), by: 'rejections', icon: 'error' },
+  ]);
 
   $effect(() => {
-    footer = rows?.length && !scanning ? bar : undefined;
+    footer = source || fixed ? bar : leave;
     return () => (footer = undefined);
   });
 
@@ -57,30 +86,14 @@
   });
 
   $effect(() => {
-    void prepare();
     if (fixed) void scan(fixed);
   });
 
-  async function prepare() {
-    try {
-      const [list, queue] = await Promise.all([request<Title[]>('GET', `${base(instance.id)}/${type === 'sonarr' ? 'series' : 'movie'}`), fixed ? { records: [] } : request<{ records: { downloadId?: string; title: string }[] }>('GET', queueUrl(instance.id))]);
-      if (leave.signal.aborted) return;
-      titles = list.map((t) => ({ id: t.id, title: t.title, path: t.path })).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-      downloads = queueDownloads(queue.records);
-    } catch (e) {
-      listError = t('import.libraryFailed', { error: messageOf(e) });
-    }
-  }
+  $effect(() => {
+    if (flagged) request<Named[]>('GET', `${base(instance.id)}/indexerflag`).then((list) => (flagNames = list), () => {});
+  });
 
-  async function loadEpisodes(id: number) {
-    if (type !== 'sonarr' || id <= 0 || episodes[id]) return;
-    try {
-      const list = await request<Episode[]>('GET', `${base(instance.id)}/episode?seriesId=${id}`);
-      if (!leave.signal.aborted) episodes[id] = list.sort(newestFirst);
-    } catch (e) {
-      listError = t('import.episodesFailed', { error: messageOf(e) });
-    }
-  }
+  const flagsOf = (sum: number) => flagNames.filter((f) => (sum & f.id!) === f.id).map((f) => f.name);
 
   async function scan(next: Source) {
     const mine = ++latest;
@@ -89,14 +102,9 @@
     source = next;
     try {
       const raw = await request<ManualRecord[]>('GET', manualUrl(instance.id, next));
-      if (mine !== latest) return;
-      rows = item === undefined ? manualRows(type, raw) : unassignedRows(type, raw);
-      for (const id of new Set(rows.map((r) => r.itemId))) void loadEpisodes(id);
+      if (mine === latest) rows = manualRows(type, raw, !manage);
     } catch (e) {
-      if (mine === latest) {
-        rows = null;
-        error = t('import.filesFailed', { error: messageOf(e) });
-      }
+      if (mine === latest) error = messageOf(e);
     } finally {
       if (mine === latest) scanning = false;
     }
@@ -120,62 +128,87 @@
 
   async function moveAll() {
     use();
-    importing = true;
+    busy = true;
     error = '';
     try {
       const call = moveCall(type, instance.id, folder);
       await request(call.method, call.path, call.body);
-      ondone();
+      onclose();
     } catch (e) {
       error = messageOf(e);
     } finally {
-      importing = false;
+      busy = false;
     }
   }
 
-  const scanDownload = () => download && scan({ downloadId: download });
-
-  function setItem(index: number, id: number) {
-    const title = titleOf.get(id);
-    rows![index] = assignItem(rows![index], title ?? { id: 0, title: '' });
-    void loadEpisodes(id);
+  function choose(id: number, shift: boolean) {
+    const next = pick(chosen.map((r) => r.id), shown.map((r) => r.id), id, shift);
+    for (const r of rows!) r.selected = next.includes(r.id);
   }
 
-  function setSeason(index: number, value: string) {
-    rows![index] = assignSeason(rows![index], value === '' ? null : Number(value));
+  function change(which: Field, list: ManualRow[], many = false) {
+    field = which;
+    targets = list;
+    bulk = many;
+    picking = true;
   }
 
-  const seasonText = (n: number) => (n === 0 ? t('lib.specials') : t('lib.seasonN', { n }));
+  async function apply(changes: Change[]) {
+    const ids = targets.map((r) => r.id);
+    rows = rows!.map((r) => (ids.includes(r.id) ? changed(r, changes[ids.indexOf(r.id)]) : r));
+    const mine = ++judgement;
+    refused = '';
+    judging = ids;
+    try {
+      const call = judgeCall(type, instance.id, rows.filter((r) => ids.includes(r.id)));
+      const got = new Map((await request<ManualRecord[]>(call.method, call.path, call.body)).map((r) => [r.id, r]));
+      if (mine === judgement) rows = rows.map((r) => (got.has(r.id) ? rejudged(r, got.get(r.id)!) : r));
+    } catch {
+    } finally {
+      if (mine === judgement) judging = [];
+    }
+  }
 
-  function setEpisode(index: number, id: number) {
-    const e = episodes[rows![index].itemId]?.find((x) => x.id === id);
-    rows![index] = assignEpisodes(rows![index], e ? [e] : []);
+  function setMode(value: string) {
+    mode = value;
+    write('arrhub.import.mode', mode);
   }
 
   async function run() {
-    importing = true;
-    error = '';
+    refused = !fixed && !mode ? t('manual.need.mode') : (chosen.map((r) => missing(type, r)).find(Boolean) ?? '');
+    if (refused) return;
+    busy = true;
+    const [done, id, count] = [ondone, instance.id, chosen.length];
     try {
-      const call = importCall(type, instance.id, chosen, fixed ? 'auto' : mode);
-      const started = await request<{ id: number }>(call.method, call.path, call.body);
-      const end = await awaitCommand(() => request('GET', commandStatusUrl(instance.id, started.id)), 1000, 120, leave.signal);
-      if (end.state === 'stopped') return;
-      if (end.state === 'failed') throw new Error(t('import.failed', { error: end.message }));
-      toast(end.state === 'completed' ? t('import.done', { count: chosen.length }) : t('import.running'), end.state === 'completed');
-      mode = defaultImportMode();
-      if (fixed) ondone();
-      else await scan(source!);
+      const { edit, load } = saveCalls(type, id, chosen, fixed ? 'auto' : (mode as ImportMode));
+      if (edit) await request(edit.method, edit.path, edit.body);
+      const started = load && (await request<{ id: number }>(load.method, load.path, load.body));
+      onclose();
+      if (started) await finish(id, started.id, count);
+      done?.();
     } catch (e) {
-      error = messageOf(e);
+      refused = messageOf(e);
     } finally {
-      importing = false;
+      busy = false;
     }
+  }
+
+  async function finish(id: string, commandId: number, count: number) {
+    const end = await awaitCommand(() => request('GET', commandStatusUrl(id, commandId)), 1000, 120, new AbortController().signal);
+    if (end.state === 'failed') toast(t('import.failed', { error: end.message }));
+    else toast(end.state === 'completed' ? t('import.done', { count }) : t('import.running'), end.state === 'completed');
+  }
+
+  async function remove() {
+    const call = removeCall(type, instance.id, chosen);
+    await request(call.method, call.path, call.body);
+    onclose();
+    ondone?.();
   }
 </script>
 
 <div class="page">
-  {#if !fixed}
-  {#if !source}
+  {#if !fixed && !source}
     <PathInput base={base(instance.id)} label={t('import.folder')} bind:value={folder} />
     {#if recent.length}
       <table class="list">
@@ -192,65 +225,40 @@
       </table>
     {/if}
     <div class="big">
-      <button class="btn primary" disabled={!folder.trim() || importing} onclick={moveAll}><Icon name="rocket" size={16} />{t('import.moveAuto')}</button>
+      <button class="btn primary" disabled={!folder.trim() || busy} onclick={moveAll}><Icon name="rocket" size={16} />{t('import.moveAuto')}</button>
       <button class="btn primary" disabled={!folder.trim() || scanning} onclick={scanFolder}><Icon name="user" size={16} />{t('import.interactive')}</button>
     </div>
-  {#if downloads.length}
-    <div class="source">
-      <label class="field grow">
-        <span>{t('import.orDownload')}</span>
-        <select class="input" bind:value={download}>
-          <option value="">{t('import.chooseDownload')}</option>
-          {#each downloads as d (d.id)}<option value={d.id}>{d.title}</option>{/each}
-        </select>
-      </label>
-      <button class="btn" disabled={scanning || !download} onclick={scanDownload}>{t('import.scanDownload')}</button>
-    </div>
-  {/if}
-  {/if}
   {/if}
 
-  {#if listError}<Notice>{listError}</Notice>{/if}
   {#if error}<Notice>{error}</Notice>{/if}
   {#if error && fixed && !rows && !scanning}<button class="btn" onclick={() => scan(fixed)}>{t('import.retry')}</button>{/if}
-  {#if scanning}<Skeleton rows={3} label={t('import.scanning')} />{/if}
+  {#if scanning}<Loading />{/if}
 
   {#if rows && !scanning}
     {#if rows.length === 0}
-      <p class="dim">{t(item === undefined ? 'import.none' : 'import.noUnassigned')}</p>
+      <p>{t('import.none')}</p>
     {:else}
+      <label class="check all">{@render every()}{t('act.selectAll')}</label>
       <table class="list">
-        <thead><tr><th></th><th>{t('lib.file')}</th><th>{itemLabel}</th>{#if type === 'sonarr'}<th>{t('lib.season')}</th><th>{t('files.episode')}</th>{/if}<th>{t('act.col.quality')}</th><th>{t('files.language')}</th><th>{t('act.col.score')}</th></tr></thead>
+        <thead><tr><th class="pick">{@render every()}</th>{#each heads as h, i (i)}<SortHead by={h.by} icon={h.icon} label={h.label} sort={order.key} ascending={order.up} onsort={(key) => (order = { key, up: order.key !== key || !order.up })} />{/each}</tr></thead>
         <tbody>
-          {#each rows as r, i (r.path)}
+          {#each shown as r (r.id)}
             <tr>
-              <td class="end"><input type="checkbox" aria-label={t('act.importItem', { name: r.name })} disabled={!canImport(type, r)} bind:checked={r.selected} /></td>
-              <td data-label={t('lib.file')}><div class="wrap">{r.name}<span class="dim small">{r.path} ({sizeText(r.size)})</span>{#each r.rejections as why, n (n)}<span class="why">{why}</span>{/each}</div></td>
-              <td data-label={itemLabel}>
-                <select class="input" aria-label={t('import.titleFor', { item: itemLabel, name: r.name })} value={r.itemId} onfocus={() => (using = r.path)} onpointerdown={() => (using = r.path)} onchange={(e) => setItem(i, Number(e.currentTarget.value))}>
-                  <option value={0}>{t('monitoring.chooseOption')}</option>
-                  {#if r.itemId}<option value={r.itemId}>{r.title}</option>{/if}
-                  {#if using === r.path}{#each titles as item (item.id)}{#if item.id !== r.itemId}<option value={item.id}>{item.title}</option>{/if}{/each}{/if}
-                </select>
-              </td>
+              <td class="pick"><input type="checkbox" aria-label={t('act.importItem', { name: r.name })} checked={r.selected} onclick={(e) => choose(r.id, e.shiftKey)} /></td>
+              <td data-label={t('manual.col.name')} class="path" title={r.name}>{r.name}</td>
+              {#if !manage}{@render cell('item', r, t(type === 'sonarr' ? 'act.col.series' : 'act.col.movie'), r.item?.title ?? '')}{/if}
               {#if type === 'sonarr'}
-                <td class="se" data-label={t('lib.season')}>
-                  <select class="input" aria-label={t('import.seasonFor', { name: r.name })} value={r.season ?? ''} onchange={(e) => setSeason(i, e.currentTarget.value)} disabled={!r.itemId}>
-                    <option value="">{t('monitoring.chooseOption')}</option>
-                    {#if r.season !== null && !seasonsOf(episodes[r.itemId] ?? []).includes(r.season)}<option value={r.season}>{seasonText(r.season)}</option>{/if}
-                    {#each seasonsOf(episodes[r.itemId] ?? []) as n (n)}<option value={n}>{seasonText(n)}</option>{/each}
-                  </select>
-                </td>
-                <td class="ep" data-label={t('files.episode')}>
-                  <select class="input" aria-label={t('import.episodeFor', { name: r.name })} value={r.episodeIds.length === 1 ? r.episodeIds[0] : 0} onchange={(e) => setEpisode(i, Number(e.currentTarget.value))} disabled={!r.itemId || r.season === null}>
-                    <option value={0}>{r.episodeIds.length > 1 ? r.episode : t('monitoring.chooseOption')}</option>
-                    {#each (episodes[r.itemId] ?? []).filter((ep) => ep.seasonNumber === r.season) as ep (ep.id)}<option value={ep.id}>{episodeLabel([ep])} {ep.title}</option>{/each}
-                  </select>
-                </td>
+                {@render cell('season', r, t('lib.season'), r.season === null ? '' : String(r.season), !r.item)}
+                {@render cell('episodes', r, t('manual.col.episodes'), r.episodes.map((e) => `${e.episodeNumber}${r.item?.seriesType === 'anime' && e.absoluteEpisodeNumber ? ` (${e.absoluteEpisodeNumber})` : ''} - ${e.title ?? ''}`).join('\n'), !r.item || r.season === null)}
               {/if}
-              <td data-label={t('act.col.quality')}><span class="badge">{r.qualityName}</span></td>
-              <td data-label={t('files.language')}>{r.language}</td>
-              <td data-label={t('act.col.score')}><ScoreCell score={r.score} formats={r.formats} /></td>
+              {@render cell('releaseGroup', r, t('act.col.group'), r.releaseGroup)}
+              {@render cell('quality', r, t('act.col.quality'), r.quality ? qualityText(r.quality) : '')}
+              {@render cell('languages', r, t('act.col.languages'), r.languages.map((l) => l.name).join(', '))}
+              <td data-label={t('act.col.size')} class="size">{sizeText(r.size)}</td>
+              {#if type === 'sonarr'}{@render cell('releaseType', r, t('manual.col.releaseType'), t(`manual.type.${r.releaseType as 'unknown'}`))}{/if}
+              <td data-label={t('episode.score')}>{#if r.formats.length}<ScoreCell score={r.score} formats={r.formats} />{/if}</td>
+              {#if flagged}{@render cell('indexerFlags', r, t('release.col.flags'), flagsOf(r.indexerFlags).join(', '))}{/if}
+              <td data-label={t('manual.col.rejections')}>{#if r.rejections.length}<span class="no"><Popover label={t('release.rejectedWhy')} title={t('release.rejectedWhy')}>{#snippet trigger()}<Icon name="error" size={14} />{/snippet}<ul>{#each r.rejections as why, n (n)}<li>{why}</li>{/each}</ul></Popover></span>{/if}</td>
             </tr>
           {/each}
         </tbody>
@@ -259,24 +267,43 @@
   {/if}
 </div>
 
+<ImportField bind:open={picking} {field} {modal} {type} instance={instance.id} rows={targets} {bulk} onpick={apply} />
+
+<ConfirmDialog bind:open={deleting} title={t(`manual.delete.${type}`)} label={t('common.delete')} danger onconfirm={remove}>
+  <p>{t(`manual.deleteAsk.${type}`)}</p>
+</ConfirmDialog>
+
+{#snippet every()}<input type="checkbox" aria-label={t('act.selectAll')} checked={chosen.length === shown.length} indeterminate={chosen.length > 0 && chosen.length < shown.length} onchange={(e) => (rows = rows!.map((r) => ({ ...r, selected: e.currentTarget.checked })))} />{/snippet}
+
+{#snippet cell(which: Field, r: ManualRow, label: string, text: string, off = false)}
+  <td data-label={label} class={which}>
+    <button type="button" class="plain" disabled={off} title={off ? undefined : t(which === 'item' ? `manual.change.item.${type}` : `manual.change.${which}`)} onclick={() => change(which, [r])}>
+      {#if text}{#if which === 'quality' || which === 'languages'}<span class="badge">{text}</span>{:else}{text}{/if}{:else if judging.includes(r.id) && which === 'season'}…{:else if r.selected && !off}<span class="hole" class:optional={which === 'releaseGroup' || which === 'indexerFlags'}></span>{/if}<span class="sr">{label}</span>
+    </button>
+  </td>
+{/snippet}
+
+{#snippet leave()}<div class="bottom"><button class="btn" onclick={onclose}>{t('common.cancel')}</button></div>{/snippet}
+
 {#snippet bar()}
   <div class="bottom">
-    <label class="all">
-      <input type="checkbox" checked={importable > 0 && chosen.length === importable} indeterminate={chosen.length > 0 && chosen.length < importable} disabled={importable === 0} onchange={(e) => (rows = selectAll(type, rows!, e.currentTarget.checked))} />
-      {t('act.selectAll')}
-    </label>
-    <div class="go">
+    <div class="left">
+      {#if manage}<button class="btn danger" disabled={busy || !chosen.length || chosen.some((r) => !r.fileId)} onclick={() => (deleting = true)}>{t('common.delete')}</button>{/if}
       {#if !fixed}
-        <label class="field">
-          <span>{t('import.mode')}</span>
-          <select class="input" bind:value={mode}>
-            <option value="copy">{t('import.copy')}</option>
-            <option value="move">{t('import.move')}</option>
-          </select>
-        </label>
+        <select class="input" aria-label={t('manual.mode')} value={mode} onchange={(e) => setMode(e.currentTarget.value)}>
+          <option value="" disabled>{t('manual.mode')}</option>
+          <option value="move">{t('import.move')}</option>
+          <option value="copy">{t('import.copy')}</option>
+        </select>
       {/if}
-      <button class="btn primary" disabled={importing || chosen.length === 0} onclick={run}>{t('import.importCount', { count: chosen.length })}</button>
+      <select class="input" aria-label={t('manual.select')} disabled={!chosen.length} value="" onchange={(e) => (change(e.currentTarget.value as Field, chosen, true), (e.currentTarget.value = ''))}>
+        <option value="" disabled>{t('manual.select')}</option>
+        {#each fields as f (f.field)}<option value={f.field} disabled={f.off}>{t(f.field === 'item' ? `manual.pick.item.${type}` : `manual.select.${f.field}`)}</option>{/each}
+      </select>
     </div>
+    <button class="btn" onclick={onclose}>{t('common.cancel')}</button>
+    {#if refused}<span class="refused" role="alert">{refused}</span>{/if}
+    <button class="btn primary" disabled={busy || judging.length > 0 || !chosen.length || chosen.some((r) => missing(type, r))} onclick={run}>{t('import.import')}</button>
   </div>
 {/snippet}
 
@@ -287,14 +314,6 @@
     gap: var(--s3);
     max-width: 1440px;
   }
-
-  .source {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--s2);
-  }
-
 
   .big {
     display: flex;
@@ -322,86 +341,72 @@
   .bottom {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: flex-end;
-    gap: var(--s2);
-  }
-
-  .all,
-  .go {
-    display: flex;
-    gap: var(--s2);
-  }
-
-  .all {
     align-items: center;
-    min-height: var(--tap);
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .left {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
     margin-right: auto;
   }
 
-  .go {
-    align-items: flex-end;
+  .left .input {
+    width: auto;
   }
 
-
-  .source .field,
-  .go .field {
-    margin: 0;
+  .refused {
+    color: var(--err);
   }
 
-  .grow {
-    flex: 1 1 260px;
-  }
-
-  .wrap {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
+  .path {
     overflow-wrap: anywhere;
   }
 
-  @media (min-width: 769px) {
-    .list th,
-    .list td {
-      padding-inline: var(--s2);
-    }
-
-    .wrap {
-      min-width: 140px;
-    }
-
-    .bottom {
-      padding-left: calc(1px + var(--s2));
-    }
-
-    td select {
-      width: 100%;
-      min-width: 110px;
-    }
-
-    .se select {
-      min-width: 90px;
-    }
-
-    .ep select {
-      min-width: 170px;
-    }
+  .size {
+    white-space: nowrap;
   }
 
-  .small {
-    font-size: var(--fs-s);
+  .pick {
+    width: 40px;
   }
 
-  .why {
+  td .plain {
+    width: 100%;
+    min-height: 25px;
+    white-space: pre-line;
+  }
+
+  td .plain:disabled {
+    cursor: default;
+  }
+
+  .hole {
+    display: inline-block;
+    width: 100%;
+    min-width: 40px;
+    height: 25px;
+    border: 2px dashed var(--err);
+  }
+
+  .optional {
+    border-color: var(--dim);
+  }
+
+  .no {
     color: var(--err);
-    font-size: var(--fs-s);
   }
 
+  .no ul {
+    margin: 0;
+    padding-left: 20px;
+  }
 
-  @media (max-width: 768px) {
-    td select {
-      min-width: 0;
-      max-width: 100%;
+  @media (min-width: 769px) {
+    .all {
+      display: none;
     }
   }
 </style>

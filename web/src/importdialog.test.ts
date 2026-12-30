@@ -55,28 +55,6 @@ test('the queue status icon has a screen reader text even without messages', () 
   assert.match(tag[0], /aria-label=\{tip\}/);
 });
 
-test('the title select renders the whole library list only while its row is being used', () => {
-  const src = read('pages/ManualImport.svelte');
-  const select = src.match(/<select[^>]*import\.titleFor[^>]*>[\s\S]*?<\/select>/);
-  assert.ok(select, 'no title select');
-  assert.match(select[0], /onfocus=\{\(\) => \(using = r\.path\)\}/);
-  assert.match(select[0], /onpointerdown=\{\(\) => \(using = r\.path\)\}/);
-  assert.match(select[0], /\{#if using === r\.path\}\s*\{#each titles as item \(item\.id\)\}\s*\{#if item\.id !== r\.itemId\}/);
-  const loop = select[0].indexOf('{#each titles');
-  assert.ok(loop > 0, 'no option loop over titles');
-  const before = select[0].slice(0, loop);
-  const opens = (before.match(/\{#if\b/g) ?? []).length;
-  const closes = (before.match(/\{\/if\}/g) ?? []).length;
-  assert.ok(opens > closes, 'the option loop is not inside an {#if');
-});
-
-test('the title select always has an option for the row assignment', () => {
-  const src = read('pages/ManualImport.svelte');
-  const select = src.match(/<select[^>]*import\.titleFor[^>]*>[\s\S]*?<\/select>/);
-  assert.ok(select, 'no title select');
-  assert.match(select[0], /<option[^>]*value=\{r\.itemId\}[^>]*>\s*\{r\.title\}/);
-});
-
 test('the import bar sits in the dialog footer below the scrolling body, not over the table', () => {
   const dialog = read('components/Dialog.svelte');
   assert.match(dialog, /<div class="body">[\s\S]*?<\/div>[\s\S]*\{:else if footer\}<footer>\{@render footer\(\)\}<\/footer>\{\/if\}/);

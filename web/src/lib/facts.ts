@@ -17,13 +17,15 @@ const percent = (value?: number) => (value ? `${Math.round(value * 10)}%` : '');
 
 export const seriesRating = (r?: { value?: number }): string => percent(r?.value);
 
-export function movieRatings(r?: Record<string, { value?: number } | undefined>): { name: string; text: string }[] {
+type Rating = { value?: number; votes?: number };
+
+export function movieRatings(r?: Record<string, Rating | undefined>): { name: string; text: string; votes?: number }[] {
   const rt = r?.rottenTomatoes?.value;
   return [
-    { name: 'TMDb', text: percent(r?.tmdb?.value) },
-    { name: 'IMDb', text: r?.imdb?.value ? numberText(r.imdb.value) : '' },
+    { name: 'TMDb', text: percent(r?.tmdb?.value), votes: r?.tmdb?.votes },
+    { name: 'IMDb', text: r?.imdb?.value ? numberText(r.imdb.value) : '', votes: r?.imdb?.votes },
     { name: 'RT', text: rt ? `${Math.round(rt)}%` : '' },
-    { name: 'Trakt', text: percent(r?.trakt?.value) },
+    { name: 'Trakt', text: percent(r?.trakt?.value), votes: r?.trakt?.votes },
   ].filter((x) => x.text);
 }
 
@@ -62,6 +64,8 @@ export function linksOf(type: ArrType, item: LinkSource): { name: string; url: s
         ];
   return all.filter((l) => l.url);
 }
+
+export const personLink = (tmdbId: number): { name: string; url: string } => ({ name: 'TMDb', url: https('www.themoviedb.org/person/' + tmdbId) });
 
 export function downloadsOf(items: Queued[], instance: string, seriesId: number): Map<string, Download> {
   const out = new Map<string, Download>();

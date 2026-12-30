@@ -28,9 +28,8 @@ test('names of unknown profiles and tags are migrated and kept in custom filters
 
 test('the import from the queue closes when done and hides the choice of the source', () => {
   const src = read('pages/ManualImport.svelte');
-  assert.match(src, /if \(fixed\) ondone/);
+  assert.match(src, /onclose\(\);\s+if \(started\) await finish/);
   assert.match(src, /\{#if !fixed\}/);
-  assert.match(src, /\{#if listError\}[\s\S]*\{#if error\}/);
 });
 
 test('a failed overview layout blocks customizing until it was loaded again', () => {
@@ -64,8 +63,6 @@ test('deleting on the detail page is marked as dangerous and locked while a requ
   for (const line of read('pages/Wanted.svelte').split('\n').filter((l) => /=> searchOne\(row|onclick: searchChosen|allOpen = true/.test(l))) assert.match(line, /disabled(=\{busy\}|: busy)/, line);
 });
 
-test('after assigning files the episodes are loaded before the list of files opens again', () => {
-  const src = read('pages/Detail.svelte');
-  assert.match(src, /onassign=\{\(\) => \(\(showFiles = false\), \(assigning = true\)\)\}/);
-  assert.match(src, /<ImportDialog bind:open=\{assigning\} \{instance\} item=\{id\}[^\n]*ondone=\{\(\) => void load\(\)\.then\(\(\) => \(showFiles = true\)\)\}/);
+test('the page behind loads again after files were changed', () => {
+  assert.match(read('pages/Detail.svelte'), /<ImportDialog bind:open=\{showFiles\} \{instance\} item=\{id\} season=\{scope\}[^\n]*ondone=\{load\}/);
 });

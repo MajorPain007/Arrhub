@@ -51,7 +51,7 @@ test('exactly one point is active, the open group follows the address and stands
   assert.deepEqual(active('sonarr', '#/app/x/calendar'), ['Calendar/Calendar']);
   assert.deepEqual(active('sonarr', '#/app/x/activity'), ['Activity/Queue']);
   assert.deepEqual(active('sonarr', '#/app/x/wanted/cutoff'), ['Wanted/Cutoff Unmet']);
-  assert.deepEqual(active('sonarr', '#/app/x/settings'), ['Settings/Media Management']);
+  assert.deepEqual(active('sonarr', '#/app/x/settings'), []);
   assert.deepEqual(active('radarr', '#/app/x/settings/indexer'), ['Settings/Indexers']);
   assert.deepEqual(active('sonarr', '#/app/x/system'), ['System/Status']);
   assert.deepEqual(active('sabnzbd', '#/app/x'), ['Activity/Queue']);

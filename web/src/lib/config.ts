@@ -16,6 +16,7 @@ export type CfgField = {
   warn?: string;
   note?: string;
   unit?: string;
+  link?: string;
   advanced: boolean;
   group: string;
 };
@@ -79,7 +80,7 @@ export function fieldsOf(config: Config, type: string, risk: (key: string) => bo
       const options = optionsFor(key, type, v);
       const kind = secrets.has(key) ? 'secret' : options ? 'select' : typeof v === 'boolean' ? 'checkbox' : typeof v === 'number' ? 'number' : 'text';
       const info = infoFor(path, key, type);
-      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, risky: risk(key), help: info?.help, more: info?.more, warn: info?.warn, note: info?.note, unit: info?.unit, advanced: info?.advanced ?? true, group: info?.group ?? t('fi.group.other') } as CfgField };
+      return { order, rank: rankOf(path, key, type), field: { key, label: info?.label ?? labelOf(key), kind, options, risky: risk(key), help: info?.help, more: info?.more, warn: info?.warn, note: info?.note, unit: info?.unit, link: info?.link, advanced: info?.advanced ?? true, group: info?.group ?? t('fi.group.other') } as CfgField };
     })
     .sort((a, b) => a.rank - b.rank || a.order - b.order)
     .map((x) => x.field);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppLink from './AppLink.svelte';
   import NamingTokens from './NamingTokens.svelte';
   import Notice from './Notice.svelte';
   import PowerButton from './PowerButton.svelte';
@@ -175,6 +176,7 @@
           {#each [f.help, f.more].filter(Boolean) as h (h)}<small class="dim">{h}</small>{/each}
           {#each path === 'naming' ? examplesOf(f.key, examples) : [] as x}<small class="dim" aria-live="polite">{t(x.label)}: {x.text}</small>{/each}
           {#each [f.warn, f.note].filter(Boolean) as w (w)}<small class="warn">{w}</small>{/each}
+          {#if f.link}<small><AppLink href={f.link} text={t('schema.moreInfo')} /></small>{/if}
           {#each errs as x, i (i)}<small class="error">{x.errorMessage}</small>{/each}
         </div>
         {/if}

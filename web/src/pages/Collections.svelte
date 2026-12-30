@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picker } from '../lib/picker.ts';
   import { t } from '../lib/i18n.ts';
   import AddDialog from '../components/AddDialog.svelte';
   import BulkBar from '../components/BulkBar.svelte';
@@ -151,7 +152,8 @@
     sort = next;
   }
 
-  const tick = (id: number) => (chosen = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
+  const pick = picker<number>();
+  const tick = (id: number, shift: boolean) => (chosen = pick(chosen, shown.map((r) => r.id), id, shift));
   let states = $derived(new Map(library.map((m) => [m.tmdbId, m])));
   const posterOf = (m: CollectionMovie, id?: number) => id ? posterUrl({ instance: instance.id, movieId: id }) : hostedPoster(m.raw.images);
 
@@ -188,7 +190,7 @@
   {#each shown as row (row.id)}
     <section class="collection">
       <h3>
-        <input type="checkbox" checked={chosen.includes(row.id)} aria-label={t('library.selectOf', { title: row.title })} onchange={() => tick(row.id)} />
+        <input type="checkbox" checked={chosen.includes(row.id)} aria-label={t('library.selectOf', { title: row.title })} onclick={(e) => tick(row.id, e.shiftKey)} />
         <button class="mark" aria-pressed={row.monitored} title={t(row.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: row.title })} aria-label={t(row.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: row.title })} disabled={busy} onclick={() => toggle(row)}><Icon name={row.monitored ? 'bookmark' : 'unmonitored'} size={25} /></button>
         <span>{row.title}</span>
         <button class="mark" title={t('common.edit')} aria-label={t('collection.editOf', { title: row.title })} disabled={busy} onclick={() => edit(row)}><Icon name="edit" size={12} /></button>
@@ -335,7 +337,8 @@
   }
 
   h3 span + .mark {
-    margin-left: -7px;
+    margin: -14px -4px -14px -11px;
+    padding: 14px 4px;
   }
 
   .corner {

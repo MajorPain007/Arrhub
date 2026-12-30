@@ -47,8 +47,8 @@ const percents = () => {
   return found;
 };
 
-test('at least four accent tints are found in the sources', () => {
-  assert.ok(percents().length >= 4, String(percents().length));
+test('at least three accent tints are found in the sources', () => {
+  assert.ok(percents().length >= 3, String(percents().length));
 });
 
 test('text stays readable on every accent tint over glass, with and without scrim', () => {

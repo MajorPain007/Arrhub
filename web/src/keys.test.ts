@@ -53,7 +53,6 @@ const unique: Record<string, Record<string, string>> = {
   'pages/Detail.svelte': { '(r.name)': 'ratings built by arrhub', '(l.name)': 'links built by arrhub' },
   'pages/Diagnostics.svelte': { '(l.kind + l.ip)': 'the backend keeps one lock per kind and address' },
   'pages/LibraryImport.svelte': { '(r.path)': 'folders of one directory listing' },
-  'pages/ManualImport.svelte': { '(r.path)': 'files of one folder scan, the page uses the path as row identity' },
   'pages/ProwlarrSearch.svelte': { '(hit.guid)': 'hitRows drops a guid it has seen' },
 };
 

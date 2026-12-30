@@ -2,22 +2,37 @@
   import type { Snippet } from 'svelte';
   import Dismiss from './Dismiss.svelte';
 
-  let { label, title, trigger, children }: { label: string; title: string; trigger: Snippet; children: Snippet } = $props();
+  let { label, title, trigger, children }: { label?: string; title?: string; trigger: Snippet; children: Snippet } = $props();
   let open = $state(false);
+  let hovered = false;
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
+
+  function place(bubble: HTMLElement) {
+    bubble.showPopover();
+    const at = button!.getBoundingClientRect();
+    const { width, height } = bubble.getBoundingClientRect();
+    const below = at.bottom + 10 + height <= innerHeight || at.top - 10 < height;
+    bubble.classList.toggle('above', !below);
+    bubble.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - width / 2, innerWidth - width - 8))}px`;
+    bubble.style.top = `${below ? at.bottom + 10 : at.top - 10 - height}px`;
+  }
+
+  function hover(e: PointerEvent, on: boolean) {
+    if (e.pointerType === 'mouse') open = hovered = on;
+  }
 </script>
 
 <Dismiss bind:open {root} {button} />
+<svelte:window onscrollcapture={(e) => !root?.contains(e.target as Node) && (open = false)} />
 
-<span class="pop" bind:this={root}>
-  <button type="button" bind:this={button} aria-expanded={open} aria-label={label} title={label} onclick={() => (open = !open)}>{@render trigger()}</button>
-  {#if open}<span class="bubble" role="group" aria-label={title}><strong>{title}</strong><span class="in">{@render children()}</span></span>{/if}
+<span class="pop" role="presentation" bind:this={root} onpointerenter={(e) => hover(e, true)} onpointerleave={(e) => hover(e, false)}>
+  <button type="button" bind:this={button} aria-expanded={open} aria-label={label} onclick={() => (open = hovered || !open)}>{@render trigger()}</button>
+  {#if open}<span class="bubble" role="group" aria-label={title} popover="manual" use:place>{#if title}<strong>{title}</strong>{/if}<span class="in">{@render children()}</span></span>{/if}
 </span>
 
 <style>
   .pop {
-    position: relative;
     display: inline-flex;
   }
 
@@ -34,12 +49,13 @@
   }
 
   .bubble {
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 50%;
-    z-index: 5;
+    position: fixed;
+    inset: auto;
     width: max-content;
     max-width: min(400px, 80vw);
+    margin: 0;
+    padding: 0;
+    overflow: visible;
     border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--panel2);
@@ -47,7 +63,23 @@
     color: var(--txt);
     font-size: var(--fs);
     font-weight: 400;
-    transform: translateX(-50%);
+    line-height: 1.5;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .bubble::before {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 11px;
+    content: '';
+  }
+
+  .bubble:global(.above)::before {
+    top: 100%;
+    bottom: auto;
   }
 
   strong {
@@ -63,5 +95,20 @@
     max-height: 40vh;
     overflow-y: auto;
     padding: 10px;
+  }
+
+  .in :global(dl) {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 3px 20px;
+    margin: 0;
+  }
+
+  .in :global(dt) {
+    font-weight: 700;
+  }
+
+  .in :global(dd) {
+    margin: 0;
   }
 </style>

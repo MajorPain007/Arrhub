@@ -111,7 +111,7 @@ export const privacies = ['public', 'semiPrivate', 'private'];
 export const privacyText = (p: string): string => (privacies.includes(p) ? t(`prowlarr.privacy.${p}` as Key) : p);
 
 export function newIndexer(definition: Provider, profiles: IndexerLists['profiles']): Provider {
-  return { ...definition, enable: true, appProfileId: definition.appProfileId || profiles[0]?.id || 0 };
+  return { ...definition, enable: definition.supportsRss === true, appProfileId: definition.appProfileId || profiles[0]?.id || 0 };
 }
 
 export const protocols = ['usenet', 'torrent'];
@@ -122,4 +122,9 @@ export function languageText(code: string): string {
   } catch {
     return code;
   }
+}
+
+export function sortDefinitions(list: Provider[], key: string, up: boolean): Provider[] {
+  const compare = (a: Provider, b: Provider, k: string) => String(a[k] ?? '').localeCompare(String(b[k] ?? ''), undefined, { sensitivity: 'base' });
+  return [...list].sort((a, b) => (up ? 1 : -1) * compare(a, b, key) || compare(a, b, 'name'));
 }

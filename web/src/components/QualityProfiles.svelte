@@ -4,6 +4,7 @@
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
+  import Popover from './Popover.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
@@ -245,7 +246,7 @@
       {#each items as p (p.id)}
         <tr>
           <td data-label={t('common.name')}>{p.name}</td>
-          <td class="allowed">{#each p.items.filter((i) => i.allowed) as q (itemKey(q))}<span class="badge" class:cutoff={p.upgradeAllowed && itemId(q) === p.cutoff}>{itemName(q)}</span> {/each}</td>
+          <td class="allowed">{#each p.items.filter((i) => i.allowed) as q (itemKey(q))}{#snippet name()}<span class="badge" class:cutoff={p.upgradeAllowed && itemId(q) === p.cutoff}>{itemName(q)}</span>{/snippet}{#if groupOf(q)}<Popover trigger={name}>{#each q.items as inner (itemKey(inner))}<span class="badge">{itemName(inner)}</span>{/each}</Popover>{:else}{@render name()}{/if} {/each}</td>
         
           <td class="end">
             <button class="btn small" onclick={() => edit(p)}>{t('common.edit')}</button>

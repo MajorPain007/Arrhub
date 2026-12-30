@@ -17,7 +17,7 @@
 {/snippet}
 
 <div class="pager">
-  <span class="mid">{@render step(0)}{@render step(1)}<span>{page} / {pages}</span>{@render step(2)}{@render step(3)}</span>
+  <span class="mid">{@render step(0)}{@render step(1)}<span class="at">{page} / {pages}{#if pages > 1}<select aria-label={t('pager.page')} {disabled} value={page} onchange={(e) => onpage(Number(e.currentTarget.value))}>{#each { length: pages }, n (n)}<option value={n + 1}>{n + 1} / {pages}</option>{/each}</select>{/if}</span>{@render step(2)}{@render step(3)}</span>
   <span class="total">{t('pager.total', { totalRecords: total })}</span>
 </div>
 
@@ -37,6 +37,22 @@
 
   .mid > span {
     padding: 0 6px;
+  }
+
+  .at {
+    position: relative;
+  }
+
+  .at:focus-within {
+    outline: 2px solid var(--acc);
+  }
+
+  .at select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
   }
 
   .btn {

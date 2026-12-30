@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppLink from './AppLink.svelte';
   import Icon from './Icon.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -46,7 +47,7 @@
       {#each [[t('updates.new'), u.changes?.new], [t('updates.fixed'), u.changes?.fixed]] as [title, lines] (title)}
         {#if (lines as string[] | undefined)?.length}
           <h4>{title}</h4>
-          <ul>{#each lines as string[] as l, i (i)}<li>{l}</li>{/each}</ul>
+          <ul>{#each lines as string[] as l, i (i)}<li>{#each l.split(/(#\d{4,5}\b)/) as part, n (n)}{#if n % 2}<AppLink href="https://github.com/{instance.type}/{instance.type}/issues/{part.slice(1)}" text={part} />{:else}{part}{/if}{/each}</li>{/each}</ul>
         {/if}
       {/each}
     </section>

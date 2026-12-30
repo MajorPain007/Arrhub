@@ -110,8 +110,8 @@ test('Detail locks its buttons until a command ends', () => {
 ], why);
 });
 
-test('Detail, ManualImport and RenameDialog stop after a command when the page is left', () => {
-  for (const page of ['Detail', 'ManualImport', 'components/RenameDialog']) {
+test('Detail and RenameDialog stop after a command when the page is left', () => {
+  for (const page of ['Detail', 'components/RenameDialog']) {
     const lines = uses(page, ['awaitCommand', 'stopped']).filter((l) => !l.startsWith('import') && l !== 'awaitCommand,');
     assert.ok(lines.length >= 2, page);
     for (let i = 0; i < lines.length; i += 2) {
@@ -121,8 +121,8 @@ test('Detail, ManualImport and RenameDialog stop after a command when the page i
   }
 });
 
-test('Detail, ManualImport and RenameDialog abort their commands in onDestroy', () => {
-  for (const page of ['Detail', 'ManualImport', 'components/RenameDialog']) {
+test('Detail and RenameDialog abort their commands in onDestroy', () => {
+  for (const page of ['Detail', 'components/RenameDialog']) {
     assert.match(source(page), /onDestroy\(\(\) => (leave\.abort\(\)|\{\s*leave\.abort\(\);\s*\})\)/, page);
   }
 });
@@ -149,7 +149,7 @@ function guarded(page: string, name: string, opener: RegExp, danger = /\sdanger(
 }
 
 test('destructive actions run only through a danger ConfirmDialog', () => {
-  guarded('components/FilesDialog', 'remove', /onclick=\{ask\}/);
+  guarded('ManualImport', 'remove', /\(deleting = true\)/);
   guarded('components/Blocklist', 'remove', /open = true;/);
   guarded('components/Blocklist', 'clearAll', /\(clearing = true\)/);
   guarded('ActivityHistory', 'markAsFailed', /onclick=\{\(\) => \{ failing = info; infoOpen = false; failOpen = true; \}\}/);
@@ -174,14 +174,10 @@ test('a release the app cannot match to a title is downloaded only after a confi
   assert.equal(src.match(/\bgrab\(/g)?.length, 3);
 });
 
-test('ManualImport copies by default from a folder and lets the app decide from the queue', () => {
-  assert.deepEqual(uses('ManualImport', ['mode']), [
-    'let mode = $state<ImportMode>(defaultImportMode());',
-    "const call = importCall(type, instance.id, chosen, fixed ? 'auto' : mode);",
-    'mode = defaultImportMode();',
-    "<span>{t('import.mode')}</span>",
-    'bind:value={mode}',
-  ], why);
+test('ManualImport asks for the mode of a folder and lets the app decide from the queue', () => {
+  const src = source('ManualImport');
+  assert.match(src, /refused = !fixed && !mode \? t\('manual\.need\.mode'\)/);
+  assert.match(src, /saveCalls\(type, id, chosen, fixed \? 'auto' : \(mode as ImportMode\)\)/);
 });
 
 test('Wanted locks both search buttons while a search starts', () => {

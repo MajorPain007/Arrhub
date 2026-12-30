@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
+  import Explain from './Explain.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { request } from '../lib/api.ts';
   import { monitorOptions, seasonPassCall } from '../lib/detail.ts';
@@ -22,11 +23,11 @@
 </script>
 
 <ConfirmDialog bind:open title={t('monitoring.header')} label={t('monitoring.save')} plain onconfirm={save}>
-  <label class="field slim">
-    <span>{t('monitoring.label')}</span>
-    <select class="input" bind:value={monitor}>
+  <div class="field slim">
+    <span><label for="monitor-how">{t('monitoring.label')}</label> <Explain topic="monitor" /></span>
+    <select id="monitor-how" class="input" bind:value={monitor}>
       <option value="">{t('library.noChange')}</option>
       {#each monitorOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
     </select>
-  </label>
+  </div>
 </ConfirmDialog>

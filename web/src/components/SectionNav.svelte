@@ -53,6 +53,7 @@
 <svelte:window onclickcapture={leave} />
 
 <select class="input sections" aria-label={t(group === 'system' ? 'menu.system' : 'menu.settings')} value={current} onchange={(e) => choose(e.currentTarget)}>
+  {#if !current}<option value="">{t('menu.settings')}</option>{/if}
   {#each list as a (a.key)}<option value={a.key}>{a.label}</option>{/each}
 </select>
 

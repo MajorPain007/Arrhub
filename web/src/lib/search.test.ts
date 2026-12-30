@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addTargets, libraryCache, moveActive, partialNote, searchHits, slashFocuses } from './search.ts';
+import { addTargets, libraryCache, moveActive, partialNote, searchHits, focusesSearch } from './search.ts';
 import { useLang } from './i18n.ts';
 import type { LibItem, SearchList } from './library.ts';
 import { germanApps } from '../lang/apps.sample.ts';
@@ -73,19 +73,21 @@ test('moveActive with an empty list has no selection', () => {
   assert.equal(moveActive(0, 'ArrowUp', 0), -1);
 });
 
-test('slash focuses the search unless typing somewhere', () => {
-  assert.equal(slashFocuses({ key: '/', target: { tagName: 'BODY' } }), true);
-  assert.equal(slashFocuses({ key: '/', target: null }), true);
-  assert.equal(slashFocuses({ key: '/', target: { tagName: 'DIV', isContentEditable: false } }), true);
-  for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) assert.equal(slashFocuses({ key: '/', target: { tagName } }), false, tagName);
-  assert.equal(slashFocuses({ key: '/', target: { tagName: 'DIV', isContentEditable: true } }), false);
+test('slash and s focus the search unless typing somewhere', () => {
+  assert.equal(focusesSearch({ key: 's', target: null }), true);
+  assert.equal(focusesSearch({ key: 's', ctrlKey: true, target: null }), false);
+  assert.equal(focusesSearch({ key: '/', target: { tagName: 'BODY' } }), true);
+  assert.equal(focusesSearch({ key: '/', target: null }), true);
+  assert.equal(focusesSearch({ key: '/', target: { tagName: 'DIV', isContentEditable: false } }), true);
+  for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) assert.equal(focusesSearch({ key: '/', target: { tagName } }), false, tagName);
+  assert.equal(focusesSearch({ key: '/', target: { tagName: 'DIV', isContentEditable: true } }), false);
 });
 
 test('slash with a modifier or another key does not focus', () => {
-  assert.equal(slashFocuses({ key: '/', ctrlKey: true, target: null }), false);
-  assert.equal(slashFocuses({ key: '/', metaKey: true, target: null }), false);
-  assert.equal(slashFocuses({ key: '/', altKey: true, target: null }), false);
-  assert.equal(slashFocuses({ key: 'a', target: null }), false);
+  assert.equal(focusesSearch({ key: '/', ctrlKey: true, target: null }), false);
+  assert.equal(focusesSearch({ key: '/', metaKey: true, target: null }), false);
+  assert.equal(focusesSearch({ key: '/', altKey: true, target: null }), false);
+  assert.equal(focusesSearch({ key: 'a', target: null }), false);
 });
 
 test('addTargets offers Sonarr and Radarr with the encoded term', () => {

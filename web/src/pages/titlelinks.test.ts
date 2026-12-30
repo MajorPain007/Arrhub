@@ -19,7 +19,20 @@ test('Collections link the title of a movie in the library', () => {
 
 test('the title of a row leads to the title in Queue, History and Wanted', () => {
   for (const f of ['QueueTable', 'HistoryTable']) assert.match(read(`components/${f}.svelte`), /\{#if route\}<a class="link" href=\{hrefFor\(route\)\}>\{item\.title\}<\/a>/, f);
-  assert.match(read('components/WantedTable.svelte'), /<a class="link" href=\{hrefFor\(rowRoute\(type, instance, row\)\)\}>\{row\.title\}<\/a>/);
+  assert.match(read('components/WantedTable.svelte'), /<a class="link" href=\{hrefFor\(itemRoute\(place\)!\)\}>\{row\.title\}<\/a>/);
+});
+
+test('an episode title opens the episode in place in Queue, History and Wanted, and still has an address', () => {
+  for (const f of ['QueueTable', 'HistoryTable', 'WantedTable']) assert.match(read(`components/${f}.svelte`), /\{#if (?:f\.key === 'episodeTitle' && )?episode\}|\{:else if f\.key === 'episodeTitle' && episode\}/, f);
+  for (const f of ['QueueTable', 'HistoryTable', 'WantedTable']) assert.match(read(`components/${f}.svelte`), /<a class="link" href=\{hrefFor\(episode\)\} onclick=\{\(e\) => openEpisode\(e, episode\)\}>/, f);
+  assert.equal(read('pages/Calendar.svelte').match(/href=\{hrefFor\(calendarRoute\(item\)\)\} onclick=\{\(e\) => open\(e, item\)\}/g)?.length, 2);
+});
+
+test('the whole head cell of a column sorts', () => {
+  const head = read('components/SortHead.svelte');
+  assert.match(head, /  th \{\n    position: relative;/);
+  assert.match(head, /\.sorter::after \{\n    position: absolute;\n    inset: 0;/);
+  assert.doesNotMatch(read('pages/Library.svelte'), /class="sorter"/);
 });
 
 test('the detail address is built in one place', () => {
@@ -35,8 +48,8 @@ test('Discover and Collections show the own cover of a movie that is in the libr
 
 test('History works out the route of a row once', () => {
   const s = read('components/HistoryTable.svelte');
-  assert.match(s, /\{@const route = historyRoute\(item\)\}/);
-  assert.equal(s.match(/historyRoute\(item\)/g)?.length, 1);
+  assert.match(s, /\{@const route = itemRoute\(item\)\}/);
+  assert.equal(s.match(/itemRoute\(item\)/g)?.length, 1);
 });
 
 test('the poster link of a row is styled once in app.css', () => {

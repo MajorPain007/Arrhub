@@ -7,7 +7,7 @@
 
   type Folder = { name: string; path: string };
 
-  let { base, value = $bindable(), id, label, placeholder, files = false, button, onchange }: { base: string; value: string; id?: string; label?: string; placeholder?: string; files?: boolean; button?: string; onchange?: () => void } = $props();
+  let { base, value = $bindable(), id, label, placeholder, files = false, button, onchange, onroot }: { base: string; value: string; id?: string; label?: string; placeholder?: string; files?: boolean; button?: string; onchange?: () => void; onroot?: () => void } = $props();
   let open = $state(false);
   let path = $state('');
   let parent = $state('');
@@ -45,6 +45,7 @@
 <span class="path">
   <input {id} class="input" aria-label={label} {placeholder} bind:value oninput={onchange} autocapitalize="none" spellcheck="false" />
   <button type="button" class="btn primary" title={t('path.browse')} aria-label={t('path.browse')} onclick={browse}><Icon name="folderOpen" size={14} /></button>
+  {#if onroot}<button type="button" class="btn" title={t('detail.updateRoot')} aria-label={t('detail.updateRoot')} onclick={onroot}><Icon name="folderTree" size={14} /></button>{/if}
 </span>
 {/if}
 
@@ -81,6 +82,10 @@
     flex: none;
     width: 35px;
     padding: 0;
+    border-radius: 0;
+  }
+
+  .path .btn:last-child {
     border-radius: 0 4px 4px 0;
   }
 

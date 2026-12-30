@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Pager from '../components/Pager.svelte';
   import { t } from '../lib/i18n.ts';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -16,6 +17,7 @@
   import { messageOf, request } from '../lib/api.ts';
   import type { Instance } from '../lib/instances.ts';
   import { read, write } from '../lib/pick.ts';
+  import { tableSort } from '../lib/tablesort.svelte.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -54,14 +56,12 @@
   let filter = $state<WantedFilter>('monitored');
   const startView = () => defaultWantedView(instance.type as ArrType);
   const fieldsKey = () => `${wantedFieldsKey(instance.type as ArrType)}.${kind}`;
-  let sortKey = $state(startView().sortKey);
-  let direction = $state(startView().direction);
+  const sort = tableSort(untrack(() => `wanted.${instance.type}`), { key: startView().sortKey, ascending: startView().direction === 'ascending' }, () => (page = 1));
   const startFields = () => storedWantedFields(instance.type as ArrType, kind, read(fieldsKey()));
   let fields = $state(startFields());
 
   let rows = $derived(data ? wantedRows(type, data) : []);
   let cells = $derived(new Map((data?.records ?? []).map((r) => [r.id, wantedCells(type, kind, r, { instance: instance.id, queue: live.queue?.items ?? [] })])));
-  let allSelected = $derived(rows.length > 0 && rows.every((r) => selected.includes(r.id)));
   const label = (k: Kind) => (k === 'missing' ? t('calendar.status.missing') : t('lib.quick.cutoff'));
   const per = (text: 'searchStarted' | 'unmonitored' | 'unmonitorAsk' | 'unmonitorHint') => `wanted.${text}.${type}` as const;
 
@@ -71,7 +71,7 @@
   async function load() {
     const mine = ++latest;
     try {
-      const fresh = await request<WantedPage>('GET', wantedUrl(type, instance.id, kind, page, { filter, sortKey, direction }));
+      const fresh = await request<WantedPage>('GET', wantedUrl(type, instance.id, kind, page, { filter, sortKey: sort.sort, direction: sort.ascending ? 'ascending' : 'descending' }));
       if (mine !== latest) return;
       data = fresh;
       page = Math.min(page, wantedPageCount(fresh));
@@ -82,7 +82,7 @@
   }
 
   $effect(() => {
-    void [kind, page, filter, sortKey, direction];
+    void [kind, page, filter, sort.sort, sort.ascending];
     data = null;
     selected = [];
     void load();
@@ -98,14 +98,6 @@
   function restart(set: () => void) {
     set();
     page = 1;
-  }
-
-  function toggle(id: number) {
-    selected = selected.includes(id) ? selected.filter((i) => i !== id) : [...selected, id];
-  }
-
-  function toggleAll() {
-    selected = allSelected ? [] : rows.map((r) => r.id);
   }
 
   async function searchChosen() {
@@ -135,13 +127,6 @@
   }
 
   const interactive = (row: WantedRow) => startSearch(instance.id, type, interactiveTarget(type, row), type === 'radarr' ? `${row.title} (${row.detail})` : `${row.title} - ${row.detail.replace(' ', ' - ')}`);
-
-  function sortBy(key: string) {
-    restart(() => {
-      direction = key === sortKey && direction === 'ascending' ? 'descending' : 'ascending';
-      sortKey = key;
-    });
-  }
 
   async function searchEverything() {
     actionError = '';
@@ -189,7 +174,7 @@
     <Notice kind="info">{kind === 'missing' ? t('wanted.noneMissing') : t('wanted.noneCutoff')}</Notice>
   {/if}
 
-  {#if rows.length}<WantedTable {type} instance={instance.id} {rows} {cells} columns={wantedFields(type, kind).filter((f) => fields.includes(f.key))} total={data?.totalRecords ?? 0} bind:selected sort={{ sort: sortKey, ascending: direction === 'ascending', onsort: sortBy }} onoptions={() => (optioning = true)} {controls} />{/if}
+  {#if rows.length}<WantedTable {type} instance={instance.id} {rows} {cells} columns={wantedFields(type, kind).filter((f) => fields.includes(f.key))} total={data?.totalRecords ?? 0} bind:selected {sort} onoptions={() => (optioning = true)} {controls} />{/if}
 
   {#if data && rows.length}<Pager page={data.page} pages={wantedPageCount(data)} total={data.totalRecords} onpage={(to) => (page = to)} />{/if}
 </div>

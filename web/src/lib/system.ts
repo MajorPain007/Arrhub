@@ -146,7 +146,7 @@ export function restoreVerdict(status: number): 'ok' | 'key' | 'wait' {
   return status === 401 || status === 403 ? 'key' : 'wait';
 }
 
-export type AppLinkKey = 'home' | 'wiki' | 'reddit' | 'discord' | 'donations' | 'source' | 'requests';
+export type AppLinkKey = 'home' | 'wiki' | 'reddit' | 'forums' | 'discord' | 'irc' | 'donations' | 'source' | 'requests';
 
 const homes: Record<string, string> = { sonarr: 'https://sonarr.tv', radarr: 'https://radarr.video', prowlarr: 'https://prowlarr.com' };
 
@@ -154,7 +154,13 @@ export const appLinks = (type: string): [AppLinkKey, string][] => [
   ['home', homes[type]],
   ['wiki', `https://wiki.servarr.com/${type}`],
   ['reddit', `https://www.reddit.com/r/${type}`],
-  ['discord', `${homes[type]}/discord`],
+  ...(type === 'sonarr'
+    ? ([
+        ['forums', 'https://forums.sonarr.tv/'],
+        ['discord', 'https://discord.sonarr.tv/'],
+        ['irc', 'https://web.libera.chat/?channels=#sonarr'],
+      ] as [AppLinkKey, string][])
+    : ([['discord', `${homes[type]}/discord`]] as [AppLinkKey, string][])),
   ['donations', `${homes[type]}/donate`],
   ['source', `https://github.com/${type}/${type}`],
   ['requests', `https://github.com/${type}/${type}/issues`],
@@ -166,7 +172,8 @@ const healthPlaces: [RegExp, string][] = [
   [/^Notification/, 'notification'],
   [/^ImportList/, 'importlist'],
   [/^(Application)/, 'applications'],
-  [/^(Update|ApiKey|AllowedHosts|TrustedNetworks|Certificate)/, 'host'],
+  [/^Update/, 'updates'],
+  [/^(ApiKey|AllowedHosts|TrustedNetworks|Certificate)/, 'host'],
   [/^(RootFolder|RecyclingBin|MediaManagement)/, 'mediamanagement'],
 ];
 

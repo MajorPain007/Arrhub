@@ -48,6 +48,7 @@ export function routeOf(id: string, m: MenuItem): AppRoute {
 export function place(type: string, route: Route): { area?: Area; sub: string } {
   if (route.page !== 'app') return { sub: '' };
   const area = route.area ?? homeArea(type);
+  if (area === 'settings' && !route.sub && type !== 'sabnzbd') return { area, sub: '' };
   if (area === 'settings' || area === 'system') {
     const list = pagesOf(type, area);
     const page = list.find((p) => p.parts.some((s) => s.key === route.sub)) ?? list[0];

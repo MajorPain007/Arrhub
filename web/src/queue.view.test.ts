@@ -19,7 +19,7 @@ test('Remove and Grab Selected act only on shown rows and the status symbol carr
   assert.match(src, /let chosen = \$derived\(queue\?\.items\.filter\(\(i\) => selected\[i\.key\]\) \?\? \[\]\);/);
   assert.match(src, /<QueueTable items=\{shown\} [^>]*bind:selected /);
   const table = read('components/QueueTable.svelte');
-  assert.match(table, /\{#each items as item \(item\.key\)\}[\s\S]*<input type="checkbox" bind:checked=\{selected\[item\.key\]\} \{@attach \(\) => \(\) => delete selected\[item\.key\]\}/);
+  assert.match(table, /\{#each items as item \(item\.key\)\}[\s\S]*<input type="checkbox" checked=\{!!selected\[item\.key\]\} onclick=\{\(e\) => toggle\(item\.key, e\.shiftKey\)\} \{@attach \(\) => \(\) => delete selected\[item\.key\]\}/);
   assert.match(table, /@const tip = tipOf\(item, problem\)\}[\s\S]*?title=\{tip\}/);
   assert.match(table, /const tipOf = .*item\.warnings/);
 });

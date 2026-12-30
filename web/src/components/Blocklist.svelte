@@ -32,11 +32,12 @@
     defaultBlocklistSort,
     episodeLabel,
     type BlocklistEntry,
-    type Direction,
   } from '../lib/blocklist.ts';
   import type { Instance } from '../lib/instances.ts';
   import { apiBase, blocklistRemove, dayCell, whenText } from '../lib/system.ts';
   import { keepFields, storedFields } from '../lib/tablefields.ts';
+  import { picker } from '../lib/picker.ts';
+  import { tableSort } from '../lib/tablesort.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
 
@@ -51,8 +52,11 @@
   let latest = 0;
   let total = $state(0);
   let page = $state(1);
-  let sortKey = $state(defaultBlocklistSort.key);
-  let direction = $state<Direction>(defaultBlocklistSort.direction);
+  const sort = tableSort(untrack(() => `blocklist.${instance.type}`), { key: defaultBlocklistSort.key, ascending: false }, () => {
+    page = 1;
+    void load();
+  });
+  const pick = picker<number>();
   let chosen = $state<number[]>([]);
   let removing = $state<number[]>([]);
   let error = $state('');
@@ -78,7 +82,7 @@
   async function load() {
     const mine = ++latest;
     try {
-      const res = await request<{ records: BlocklistEntry[]; totalRecords: number }>('GET', blocklistPageUrl(base, page, sortKey, direction, protocol));
+      const res = await request<{ records: BlocklistEntry[]; totalRecords: number }>('GET', blocklistPageUrl(base, page, sort.sort, sort.ascending ? 'ascending' : 'descending', protocol));
       if (mine !== latest) return;
       items = res.records;
       total = res.totalRecords;
@@ -114,19 +118,6 @@
     toast(t('blocklist.removed', { count: ids.length }));
     page = 1;
     await load();
-  }
-
-  function sortBy(key: string) {
-    direction = key === sortKey && direction === 'ascending' ? 'descending' : 'ascending';
-    sortKey = key;
-    page = 1;
-    void load();
-  }
-
-  let sort = $derived({ sort: sortKey, ascending: direction === 'ascending', onsort: sortBy });
-
-  function toggle(id: number, on: boolean) {
-    chosen = on ? [...chosen, id] : chosen.filter((x) => x !== id);
   }
 
   load();
@@ -170,7 +161,7 @@
     <tbody>
       {#each items as e (e.id)}
         <tr>
-          <td><input type="checkbox" aria-label={t('act.selectItem', { name: e.sourceTitle })} checked={chosen.includes(e.id)} onchange={(ev) => toggle(e.id, ev.currentTarget.checked)} /></td>
+          <td><input type="checkbox" aria-label={t('act.selectItem', { name: e.sourceTitle })} checked={chosen.includes(e.id)} onclick={(ev) => (chosen = pick(chosen, items!.map((x) => x.id), e.id, ev.shiftKey))} /></td>
           {#if on('title')}<td data-label={type === 'sonarr' ? t('act.col.series') : t('act.col.movie')}>{#if blocklistRoute(type, instance.id, e)}<a class="link" href={hrefFor(blocklistRoute(type, instance.id, e)!)}>{blocklistTitle(e)}</a>{:else}{blocklistTitle(e)}{/if}</td>{/if}
           {#if type === 'sonarr' && on('episode')}<td data-label={t('act.col.episode')}>{episodes ? episodeLabel(e.episodeIds, episodes) : '?'}</td>{/if}
           {#if on('sourceTitle')}<td data-label={t('act.col.sourceTitle')} class="msg">{e.sourceTitle}{#if e.message}<br /><small class="dim">{e.message}</small>{/if}</td>{/if}

@@ -27,6 +27,7 @@
     profile,
     scores = new Map(),
     busy,
+    href,
     onmonitor,
     onsearch,
     oninteractive,
@@ -40,6 +41,7 @@
     profile: string;
     scores?: Map<number, number>;
     busy: boolean;
+    href?: string;
     onmonitor: () => void;
     onsearch: () => void;
     oninteractive: () => void;
@@ -152,7 +154,7 @@
       </div>
     {/if}
   {/if}
-  <div class="actions"><button class="btn" onclick={() => (open = false)}>{t('common.close')}</button></div>
+  <div class="actions">{#if href}<a class="btn left" {href}>{t('episode.openSeries')}</a>{/if}<button class="btn" onclick={() => (open = false)}>{t('common.close')}</button></div>
 </Dialog>
 
 <ConfirmDialog bind:open={confirming} title={t('episode.markFailedAsk')} label={t('episode.markFailed')} danger onconfirm={fail}>

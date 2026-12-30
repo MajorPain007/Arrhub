@@ -23,10 +23,11 @@ export function moveActive(active: number, key: 'ArrowDown' | 'ArrowUp', count: 
   return active <= 0 ? count - 1 : active - 1;
 }
 
-export function slashFocuses(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; target: { tagName?: string; isContentEditable?: boolean } | null }): boolean {
-  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return false;
-  return !(e.target && (/^(?:INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName ?? '') || e.target.isContentEditable));
-}
+type Focus = { tagName?: string; isContentEditable?: boolean } | null;
+
+export const typing = (at: Focus): boolean => !!at && (/^(?:INPUT|TEXTAREA|SELECT)$/.test(at.tagName ?? '') || !!at.isContentEditable);
+
+export const focusesSearch = (e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; target: Focus }): boolean => ['s', '/'].includes(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target);
 
 export function addTargets(instances: { id: string; type: string; name: string }[], term: string): { instance: string; name: string; href: string }[] {
   return instances

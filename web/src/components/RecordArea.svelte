@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picker } from '../lib/picker.ts';
   import { closeDecision } from '../lib/dialog.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Icon from './Icon.svelte';
@@ -46,6 +47,32 @@
   let removeOpen = $state(false);
   let start = '';
   let discardOpen = $state(false);
+  let dragged = $state<number | null>(null);
+
+  const inOrder = (list: Rec[]) => list.sort((a, b) => Number(a.id === 1) - Number(b.id === 1) || Number(a.order) - Number(b.order));
+
+  async function reorder(from: number, to: number) {
+    const rest = items!.filter((_, i) => i !== from);
+    if (from === to || to < 0 || to >= rest.length) return;
+    const after = to > 0 ? `?after=${rest[to - 1].id}` : '';
+    try {
+      items = inOrder(await request<Rec[]>('PUT', `${base}/delayprofile/reorder/${items![from].id}${after}`));
+    } catch (e) {
+      toast(messageOf(e));
+    }
+  }
+
+  function steer(e: KeyboardEvent, i: number) {
+    const way = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!way) return;
+    e.preventDefault();
+    void reorder(i, i + way);
+  }
+
+  function clone(r: Rec) {
+    const { id, ...copy } = $state.snapshot(r);
+    edit({ ...copy, name: `${r.name} - Copy` });
+  }
 
   async function load() {
     if (!def) return;
@@ -56,7 +83,7 @@
         const detail = await request<Rec[]>('GET', `${base}/${def.usage}`);
         used = Object.fromEntries(detail.map((d) => [d.id as number, usageOf(d)]));
       }
-      items = list;
+      items = section === 'delayprofile' ? inOrder(list) : list;
       error = '';
     } catch (e) {
       error = messageOf(e);
@@ -108,6 +135,7 @@
   }
 
   let bulk = $derived(section === 'exclusions');
+  const pick = picker<number>();
   let picked = $state<number[]>([]);
   let sort = $state('');
   let ascending = $state(true);
@@ -151,9 +179,9 @@
     <table class="list">
       <thead><tr>{#if bulk}<th class="check-col"><input type="checkbox" aria-label={t('arr.select')} checked={allPicked} onchange={(e) => (picked = e.currentTarget.checked ? shown.map((r) => r.id as number) : [])} /></th>{/if}{#if def.columns}{#each def.columns as c}<SortHead label={c.label} by={c.key} {sort} {ascending} onsort={(k) => ((ascending = sort !== k || !ascending), (sort = k))} />{/each}{#if tagged}<th>{t('arr.tags')}</th>{/if}{/if}<th class="end"><span class="sr">{t('arr.actions')}</span></th></tr></thead>
       <tbody>
-        {#each shown as r (r.id)}
-          <tr>
-            {#if bulk}<td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: def.title(r) })} value={r.id} bind:group={picked} /></td>{/if}
+        {#each shown as r, i (r.id)}
+          <tr class:lifted={dragged === i} ondragover={(e) => dragged !== null && r.id !== 1 && e.preventDefault()} ondrop={() => dragged !== null && void reorder(dragged, i)}>
+            {#if bulk}<td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: def.title(r) })} checked={picked.includes(r.id as number)} onclick={(e) => (picked = pick(picked, shown.map((x) => x.id as number), r.id as number, e.shiftKey))} /></td>{/if}
             {#if def.columns}
               {#each def.columns as c}<td data-label={c.label}>{#if c.href}<a href={c.href(instance.id)}>{c.text(r)}</a>{:else}{c.text(r)}{/if}</td>{/each}
               {#if tagged}<td data-label={t('arr.tags')}>{@render tagList(r)}</td>{/if}
@@ -167,6 +195,8 @@
             {/if}
             <td class="end">
               {#if def.editable}<button class="btn small" title={t('common.edit')} aria-label={t('arr.editName', { title: def.title(r) })} onclick={() => edit(r)}><Icon name="edit" /></button>{/if}
+              {#if section === 'appprofile'}<button class="btn small" title={t('rec.cloneProfile')} aria-label="{t('rec.cloneProfile')}: {def.title(r)}" onclick={() => clone(r)}><Icon name="clone" size={12} /></button>{/if}
+              {#if section === 'delayprofile' && r.id !== 1}<button class="btn small grip" draggable="true" title={t('rec.reorder')} aria-label="{t('rec.reorder')}: {def.title(r)}" ondragstart={() => (dragged = i)} ondragend={() => (dragged = null)} onkeydown={(e) => steer(e, i)}><Icon name="menu" /></button>{/if}
               {#if !def.editable && !def.protect?.(r)}<button class="btn small danger" title={t('common.delete')} aria-label={t('arr.deleteTitle', { title: def.title(r) })} onclick={() => ((removing = r), (removeOpen = true))}><Icon name="close" size={12} /></button>{/if}
             </td>
           </tr>
@@ -238,6 +268,15 @@
 {/if}
 
 <style>
+  .grip {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .lifted {
+    opacity: 0.5;
+  }
+
   .foot {
     display: flex;
     align-items: center;

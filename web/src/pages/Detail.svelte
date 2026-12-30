@@ -1,13 +1,14 @@
 <script lang="ts">
   import { t } from '../lib/i18n.ts';
   import { narrow } from '../lib/narrow.svelte.ts';
-  import { onDestroy, type ComponentProps } from 'svelte';
+  import { onDestroy, type ComponentProps, type Snippet } from 'svelte';
   import EpisodeDialog from '../components/EpisodeDialog.svelte';
   import Backdrop from '../components/Backdrop.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Explain from '../components/Explain.svelte';
   import ScoreCell from '../components/ScoreCell.svelte';
-  import FilesDialog from '../components/FilesDialog.svelte';
   import ImportDialog from '../components/ImportDialog.svelte';
+  import MovieFileDialog from '../components/MovieFileDialog.svelte';
   import HistoryDialog from '../components/HistoryDialog.svelte';
   import Guard from '../components/Guard.svelte';
   import Icon from '../components/Icon.svelte';
@@ -17,13 +18,15 @@
   import OptionsHead from '../components/OptionsHead.svelte';
   import PathInput from '../components/PathInput.svelte';
   import Popover from '../components/Popover.svelte';
+  import ProviderArea from '../components/ProviderArea.svelte';
   import Poster from '../components/Poster.svelte';
   import TagInput from '../components/TagInput.svelte';
+  import RootFolderDialog from '../components/RootFolderDialog.svelte';
   import RenameDialog from '../components/RenameDialog.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Toolbar from '../components/Toolbar.svelte';
   import { dateText, sizeText } from '../lib/format.ts';
-  import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, runtimeText, seriesRating, stateText, yearSpan } from '../lib/facts.ts';
+  import { downloadLabel, downloadsOf, linksOf, movieDownload, movieRatings, personLink, runtimeText, seriesRating, stateText, yearSpan } from '../lib/facts.ts';
   import { episodeCell, episodeColumns, episodeColumnsKey, storedEpisodeColumns } from '../lib/epcolumns.ts';
   import { read, write } from '../lib/pick.ts';
   import { live, watchQueue } from '../lib/queue.svelte.ts';
@@ -69,12 +72,15 @@
   import type { Instance } from '../lib/instances.ts';
   import { formatRows, scoresOf, type ReleaseTarget } from '../lib/releases.ts';
   import { startSearch } from '../lib/searches.svelte.ts';
-  import { availabilities, seriesTypes } from '../lib/add.ts';
+  import { availabilities, newItems, seriesTypes, typeLabel } from '../lib/add.ts';
+  import { look } from '../lib/look.svelte.ts';
+  import { newPersonList, personList } from '../lib/importlist.ts';
+  import type { Provider } from '../lib/providers.ts';
   import { fanartUrl, libraryUrls, orderFor, type Named, type Tag } from '../lib/library.ts';
   import { apiBase } from '../lib/system.ts';
   import { when } from '../lib/tokens.ts';
   import { episodeCode } from '../lib/wanted.ts';
-  import { hrefFor } from '../lib/router.ts';
+  import { detailHref, hrefFor } from '../lib/router.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import type { ArrType } from '../lib/wanted.ts';
   import type { Call } from '../lib/activity.ts';
@@ -110,11 +116,12 @@
   let deleteFiles = $state(deleteDefaults().deleteFiles);
   let exclusion = $state(deleteDefaults().exclusion);
   let editing = $state(false);
+  let rooting = $state(false);
   let form = $state<EditForm>(editForm('sonarr', { id: 0, title: '', year: 0, status: '', monitored: true, path: '', qualityProfileId: 0, tags: [] }));
   let moveFiles = $state(editDefaults().moveFiles);
   let renaming = $state(false);
   let showFiles = $state(false);
-  let assigning = $state(false);
+  let editingFile = $state(false);
   let showHistory = $state(false);
   let monitoring = $state(false);
   let optioning = $state(false);
@@ -126,6 +133,9 @@
   let extras = $state<{ id: number; type?: string; relativePath?: string }[]>([]);
   let credits = $state<Parameters<typeof creditRows>[0]>([]);
   let fileEdit = $state<number | undefined>(undefined);
+  let importLists = $state<Provider[] | null>(null);
+  let listDialog = $state<ProviderArea>();
+  let touchX = 0;
   let doomed = $state<number | null>(null);
   let deletingFile = $state(false);
 
@@ -134,6 +144,16 @@
   let links = $derived(item ? linksOf(type, item) : []);
   let movieLoad = $derived(type === 'radarr' ? movieDownload(live.queue?.items ?? [], instance.id, id) : null);
   let ratings = $derived(type === 'radarr' ? movieRatings(item?.ratings as Parameters<typeof movieRatings>[0]) : []);
+  let releases = $derived(
+    (
+      [
+        ['lib.col.inCinemas', item?.inCinemas],
+        ['lib.col.digital', item?.digitalRelease],
+        ['lib.col.physical', item?.physicalRelease],
+      ] as const
+    ).filter((r) => r[1]),
+  );
+  let fileCount = $derived(item?.statistics?.episodeFileCount ?? 0);
   let altTitles = $derived([...new Set((item?.alternateTitles ?? []).map((a) => a.title))]);
   let scores = $derived(scoresOf(profiles.find((p) => p.id === item?.qualityProfileId)));
   let fileList = $derived(movieFiles.map((f) => movieFileRow(f, scores)));
@@ -155,6 +175,38 @@
   }
 
   onDestroy(() => leave.abort());
+
+  function step(to?: number) {
+    if (type === 'radarr' && to !== undefined && !look.menu && !document.querySelector('dialog[open]')) location.hash = detailHref(instance.id, to);
+  }
+
+  function touch(e: TouchEvent) {
+    const at = e.touches[0];
+    touchX = e.touches.length === 1 && at.pageX >= 50 && at.pageY <= 470 ? at.pageX : 0;
+  }
+
+  function release(e: TouchEvent) {
+    const moved = touchX ? e.changedTouches[0].pageX - touchX : 0;
+    touchX = 0;
+    if (Math.abs(moved) > 100) step(moved > 0 ? around.prev : around.next);
+  }
+
+  function key(e: KeyboardEvent) {
+    if (e.target !== document.body || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowLeft') step(around.prev);
+    if (e.key === 'ArrowRight') step(around.next);
+  }
+
+  async function follow(p: Person) {
+    const known = personList(importLists, p.tmdbId!);
+    if (known) return listDialog!.edit(known);
+    try {
+      const schemas = await request<Provider[]>('GET', `${base}/importlist/schema`);
+      listDialog!.create(newPersonList(schemas, p.name, p.tmdbId!));
+    } catch (e) {
+      actionError = messageOf(e);
+    }
+  }
 
   $effect(() => {
     if (item) art.title = { instance: instance.id, id, version: versions.fanart ?? '' };
@@ -287,7 +339,8 @@
   }
 
   function editFile(fileId: number) {
-    dialog('files', undefined, fileId);
+    fileEdit = fileId;
+    editingFile = true;
   }
 
   function askDeleteFile(fileId: number) {
@@ -302,9 +355,8 @@
     await load();
   }
 
-  function dialog(kind: 'rename' | 'files' | 'history', season?: number, pick?: number) {
+  function dialog(kind: 'rename' | 'files' | 'history', season?: number) {
     scope = season;
-    fileEdit = pick;
     if (kind === 'rename') renaming = true;
     else if (kind === 'files') showFiles = true;
     else showHistory = true;
@@ -329,6 +381,8 @@
     detailActions(type).map((a) => ({ label: a.key === 'expand' ? (allOpen ? t('detail.collapseAll') : t('detail.expandAll')) : a.label, group: a.group, end: a.key === 'expand', icon: icons[a.key as keyof typeof icons], danger: a.key === 'delete', disabled: busy || !item || (a.key === 'rename' && !total), onclick: doing[a.key] })),
   );
 </script>
+
+<svelte:window onkeyup={key} ontouchstart={touch} ontouchend={release} />
 
 <Toolbar label={t('episode.tab.details')} {actions} />
 
@@ -360,18 +414,21 @@
           </h2>
           <span class="line">
             {#if type === 'radarr' && item.certification}<span class="cert">{item.certification}</span>{/if}
-            {#if type === 'radarr' && item.year}<span>{item.year}</span>{/if}
+            {#if type === 'radarr' && item.year}
+              {#snippet year()}{item!.year}{/snippet}
+              {#if releases.length}<Popover title={t('detail.releaseDates')} trigger={year}><dl>{#each releases as [k, at] (k)}<dt>{t(k)}</dt><dd>{dateText(at!)}</dd>{/each}</dl></Popover>{:else}<span>{@render year()}</span>{/if}
+            {/if}
             {#if runtimeText(item.runtime)}<span>{runtimeText(item.runtime)}</span>{/if}
-            {#if type === 'sonarr' && seriesRating(item.ratings as { value?: number })}<span class="rating"><span class="heart"><Icon name="heart" size={20} /></span>{seriesRating(item.ratings as { value?: number })}</span>{/if}
+            {#if type === 'sonarr' && seriesRating(item.ratings as { value?: number })}{@render voted((item.ratings as { votes?: number }).votes ?? 0, heart)}{/if}
             {#if type === 'sonarr' && item.genres?.length}<span>{item.genres.slice(0, 3).join(', ')}</span>{/if}
             {#if type === 'sonarr' && yearSpan(item)}<span>{yearSpan(item)}</span>{/if}
             {#if type === 'radarr' && links.length}{@render linkPop(false)}{/if}
           </span>
-          {#if ratings.length}<span class="line">{#each ratings as r (r.name)}<span title={r.name}><small>{r.name}</small> {r.text}</span>{/each}</span>{/if}
+          {#if ratings.length}<span class="line">{#each ratings as r (r.name)}{#snippet score()}<span><small>{r.name}</small> {r.text}</span>{/snippet}{#if r.votes === undefined}{@render score()}{:else}{@render voted(r.votes, score)}{/if}{/each}</span>{/if}
           {#if type === 'sonarr'}
             <ul class="labels">
               {@render tagged('folder', t('lib.col.path'), item.path)}
-              {@render tagged('disk', t('act.col.size'), sizeText(total))}
+              <li><Popover>{#snippet trigger()}<Icon name="disk" size={17} /><span class="sr">{t('act.col.size')}:</span>{sizeText(total)}{/snippet}{fileCount > 1 ? t('detail.files.many', { episodeFileCount: fileCount }) : t(fileCount ? 'detail.files.one' : 'detail.files.none')}</Popover></li>
               {@render tagged('user', t('lib.col.profile'), profile)}
               {@render tagged(item.monitored ? 'bookmark' : 'unmonitored', t('wanted.monitored'), t(item.monitored ? 'wanted.monitored' : 'detail.notMonitored'))}
               {@render tagged(item.status === 'continuing' ? 'play' : 'stop', t('lib.col.status'), stateText(item.status))}
@@ -394,7 +451,7 @@
             </dl>
           {/if}
           {#if item.overview}<p class="overview">{item.overview}</p>{/if}
-          {#if type === 'sonarr'}<p class="source">{t('detail.metadataBy', { provider: 'TheTVDB' })}</p>{/if}
+          {#if type === 'sonarr'}<p class="source"><a href={hrefFor({ page: 'app', id: instance.id, area: 'settings', sub: 'metadatasource' })}>{t('detail.metadataBy', { provider: 'TheTVDB' })}</a></p>{/if}
         </div>
         {#if around.prev !== undefined && around.next !== undefined}
           <nav class="steps" aria-label={t('menu.library')}>
@@ -464,7 +521,15 @@
         <div class="season-head">
           <span class="lead">
             <button class="mark" aria-pressed={g.monitored} disabled={busy} aria-label={t(g.monitored ? 'detail.unmonitorOf' : 'detail.monitorOf', { name: seasonLabel(g.number) })} onclick={() => change(monitorSeason(instance.id, { ...item!, seasons: item!.seasons ?? [] }, g.number, !g.monitored))}><Icon name={g.monitored ? 'bookmark' : 'unmonitored'} size={24} /></button>
-            <span class="sname">{seasonLabel(g.number)}</span> <span class="badge tone {g.tone}">{g.summary}</span>{#if g.size}<span class="dim size">{sizeText(g.size)}</span>{/if}
+            <span class="sname">{seasonLabel(g.number)}</span> <span class="count"><Popover title={t('detail.seasonInfo')}>
+              {#snippet trigger()}<span class="badge tone {g.tone}">{g.summary}</span>{/snippet}
+              <dl>
+                <dt>{t('detail.total')}</dt><dd>{g.episodes.length}</dd>
+                <dt>{t('wanted.monitored')}</dt><dd>{g.episodes.filter((e) => e.monitored).length}</dd>
+                <dt>{t('detail.withFiles')}</dt><dd>{g.episodes.filter((e) => e.hasFile).length}</dd>
+                <dt>{t('detail.onDisk')}</dt><dd>{sizeText(g.size)}</dd>
+              </dl>
+            </Popover></span>{#if g.size}<span class="dim size">{sizeText(g.size)}</span>{/if}
           </span>
           <button class="btn ghost toggle" aria-expanded={open.includes(g.number)} aria-label={seasonLabel(g.number)} onclick={() => toggle(g.number)}><Icon name={open.includes(g.number) ? 'collapse' : 'unfold'} size={24} /></button>
           <span class="icons">
@@ -532,6 +597,12 @@
   {#if value}<li title={label}><Icon name={icon} size={17} /><span class="sr">{label}:</span>{value}</li>{/if}
 {/snippet}
 
+{#snippet heart()}<span class="heart"><Icon name="heart" size={20} /></span>{seriesRating(item!.ratings as { value?: number })}{/snippet}
+
+{#snippet voted(votes: number, trigger: Snippet)}
+  <Popover {trigger}>{t('detail.votes', { votes })}</Popover>
+{/snippet}
+
 {#snippet linkPop(named: boolean)}
   <Popover label={t('detail.links')} title={t('detail.links')}>
     {#snippet trigger()}<Icon name="link" size={named ? 17 : 20} />{#if named}{t('detail.links')}{/if}{/snippet}
@@ -541,15 +612,25 @@
 
 {#snippet faces(list: Person[])}
   <ul class="people">
-    {#each list as c, i (i)}<li><Poster src={c.photo} title={c.name} caption ratio="162 / 238" /><strong>{c.name}</strong><span>{c.role}</span></li>{/each}
+    {#each list as c, i (i)}{@const known = c.tmdbId && personList(importLists, c.tmdbId)}<li>
+      <div class="face">
+        <Poster src={c.photo} title={c.name} caption ratio="162 / 238" />
+        {#if c.tmdbId}
+          <button class="mark" aria-pressed={!!known} title={t(known ? 'detail.monitoredClick' : 'detail.unmonitoredClick')} aria-label="{c.name}: {t(known ? 'detail.monitoredClick' : 'detail.unmonitoredClick')}" onclick={() => follow(c)}><Icon name={known ? 'bookmark' : 'unmonitored'} size={20} /></button>
+          <span class="profile"><Popover label="{t('detail.links')}: {c.name}" title={t('detail.links')}>{#snippet trigger()}<Icon name="link" size={12} />{/snippet}{@const l = personLink(c.tmdbId)}<a class="badge info" href={l.url} target="_blank" rel="noopener noreferrer">{l.name}</a></Popover></span>
+        {/if}
+      </div>
+      <strong>{c.name}</strong><span>{c.role}</span></li>{/each}
   </ul>
 {/snippet}
+
+{#if type === 'radarr'}<ProviderArea bind:this={listDialog} bind:items={importLists} {instance} area="importlist" label={t('section.importlist')} bare />{/if}
 
 <FieldPicker bind:open={optioning} title={t('library.tableOptions')} options={episodeColumns} value={columns} onchange={setColumns} />
 
 <RenameDialog bind:open={renaming} {type} instance={instance.id} {id} season={scope} title={scopeTitle} onrenamed={load} />
-<FilesDialog bind:open={showFiles} preselect={fileEdit} {type} instance={instance.id} {id} season={scope} title={scopeTitle} {episodes} {scores} onchanged={load} onassign={() => ((showFiles = false), (assigning = true))} />
-<ImportDialog bind:open={assigning} {instance} item={id} title={item?.title} ondone={() => void load().then(() => (showFiles = true))} />
+<ImportDialog bind:open={showFiles} {instance} item={id} season={scope} title={scope === undefined ? item?.title : seasonLabel(scope)} ondone={load} />
+{#if type === 'radarr'}<MovieFileDialog bind:open={editingFile} instance={instance.id} file={movieFiles.find((f) => f.id === fileEdit)} onsaved={load} />{/if}
 <HistoryDialog bind:open={showHistory} {type} instance={instance.id} {id} season={scope} {episodes} />
 <EpisodeDialog
   bind:open={showEpisode}
@@ -570,22 +651,21 @@
 <ConfirmDialog bind:open={editing} title={t('collection.editOf', { title: item?.title ?? '' })} label={t('files.save')} plain onconfirm={save} ondelete={() => ((editing = false), askDelete())}>
   <div class="field"><label class="check"><input type="checkbox" bind:checked={form.monitored} />{t('wanted.monitored')}</label><small class="dim">{t(`detail.monitoredHelp.${type}`)}</small></div>
   {#if type === 'sonarr'}
-    <label class="field">
-      <span>{t('lib.col.monitorNew')}</span>
-      <select class="input" bind:value={form.monitorNew}>
-        <option value="all">{t('detail.allSeasons')}</option>
-        <option value="none">{t('lib.state.none')}</option>
+    <div class="field">
+      <span><label for="edit-new">{t('lib.col.monitorNew')}</label> <Explain topic="monitorNew" /></span>
+      <select id="edit-new" class="input" bind:value={form.monitorNew}>
+        {#each newItems as m (m)}<option value={m}>{t(`list.monitorNewItems.${m}`)}</option>{/each}
       </select>
       <small class="dim">{t('detail.monitorNewHelp')}</small>
-    </label>
+    </div>
     <div class="field"><label class="check"><input type="checkbox" bind:checked={form.seasonFolder} />{t('detail.useSeasonFolder')}</label><small class="dim">{t('detail.useSeasonFolderHelp')}</small></div>
   {:else}
-    <label class="field">
-      <span>{t('lib.col.minAvailability')}</span>
-      <select class="input" bind:value={form.availability}>
+    <div class="field">
+      <span><label for="edit-availability">{t('lib.col.minAvailability')}</label> <Explain topic="availability" /></span>
+      <select id="edit-availability" class="input" bind:value={form.availability}>
         {#each availabilities as a (a)}<option value={a}>{stateText(a)}</option>{/each}
       </select>
-    </label>
+    </div>
   {/if}
   <label class="field">
     <span>{t('lib.col.profile')}</span>
@@ -597,17 +677,19 @@
     <label class="field">
       <span>{t('lib.col.type')}</span>
       <select class="input" bind:value={form.seriesType}>
-        {#each seriesTypes as s (s)}<option value={s}>{stateText(s)}</option>{/each}
+        {#each seriesTypes as s (s)}<option value={s}>{typeLabel(s)}</option>{/each}
       </select>
       <small class="dim">{t('detail.seriesTypeHelp')}</small>
     </label>
   {/if}
-  <div class="field"><label for="edit-path">{t('lib.col.path')}</label><PathInput {base} id="edit-path" bind:value={form.path} /></div>
+  <div class="field"><label for="edit-path">{t('lib.col.path')}</label><PathInput {base} id="edit-path" bind:value={form.path} onroot={() => (rooting = true)} /></div>
   {#if item && pathChanged(item, form)}
     <div class="field"><label class="check"><input type="checkbox" bind:checked={moveFiles} />{t('detail.moveFiles')}</label></div>
   {/if}
   <div class="field"><span>{t('lib.col.tags')}</span><TagInput {base} bind:tags bind:value={form.tags} /></div>
 </ConfirmDialog>
+
+{#if item}<RootFolderDialog bind:open={rooting} {base} {type} {id} root={item.rootFolderPath ?? ''} onpick={(path) => (form.path = path)} />{/if}
 
 <ConfirmDialog bind:open={deletingFile} title={t('detail.deleteFileAsk')} label={t('detail.deleteFile')} danger onconfirm={removeFile}>
   <p>{t('detail.deleteFileHint', { title: item?.title ?? '' })}</p>
@@ -826,6 +908,11 @@
     cursor: pointer;
   }
 
+  .icon {
+    width: 30px;
+    height: 37px;
+  }
+
   .icon:disabled,
   .mark:disabled {
     opacity: 0.6;
@@ -892,6 +979,7 @@
   }
 
   .icons {
+    gap: 6px;
     position: relative;
     justify-self: end;
   }
@@ -924,6 +1012,56 @@
     position: absolute;
     inset: 0;
     content: '';
+  }
+
+  .count {
+    position: relative;
+    z-index: 1;
+  }
+
+  .source a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .source a:hover {
+    text-decoration: underline;
+  }
+
+  .face {
+    position: relative;
+  }
+
+  .face .mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 32px;
+    height: 44px;
+    color: var(--controls-txt);
+    filter: drop-shadow(0 0 2px var(--shade-strong));
+  }
+
+  .profile {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    padding: 3px 5px;
+    border-radius: 4px;
+    background: var(--controls);
+    color: var(--controls-txt);
+  }
+
+  @media (hover: hover) {
+    .profile {
+      opacity: 0;
+      transition: opacity var(--dur) var(--ease);
+    }
+
+    .face:hover .profile,
+    .profile:focus-within {
+      opacity: 1;
+    }
   }
 
   .fold {

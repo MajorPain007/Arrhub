@@ -79,7 +79,7 @@ test('values a block is built from are computed inside its guard, so a failing c
   const script = act.slice(0, act.indexOf('</script>'));
   assert.doesNotMatch(script, /let (?:shown|needs) = \$derived/, 'a $derived in the script reports its error to the page guard, not to the block guard');
   assert.doesNotMatch(script, /attentionCount\(|shownItems\(|visibleItems\(/);
-  assert.match(act, /<Guard>\s*\{@const shown = queue \? shownItems\(visibleItems\(queue\.items, showUnknown\), onlyAttention\) : \[\]\}\s*\{#if queue\?\.downloaders\.length\}\s*<Guard>\s*<div class="downloaders">/);
+  assert.match(act, /<Guard>\s*\{@const shown = queue \? sortQueue\(shownItems\(visibleItems\(queue\.items, showUnknown\), onlyAttention\), inSab \? '' : sort\.sort, sort\.ascending\) : \[\]\}\s*\{#if queue\?\.downloaders\.length\}\s*<Guard>\s*<div class="downloaders">/);
   assert.equal(act.match(/<Guard>/g)?.length, 4);
 
   const root = new URL('../node_modules/.cache/', import.meta.url).pathname;

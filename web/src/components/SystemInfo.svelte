@@ -43,9 +43,10 @@
 
   let hint = $derived(linkParts(t('sys.healthHint')));
 
-  function placeOf(source = ''): string | undefined {
-    const place = healthPlace(source);
-    return sectionsFor(instance.type).some((s) => s.key === place) ? place : undefined;
+  function placeOf(source = '') {
+    const sub = healthPlace(source);
+    if (sub === 'updates') return { href: hrefFor({ page: 'app', id: instance.id, area: 'system', sub }), label: t('section.updates'), icon: 'updates' as const };
+    if (sectionsFor(instance.type).some((s) => s.key === sub)) return { href: hrefFor({ page: 'app', id: instance.id, area: 'settings', sub }), label: t('menu.settings'), icon: 'settings' as const };
   }
 
   const share = (d: { freeSpace: number; totalSpace: number }) => Math.round(100 - (d.freeSpace / d.totalSpace) * 100);
@@ -91,7 +92,7 @@
             <td data-label={t('act.col.message')}>{h.message}</td>
             <td class="acts">
               {#if wiki}<a href={wiki} target="_blank" rel="noopener noreferrer" title={t('sys.readWiki')} aria-label={t('sys.readWiki')}><Icon name="book" size={12} /></a>{/if}
-              {#if place}<a href={hrefFor({ page: 'app', id: instance.id, area: 'settings', sub: place })} title={t('menu.settings')} aria-label={t('menu.settings')}><Icon name="settings" size={12} /></a>{/if}
+              {#if place}<a href={place.href} title={place.label} aria-label={place.label}><Icon name={place.icon} size={12} /></a>{/if}
             </td>
           </tr>
         {/each}

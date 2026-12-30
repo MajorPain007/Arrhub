@@ -3,6 +3,8 @@ import type { ArrType } from './wanted.ts';
 import { coverUrl } from './detail.ts';
 import { t, type Key } from './i18n.ts';
 
+export { monitorValues as monitorOptions } from './detail.ts';
+
 export type Result = { key: string; title: string; year: number; overview: string; id: number; network: string; seasons: number; rating: number; poster: string; raw: Record<string, unknown> };
 
 export type AddForm = {
@@ -22,8 +24,14 @@ export type AddForm = {
 export type Folder = { id: number; path: string };
 
 export const seriesTypes = ['standard', 'daily', 'anime'];
-export const monitorOptions = ['all', 'future', 'missing', 'existing', 'firstSeason', 'lastSeason', 'pilot', 'none'];
-export const newItems = ['all', 'none'];
+export const newItems = ['all', 'none'] as const;
+
+const formats: Record<string, string> = { standard: 'S01E05', daily: '2020-05-25', anime: '005' };
+
+export function typeLabel(value: string): string {
+  const hint = t(('explain.format.' + value) as Key, { format: formats[value] });
+  return t(('list.seriesType.' + value) as Key) + ': ' + hint;
+}
 
 export const monitorLabel = (value: string): string => t(`lib.monitor.${value}` as Key);
 export const movieMonitors = ['movieOnly', 'movieAndCollection', 'none'];

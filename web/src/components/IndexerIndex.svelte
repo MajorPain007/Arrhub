@@ -7,6 +7,7 @@
   import MenuItem from './MenuItem.svelte';
   import SortHead from './SortHead.svelte';
   import Toolbar from './Toolbar.svelte';
+  import { picker } from '../lib/picker.ts';
   import { t, type Key } from '../lib/i18n.ts';
   import type { Instance } from '../lib/instances.ts';
   import { capabilityRows, indexerColumns, indexerRows, sortIndexers, statesOf, type IndexerLists, type IndexerRow, type IndexerSort } from '../lib/prowlarr.ts';
@@ -36,6 +37,7 @@
   let fields = $state(storedFields('indexers', indexerColumns().map((c) => c.key), ['id']));
   let optioning = $state(false);
   let selecting = $state(false);
+  const pick = picker<number>();
   let picked = $state<number[]>([]);
   let sort = $state<IndexerSort>('name');
   let ascending = $state(true);
@@ -105,7 +107,7 @@
       <tbody>
         {#each rows as r (r.id)}
           <tr>
-            {#if selecting}<td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: r.name })} value={r.id} bind:group={picked} /></td>{/if}
+            {#if selecting}<td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: r.name })} checked={picked.includes(r.id)} onclick={(e) => (picked = pick(picked, rows.map((x) => x.id), r.id, e.shiftKey))} /></td>{/if}
             <td class="state {r.state}" title={r.until || t(`prowlarr.state.${r.state}`)}><Icon name={r.state === 'redirected' ? 'redirect' : r.state === 'enabled' ? 'check' : r.state === 'disabled' ? 'excluded' : 'error'} size={14} /></td>
             {#each shown as c (c.key)}
               <td data-label={c.label} class={c.key}>

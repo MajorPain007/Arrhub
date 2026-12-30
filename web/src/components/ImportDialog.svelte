@@ -7,11 +7,14 @@
 
   let footer = $state<Snippet>();
   let folder = $state('');
-  let { open = $bindable(false), instance, downloadId, item, title, ondone }: { open?: boolean; instance: Instance; downloadId?: string; item?: number; title?: string; ondone?: () => void } = $props();
+  let { open = $bindable(false), instance, downloadId, item, season, title, ondone }: { open?: boolean; instance: Instance; downloadId?: string; item?: number; season?: number; title?: string; ondone?: () => void } = $props();
+  let modal = $derived(item === undefined ? t('wanted.manualImport') : t(instance.type === 'sonarr' ? 'detail.manageEpisodes' : 'manual.manageFiles'));
+
+  $effect(() => {
+    if (open) folder = '';
+  });
 </script>
 
-<Dialog bind:open title={downloadId ? t('act.importItem', { name: title ?? '' }) : item !== undefined ? t('files.assign', { title: title ?? '' }) : folder ? `${t('wanted.manualImport')} - ${folder}` : t('import.selectFolder', { modalTitle: t('wanted.manualImport') })} wide {footer}>
-  {#if open}
-    <ManualImport {instance} queued={downloadId} {item} bind:footer onscan={(f) => (folder = f)} ondone={() => ((open = false), ondone?.())} />
-  {/if}
+<Dialog bind:open title={title || folder ? `${modal} - ${title || folder}` : t('import.selectFolder', { modalTitle: modal })} wide {footer}>
+  <ManualImport {instance} queued={downloadId} {item} {season} {modal} bind:footer onscan={(f) => (folder = f)} onclose={() => (open = false)} {ondone} />
 </Dialog>

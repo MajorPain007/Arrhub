@@ -1,6 +1,7 @@
 import type { Call } from './activity.ts';
 import { proxiedImage } from './add.ts';
 import { messageOf } from './api.ts';
+import type { FileRecord } from './files.ts';
 import { poll, type Visibility } from './poll.ts';
 import { formatRows } from './releases.ts';
 import { downloadLabel, type Download } from './facts.ts';
@@ -128,7 +129,7 @@ export const seasonLabel = (n: number) => (n === 0 ? t('lib.specials') : t('lib.
 
 export const newestFirst = (a: { seasonNumber: number; episodeNumber: number }, b: { seasonNumber: number; episodeNumber: number }): number => b.seasonNumber - a.seasonNumber || b.episodeNumber - a.episodeNumber;
 
-export function rangeBetween(ids: number[], from: number, to: number): number[] {
+export function rangeBetween<T>(ids: T[], from: T, to: T): T[] {
   const a = ids.indexOf(from);
   const b = ids.indexOf(to);
   return a < 0 || b < 0 ? [to] : ids.slice(Math.min(a, b), Math.max(a, b) + 1);
@@ -181,6 +182,7 @@ export function awaitCommand(get: () => Promise<CommandState>, wait: number, tri
 }
 
 export type DetailItem = {
+  rootFolderPath?: string;
   id: number;
   title: string;
   year: number;
@@ -213,7 +215,10 @@ export type DetailItem = {
   seasonFolder?: boolean;
   monitorNewItems?: string;
   minimumAvailability?: string;
-  statistics?: { sizeOnDisk?: number };
+  statistics?: { sizeOnDisk?: number; episodeFileCount?: number };
+  inCinemas?: string;
+  digitalRelease?: string;
+  physicalRelease?: string;
   sizeOnDisk?: number;
   images?: unknown;
 };
@@ -331,7 +336,10 @@ const option = (value: string, key: Key) => ({
   },
 });
 
-export const monitorOptions = ['all', 'future', 'missing', 'existing', 'recent', 'pilot', 'firstSeason', 'lastSeason', 'monitorSpecials', 'unmonitorSpecials', 'none'].map((value) => option(value, `lib.monitor.${value}` as Key));
+export const monitorValues = ['all', 'future', 'missing', 'existing', 'recent', 'pilot', 'firstSeason', 'lastSeason', 'monitorSpecials', 'unmonitorSpecials', 'none'];
+export const monitorOptions = monitorValues.map((value) => option(value, `lib.monitor.${value}` as Key));
+
+export const folderPath = (root: string, folder: string): string => `${root.replace(/[\\/]+$/, '')}${root.includes('\\') ? '\\' : '/'}${folder}`;
 
 export const seasonPassCall = (instance: string, seriesId: number, monitor: string): Call => ({
   method: 'POST',
@@ -343,8 +351,8 @@ export const creditsUrl = (instance: string, movieId: number): string => `${base
 
 export const extraFilesUrl = (instance: string, movieId: number): string => `${base(instance)}/extrafile?movieId=${movieId}`;
 
-type Credit = { personName: string; character?: string; job?: string; department?: string; type: string; order?: number; images?: { url?: string }[] };
-export type Person = { name: string; role: string; photo: string };
+type Credit = { personName: string; personTmdbId?: number; character?: string; job?: string; department?: string; type: string; order?: number; images?: { url?: string }[] };
+export type Person = { name: string; role: string; photo: string; tmdbId?: number };
 
 export function creditRows(raw: Credit[], instance: string): { cast: Person[]; crew: Person[] } {
   const photo = (c: Credit) => proxiedImage(instance, c.images?.[0]?.url);
@@ -353,22 +361,12 @@ export function creditRows(raw: Credit[], instance: string): { cast: Person[]; c
     .filter((c) => c.type === 'cast')
     .map((c, i) => ({ c, i }))
     .sort((a, b) => (a.c.order ?? Infinity) - (b.c.order ?? Infinity) || a.i - b.i)
-    .map(({ c }) => ({ name: c.personName, role: c.character ?? '', photo: photo(c) }));
-  const crew = named.filter((c) => c.type === 'crew').map((c) => ({ name: c.personName, role: c.job ?? c.department ?? '', photo: photo(c) }));
+    .map(({ c }) => ({ name: c.personName, role: c.character ?? '', photo: photo(c), tmdbId: c.personTmdbId }));
+  const crew = named.filter((c) => c.type === 'crew').map((c) => ({ name: c.personName, role: c.job ?? c.department ?? '', photo: photo(c), tmdbId: c.personTmdbId }));
   return { cast, crew };
 }
 
-export type MovieFileRecord = {
-  id: number;
-  relativePath?: string;
-  path?: string;
-  size?: number;
-  quality?: { quality?: { name?: string } };
-  languages?: { name?: string }[];
-  customFormats?: { id?: number; name?: string }[];
-  customFormatScore?: number;
-  mediaInfo?: MediaInfo;
-};
+export type MovieFileRecord = Partial<FileRecord> & { id: number; mediaInfo?: MediaInfo };
 
 const names = (list?: { name?: string }[]) => (list ?? []).map((x) => x.name).filter(Boolean).join(', ');
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Shell from './Shell.svelte';
   import Loading from './components/Loading.svelte';
+  import EpisodePopup from './components/EpisodePopup.svelte';
   import SearchDialog from './components/SearchDialog.svelte';
   import SearchPills from './components/SearchPills.svelte';
   import Toasts from './components/Toasts.svelte';
@@ -57,6 +58,7 @@
   <Login {status} ondone={refresh} />
 {:else}
   <Shell {status} onlogout={logout} onstatus={refresh} />
+  <EpisodePopup />
   <SearchDialog />
   <SearchPills />
 {/if}

@@ -52,7 +52,7 @@ test('shelf: bulk edit checkbox with its label', () => {
   assert.match(b, /type="checkbox"/);
   assert.match(b, /aria-label=\{t\('files\.select', \{ name: i\.title \}\)\}/);
   assert.match(b, /checked=\{selected\.includes\(i\.id\)\}/);
-  assert.match(b, /onchange=\{\(\) => toggle\(i\.id\)\}/);
+  assert.match(b, /onclick=\{\(e\) => toggle\(i\.id, e\.shiftKey\)\}/);
 });
 
 test('shelf: is part of the size slider condition', () => {

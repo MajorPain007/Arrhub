@@ -1,134 +1,182 @@
 import type { Call } from './activity.ts';
 import { base } from './detail.ts';
-import { command, episodeCode, type ArrType } from './wanted.ts';
+import type { Named, QualityValue } from './files.ts';
+import { command, type ArrType } from './wanted.ts';
 import { t } from './i18n.ts';
 import { formatRows, type ReleaseRow } from './releases.ts';
 
-type Quality = { quality?: { name?: string } };
-type EpisodeRef = { id: number; seasonNumber: number; episodeNumber: number };
+export type EpisodeRef = { id: number; seasonNumber: number; episodeNumber: number; absoluteEpisodeNumber?: number; title?: string; airDate?: string };
+export type Title = { id: number; title: string; sortTitle?: string; year?: number; tvdbId?: number; tmdbId?: number; imdbId?: string; seriesType?: string };
 
 export type ManualRecord = {
+  id: number;
   path: string;
+  relativePath?: string;
+  folderName?: string;
   size: number;
-  quality?: Quality;
-  languages?: { name?: string }[];
+  quality?: QualityValue;
+  qualityWeight?: number;
+  languages?: Named[];
   releaseGroup?: string;
   downloadId?: string;
   indexerFlags?: number;
   releaseType?: string;
   episodeFileId?: number;
   movieFileId?: number;
-  series?: { id: number; title: string };
-  movie?: { id: number; title: string };
+  series?: Title;
+  movie?: Title;
   seasonNumber?: number;
   episodes?: EpisodeRef[];
-  rejections?: { reason: string; type: string }[];
+  rejections?: { reason: string }[];
   customFormats?: { id?: number; name?: string }[];
   customFormatScore?: number;
 };
 
 export type ManualRow = {
+  id: number;
+  fileId: number;
   path: string;
   name: string;
+  folderName?: string;
   size: number;
-  quality: unknown;
-  qualityName: string;
-  languages: unknown[];
-  language: string;
+  weight: number;
+  quality?: QualityValue;
+  languages: Named[];
   releaseGroup: string;
-  downloadId: string;
+  downloadId?: string;
   indexerFlags: number;
   releaseType: string;
-  itemId: number;
-  title: string;
+  item: Title | null;
   season: number | null;
-  episodeIds: number[];
-  episode: string;
+  episodes: EpisodeRef[];
   rejections: string[];
   score: number;
   formats: ReleaseRow['formats'];
   selected: boolean;
+  before: string;
 };
 
-export type Source = { folder: string } | { downloadId: string } | { seriesId: number } | { movieId: number };
+export type Field = 'item' | 'season' | 'episodes' | 'releaseGroup' | 'quality' | 'languages' | 'indexerFlags' | 'releaseType';
+export type Change = Partial<Pick<ManualRow, Field>>;
+export type Source = { folder: string } | { downloadId: string } | { seriesId: number; seasonNumber?: number } | { movieId: number };
 export type ImportMode = 'auto' | 'move' | 'copy';
 
+export const releaseTypes = ['unknown', 'singleEpisode', 'multiEpisode', 'seasonPack'] as const;
+
 export function manualUrl(instance: string, source: Source): string {
-  const [[key, value]] = Object.entries(source);
-  return `${base(instance)}/manualimport?${key}=${encodeURIComponent(value)}`;
+  const query = Object.entries(source).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+  return `${base(instance)}/manualimport?${query.join('&')}&filterExistingFiles=false`;
 }
 
-export const queueUrl = (instance: string) => `${base(instance)}/queue?pageSize=1000`;
+const assignment = (row: Pick<ManualRow, 'item' | 'season' | 'episodes'>) => JSON.stringify([row.item?.id, row.season, row.episodes.map((e) => e.id).sort((a, b) => a - b)]);
 
-export function queueDownloads(raw: { downloadId?: string; title: string }[]): { id: string; title: string }[] {
-  const seen = new Map<string, string>();
-  for (const r of raw) if (r.downloadId && !seen.has(r.downloadId)) seen.set(r.downloadId, r.title);
-  return [...seen].map(([id, title]) => ({ id, title }));
-}
+const judged = (r: ManualRecord) => ({ rejections: (r.rejections ?? []).map((x) => x.reason), score: r.customFormatScore ?? 0, formats: formatRows(r.customFormats, new Map()) });
 
-export function episodeLabel(episodes: EpisodeRef[]): string {
-  return [...episodes]
-    .sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber)
-    .map((e) => episodeCode(e.seasonNumber, e.episodeNumber))
-    .join(', ');
-}
-
-export function canImport(type: ArrType, row: ManualRow): boolean {
-  return row.itemId > 0 && (type === 'radarr' || row.episodeIds.length > 0);
-}
-
-export function manualRows(type: ArrType, raw: ManualRecord[]): ManualRow[] {
+export function manualRows(type: ArrType, raw: ManualRecord[], choose: boolean): ManualRow[] {
   return raw.map((r) => {
-    const item = type === 'sonarr' ? r.series : r.movie;
-    const episodes = type === 'sonarr' ? (r.episodes ?? []) : [];
-    const row: ManualRow = {
+    const row = {
+      id: r.id,
+      fileId: (type === 'sonarr' ? r.episodeFileId : r.movieFileId) ?? 0,
       path: r.path,
-      name: r.path.split(/[/\\]/).pop() ?? r.path,
+      name: r.relativePath || (r.path.split(/[/\\]/).pop() ?? r.path),
+      folderName: r.folderName,
       size: r.size,
+      weight: r.qualityWeight ?? 0,
       quality: r.quality,
-      qualityName: r.quality?.quality?.name ?? t('lib.unknown'),
       languages: r.languages ?? [],
-      language: (r.languages ?? []).map((l) => l.name).join(', '),
       releaseGroup: r.releaseGroup ?? '',
-      downloadId: r.downloadId ?? '',
+      downloadId: r.downloadId,
       indexerFlags: r.indexerFlags ?? 0,
       releaseType: r.releaseType ?? 'unknown',
-      itemId: item?.id ?? 0,
-      title: item?.title ?? '',
-      season: type === 'sonarr' ? (r.seasonNumber ?? episodes[0]?.seasonNumber ?? null) : null,
-      episodeIds: episodes.map((e) => e.id),
-      episode: episodeLabel(episodes),
-      rejections: (r.rejections ?? []).map((x) => x.reason),
-      score: r.customFormatScore ?? 0,
-      formats: formatRows(r.customFormats, new Map()),
+      item: (type === 'sonarr' ? r.series : r.movie) ?? null,
+      season: type === 'sonarr' ? (r.seasonNumber ?? null) : null,
+      episodes: r.episodes ?? [],
+      ...judged(r),
       selected: false,
+      before: '',
     };
-    return { ...row, selected: canImport(type, row) && row.rejections.length === 0 };
+    return { ...row, selected: choose && row.size > 0 && !missing(type, row), before: assignment(row) };
   });
 }
 
-export const unassignedRows = (type: ArrType, raw: ManualRecord[]): ManualRow[] =>
-  manualRows(type, raw.filter((r) => !r.episodeFileId && !r.movieFileId)).map((r) => ({ ...r, selected: false }));
-
-export const assignItem = (row: ManualRow, item: { id: number; title: string }): ManualRow => ({ ...row, itemId: item.id, title: item.title, season: null, episodeIds: [], episode: '', selected: false });
-
-export const assignSeason = (row: ManualRow, season: number | null): ManualRow => ({ ...row, season, episodeIds: [], episode: '', selected: false });
-
-export const assignEpisodes = (row: ManualRow, episodes: EpisodeRef[]): ManualRow => ({ ...row, season: episodes[0]?.seasonNumber ?? row.season, episodeIds: episodes.map((e) => e.id), episode: episodeLabel(episodes), selected: episodes.length > 0 });
-
-export const seasonsOf = (episodes: { seasonNumber: number }[]): number[] => [...new Set(episodes.map((e) => e.seasonNumber))].sort((a, b) => b - a);
-
-export const selectAll = (type: ArrType, rows: ManualRow[], on: boolean): ManualRow[] => rows.map((r) => ({ ...r, selected: on && canImport(type, r) }));
-
-export function importCall(type: ArrType, instance: string, rows: ManualRow[], mode: ImportMode): Call {
-  const files = rows.map((r) => {
-    const shared = { path: r.path, quality: r.quality, languages: r.languages, releaseGroup: r.releaseGroup, downloadId: r.downloadId, indexerFlags: r.indexerFlags };
-    return type === 'radarr' ? { ...shared, movieId: r.itemId } : { ...shared, seriesId: r.itemId, episodeIds: r.episodeIds, releaseType: r.releaseType };
-  });
-  return command(instance, { name: 'ManualImport', files, importMode: mode });
+export function missing(type: ArrType, row: ManualRow): string {
+  if (!row.item) return t(`manual.need.item.${type}`);
+  if (type === 'sonarr' && row.season === null) return t('manual.need.season');
+  if (type === 'sonarr' && !row.episodes.length) return t('manual.need.episodes');
+  if (!row.quality) return t('manual.need.quality');
+  return row.languages.length ? '' : t('manual.need.languages');
 }
 
-export const defaultImportMode = (): ImportMode => 'copy';
+export function changed(row: ManualRow, change: Change): ManualRow {
+  const cleared = 'item' in change ? { season: null, episodes: [] } : 'season' in change ? { episodes: [] } : {};
+  return { ...row, ...cleared, ...change, selected: true };
+}
+
+export function spread(files: number, episodes: EpisodeRef[]): EpisodeRef[][] {
+  const each = episodes.length / files;
+  const sorted = [...episodes].sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
+  return Array.from({ length: files }, (_, i) => sorted.slice(i * each, (i + 1) * each));
+}
+
+const values: Record<string, (row: ManualRow) => string | number> = {
+  name: (r) => r.name,
+  item: (r) => r.item?.sortTitle ?? r.item?.title ?? '',
+  quality: (r) => r.weight,
+  languages: (r) => r.languages.map((l) => l.name).join(', '),
+  size: (r) => r.size,
+  releaseType: (r) => r.releaseType,
+  score: (r) => r.score,
+  flags: (r) => r.indexerFlags,
+  rejections: (r) => r.rejections.length,
+};
+
+export function sortManual(rows: ManualRow[], key: string, up: boolean): ManualRow[] {
+  const of = values[key] ?? values.name;
+  const compare = (a: string | number, b: string | number) => (typeof a === 'number' ? a - (b as number) : a.localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
+  return [...rows].sort((a, b) => (up ? 1 : -1) * compare(of(a), of(b)));
+}
+
+const described = (type: ArrType, r: ManualRow) => {
+  const shared = { path: r.path, quality: r.quality, languages: r.languages, releaseGroup: r.releaseGroup, indexerFlags: r.indexerFlags, downloadId: r.downloadId };
+  return type === 'radarr' ? { ...shared, movieId: r.item?.id } : { ...shared, seriesId: r.item?.id, episodeIds: r.episodes.map((e) => e.id), releaseType: r.releaseType };
+};
+
+export const judgeCall = (type: ArrType, instance: string, rows: ManualRow[]): Call => ({
+  method: 'POST',
+  path: `${base(instance)}/manualimport`,
+  body: rows.map((r) => ({ id: r.id, ...described(type, r), ...(type === 'sonarr' ? { seasonNumber: r.season ?? undefined } : {}) })),
+});
+
+export const rejudged = (row: ManualRow, r: ManualRecord): ManualRow => ({
+  ...row,
+  season: r.seasonNumber ?? row.season,
+  episodes: r.episodes ?? row.episodes,
+  quality: r.quality ?? row.quality,
+  languages: r.languages ?? row.languages,
+  releaseGroup: r.releaseGroup ?? row.releaseGroup,
+  indexerFlags: r.indexerFlags ?? row.indexerFlags,
+  releaseType: r.releaseType ?? row.releaseType,
+  ...judged(r),
+});
+
+export function saveCalls(type: ArrType, instance: string, rows: ManualRow[], importMode: ImportMode): { edit?: Call; load?: Call } {
+  const kept = rows.filter((r) => r.fileId && assignment(r) === r.before);
+  const moved = rows.filter((r) => !kept.includes(r));
+  const kind = type === 'sonarr' ? 'episodefile' : 'moviefile';
+  const idKey = type === 'sonarr' ? 'episodeFileId' : 'movieFileId';
+  return {
+    edit: kept.length ? { method: 'PUT', path: `${base(instance)}/${kind}/bulk`, body: kept.map((r) => ({ id: r.fileId, releaseGroup: r.releaseGroup, quality: r.quality, languages: r.languages, indexerFlags: r.indexerFlags, ...(type === 'sonarr' ? { releaseType: r.releaseType } : {}) })) } : undefined,
+    load: moved.length ? command(instance, { name: 'ManualImport', files: moved.map((r) => ({ ...described(type, r), folderName: r.folderName, [idKey]: r.fileId || undefined })), importMode }) : undefined,
+  };
+}
+
+export const removeCall = (type: ArrType, instance: string, rows: ManualRow[]): Call => ({
+  method: 'DELETE',
+  path: `${base(instance)}/${type === 'sonarr' ? 'episodefile' : 'moviefile'}/bulk`,
+  body: { [type === 'sonarr' ? 'episodeFileIds' : 'movieFileIds']: rows.map((r) => r.fileId) },
+});
+
+export const savedMode = (raw: string | null) => (['move', 'copy'] as const).find((m) => raw === JSON.stringify(m)) ?? '';
 
 export type Recent = { folder: string; used: string };
 

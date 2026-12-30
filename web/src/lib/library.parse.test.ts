@@ -1,122 +1,57 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRows, parseUrl } from './parse.ts';
+import { parseSections, parseUrl, type Parsed } from './parse.ts';
 
-const q = { quality: { name: 'Bluray-1080p' } };
+const quality = { quality: { name: 'Bluray-1080p' }, revision: { version: 1, real: 0, isRepack: false } };
 
-test('parseUrl builds the parse path', () => {
-  assert.equal(parseUrl('i1', 'Show.S01E02'), '/api/i/i1/api/v3/parse?title=Show.S01E02');
-});
+const section = (type: 'sonarr' | 'radarr', raw: Parsed, legend: string) => Object.fromEntries(parseSections(type, raw).find((s) => s.legend === legend)!.rows.map((r) => [r.label, r.value]));
+
+const episode = (info: object = {}, rest: object = {}): Parsed => ({ parsedEpisodeInfo: { releaseTitle: 'Show.S01E02', seriesTitle: 'Show', seasonNumber: 1, episodeNumbers: [2], quality, ...info }, ...rest });
 
 test('parseUrl encodes special characters in title and instance', () => {
   assert.equal(parseUrl('a b', 'A&B=C #1/2 ü?'), `/api/i/a%20b/api/v3/parse?title=${encodeURIComponent('A&B=C #1/2 ü?')}`);
 });
 
-test('sonarr rows for a single episode, in order', () => {
-  const raw = {
-    title: 't',
-    parsedEpisodeInfo: { releaseTitle: 'x', seriesTitle: 'Show', seasonNumber: 1, episodeNumbers: [2], quality: q, releaseGroup: 'GRP', languages: [{ name: 'English' }, { name: 'German' }], fullSeason: false, special: false },
-    series: { title: 'Show', year: 2010 },
-    episodes: [{ seasonNumber: 1, episodeNumber: 2, title: 'Two' }],
-  };
-  assert.deepEqual(parseRows('sonarr', raw), [
-    { label: 'Series', value: 'Show (2010)' },
-    { label: 'Season', value: '1' },
-    { label: 'Episodes', value: '1x02' },
-    { label: 'Quality', value: 'Bluray-1080p' },
-    { label: 'Release Group', value: 'GRP' },
-    { label: 'Languages', value: 'English, German' },
-  ]);
+test('the result has the groups of the originals', () => {
+  assert.deepEqual(parseSections('sonarr', episode()).map((s) => s.legend), ['Release', 'Episode Info', 'Quality', 'Languages', 'Details']);
+  assert.deepEqual(parseSections('radarr', { parsedMovieInfo: { quality } }).map((s) => s.legend), ['Release', 'Quality', 'Languages', 'Details']);
 });
 
-test('sonarr multiple episodes are joined', () => {
-  const raw = {
-    parsedEpisodeInfo: { seasonNumber: 2, episodeNumbers: [9, 10], quality: q },
-    series: { title: 'Show', year: 0 },
-    episodes: [{ seasonNumber: 2, episodeNumber: 9, title: 'a' }, { seasonNumber: 2, episodeNumber: 10, title: 'b' }],
-  };
-  const rows = parseRows('sonarr', raw);
-  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: '2x09, 2x10' });
-  assert.deepEqual(rows.find((r) => r.label === 'Series'), { label: 'Series', value: 'Show' });
+test('nothing parsed gives no groups', () => {
+  assert.deepEqual(parseSections('sonarr', {}), []);
+  assert.deepEqual(parseSections('sonarr', { parsedEpisodeInfo: null, series: null, episodes: null }), []);
+  assert.deepEqual(parseSections('radarr', { parsedMovieInfo: null }), []);
 });
 
-test('sonarr episode codes fall back to season and episode numbers', () => {
-  const raw = { parsedEpisodeInfo: { seasonNumber: 3, episodeNumbers: [4, 5], quality: q }, series: { title: 'Show' }, episodes: [] };
-  const rows = parseRows('sonarr', raw);
-  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: '3x04, 3x05' });
-  assert.equal(rows.find((r) => r.label === 'Season'), undefined);
+test('episode numbers, flags and a dash for what is missing', () => {
+  const info = section('sonarr', episode({ episodeNumbers: [9, 10], fullSeason: false, special: true }), 'Episode Info');
+  assert.equal(info['Season Number'], '1');
+  assert.equal(info['Episode Number(s)'], '9, 10');
+  assert.equal(info['Absolute Episode Number(s)'], '-');
+  assert.equal(info['Special'], 'True');
+  assert.equal(info['Full Season'], 'False');
+  assert.equal(section('sonarr', episode({ seasonNumber: 0, episodeNumbers: [1] }), 'Episode Info')['Season Number'], '0');
+  assert.equal(section('sonarr', episode({ seasonNumber: 0, episodeNumbers: [], absoluteEpisodeNumbers: [12] }), 'Episode Info')['Season Number'], '-');
 });
 
-test('sonarr full season shows season and flag', () => {
-  const raw = { parsedEpisodeInfo: { seasonNumber: 4, episodeNumbers: [], fullSeason: true, quality: q }, series: { title: 'Show', year: 2001 }, episodes: [] };
-  const rows = parseRows('sonarr', raw);
-  assert.deepEqual(rows.find((r) => r.label === 'Season'), { label: 'Season', value: '4' });
-  assert.deepEqual(rows.find((r) => r.label === 'Full Season'), { label: 'Full Season', value: 'Yes' });
-  assert.equal(rows.find((r) => r.label === 'Episodes'), undefined);
+test('a second version is a proper unless it is a repack', () => {
+  const of = (revision: object) => section('sonarr', episode({ quality: { ...quality, revision } }), 'Quality');
+  assert.deepEqual([of({ version: 2 }).Proper, of({ version: 2 }).Repack, of({ version: 2 }).Version], ['True', '-', '2']);
+  assert.deepEqual([of({ version: 2, isRepack: true }).Proper, of({ version: 2, isRepack: true }).Repack], ['-', 'True']);
+  assert.deepEqual([of({ version: 1 }).Proper, of({ version: 1 }).Version], ['-', '-']);
 });
 
-test('sonarr special flag and false flags', () => {
-  const raw = { parsedEpisodeInfo: { seasonNumber: 0, episodeNumbers: [1], special: true, fullSeason: false, quality: q }, series: { title: 'Show' }, episodes: [{ seasonNumber: 0, episodeNumber: 1, title: 's' }] };
-  const rows = parseRows('sonarr', raw);
-  assert.deepEqual(rows.find((r) => r.label === 'Special'), { label: 'Special', value: 'Yes' });
-  assert.equal(rows.find((r) => r.label === 'Full Season'), undefined);
-  assert.deepEqual(rows.find((r) => r.label === 'Episodes'), { label: 'Episodes', value: '0x01' });
-  assert.deepEqual(rows.find((r) => r.label === 'Season'), { label: 'Season', value: '0' });
+test('details name the matched series and its episodes', () => {
+  const raw = episode({}, { series: { title: 'Show', seriesType: 'anime' }, episodes: [{ seasonNumber: 0, episodeNumber: 2, absoluteEpisodeNumber: 14, title: 'Two' }, { seasonNumber: 0, episodeNumber: 3, title: 'Three' }], customFormats: [{ name: 'x265' }], customFormatScore: 0, languages: [{ name: 'English' }, { name: 'German' }] });
+  assert.deepEqual(section('sonarr', raw, 'Details'), { 'Matched to Series': 'Show', 'Matched to Season': '0', 'Matched to Episodes': '2 (14) - Two\n3 - Three', 'Custom Formats': 'x265', 'Custom Format Score': '0' });
+  assert.equal(section('sonarr', raw, 'Languages').Languages, 'English, German');
+  assert.equal(section('sonarr', episode(), 'Details')['Matched to Series'], '-');
 });
 
-test('sonarr skips empty values', () => {
-  const raw = { parsedEpisodeInfo: { seasonNumber: 1, episodeNumbers: [1], quality: q, releaseGroup: '', languages: [] }, series: { title: 'Show' }, episodes: [{ seasonNumber: 1, episodeNumber: 1, title: 'x' }] };
-  const labels = parseRows('sonarr', raw).map((r) => r.label);
-  assert.equal(labels.includes('Release Group'), false);
-  assert.equal(labels.includes('Languages'), false);
-});
-
-test('sonarr without a series and without parsed info gives no rows', () => {
-  assert.deepEqual(parseRows('sonarr', { title: 'nothing' }), []);
-  assert.deepEqual(parseRows('sonarr', {}), []);
-  assert.deepEqual(parseRows('sonarr', { title: 'x', parsedEpisodeInfo: null, series: null, episodes: null }), []);
-});
-
-test('sonarr with parsed info but no series does not throw', () => {
-  assert.doesNotThrow(() => parseRows('sonarr', { parsedEpisodeInfo: { seasonNumber: 1, episodeNumbers: [1], quality: q }, series: null, episodes: undefined }));
-});
-
-test('radarr rows from the movie', () => {
-  const raw = { title: 't', parsedMovieInfo: { movieTitles: ['Other'], year: 1999, quality: q, releaseGroup: 'GRP', languages: [{ name: 'English' }] }, movie: { title: 'Film', year: 2001 } };
-  assert.deepEqual(parseRows('radarr', raw), [
-    { label: 'Movie', value: 'Film (2001)' },
-    { label: 'Quality', value: 'Bluray-1080p' },
-    { label: 'Release Group', value: 'GRP' },
-    { label: 'Languages', value: 'English' },
-  ]);
-});
-
-test('radarr falls back to the parsed title and year without a movie', () => {
-  const raw = { parsedMovieInfo: { movieTitles: ['Parsed'], year: 1999, quality: q } };
-  assert.deepEqual(parseRows('radarr', raw), [{ label: 'Movie', value: 'Parsed (1999)' }, { label: 'Quality', value: 'Bluray-1080p' }]);
-});
-
-test('radarr fallback title without year has no brackets', () => {
-  const rows = parseRows('radarr', { parsedMovieInfo: { movieTitles: ['Parsed'], year: 0 }, movie: null });
-  assert.deepEqual(rows, [{ label: 'Movie', value: 'Parsed' }]);
-});
-
-test('radarr movie without year has no brackets', () => {
-  assert.deepEqual(parseRows('radarr', { movie: { title: 'Film' } })[0], { label: 'Movie', value: 'Film' });
-});
-
-test('radarr with nothing recognised gives no rows', () => {
-  assert.deepEqual(parseRows('radarr', {}), []);
-  assert.deepEqual(parseRows('radarr', { title: 'x' }), []);
-  assert.deepEqual(parseRows('radarr', { title: 'x', parsedMovieInfo: null, movie: null }), []);
-});
-
-test('radarr with parsed info but no titles does not throw', () => {
-  assert.doesNotThrow(() => parseRows('radarr', { parsedMovieInfo: { movieTitles: [], quality: q }, movie: undefined }));
-});
-
-test('sonarr without a matching series still shows what the title parser found', () => {
-  const rows = parseRows('sonarr', { parsedEpisodeInfo: { seriesTitle: 'Unknown Show Name', seasonNumber: 1, episodeNumbers: [2], quality: { quality: { name: 'WEBDL-1080p' } }, releaseGroup: 'GRP' }, series: null });
-  assert.deepEqual(rows.map((r) => r.label), ['Series', 'Episodes', 'Quality', 'Release Group']);
-  assert.equal(rows[0].value, 'Unknown Show Name');
+test('radarr shows the movie, its year and the ids found in the name', () => {
+  const raw = { parsedMovieInfo: { releaseTitle: 'x', movieTitles: ['Film', 'Movie'], year: 1999, edition: 'Extended', imdbId: 'tt1', quality }, movie: { title: 'Film', year: 1999, originalLanguage: { name: 'English' } } };
+  const release = section('radarr', raw, 'Release');
+  assert.deepEqual([release['Movie Title'], release['All Titles'], release.Year, release.Edition, release['IMDb Id'], 'TMDB Id' in release], ['Film', 'Film, Movie', '1999', 'Extended', 'tt1', false]);
+  const details = section('radarr', raw, 'Details');
+  assert.deepEqual([details['Matched to Movie'], details['Original Language']], ['Film (1999)', 'English']);
 });

@@ -58,7 +58,7 @@ test('provider switches, capabilities and bulk choices follow the language', () 
   assert.equal(switches(provider({ someNewFlag: true }))[0].label, 'Some new flag');
   assert.equal(manageFlagsOf('downloadclient', 'sonarr')[1].label, 'Abgeschlossene entfernen');
   assert.deepEqual(tagModes().map((m) => m.name), ['Hinzufügen', 'Entfernen', 'Ersetzen']);
-  assert.equal(extraFields('sonarr')[0].label, 'Stammordner');
+  assert.equal(extraFields('sonarr').find((e) => e.key === 'rootFolderPath')!.label, 'Stammordner');
   useLang('en');
   assert.equal(manageFlagsOf('indexer', 'sonarr')[0].label, 'Enable RSS');
 });

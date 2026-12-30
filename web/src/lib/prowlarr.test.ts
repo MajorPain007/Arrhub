@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pageOf } from './apps.ts';
 import { t, useLang } from './i18n.ts';
 import { appMenu, isActive, place } from './menu.ts';
-import { indexerRows, languageText, languagesOf, newIndexer, pickDefinitions, privacyText, sortIndexers } from './prowlarr.ts';
+import { indexerRows, languageText, languagesOf, newIndexer, pickDefinitions, privacyText, sortDefinitions, sortIndexers } from './prowlarr.ts';
 import { areaBase, bulkDeleteCall, bulkEditCall, manageChange, manageFlagsOf, type Provider } from './providers.ts';
 import { parseHash } from './router.ts';
 import { germanApps } from '../lang/apps.sample.ts';
@@ -91,7 +91,7 @@ test('privacy has a text in both languages', () => {
 });
 
 test('a new indexer from a definition keeps its name, is enabled and gets the first app profile', () => {
-  const fresh = newIndexer({ ...definitions[0], enable: false, appProfileId: 0 }, [{ id: 3, name: 'Standard' }, { id: 4, name: 'Other' }]);
+  const fresh = newIndexer({ ...definitions[0], supportsRss: true, enable: false, appProfileId: 0 }, [{ id: 3, name: 'Standard' }, { id: 4, name: 'Other' }]);
   assert.equal(fresh.name, 'AlphaRatio');
   assert.equal(fresh.enable, true);
   assert.equal(fresh.appProfileId, 3);
@@ -130,4 +130,12 @@ test('the bulk delete text names the count and the sync to Sonarr and Radarr', (
   } finally {
     useLang('en');
   }
+});
+
+test('definitions sort by a column and by name within it', () => {
+  const list = [{ name: 'b', privacy: 'public' }, { name: 'C', privacy: 'private' }, { name: 'a', privacy: 'public' }] as never[];
+  const names = (key: string, up: boolean) => sortDefinitions(list, key, up).map((d) => d.name);
+  assert.deepEqual(names('name', true), ['a', 'b', 'C']);
+  assert.deepEqual(names('name', false), ['C', 'b', 'a']);
+  assert.deepEqual(names('privacy', false), ['a', 'b', 'C']);
 });

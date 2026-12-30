@@ -19,9 +19,11 @@
   import { archiveShown, eventLabel, hasDetails, historyDetails, historyEvents, historyFields, historyFieldsKey, historyPages, historyUrl, markFailed, purgeDefaults, sabHistoryDelete, sabMarkCompleted, sabPurge, sabRetry, sabRetryAll, send, storedHistoryFields, type Call, type HistoryItem } from '../lib/activity.ts';
   import { messageOf, request } from '../lib/api.ts';
   import { t } from '../lib/i18n.ts';
+  import { untrack } from 'svelte';
   import { whenText } from '../lib/system.ts';
   import { keptThenFresh } from '../lib/kept.ts';
   import { read, write } from '../lib/pick.ts';
+  import { tableSort } from '../lib/tablesort.svelte.ts';
   import { safeLink } from '../lib/url.ts';
   import type { Instance } from '../lib/instances.ts';
   import { toast } from '../lib/toast.svelte.ts';
@@ -55,6 +57,11 @@
   let archive = $derived(inSab && archiveShown(archivedFor, only));
   let chosen = $derived((history?.items ?? []).filter((i) => selected[i.key] && i.nzoId));
 
+  const type = untrack(() => instances?.find((i) => i.id === only)?.type ?? '');
+  const sorts = type === 'radarr' ? ['title', 'date', 'languages', 'quality'] : type === 'sonarr' ? ['title', 'date'] : [];
+  const order = tableSort(`history.${type}`, { key: 'date', ascending: false }, () => (page = 1));
+  let sort = $derived(sorts.length && (order.sort !== 'date' || order.ascending) ? { sort: order.sort, ascending: order.ascending } : undefined);
+
   let sources = $derived((instances ?? []).filter((i) => ['sonarr', 'radarr', 'sabnzbd'].includes(i.type)));
   let names = $derived(new Map(instances?.map((i) => [i.id, i.name])));
   const name = (id: string) => names.get(id) ?? id;
@@ -63,9 +70,9 @@
 
   async function load(fresh = false) {
     const mine = ++latest;
-    const url = historyUrl(page, instance, event, false, archive);
+    const url = historyUrl(page, instance, event, false, archive, sort);
     try {
-      await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh && !archive, archive)), (h) => {
+      await keptThenFresh(kept, url, () => request<History>('GET', historyUrl(page, instance, event, fresh && !archive, archive, sort)), (h) => {
         if (mine !== latest) return;
         history = h;
         page = Math.min(page, historyPages(h));
@@ -77,7 +84,7 @@
   }
 
   $effect(() => {
-    void [page, instance, event, archive];
+    void [page, instance, event, archive, sort];
     selected = {};
     void load();
   });
@@ -188,7 +195,7 @@
     <Notice kind="info">{t('hist.empty')}</Notice>
   {/if}
 
-  {#if history?.items.length}<HistoryTable items={history.items} {instances} {only} {fields} pick={!!inSab} bind:selected onoptions={() => (optioning = true)} {controls} />{/if}
+  {#if history?.items.length}<HistoryTable items={history.items} {instances} {only} {fields} pick={!!inSab} sort={order} {sorts} bind:selected onoptions={() => (optioning = true)} {controls} />{/if}
 
   {#if history?.items.length}<Pager page={history.page} pages={historyPages(history)} total={history.total} onpage={(to) => (page = to)} />{/if}
 </section>

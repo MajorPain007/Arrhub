@@ -4,8 +4,11 @@
   import type { ComponentProps, Snippet } from 'svelte';
   import SortHead from './SortHead.svelte';
   import { t } from '../lib/i18n.ts';
+  import { episodeRoute, itemRoute } from '../lib/activity.ts';
+  import { openEpisode } from '../lib/episode.svelte.ts';
+  import { picker } from '../lib/picker.ts';
   import { hrefFor } from '../lib/router.ts';
-  import { rowRoute, wantedSortKey, type ArrType, type WantedCells, type WantedRow } from '../lib/wanted.ts';
+  import { wantedSortKey, type ArrType, type WantedCells, type WantedRow } from '../lib/wanted.ts';
 
   let {
     type,
@@ -20,6 +23,7 @@
     controls,
   }: { onoptions: () => void; type: ArrType; instance: string; rows: WantedRow[]; cells: Map<number, WantedCells>; columns: { key: string; label: string }[]; total: number; selected: number[]; sort: Pick<ComponentProps<typeof SortHead>, 'sort' | 'ascending' | 'onsort'>; controls: Snippet<[WantedRow]> } = $props();
 
+  const pick = picker<number>();
   let all = $derived(rows.every((r) => selected.includes(r.id)));
 </script>
 
@@ -38,12 +42,14 @@
   </thead>
   <tbody>
     {#each rows as row (row.id)}
+      {@const place = { ...row, instance, type, episodeId: row.id }}
+      {@const episode = episodeRoute(place)}
       <tr>
-        <td><input type="checkbox" checked={selected.includes(row.id)} onchange={() => (selected = selected.includes(row.id) ? selected.filter((i) => i !== row.id) : [...selected, row.id])} aria-label={t('files.select', { name: `${row.title} ${row.detail}` })} /></td>
-        <td data-label={t('common.name')}><a class="link" href={hrefFor(rowRoute(type, instance, row))}>{row.title}</a></td>
+        <td><input type="checkbox" checked={selected.includes(row.id)} onclick={(e) => (selected = pick(selected, rows.map((r) => r.id), row.id, e.shiftKey))} aria-label={t('files.select', { name: `${row.title} ${row.detail}` })} /></td>
+        <td data-label={t('common.name')}><a class="link" href={hrefFor(itemRoute(place)!)}>{row.title}</a></td>
         {#if type === 'sonarr'}
           <td data-label={t('act.col.episode')}>{row.detail.slice(0, row.detail.indexOf(' '))}</td>
-          <td data-label={t('act.col.episodeTitle')}>{row.detail.slice(row.detail.indexOf(' ') + 1)}</td>
+          <td data-label={t('act.col.episodeTitle')}>{#if episode}<a class="link" href={hrefFor(episode)} onclick={(e) => openEpisode(e, episode)}>{row.detail.slice(row.detail.indexOf(' ') + 1)}</a>{/if}</td>
         {/if}
         {#each columns as f (f.key)}<td class={f.key} data-label={f.label}>{#if f.key === 'status'}{@const cell = cells.get(row.id)}{#if cell?.state === 'quality'}<span class="badge">{cell.status}</span>{:else}<span title={cell?.status}><Icon name={cell?.state === 'grabbed' ? 'grabbed' : 'alert'} /><span class="sr">{cell?.status}</span></span>{/if}{:else}{cells.get(row.id)?.[f.key] ?? ''}{/if}</td>{/each}
         <td class="acts">{@render controls(row)}</td>

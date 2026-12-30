@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  wantedUrl, wantedSorts, defaultWantedView, unmonitorCall, interactiveTarget, rowRoute,
+  wantedUrl, wantedSorts, defaultWantedView, unmonitorCall, interactiveTarget,
   wantedFields, wantedFieldsKey, storedWantedFields, wantedCells,
   type WantedRecord, type WantedView,
 } from './wanted.ts';
@@ -81,12 +81,6 @@ test('unmonitor encodes an instance id with a space', () => {
 test('interactive search targets', () => {
   assert.deepEqual(interactiveTarget('sonarr', { id: 12 }), { kind: 'episode', id: 12 });
   assert.deepEqual(interactiveTarget('radarr', { id: 13 }), { kind: 'movie', id: 13 });
-});
-
-test('row routes open the series with the episode or the movie', () => {
-  assert.deepEqual(rowRoute('sonarr', 'inst', { id: 9, seriesId: 5 }), { page: 'app', id: 'inst', area: 'library', item: 5, episode: 9 });
-  assert.deepEqual(rowRoute('radarr', 'inst', { id: 9, movieId: 9 }), { page: 'app', id: 'inst', area: 'library', item: 9 });
-  assert.ok(!('episode' in rowRoute('radarr', 'inst', { id: 9, movieId: 9 })));
 });
 
 test('field lists per app and list', () => {

@@ -15,6 +15,7 @@ export type QueueItem = {
   episodes?: string[];
   queueIds?: number[];
   seriesId?: number;
+  episodeId?: number;
   movieId?: number;
   posterVersion?: string;
   downloadId?: string;
@@ -168,12 +169,14 @@ export function historyDetails(item: HistoryItem): { label: string; value: strin
 
 export const hasDetails = (item: HistoryItem): boolean => historyDetails(item).length > 0;
 
-export function historyUrl(page: number, instance: string, event: string, fresh = false, archive = false): string {
+export function historyUrl(page: number, instance: string, event: string, fresh = false, archive = false, sort?: { sort: string; ascending: boolean }): string {
   const q = new URLSearchParams({ page: String(page) });
   if (instance) q.set('instance', instance);
   if (event) q.set('type', event);
   if (fresh) q.set('fresh', '1');
   if (archive) q.set('archive', '1');
+  if (sort) q.set('sort', sort.sort);
+  if (sort) q.set('order', sort.ascending ? 'ascending' : 'descending');
   return `/api/activity/history?${q}`;
 }
 
@@ -369,16 +372,44 @@ export function arrOwned(items: QueueItem[]): QueueItem[] {
   return items.filter((i) => i.queueIds?.length);
 }
 
-export function itemRoute(i: QueueItem): AppRoute | null {
+type Titled = { instance: string; type: QueueItem['type']; seriesId?: number; movieId?: number; episodeId?: number };
+
+export function itemRoute(i: Titled): AppRoute | null {
   const item = i.type === 'sonarr' ? i.seriesId : i.type === 'radarr' ? i.movieId : undefined;
   return item ? { page: 'app', id: i.instance, area: 'library', item } : null;
 }
 
-export function historyRoute(i: HistoryItem): AppRoute | null {
-  const item = i.type === 'sonarr' ? i.seriesId : i.type === 'radarr' ? i.movieId : undefined;
-  if (!item) return null;
-  const route: AppRoute = { page: 'app', id: i.instance, area: 'library', item };
-  return i.type === 'sonarr' && i.episodeId ? { ...route, episode: i.episodeId } : route;
+export function episodeRoute(i: Titled): AppRoute | null {
+  const route = i.type === 'sonarr' && i.episodeId ? itemRoute(i) : null;
+  return route && { ...route, episode: i.episodeId };
+}
+
+function queueValue(i: QueueItem, key: string): string | number {
+  switch (key) {
+    case 'state':
+      return ['ok', 'warning', 'error'].indexOf(i.trackedStatus ?? '');
+    case 'title':
+      return i.title;
+    case 'episode':
+      return i.episodes?.[0] ?? '';
+    case 'timeLeft':
+      return i.timeLeft || Infinity;
+    case 'size':
+    case 'progress':
+      return i[key];
+    case 'score':
+      return i.score ?? 0;
+    case 'added':
+      return i.added ?? '';
+    default:
+      return fieldText(i, key);
+  }
+}
+
+export function sortQueue(items: QueueItem[], key: string, ascending: boolean): QueueItem[] {
+  if (!key) return items;
+  const by = (a: string | number, b: string | number) => (typeof a === 'string' ? a.localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }) : a < Number(b) ? -1 : a > Number(b) ? 1 : 0);
+  return [...items].sort((a, b) => by(queueValue(a, key), queueValue(b, key)) * (ascending ? 1 : -1));
 }
 
 export function selectedOf(items: QueueItem[], selected: Record<string, boolean>, instance: string): QueueItem[] {

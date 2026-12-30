@@ -46,15 +46,15 @@ export function moveColumn(list: string[], key: string, delta: -1 | 1): string[]
 }
 
 const info: Record<ArrType, string[]> = {
-  sonarr: ['year', 'network', 'profile', 'next', 'previous', 'added', 'seasons', 'path', 'size', 'tags', 'progress'],
-  radarr: ['year', 'studio', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags', 'progress'],
+  sonarr: ['year', 'network', 'profile', 'next', 'previous', 'added', 'seasons', 'path', 'size', 'tags', 'progress', 'search'],
+  radarr: ['year', 'studio', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags', 'progress', 'search'],
 };
 
 const cardInfo = ['title', 'monitored'];
 
 const posterInfo: Record<ArrType, string[]> = {
-  sonarr: ['progress', 'title', 'monitored', 'profile', 'tags'],
-  radarr: ['progress', 'title', 'monitored', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags'],
+  sonarr: ['progress', 'title', 'monitored', 'profile', 'tags', 'search'],
+  radarr: ['progress', 'title', 'monitored', 'profile', 'inCinemas', 'digital', 'physical', 'tmdb', 'imdb', 'tomato', 'trakt', 'tags', 'search'],
 };
 
 export type InfoOption = { key: string; label: string; help: string };
@@ -173,4 +173,4 @@ export function cellText(type: ArrType, key: string, i: LibItem, ctx: CellContex
 }
 
 export const infoLines = (type: ArrType, list: string[], i: LibItem, ctx: CellContext): string[] =>
-  list.filter((k) => k !== 'progress' && info[type].includes(k)).map((k) => cellText(type, k, i, ctx)).filter(Boolean);
+  list.filter((k) => !['progress', 'search'].includes(k) && info[type].includes(k)).map((k) => cellText(type, k, i, ctx)).filter(Boolean);

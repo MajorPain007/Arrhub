@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import Popover from './Popover.svelte';
   import Notice from './Notice.svelte';
   import Skeleton from './Skeleton.svelte';
   import { messageOf, request } from '../lib/api.ts';
@@ -8,7 +9,7 @@
   import { sizeText } from '../lib/format.ts';
   import { advanced } from '../lib/advanced.svelte.ts';
   import { apiBase } from '../lib/system.ts';
-  import { t } from '../lib/i18n.ts';
+  import { t, type Key } from '../lib/i18n.ts';
   import { offer } from '../lib/pagetools.svelte.ts';
 
   type Size = number | string | null | undefined;
@@ -18,6 +19,7 @@
   const kinds: SizeKey[] = ['minSize', 'preferredSize', 'maxSize'];
   const names = { minSize: 'qd.minOf', preferredSize: 'qd.preferredOf', maxSize: 'qd.maxOf' } as const;
   const shorts = { minSize: 'qd.min', preferredSize: 'qd.preferred', maxSize: 'qd.max' } as const;
+  const tones = { minSize: 'info', preferredSize: 'ok', maxSize: 'warn' };
   const min = 0;
 
   let { instance }: { instance: Instance } = $props();
@@ -51,6 +53,9 @@
   $effect(() => {
     dirty = items !== null && JSON.stringify(items) !== start;
   });
+
+  const spans = { sonarr: { thirty: 30, fortyFive: 45, sixty: 60 }, radarr: { sixty: 60, ninety: 90, hundredTwenty: 120 } };
+  let runtimes = $derived(Object.entries(instance.type === 'sonarr' ? spans.sonarr : spans.radarr));
 
   const number = (v: unknown) => (v === '' || v === null ? null : Number(v));
 
@@ -117,7 +122,14 @@
                 <input type="range" min="0" max="1000" step="1" value={place(d[k] ?? max) * 10} aria-label={t(names[k], { name: d.quality.name })} aria-valuetext={rate(d[k])} oninput={(e) => slide(d, k, e.currentTarget)} />
               {/each}
             </div>
-            <div class="rates"><span class="badge info">{rate(d.minSize)}</span><span class="badge ok">{rate(d.preferredSize)}</span><span class="badge warn">{rate(d.maxSize)}</span></div>
+            <div class="rates">
+              {#each kinds as k (k)}
+                <Popover title={t(`qd.tip.${k}`)}>
+                  {#snippet trigger()}<span class="badge {tones[k]}">{rate(d[k])}</span>{/snippet}
+                  <span>{#each Number(d[k]) ? runtimes : [] as [name, minutes] (name)}{t(`qd.minutes.${name}` as Key, { [name]: sizeText(Number(d[k]) * minutes * 1024 ** 2) })}<br />{:else}{t(k === 'minSize' ? 'qd.none.min' : 'qd.none.max')}{/each}</span>
+                </Popover>
+              {/each}
+            </div>
           </div>
           {#if advanced.on}
             <div class="numbers">

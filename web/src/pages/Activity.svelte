@@ -45,6 +45,7 @@
     canImport,
     
     shownItems,
+    sortQueue,
     errorOutdated,
     errorRowKey,
     moveAll,
@@ -66,6 +67,7 @@
   import { t } from '../lib/i18n.ts';
   import { segmentsOf } from '../lib/menu.ts';
   import { read, write } from '../lib/pick.ts';
+  import { tableSort } from '../lib/tablesort.svelte.ts';
   import { parseHash } from '../lib/router.ts';
   import type { Instance } from '../lib/instances.ts';
   import { live, markRemoved, reloadQueue, watchQueue } from '../lib/queue.svelte.ts';
@@ -86,6 +88,7 @@
   let onlyAttention = $state(false);
   let fields = $state(storedQueueFields(read(queueFieldsKey)));
   let showUnknown = $state(storedShowUnknown(read(queueUnknownKey)));
+  const sort = tableSort(untrack(() => (only ? `queue.${only}` : 'queue')), { key: '', ascending: true });
   let optioning = $state(false);
   let importing = $state<QueueItem | null>(null);
   let importOpen = $state(false);
@@ -310,7 +313,7 @@
     {/if}
 
     <Guard>
-    {@const shown = queue ? shownItems(visibleItems(queue.items, showUnknown), onlyAttention) : []}
+    {@const shown = queue ? sortQueue(shownItems(visibleItems(queue.items, showUnknown), onlyAttention), inSab ? '' : sort.sort, sort.ascending) : []}
     {#if queue?.downloaders.length}
       <Guard>
       <div class="downloaders">
@@ -342,7 +345,7 @@
     {:else if queue && !shown.length}
       <Notice kind="info">{t('act.queueEmpty')}</Notice>
     {/if}
-    {#if shown.length}<Guard><QueueTable items={shown} {instances} {only} {fields} bind:selected onoptions={() => (optioning = true)} {hold} {controls} /></Guard><Pager page={1} pages={1} total={shown.length} onpage={() => {}} />{/if}
+    {#if shown.length}<Guard><QueueTable items={shown} {instances} {only} {fields} {sort} bind:selected onoptions={() => (optioning = true)} {hold} {controls} /></Guard><Pager page={1} pages={1} total={shown.length} onpage={() => {}} />{/if}
     </Guard>
   </section>
   {/if}
@@ -392,7 +395,7 @@
               {/if}
             {/if}
             <button class="btn small ghost" disabled={busy[item.key]} aria-label={t('act.removeItem', { name: item.title })} title={t('act.remove')} onclick={() => askRemove([item])}>
-              <Icon name="trash" size={16} />
+              <Icon name="close" size={16} />
             </button>
 {/snippet}
 

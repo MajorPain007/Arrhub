@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picker } from '../lib/picker.ts';
   import { t } from '../lib/i18n.ts';
   import { onDestroy } from 'svelte';
   import Dialog from './Dialog.svelte';
@@ -12,6 +13,7 @@
 
   let { open = $bindable(false), type, instance, id, season, title, onrenamed }: { open?: boolean; type: ArrType; instance: string; id: number; season?: number; title: string; onrenamed: () => void } = $props();
   let rows = $state<RenameRow[] | null>(null);
+  const pick = picker<number>();
   let chosen = $state<number[]>([]);
   let error = $state('');
   let busy = $state(false);
@@ -34,7 +36,6 @@
     return () => stop.abort();
   });
 
-  const toggle = (fileId: number) => (chosen = chosen.includes(fileId) ? chosen.filter((x) => x !== fileId) : [...chosen, fileId]);
 
   async function rename() {
     error = '';
@@ -67,7 +68,7 @@
         {@const d = diffName(r.before, r.after)}
         <li>
           <label class="check">
-            <input type="checkbox" checked={chosen.includes(r.fileId)} onchange={() => toggle(r.fileId)} />
+            <input type="checkbox" checked={chosen.includes(r.fileId)} onclick={(e) => (chosen = pick(chosen, rows!.map((x) => x.fileId), r.fileId, e.shiftKey))} />
             <span class="pair">
               <span class="line old"><span class="tag">{t('rename.old')}</span><span class="name">{#each d.before as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>
               <span class="line new"><span class="tag">{t('rename.new')}</span><span class="name">{#each d.after as p}{#if p.changed}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span></span>

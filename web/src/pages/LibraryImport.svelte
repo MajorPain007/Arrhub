@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { picker } from '../lib/picker.ts';
   import { t } from '../lib/i18n.ts';
   import { onDestroy, untrack } from 'svelte';
   import BulkBar from '../components/BulkBar.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Explain from '../components/Explain.svelte';
   import Icon from '../components/Icon.svelte';
   import Notice from '../components/Notice.svelte';
   import PathInput from '../components/PathInput.svelte';
@@ -36,6 +38,14 @@
   let defaults = $state<ImportDefaults>({ monitor: untrack(() => (instance.type === 'sonarr' ? 'all' : 'movieOnly')), profile: 0, seriesType: 'standard', seasonFolder: true, availability: 'announced' });
   let stop: AbortController | undefined;
   let again: AbortController | undefined;
+  const range = picker<string>();
+
+  function mark(path: string, shift: boolean) {
+    const able = rows.filter((r) => canImport(r));
+    const next = range(able.filter((r) => r.selected).map((r) => r.path), able.map((r) => r.path), path, shift);
+    for (const r of able) r.selected = next.includes(r.path);
+  }
+
   let chosen = $derived(rows.filter((r) => r.selected && canImport(r)));
   let twice = $derived(doubled(rows));
   let all = $derived(rows.some(canImport) && rows.filter(canImport).every((r) => r.selected));
@@ -198,15 +208,15 @@
               <th class="pick"><input type="checkbox" checked={all} onchange={toggleAll} aria-label={t('files.selectAll')} /></th>
               <th>{t('libimport.folder')}</th>
               <th>{t('libimport.match')}</th>
-              <th>{t('add.monitor')}</th>
+              <th>{t('add.monitor')}{#if type === 'sonarr'} <Explain topic="monitor" />{/if}</th>
               <th>{t('lib.col.profile')}</th>
-              {#if type === 'sonarr'}<th>{t('lib.col.type')}</th><th>{t('add.seasonFolders')}</th>{:else}<th>{t('libimport.availability')}</th>{/if}
+              {#if type === 'sonarr'}<th>{t('lib.col.type')} <Explain topic="seriesType" /></th><th>{t('add.seasonFolders')}</th>{:else}<th>{t('libimport.availability')} <Explain topic="availability" /></th>{/if}
             </tr>
           </thead>
           <tbody>
             {#each rows as r (r.path)}
               <tr class:picked={r.selected}>
-                <td class="pick"><input type="checkbox" bind:checked={r.selected} disabled={!canImport(r)} aria-label={t('act.importItem', { name: r.name })} /></td>
+                <td class="pick"><input type="checkbox" checked={r.selected} onclick={(e) => mark(r.path, e.shiftKey)} disabled={!canImport(r)} aria-label={t('act.importItem', { name: r.name })} /></td>
                 <td data-label={t('libimport.folder')} class="path">{r.name}</td>
                 <td data-label={t('libimport.match')}>
                   <div class="match">
@@ -307,7 +317,14 @@
     cursor: pointer;
   }
 
+  td > .open:not(.plain) {
+    display: block;
+    width: 100%;
+    text-align: left;
+  }
+
   .open.plain {
+    padding: 4px 5px;
     color: inherit;
   }
 

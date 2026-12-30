@@ -40,10 +40,42 @@ const needs: Record<string, string[]> = {
 
 export function switches(provider: Provider): { key: string; label: string }[] {
   return Object.keys(provider)
-    .filter((k) => typeof provider[k] === 'boolean' && !k.startsWith('supports'))
+    .filter((k) => typeof provider[k] === 'boolean' && !k.startsWith('supports') && !(k === 'enable' && 'syncLevel' in provider))
     .filter((k) => provider[`supports${k.charAt(0).toUpperCase()}${k.slice(1)}`] !== false)
     .filter((k) => !needs[k] || needs[k].some((n) => provider[n] === true))
     .map((k) => ({ key: k, label: has(`prov.switch.${k}`) ? t(`prov.switch.${k}` as Key) : label(k) }));
+}
+
+const healthEvents = ['onHealthIssue', 'onHealthRestored'];
+
+function defaultsOf(area: Area, p: Provider): Record<string, unknown> {
+  if (area === 'indexer') return { enableRss: p.supportsRss, enableAutomaticSearch: p.supportsSearch, enableInteractiveSearch: p.supportsSearch };
+  if (area === 'downloadclient') return { enable: true };
+  if (area === 'notification') return Object.fromEntries(Object.keys(p).filter((k) => /^on[A-Z]/.test(k) && !healthEvents.includes(k)).map((k) => [k, p[`supportsO${k.slice(1)}`]]));
+  if (area === 'importlist') return 'enableAuto' in p ? { minimumAvailability: 'released' } : { enableAutomaticAdd: true, shouldMonitor: 'all', seriesType: 'standard', seasonFolder: true };
+  return {};
+}
+
+export const newProvider = (area: Area, schema: Provider): Provider => ({ ...schema, ...defaultsOf(area, schema), name: schema.name || schema.implementationName });
+
+export function copyOf(p: Provider): Provider {
+  const { id, ...rest } = p;
+  return { ...rest, name: `${p.name} - Copy`, fields: p.fields.map((f) => (f.privacy === 'password' || f.privacy === 'apiKey' ? { ...f, value: '' } : f)) } as Provider;
+}
+
+export const cloneable = (area: Area, type: string): boolean => area === 'indexer' || (area === 'importlist' && type === 'radarr');
+
+export function helpOf(area: Area, key: string, appName: string): string {
+  const name = `prov.help.${area}.${key}`;
+  return has(name) ? t(name, { appName }) : '';
+}
+
+export function warnOf(area: Area, p: Provider, key: string): string {
+  if (key === 'tags' && area === 'applications') return t('prov.warn.appTags');
+  if (key === 'tags' && area === 'indexer' && 'appProfileId' in p) return t('prov.warn.indexerTags');
+  if (area !== 'indexer') return '';
+  if (/^enable(Rss)?$/.test(key) && p.supportsRss === false) return t('prov.warn.rss');
+  return /Search$/.test(key) && p.supportsSearch === false ? t('prov.warn.search') : '';
 }
 
 export function isDisabled(provider: Provider): boolean {

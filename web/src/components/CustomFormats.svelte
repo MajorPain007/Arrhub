@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picker } from '../lib/picker.ts';
   import { closeDecision } from '../lib/dialog.ts';
   import Conditions from './Conditions.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -133,6 +134,7 @@
   const blank = (): CustomFormat => ({ name: '', includeCustomFormatWhenRenaming: false, specifications: [] });
 
   let manageOpen = $state(false);
+  const pick = picker<number>();
   let picked = $state<number[]>([]);
   let rename = $state('');
   let manageError = $state('');
@@ -241,7 +243,7 @@
     <tbody>
       {#each items ?? [] as cf (cf.id)}
         <tr>
-          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: cf.name })} value={cf.id} bind:group={picked} /></td>
+          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: cf.name })} checked={picked.includes(cf.id!)} onclick={(e) => (picked = pick(picked, items!.map((x) => x.id!), cf.id!, e.shiftKey))} /></td>
           <td data-label={t('common.name')}>{cf.name}</td>
           <td data-label={t('cf.includeRename')}>{t(cf.includeCustomFormatWhenRenaming ? 'arr.yes' : 'arr.no')}</td>
         </tr>

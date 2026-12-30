@@ -39,7 +39,7 @@ for (const v of views) {
     assert.match(b, /type="checkbox"/);
     assert.match(b, /aria-label=\{t\('files\.select', \{ name: i\.title \}\)\}/);
     assert.match(b, /checked=\{selected\.includes\(i\.id\)\}/);
-    assert.match(b, /onchange=\{\(\) => toggle\(i\.id\)\}/);
+    assert.match(b, /onclick=\{\(e\) => toggle\(i\.id, e\.shiftKey\)\}/);
   });
 
   test(`${v}: the item element carries the scrim class`, () => {

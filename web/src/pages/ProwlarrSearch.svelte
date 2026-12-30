@@ -11,6 +11,7 @@
   import SortHead from '../components/SortHead.svelte';
   import Loading from '../components/Loading.svelte';
   import Toolbar from '../components/Toolbar.svelte';
+  import { picker } from '../lib/picker.ts';
   import { ApiError, messageOf, request } from '../lib/api.ts';
   import { sizeText } from '../lib/format.ts';
   import { t } from '../lib/i18n.ts';
@@ -41,6 +42,7 @@
   let filter = $state('');
   let sortKey = $state<HitSort>('age');
   let direction = $state<'asc' | 'desc'>('asc');
+  const pick = picker<string>();
   let picked = $state<string[]>([]);
   let results = $state<Record<string, string>>({});
   let working = $state<string[]>([]);
@@ -178,7 +180,7 @@
     <tbody>
       {#each shown.slice(0, limit) as hit (hit.guid)}
         <tr>
-          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: hit.title })} value={hit.guid} bind:group={picked} /></td>
+          <td class="check-col"><input type="checkbox" aria-label={t('arr.selectName', { name: hit.title })} checked={picked.includes(hit.guid)} onclick={(e) => (picked = pick(picked, shown.map((x) => x.guid), hit.guid, e.shiftKey))} /></td>
           {#each cells as c (c.key)}
             <td data-label={c.label} class={c.key}>
               {#if c.key === 'protocol'}<span class="badge {hit.protocol}">{hit.protocol === 'usenet' ? 'nzb' : hit.protocol}</span>

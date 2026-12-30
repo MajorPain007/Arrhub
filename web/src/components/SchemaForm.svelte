@@ -14,7 +14,8 @@
     original,
     base,
     loadOptions,
-  }: { fields: Field[]; draft: Draft; failures?: Failure[]; original: string; base: string; loadOptions: (action: string) => Promise<SelectOption[]> } = $props();
+    more = false,
+  }: { fields: Field[]; draft: Draft; failures?: Failure[]; original: string; base: string; loadOptions: (action: string) => Promise<SelectOption[]>; more?: boolean } = $props();
 
   let loaded = $state<Record<string, SelectOption[]>>({});
   let loadErrors = $state<Record<string, string>>({});
@@ -49,7 +50,7 @@
   }
 </script>
 
-{#if fields.some((f) => f.advanced && isShown(f))}<div class="advanced"><AdvancedToggle /></div>{/if}
+{#if more || fields.some((f) => f.advanced && isShown(f))}<div class="advanced"><AdvancedToggle /></div>{/if}
 {#each fields.filter((f) => isVisible(f, advanced.on, failures)) as f (f.name)}
   {@const kind = kindOf(f)}
   {@const errs = failuresFor(failures, f.name)}

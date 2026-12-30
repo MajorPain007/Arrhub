@@ -11,26 +11,26 @@ test('credit and extra file urls carry the movie id and the encoded instance', (
 
 test('cast is ordered by order with missing orders last and crew keeps its order', () => {
   const rows = creditRows([
-    { personName: 'C', character: 'Third', type: 'cast', order: 2 },
-    { personName: 'X', character: 'Nobody', type: 'cast' },
-    { personName: 'A', character: 'First', type: 'cast', order: 0 },
-    { personName: 'Y', type: 'cast' },
-    { personName: 'Z', job: 'Director', department: 'Directing', type: 'crew' },
-    { personName: 'W', department: 'Sound', type: 'crew' },
-    { personName: 'V', type: 'crew' },
-    { personName: 'B', character: 'Second', type: 'cast', order: 1 },
+    { personName: 'C', personTmdbId: 1, character: 'Third', type: 'cast', order: 2 },
+    { personName: 'X', personTmdbId: 2, character: 'Nobody', type: 'cast' },
+    { personName: 'A', personTmdbId: 3, character: 'First', type: 'cast', order: 0 },
+    { personName: 'Y', personTmdbId: 4, type: 'cast' },
+    { personName: 'Z', personTmdbId: 5, job: 'Director', department: 'Directing', type: 'crew' },
+    { personName: 'W', personTmdbId: 6, department: 'Sound', type: 'crew' },
+    { personName: 'V', personTmdbId: 7, type: 'crew' },
+    { personName: 'B', personTmdbId: 8, character: 'Second', type: 'cast', order: 1 },
   ]);
   assert.deepEqual(rows.cast, [
-    { name: 'A', photo: '', role: 'First' },
-    { name: 'B', photo: '', role: 'Second' },
-    { name: 'C', photo: '', role: 'Third' },
-    { name: 'X', photo: '', role: 'Nobody' },
-    { name: 'Y', photo: '', role: '' },
+    { name: 'A', photo: '', role: 'First', tmdbId: 3 },
+    { name: 'B', photo: '', role: 'Second', tmdbId: 8 },
+    { name: 'C', photo: '', role: 'Third', tmdbId: 1 },
+    { name: 'X', photo: '', role: 'Nobody', tmdbId: 2 },
+    { name: 'Y', photo: '', role: '', tmdbId: 4 },
   ]);
   assert.deepEqual(rows.crew, [
-    { name: 'Z', photo: '', role: 'Director' },
-    { name: 'W', photo: '', role: 'Sound' },
-    { name: 'V', photo: '', role: '' },
+    { name: 'Z', photo: '', role: 'Director', tmdbId: 5 },
+    { name: 'W', photo: '', role: 'Sound', tmdbId: 6 },
+    { name: 'V', photo: '', role: '', tmdbId: 7 },
   ]);
 });
 
@@ -38,12 +38,12 @@ test('credits of other types and with empty names are dropped', () => {
   assert.deepEqual(creditRows([]), { cast: [], crew: [] });
   assert.deepEqual(
     creditRows([
-      { personName: 'A', type: 'guest' },
+      { personName: 'A', personTmdbId: 3, type: 'guest' },
       { personName: '', character: 'Ghost', type: 'cast', order: 0 },
       { personName: '', job: 'Editor', type: 'crew' },
-      { personName: 'B', character: 'Hero', type: 'cast', order: 1 },
+      { personName: 'B', personTmdbId: 8, character: 'Hero', type: 'cast', order: 1 },
     ]),
-    { cast: [{ name: 'B', photo: '', role: 'Hero' }], crew: [] },
+    { cast: [{ name: 'B', photo: '', role: 'Hero', tmdbId: 8 }], crew: [] },
   );
 });
 
