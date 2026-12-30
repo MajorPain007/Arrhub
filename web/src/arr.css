@@ -992,12 +992,24 @@ html[data-look] .rows .bar .btn.primary {
   margin: 8px 0 30px;
 }
 
-html[data-look] .rows > table {
+html[data-look] .rows > table:has(td.end svg) {
   table-layout: fixed;
 }
 
 html[data-look] .rows th.end {
   width: 60px;
+}
+
+html[data-look] .rows > table:has(.grip) th.end {
+  width: 72px;
+}
+
+html[data-look] .rows > table:not(:has(td.end svg)) th.end {
+  width: auto;
+}
+
+html[data-look] .rows > table:not(:has(td.end svg)) td.end {
+  white-space: normal;
 }
 
 html[data-look] .rows .bar .btn.primary.worded {
@@ -1046,6 +1058,7 @@ html[data-look] dialog .body {
 }
 
 html[data-look] dialog .body .actions {
+  align-items: center;
   bottom: -30px;
   margin: 30px -30px -30px;
   padding: 15px 30px;
