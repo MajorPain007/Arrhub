@@ -21,7 +21,7 @@ func TestMiddlewareGuardsAPIPathsItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := auth.New(cfg, slog.New(slog.DiscardHandler)).Middleware(http.HandlerFunc(ok200))
-	for _, p := range []string{"/api/auth/../instances", "/api/auth/%2e%2e/instances", "/api/./instances", "/api/authx", "/api/i/sonarr/api/v3/series"} {
+	for _, p := range []string{"/api/auth/../instances", "/api/auth/%2e%2e/instances", "/api/./instances", "/api/authx"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://"+host+p, nil))
 		if rec.Code != http.StatusUnauthorized {
@@ -138,8 +138,8 @@ func TestMiddlewareRejectsDotSegmentsAfterCleaning(t *testing.T) {
 	}
 	h := auth.New(cfg, slog.New(slog.DiscardHandler)).Middleware(http.HandlerFunc(ok200))
 	for _, p := range []string{
-		"/api/i/sonarr/%2e%2e/%2e%2e/auth/status",
-		"/api/i/sonarr/..%2f..%2fauth%2fstatus",
+		"/app/sonarr/%2e%2e/%2e%2e/auth/status",
+		"/app/sonarr/..%2f..%2fauth%2fstatus",
 		"/api/instances/x%2f..%2f..%2fauth%2fstatus",
 		"/api/auth/./status",
 		"/api/auth/x/%2e%2e/status",

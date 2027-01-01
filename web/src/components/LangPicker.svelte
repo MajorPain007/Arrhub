@@ -1,20 +1,12 @@
 <script lang="ts">
-  import { appLanguages } from '../lib/applang.ts';
-  import { lang, t, type Lang } from '../lib/i18n.ts';
-  import { endonym } from '../lib/langname.ts';
+  import { lang, langNames, t, type Lang } from '../lib/i18n.ts';
 
-  let { disabled = false, onpick }: { disabled?: boolean; onpick: (next: Lang) => void | Promise<void> } = $props();
-
-  async function pick(select: HTMLSelectElement) {
-    await onpick(select.value as Lang);
-    select.value = lang();
-  }
+  let { disabled = false, onpick }: { disabled?: boolean; onpick: (next: Lang) => void } = $props();
 </script>
 
-<label class="field">
-  <span>{t('lang.legend')}</span>
-  <select class="input" value={lang()} {disabled} onchange={(e) => pick(e.currentTarget)}>
-    {#each appLanguages as l (l)}<option value={l} lang={l}>{endonym(l)}</option>{/each}
-  </select>
-  <small class="dim">{t('lang.help')}</small>
-</label>
+<fieldset class="optionrow">
+  <legend>{t('lang.legend')}</legend>
+  {#each Object.entries(langNames) as [value, name] (value)}
+    <button type="button" class="btn" class:primary={lang() === value} aria-pressed={lang() === value} lang={value} {disabled} onclick={() => onpick(value as Lang)}>{name}</button>
+  {/each}
+</fieldset>

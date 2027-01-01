@@ -19,7 +19,7 @@ All settings are environment variables. Instances can also be added in the web i
 
 ## Two-factor login
 
-Settings → Login → Two-factor login adds a second step after the password. It is optional and protects the local login, also as emergency access with OIDC. Sign-ins through an OIDC provider and API tokens do not use it.
+Settings → Login → Two-factor login adds a second step after the password. It is optional and protects the local login, also as emergency access with OIDC. Sign-ins through an OIDC provider do not use it.
 
 - **Authenticator app**: scan the QR code with any app for time-based codes (TOTP) and confirm with a code. Each code works once.
 - **Passkeys**: fingerprint, face or a security key. They need `ARRHUB_PUBLIC_URL` with an `https` address and work only when you open arrhub at that address. If the address changes, add the passkeys again.
@@ -59,7 +59,7 @@ Notes:
 - The first-run setup offers "Sign in with OIDC" too. It shows the redirect URL of the address you opened arrhub with. Open arrhub under its public address for the setup.
 - "Log out" ends the session in arrhub only. The session at the provider stays open.
 - Switching away from OIDC ends all OIDC sessions.
-- Changes through arrhub are logged with `user`: the OIDC user name, `local` for the local login, `token:<name>` for API tokens and `anonymous` without login.
+- Changes through arrhub are logged with `user`: the OIDC user name, `local` for the local login and `anonymous` without login.
 - If the sign-in fails, arrhub shows why and offers "Try again" and the emergency login. The log line `OIDC login failed` names the reason.
 - `ARRHUB_PUBLIC_URL` is not an instance variable, so the instance ID `public` cannot be set by environment variables.
 
@@ -71,13 +71,10 @@ Notes:
 | `ARRHUB_<ID>_URL` | – | Base URL, e.g. `http://sonarr:8989` or `http://host:8989/sonarr` |
 | `ARRHUB_<ID>_APIKEY` | – | API key of the instance |
 | `ARRHUB_<ID>_NAME` | ID | Display name |
-| `ARRHUB_<ID>_SHORT` | from the name | Short label in the app bar, up to 3 letters or digits |
-| `ARRHUB_<ID>_CALENDAR` | `true` | `false` hides the instance in the mixed calendar and in the calendar of the overview |
-| `ARRHUB_<ID>_DASHBOARD` | `true` | `false` hides the instance on the overview, its own pages stay |
 
 `<ID>` becomes the instance ID in lower case: `ARRHUB_SONARR_4K_TYPE` defines `sonarr_4k`. IDs may contain `a-z`, `0-9`, `_` and `-`, up to 32 characters.
 
-Instances defined by variables are locked in the web interface. Instances added in the web interface are stored in `/config/arrhub.json`. If both define the same ID, the variables win and the diagnostics page shows a notice.
+Instances defined by variables are locked in the web interface. Instances added in the web interface are stored in `/config/arrhub.json`. If you renew the API key inside an app, enter the new one in arrhub too, until then its dot in the bar is red. If both define the same ID, the variables win and the log shows a warning.
 
 ## Compose file
 
@@ -94,4 +91,4 @@ These are used by [`compose.example.yml`](../compose.example.yml) and set in `.e
 
 The example publishes port 9797 and joins an external Docker network `proxy` in which the instances are reachable by container name. Adjust the network to your setup. `ARRHUB_HOSTS` and `ARRHUB_TRUSTED_PROXIES` are commented out. Behind a reverse proxy remove the `#` there and in `.env`, see [Reverse proxy](advanced.md#reverse-proxy).
 
-The container needs no capabilities and runs with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change, `texts.json` with the interface texts of the apps when these change, and a short check file on start.
+The container needs no capabilities and runs with a read-only root filesystem. It writes only to `/config`: `arrhub.json` when settings change and a short check file on start.

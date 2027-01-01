@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { t } from '../lib/i18n.ts';
+  import { lang, t } from '../lib/i18n.ts';
   import Icon from './Icon.svelte';
   import LoginForm from './LoginForm.svelte';
   import Notice from './Notice.svelte';
-  import Skeleton from './Skeleton.svelte';
+  import Loading from './Loading.svelte';
   import { messageOf, request } from '../lib/api.ts';
   import { clampRunes } from '../lib/auth.ts';
-  import { dateText } from '../lib/format.ts';
   import { addPasskey, groupSecret, maxPasskeyName, needsConfirm, passkeyMessage, passkeyProblem, passkeySupport, type Passkey, type TotpSetup, type TwoFactor } from '../lib/mfa.ts';
   import { toast } from '../lib/toast.svelte.ts';
 
@@ -133,29 +132,29 @@
   <div class="row">
     <span><b>{t('mfa.app')}</b> <span class="badge">{mfa.code ? t('mfa.on') : t('mfa.off')}</span></span>
     <span class="buttons">
-      <button class="btn small" disabled={busy} onclick={startTotp}>{mfa.code ? t('mfa.again') : t('mfa.setUp')}</button>
-      {#if mfa.code}<button class="btn small danger" disabled={busy} onclick={() => guarded(async () => show({ kind: 'remove' }))}><Icon name="trash" size={16} />{t('mfa.remove')}</button>{/if}
+      <button class="btn" disabled={busy} onclick={startTotp}>{mfa.code ? t('mfa.again') : t('mfa.setUp')}</button>
+      {#if mfa.code}<button class="btn danger" disabled={busy} onclick={() => guarded(async () => show({ kind: 'remove' }))}><Icon name="trash" size={16} />{t('mfa.remove')}</button>{/if}
     </span>
   </div>
   {#each mfa.passkeys as p (p.id)}
     <div class="row">
-      <span><b>{p.name}</b> <span class="dim">{t('mfa.passkeySince', { date: dateText(p.created) })}</span></span>
+      <span><b>{p.name}</b> <span class="dim">{t('mfa.passkeySince', { date: new Date(p.created).toLocaleDateString(lang()) })}</span></span>
       <span class="buttons">
-        <button class="btn small" disabled={busy} onclick={() => show({ kind: 'name', passkey: p })}><Icon name="edit" size={16} />{t('mfa.rename')}</button>
-        <button class="btn small danger" disabled={busy} onclick={() => guarded(async () => show({ kind: 'remove', passkey: p }))}><Icon name="trash" size={16} />{t('mfa.remove')}</button>
+        <button class="btn" disabled={busy} onclick={() => show({ kind: 'name', passkey: p })}><Icon name="edit" size={16} />{t('mfa.rename')}</button>
+        <button class="btn danger" disabled={busy} onclick={() => guarded(async () => show({ kind: 'remove', passkey: p }))}><Icon name="trash" size={16} />{t('mfa.remove')}</button>
       </span>
     </div>
   {/each}
   <div class="row">
     <span><b>{t('mfa.passkeys')}</b> <span class="dim">{problem || t('mfa.passkeysText')}</span></span>
-    <span class="buttons"><button class="btn small" disabled={busy || !!problem} onclick={() => guarded(async () => show({ kind: 'name' }))}><Icon name="plus" size={16} />{t('mfa.addPasskey')}</button></span>
+    <span class="buttons"><button class="btn" disabled={busy || !!problem} onclick={() => guarded(async () => show({ kind: 'name' }))}><Icon name="plus" size={16} />{t('mfa.addPasskey')}</button></span>
   </div>
   {#if error}<Notice>{error}</Notice>{/if}
   <p class="dim gap">{t('mfa.emergency')} <code>ARRHUB_RESET_PASSWORD</code>{t('mfa.emergencyEnd')}</p>
 {:else if error}
   <Notice>{error}</Notice>
 {:else}
-  <Skeleton rows={2} />
+  <Loading />
 {/if}
 
 <style>

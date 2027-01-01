@@ -2,35 +2,22 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import CreateLogin from '../components/CreateLogin.svelte';
   import Dialog from '../components/Dialog.svelte';
-  import InstanceDialog from '../components/InstanceDialog.svelte';
-  import OidcForm from '../components/OidcForm.svelte';
   import Icon from '../components/Icon.svelte';
-  import ThemePicker from '../components/ThemePicker.svelte';
+  import InstanceDialog from '../components/InstanceDialog.svelte';
   import LangPicker from '../components/LangPicker.svelte';
-  import Skeleton from '../components/Skeleton.svelte';
+  import Loading from '../components/Loading.svelte';
   import Notice from '../components/Notice.svelte';
+  import OidcForm from '../components/OidcForm.svelte';
+  import ThemePicker from '../components/ThemePicker.svelte';
   import TwoFactor from '../components/TwoFactor.svelte';
-  import TokenDialog from '../components/TokenDialog.svelte';
   import { ApiError, messageOf, request } from '../lib/api.ts';
-  import { applyGlass, GLASS_LEVELS, glassOf, saveGlass, supportsRefraction, type Glass } from '../lib/glass.ts';
-  import { look } from '../lib/look.svelte.ts';
-  import { hrefFor } from '../lib/router.ts';
   import type { AuthStatus, Mode, OidcInput, OidcSettings } from '../lib/auth.ts';
-  import { groupByType, typeLabels, type Instance } from '../lib/instances.ts';
   import { t, type Lang } from '../lib/i18n.ts';
+  import { apps, type Instance } from '../lib/instances.ts';
   import { chooseLang } from '../lib/locale.ts';
   import { toast } from '../lib/toast.svelte.ts';
-  import { when, type ApiToken } from '../lib/tokens.ts';
 
-  let { status, instances, error, onchange, onstatus }: { status: AuthStatus; instances: Instance[] | null; error: string; onchange: () => Promise<void>; onstatus: () => Promise<void> } = $props();
-  function pickGlass(level: Glass) {
-    glass = level;
-    saveGlass(localStorage, level);
-    applyGlass(document.documentElement, level, supportsRefraction(navigator));
-  }
-
-  let sorted = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
-  let glass = $state<Glass>(glassOf(localStorage));
+  let { status, instances, onchange, onlang, onstatus }: { status: AuthStatus; instances: Instance[]; onchange: () => Promise<void>; onlang: () => void; onstatus: () => Promise<void> } = $props();
   let formOpen = $state(false);
   let editing = $state<Instance | null>(null);
   let deleting = $state<Instance | null>(null);
@@ -41,31 +28,12 @@
   let oidc = $state<OidcSettings | null>(null);
   let oidcValues = $state<OidcInput>({ issuer: '', clientId: '', clientSecret: '' });
   let oidcError = $state('');
+  let oidcSaveError = $state('');
   let oidcBusy = $state(false);
-  let tokens = $state<ApiToken[] | null>(null);
-  let tokensError = $state('');
-  let tokenOpen = $state(false);
-  let revoking = $state<ApiToken | null>(null);
-  let revokeOpen = $state(false);
 
   function edit(i: Instance | null) {
     editing = i;
     formOpen = true;
-  }
-
-  let shownBusy = $state(false);
-
-  async function setShown(i: Instance, key: 'hideCalendar' | 'hideDashboard', shown: boolean) {
-    shownBusy = true;
-    try {
-      await request('PUT', `/api/instances/${i.id}`, { ...i, apiKey: '', [key]: !shown });
-      await onchange();
-    } catch (e) {
-      toast(messageOf(e));
-      await onchange();
-    } finally {
-      shownBusy = false;
-    }
   }
 
   function askDelete(i: Instance) {
@@ -77,28 +45,6 @@
     await request('DELETE', `/api/instances/${deleting?.id}`);
     await onchange();
     toast(t('settings.instanceDeleted', { id: deleting?.id ?? '' }));
-  }
-
-  async function loadTokens() {
-    try {
-      tokens = await request<ApiToken[]>('GET', '/api/tokens');
-      tokensError = '';
-    } catch (e) {
-      tokensError = messageOf(e);
-    }
-  }
-
-  loadTokens();
-
-  function askRevoke(token: ApiToken) {
-    revoking = token;
-    revokeOpen = true;
-  }
-
-  async function revoke() {
-    await request('DELETE', `/api/tokens/${revoking?.id}`);
-    await loadTokens();
-    toast(t('settings.tokenRevoked', { name: revoking?.name ?? '' }));
   }
 
   function askMode(m: Mode) {
@@ -130,12 +76,13 @@
 
   async function saveOidc() {
     oidcBusy = true;
+    oidcSaveError = '';
     try {
       await request('PUT', '/api/auth/oidc', oidcValues);
       await loadOidc();
       toast(t('settings.oidcSaved'));
     } catch (e) {
-      toast(messageOf(e));
+      oidcSaveError = messageOf(e);
     } finally {
       oidcBusy = false;
     }
@@ -153,14 +100,16 @@
   async function pickLang(next: Lang) {
     langBusy = true;
     try {
-      langError = (await chooseLang(instances ?? [], next)).join(' ');
-      await onstatus();
-      if (!langError) toast(t('lang.saved'));
+      langError = (await chooseLang(next)).join(' ');
+      onlang();
     } catch (e) {
       langError = messageOf(e);
     }
     langBusy = false;
   }
+
+  let version = $state('');
+  request<{ version: string }>('GET', '/api/version').then((v) => (version = v.version), () => {});
 
   async function saved() {
     await onchange();
@@ -171,62 +120,41 @@
 <section>
   <div class="bar">
     <h2>{t('settings.instances')}</h2>
-    <button class="btn primary" onclick={() => edit(null)}><Icon name="plus" size={16} />{t('settings.addInstance')}</button>
+    <button class="btn primary" onclick={() => edit(null)}><Icon name="plus" />{t('settings.addInstance')}</button>
   </div>
-  {#if error}
-    <Notice>{t('settings.instancesFailed', { error })}</Notice>
-  {:else if !instances}
-    <Skeleton rows={3} />
-  {:else if sorted.length === 0}
+  {#if instances.length === 0}
     <p class="dim">{t('settings.noInstances')}</p>
   {:else}
     <table class="list">
-      <thead><tr><th>{t('common.name')}</th><th>{t('settings.col.id')}</th><th>{t('settings.col.type')}</th><th>{t('settings.col.url')}</th><th>{t('settings.col.source')}</th><th>{t('settings.col.calendar')}</th><th>{t('settings.col.dashboard')}</th><th></th></tr></thead>
+      <thead><tr><th>{t('common.name')}</th><th>ID</th><th>{t('settings.col.type')}</th><th>URL</th><th></th></tr></thead>
       <tbody>
-        {#each sorted as i (i.id)}
+        {#each instances as i (i.id)}
           <tr>
             <td data-label={t('common.name')}>{i.name}</td>
-            <td data-label={t('settings.col.id')} class="dim">{i.id}</td>
-            <td data-label={t('settings.col.type')}>{typeLabels[i.type]}</td>
-            <td class="long" data-label={t('settings.col.url')}>{i.url}</td>
-            <td data-label={t('settings.col.source')}>{#if i.locked}<span class="badge" title={t('settings.fromEnv')}>{'env'}</span>{:else}<span class="badge">{'arrhub.json'}</span>{/if}</td>
-            <td data-label={t('settings.col.calendar')}>
-              {#if i.type === 'sonarr' || i.type === 'radarr'}
-                <label class="check"><input type="checkbox" checked={!i.hideCalendar} disabled={i.locked || shownBusy} aria-label={t('settings.showInCalendar', { name: i.name })} onchange={(e) => setShown(i, 'hideCalendar', e.currentTarget.checked)} />{t('common.show')}</label>
-              {:else}<span class="dim">–</span>{/if}
-            </td>
-            <td data-label={t('settings.col.dashboard')}>
-              <label class="check"><input type="checkbox" checked={!i.hideDashboard} disabled={i.locked || shownBusy} aria-label={t('settings.showOnDashboard', { name: i.name })} onchange={(e) => setShown(i, 'hideDashboard', e.currentTarget.checked)} />{t('common.show')}</label>
-            </td>
+            <td data-label="ID">{i.id}</td>
+            <td data-label={t('settings.col.type')}>{apps[i.type].label}</td>
+            <td data-label="URL">{i.url}</td>
             <td class="end">
               {#if i.locked}
                 <span class="dim">{t('settings.changeInEnv')}</span>
               {:else}
-                <button class="btn small" onclick={() => edit(i)}><Icon name="edit" size={16} />{t('common.edit')}</button>
-                <button class="btn small danger" onclick={() => askDelete(i)}><Icon name="trash" size={16} />{t('common.delete')}</button>
+                <button class="btn" onclick={() => edit(i)}><Icon name="edit" />{t('common.edit')}</button>
+                <button class="btn danger" onclick={() => askDelete(i)}><Icon name="trash" />{t('common.delete')}</button>
               {/if}
             </td>
           </tr>
         {/each}
       </tbody>
     </table>
-    {#if instances.some((i) => i.locked)}<p class="dim">{t('settings.shownEnv')}</p>{/if}
   {/if}
 </section>
 
 <section>
   <h2>{t('settings.appearance')}</h2>
-  <LangPicker disabled={langBusy || !instances} onpick={pickLang} />
+  <LangPicker disabled={langBusy} onpick={pickLang} />
+  <p class="dim gap">{t('lang.help')}</p>
   {#if langError}<Notice>{t('lang.failed', { error: langError })}</Notice>{/if}
   <ThemePicker />
-  {#if look.name === 'glass'}
-    <fieldset class="optionrow">
-      <legend class="dim">{t('settings.glass')}</legend>
-      {#each GLASS_LEVELS as g (g)}
-        <button class="btn" class:primary={glass === g} aria-pressed={glass === g} onclick={() => pickGlass(g)}>{t(`settings.glass.${g}`)}</button>
-      {/each}
-    </fieldset>
-  {/if}
   <p class="dim">{t('settings.browserOnly')}</p>
 </section>
 
@@ -236,7 +164,7 @@
     <p class="dim">{t('settings.modeLocked', { mode: t(`settings.mode.${status.mode}`) })}</p>
   {:else}
     <fieldset class="optionrow">
-      <legend class="dim">{t('settings.signInWith')}</legend>
+      <legend>{t('settings.signInWith')}</legend>
       {#each ['local', 'oidc', 'none'] as const as m (m)}
         <button class="btn" class:primary={status.mode === m} aria-pressed={status.mode === m} onclick={() => status.mode !== m && askMode(m)}>{t(`settings.mode.${m}`)}</button>
       {/each}
@@ -258,56 +186,23 @@
   {#if oidcError}
     <Notice>{t('settings.oidcFailed', { error: oidcError })}</Notice>
   {:else if !oidc}
-    <Skeleton rows={3} />
+    <Loading />
   {:else}
     <form class="oidc" onsubmit={(e) => { e.preventDefault(); saveOidc(); }} novalidate>
       <OidcForm bind:values={oidcValues} secretSet={oidc.secretSet} locked={oidc.locked} redirectUrl={oidc.redirectUrl} />
+      {#if oidcSaveError}<Notice>{oidcSaveError}</Notice>{/if}
       {#if !oidc.locked}<div class="actions"><button class="btn primary" disabled={oidcBusy}>{t('settings.saveOidc')}</button></div>{/if}
     </form>
     {#if status.mode !== 'oidc'}<p class="dim">{t('settings.oidcHow')}</p>{/if}
   {/if}
 </section>
 
-<section>
-  <div class="bar">
-    <h2>{t('settings.tokens')}</h2>
-    <button class="btn primary" onclick={() => (tokenOpen = true)}><Icon name="plus" size={16} />{t('settings.createToken')}</button>
-  </div>
-  <p class="dim intro">{t('settings.tokensIntro')} <code>Authorization: Bearer &lt;token&gt;</code>{t('settings.tokensSee')} <a href={hrefFor({ page: 'api' })}>{t('settings.apiReference')}</a>.</p>
-  {#if tokensError}
-    <Notice>{t('settings.tokensFailed', { error: tokensError })}</Notice>
-  {:else if !tokens}
-    <Skeleton rows={3} />
-  {:else if tokens.length === 0}
-    <p class="dim">{t('settings.noTokens')}</p>
-  {:else}
-    <table class="list">
-      <thead><tr><th>{t('common.name')}</th><th>{t('settings.col.access')}</th><th>{t('settings.col.created')}</th><th>{t('settings.col.lastUsed')}</th><th></th></tr></thead>
-      <tbody>
-        {#each tokens as tk (tk.id)}
-          <tr>
-            <td data-label={t('common.name')}>{tk.name}</td>
-            <td data-label={t('settings.col.access')}><span class="badge">{t(`token.${tk.scope}`)}</span></td>
-            <td data-label={t('settings.col.created')}>{when(tk.created)}</td>
-            <td data-label={t('settings.col.lastUsed')} class:dim={!tk.lastUsed}>{when(tk.lastUsed)}</td>
-            <td class="end"><button class="btn small danger" onclick={() => askRevoke(tk)}><Icon name="trash" size={16} />{t('common.revoke')}</button></td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {/if}
-</section>
+{#if version}<p class="dim">arrhub {version}</p>{/if}
 
 <InstanceDialog bind:open={formOpen} {editing} onsaved={saved} />
 
 <ConfirmDialog bind:open={deleteOpen} title={t('settings.deleteTitle', { name: deleting?.name ?? '' })} label={t('common.delete')} danger onconfirm={remove}>
   <p>{t('settings.deleteText')} <b>{deleting?.id}</b> {t('settings.deleteTextEnd')}</p>
-</ConfirmDialog>
-
-<TokenDialog bind:open={tokenOpen} oncreated={loadTokens} />
-
-<ConfirmDialog bind:open={revokeOpen} title={t('settings.revokeTitle', { name: revoking?.name ?? '' })} label={t('common.revoke')} danger onconfirm={revoke}>
-  <p>{t('settings.revokeText')}</p>
 </ConfirmDialog>
 
 <ConfirmDialog bind:open={modeOpen} title={t(`settings.ask.${target}`)} label={target === 'none' ? t('settings.disableLogin') : t('common.switch')} danger={target === 'none'} onconfirm={switchMode}>
@@ -328,19 +223,34 @@
 <style>
   section {
     max-width: 1100px;
-    margin-bottom: 24px;
+    margin-bottom: 32px;
   }
 
   p {
     margin: 0;
   }
 
-  .warn {
-    color: var(--warn);
+  h2 {
+    padding-bottom: var(--s2);
+    font-size: 21px;
   }
 
   h3 {
     margin: var(--s4) 0 var(--s2);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+
+  .warn {
+    color: var(--warn);
   }
 
   .mfa {
@@ -353,11 +263,7 @@
   }
 
   .gap {
-    margin-bottom: var(--s3);
-  }
-
-  .intro {
-    margin-bottom: 10px;
+    margin-bottom: var(--s4);
   }
 
   .end .btn + .btn {

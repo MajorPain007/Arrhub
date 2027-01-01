@@ -37,7 +37,7 @@ func main() {
 	log.Info("configuration loaded", "version", version, "file", cfg.Path(), "port", cfg.Port, "instances", len(cfg.Instances()), "trustedProxies", cfg.TrustedProxies, "hosts", cfg.Hosts, "publicUrl", cfg.PublicURL, "oidcFromEnv", cfg.OIDCLocked())
 	srv := &http.Server{
 		Addr:              ":" + strconv.Itoa(cfg.Port),
-		Handler:           routes(cfg, log, version),
+		Handler:           routes(cfg, log),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
@@ -47,20 +47,19 @@ func main() {
 	os.Exit(1)
 }
 
-func routes(cfg *config.Config, log *slog.Logger, version string) http.Handler {
+func routes(cfg *config.Config, log *slog.Logger) http.Handler {
 	a := auth.New(cfg, log)
 	p := proxy.New(cfg, log)
 	mux := http.NewServeMux()
-	ah := a.Handler()
-	mux.Handle("/api/auth/", ah)
-	mux.Handle("/api/tokens", ah)
-	mux.Handle("/api/tokens/", ah)
-	mux.Handle("/api/i/", p)
+	mux.Handle("/api/auth/", a.Handler())
 	mux.HandleFunc(auth.OriginalPrefix, p.Original)
 	mux.HandleFunc(proxy.CoverRoute, p.Cover)
-	mux.Handle("/api/", api.New(cfg, p, a.Locks, a.Sender, a.RejectedHosts, log, version))
+	mux.Handle("/api/", api.New(cfg, p, log))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		respond.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, _ *http.Request) {
+		respond.JSON(w, http.StatusOK, map[string]string{"version": version})
 	})
 	mux.Handle("/", web.Handler(log))
 	return securityHeaders(a.Middleware(mux))
@@ -69,7 +68,7 @@ func routes(cfg *config.Config, log *slog.Logger, version string) http.Handler {
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https://image.tmdb.org")
+		h.Set("Content-Security-Policy", "default-src 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")

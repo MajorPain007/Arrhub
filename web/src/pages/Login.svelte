@@ -46,6 +46,5 @@
 <style>
   .hint {
     margin: var(--s3) 0 0;
-    font-size: var(--fs-m);
   }
 </style>

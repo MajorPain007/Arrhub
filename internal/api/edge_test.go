@@ -14,21 +14,3 @@ func TestOversizedBodyIs400(t *testing.T) {
 		t.Error("oversized instance was stored")
 	}
 }
-
-func TestDiagForbiddenMentionsAPIKey(t *testing.T) {
-	u := newUpstream(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
-	e := newEnv(t, envInstance("one", "sonarr", u.URL, sonarrKey)...)
-	got := e.diagInstance("one")
-	if msg, _ := got["error"].(string); got["reachable"] != false || !strings.Contains(msg, "API key") {
-		t.Errorf("diag instance = %v", got)
-	}
-}
-
-func TestDiagAnswerWithoutVersionIsNotReachable(t *testing.T) {
-	u := newUpstream(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{}`)) })
-	e := newEnv(t, envInstance("one", "sonarr", u.URL, sonarrKey)...)
-	got := e.diagInstance("one")
-	if msg, _ := got["error"].(string); got["reachable"] != false || msg == "" {
-		t.Errorf("diag instance = %v", got)
-	}
-}

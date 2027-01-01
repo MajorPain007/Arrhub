@@ -48,7 +48,7 @@ func (p *Proxy) Original(w http.ResponseWriter, r *http.Request) {
 	base, _ := url.Parse(in.URL)
 	root := strings.TrimSuffix(base.Path, "/")
 	if err := swapBody(r, own+coverPath, root+coverPath); err != nil {
-		respond.Coded(w, http.StatusRequestEntityTooLarge, "body_too_large", bodyTooLarge, nil)
+		respond.Error(w, http.StatusRequestEntityTooLarge, "request body is larger than 64 MB")
 		return
 	}
 	eval := ""
@@ -58,16 +58,13 @@ func (p *Proxy) Original(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", fmt.Sprintf(originalPolicy, eval))
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	rp := &httputil.ReverseProxy{
-		Transport: p.patient,
+		Transport: p.transport,
 		ErrorLog:  slog.NewLogLogger(p.log.Handler(), slog.LevelWarn),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			cookies := ownCookies(r, id)
-			query := withoutParam(pr.Out.URL.RawQuery, "access_token")
 			aim(pr.Out, in, rest)
-			if in.Type == "sabnzbd" {
-				pr.Out.URL.RawQuery = query
-			} else {
-				pr.Out.URL.RawQuery = withoutAPIKey(query)
+			if in.Type != "sabnzbd" {
+				pr.Out.URL.RawQuery = without(pr.Out.URL.RawQuery, "access_token", "apikey")
 			}
 			if cookies != "" {
 				pr.Out.Header.Set("Cookie", cookies)
@@ -82,6 +79,11 @@ func (p *Proxy) Original(w http.ResponseWriter, r *http.Request) {
 			resp.Header.Del("X-Frame-Options")
 			resp.Header.Del("Content-Security-Policy")
 			moveCookies(resp, id, own)
+			level := slog.LevelDebug
+			if in.Type != "sabnzbd" && r.Method != http.MethodGet && r.Method != http.MethodHead && !strings.HasPrefix(rest, "signalr/") {
+				level = slog.LevelInfo
+			}
+			p.log.Log(r.Context(), level, "app request", "method", r.Method, "instance", id, "path", "/"+rest, "status", resp.StatusCode, "user", auth.User(r))
 			if to, err := resp.Location(); err == nil && to.Host == base.Host {
 				to.Scheme, to.Host, to.User = "", "", nil
 				to.Path, to.RawPath = own+strings.TrimPrefix(to.Path, root), ""
@@ -93,7 +95,7 @@ func (p *Proxy) Original(w http.ResponseWriter, r *http.Request) {
 			if r.Context().Err() == nil {
 				p.log.Warn("instance unreachable", "instance", id, "error", err)
 			}
-			respond.Error(w, http.StatusBadGateway, in.Name+" unreachable: "+Explain(err))
+			respond.Error(w, http.StatusBadGateway, in.Name+" unreachable: "+Explain(err).Text)
 		},
 	}
 	rp.ServeHTTP(w, r)
@@ -175,7 +177,7 @@ func swapBody(r *http.Request, from, to string) error {
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 		return nil
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxList))
+	b, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxBody))
 	if err != nil {
 		return err
 	}

@@ -32,7 +32,7 @@ func TestExplainClassifiesConnectionErrors(t *testing.T) {
 		"tls alert":       {&net.OpError{Op: "remote error", Err: tls.AlertError(70)}, "TLS connection failed"},
 		"other":           {errors.New("EOF"), "connection failed, check the URL"},
 	} {
-		if got := Explain(c.err); !strings.Contains(got, c.want) || !strings.Contains(got, "check") {
+		if got := Explain(c.err).Text; !strings.Contains(got, c.want) || !strings.Contains(got, "check") {
 			t.Errorf("%s: Explain = %q, want it to contain %q and a hint", name, got, c.want)
 		}
 	}

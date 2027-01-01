@@ -8,7 +8,7 @@
   import { messageOf, onUnauthorized, request } from './lib/api.ts';
   import { afterLogin, screenFor, type AuthStatus } from './lib/auth.ts';
   import { t } from './lib/i18n.ts';
-  import { readLang, useSavedLang } from './lib/locale.ts';
+  import { followLang } from './lib/locale.ts';
 
   let status = $state<AuthStatus | null>(null);
   let error = $state('');
@@ -17,9 +17,7 @@
     try {
       const next = await request<AuthStatus>('GET', '/api/auth/status');
       if (next.authenticated) history.replaceState(history.state, '', afterLogin(location.hash) || '#/');
-
-      useSavedLang(next.language);
-      if (screenFor(next) === 'app') await readLang(next.language).catch(() => {});
+      await followLang(next.language, next.authenticated).catch(() => {});
       status = next;
       error = '';
     } catch (e) {
@@ -43,7 +41,7 @@
 
 {#if error}
   <div class="center">
-    <Notice>{t('arr.loadFailed', { name: 'arrhub', error })}</Notice>
+    <Notice>{error}</Notice>
     <button class="btn" onclick={refresh}>{t('login.tryAgain')}</button>
   </div>
 {:else if !status}

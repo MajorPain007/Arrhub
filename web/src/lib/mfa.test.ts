@@ -26,6 +26,6 @@ test('browser errors of a passkey become plain words', () => {
 });
 
 test('only the missing fresh login asks for the password again', () => {
-  assert.equal(needsConfirm(new ApiError(403, 'x', [], 'confirm_login')), true);
-  assert.equal(needsConfirm(new ApiError(403, 'x', [], 'wrong_code')), false);
+  assert.equal(needsConfirm(new ApiError(403, 'x', 'confirm_login')), true);
+  assert.equal(needsConfirm(new ApiError(403, 'x', 'wrong_code')), false);
 });

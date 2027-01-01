@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"cmp"
 	"log/slog"
 	"math"
 	"net/http"
@@ -29,12 +28,6 @@ const (
 	allAddresses   = "all"
 )
 
-type Lock struct {
-	IP      string `json:"ip"`
-	Kind    string `json:"kind"`
-	Seconds int    `json:"seconds"`
-}
-
 type strikes struct {
 	failures    []time.Time
 	last        time.Time
@@ -53,10 +46,7 @@ func (s *strikes) add(now time.Time, threshold int, d time.Duration) bool {
 }
 
 type limiter struct {
-	kind   string
-	what   string
-	global bool
-	log    *slog.Logger
+	log *slog.Logger
 
 	mu    sync.Mutex
 	addrs map[string]*strikes
@@ -64,8 +54,8 @@ type limiter struct {
 	swept time.Time
 }
 
-func newLimiter(kind, what string, global bool, log *slog.Logger) *limiter {
-	return &limiter{kind: kind, what: what, global: global, log: log, addrs: map[string]*strikes{}, swept: time.Now()}
+func newLimiter(log *slog.Logger) *limiter {
+	return &limiter{log: log, addrs: map[string]*strikes{}, swept: time.Now()}
 }
 
 func (l *limiter) wait(ip string) time.Duration {
@@ -105,12 +95,12 @@ func (l *limiter) fail(ip string) {
 		next = min(2*s.lockTime, maxLockTime)
 	}
 	if s.add(now, maxFailures, next) {
-		l.log.Warn(l.what+" locked for this address after too many failures", "kind", l.kind, "ip", ip, "seconds", int(next.Seconds()))
+		l.log.Warn("login locked for this address after too many failures", "ip", ip, "seconds", int(next.Seconds()))
 	} else {
-		l.log.Warn(l.what+" failed", "ip", ip, "failures", len(s.failures))
+		l.log.Warn("login failed", "ip", ip, "failures", len(s.failures))
 	}
-	if l.global && !l.all.lockedUntil.After(now) && l.all.add(now, globalFailures, globalLockTime) {
-		l.log.Warn(l.what+" locked for all addresses after too many failures", "kind", l.kind, "ip", allAddresses, "seconds", int(globalLockTime.Seconds()))
+	if !l.all.lockedUntil.After(now) && l.all.add(now, globalFailures, globalLockTime) {
+		l.log.Warn("login locked for all addresses after too many failures", "ip", allAddresses, "seconds", int(globalLockTime.Seconds()))
 	}
 }
 
@@ -127,28 +117,6 @@ func (l *limiter) prune(now time.Time, keep int) {
 		}
 		delete(l.addrs, ip)
 	}
-}
-
-func (l *limiter) locks() []Lock {
-	now := time.Now()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	var out []Lock
-	if wait := l.all.lockedUntil.Sub(now); wait > 0 {
-		out = append(out, Lock{IP: allAddresses, Kind: l.kind, Seconds: seconds(wait)})
-	}
-	for ip, s := range l.addrs {
-		if wait := s.lockedUntil.Sub(now); wait > 0 {
-			out = append(out, Lock{IP: ip, Kind: l.kind, Seconds: seconds(wait)})
-		}
-	}
-	return out
-}
-
-func (a *Auth) Locks() []Lock {
-	out := append(append([]Lock{}, a.logins.locks()...), a.tokens.locks()...)
-	slices.SortFunc(out, func(x, y Lock) int { return cmp.Or(cmp.Compare(x.Kind, y.Kind), cmp.Compare(x.IP, y.IP)) })
-	return out
 }
 
 func seconds(d time.Duration) int {

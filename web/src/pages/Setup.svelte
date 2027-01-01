@@ -107,7 +107,6 @@
 <style>
   .hint {
     margin: var(--s3) 0;
-    font-size: var(--fs-m);
   }
 
   .hint:first-child {
@@ -124,10 +123,10 @@
     gap: var(--s1);
     width: 100%;
     padding: var(--s3);
-    border: 1px solid var(--line);
+    border: 1px solid var(--line2);
     border-radius: var(--radius);
     background: var(--panel2);
-    color: var(--txt);
+    color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -136,6 +135,6 @@
   .choice:hover,
   .choice:focus-visible {
     border-color: var(--acc);
-    background: var(--hover);
+    background: var(--panel);
   }
 </style>

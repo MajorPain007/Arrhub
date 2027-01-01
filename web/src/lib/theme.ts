@@ -30,12 +30,6 @@ export function applyTheme(root: { dataset: Record<string, string | undefined> }
   root.dataset.theme = resolveTheme(theme, prefersLight);
 }
 
-export function syncThemeColor(metas: Iterable<{ content: string }>, bg: string): void {
-  for (const meta of metas) meta.content = bg.trim();
-}
-
 export function showTheme(theme: Theme): void {
-  const root = document.documentElement;
-  applyTheme(root, theme, window.matchMedia('(prefers-color-scheme: light)').matches);
-  syncThemeColor(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'), getComputedStyle(root).getPropertyValue('--bg'));
+  applyTheme(document.documentElement, theme, window.matchMedia('(prefers-color-scheme: light)').matches);
 }

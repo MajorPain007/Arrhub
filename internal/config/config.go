@@ -20,8 +20,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 const (
@@ -35,11 +33,6 @@ const (
 	ModeOIDC  = "oidc"
 )
 
-const (
-	ScopeRead = "read"
-	ScopeFull = "full"
-)
-
 var modes = []string{ModeLocal, ModeNone, ModeOIDC}
 
 var Types = []string{"sonarr", "radarr", "sabnzbd", "prowlarr"}
@@ -50,9 +43,9 @@ var (
 	ErrExists   = errors.New("an instance with this ID already exists")
 	ErrInvalid  = errors.New("invalid instance")
 
-	ErrTokenNotFound = errors.New("API token not found")
-	ErrInvalidOIDC   = errors.New("invalid OIDC settings")
-	ErrOIDCLocked    = errors.New("OIDC is set by ARRHUB_OIDC_ISSUER, ARRHUB_OIDC_CLIENT_ID and ARRHUB_OIDC_CLIENT_SECRET; change the variables and restart arrhub")
+	ErrInvalidOIDC     = errors.New("invalid OIDC settings")
+	ErrInvalidLanguage = errors.New("language must be en or de")
+	ErrOIDCLocked      = errors.New("OIDC is set by ARRHUB_OIDC_ISSUER, ARRHUB_OIDC_CLIENT_ID and ARRHUB_OIDC_CLIENT_SECRET; change the variables and restart arrhub")
 )
 
 var (
@@ -65,13 +58,9 @@ type Instance struct {
 	ID      string `json:"id"`
 	Type    string `json:"type"`
 	Name    string `json:"name"`
-	Short   string `json:"short,omitempty"`
 	URL     string `json:"url"`
 	APIKey  string `json:"apiKey"`
 	FromEnv bool   `json:"-"`
-
-	HideCalendar  bool `json:"hideCalendar,omitempty"`
-	HideDashboard bool `json:"hideDashboard,omitempty"`
 }
 
 type Auth struct {
@@ -121,20 +110,9 @@ func CheckIssuer(s string) error {
 	return fmt.Errorf("%q must use https, http is only allowed for localhost and IP addresses", s)
 }
 
-type Token struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Scope    string    `json:"scope"`
-	Hash     string    `json:"hash"`
-	Created  time.Time `json:"created"`
-	LastUsed time.Time `json:"lastUsed,omitzero"`
-}
-
 type file struct {
 	Instances []Instance `json:"instances"`
 	Auth      Auth       `json:"auth,omitzero"`
-	Tokens    []Token    `json:"tokens,omitempty"`
-	Layout    Layout     `json:"layout,omitzero"`
 	Language  string     `json:"language,omitempty"`
 	OIDC      OIDC       `json:"oidc,omitzero"`
 	ResetHash string     `json:"resetHash,omitempty"`
@@ -294,24 +272,13 @@ func envInstances(env map[string]string) ([]Instance, error) {
 		if !strings.HasSuffix(k, "_TYPE") {
 			continue
 		}
-		hideCalendar, err := envShown(env, prefix+"CALENDAR")
-		if err != nil {
-			return nil, err
-		}
-		hideDashboard, err := envShown(env, prefix+"DASHBOARD")
-		if err != nil {
-			return nil, err
-		}
 		in := Instance{
-			HideCalendar:  hideCalendar,
-			HideDashboard: hideDashboard,
-			ID:            strings.ToLower(raw),
-			Type:          env[prefix+"TYPE"],
-			Name:          env[prefix+"NAME"],
-			Short:         env[prefix+"SHORT"],
-			URL:           env[prefix+"URL"],
-			APIKey:        env[prefix+"APIKEY"],
-			FromEnv:       true,
+			ID:      strings.ToLower(raw),
+			Type:    env[prefix+"TYPE"],
+			Name:    env[prefix+"NAME"],
+			URL:     env[prefix+"URL"],
+			APIKey:  env[prefix+"APIKEY"],
+			FromEnv: true,
 		}
 		if other, ok := seen[in.ID]; ok {
 			return nil, fmt.Errorf("ARRHUB_%s_TYPE and ARRHUB_%s_TYPE both define instance %q, remove one of them", other, raw, in.ID)
@@ -333,24 +300,12 @@ func envInstances(env map[string]string) ([]Instance, error) {
 	return out, nil
 }
 
-func envShown(env map[string]string, key string) (hidden bool, err error) {
-	v := env[key]
-	if v == "" {
-		return false, nil
-	}
-	shown, err := strconv.ParseBool(v)
-	if err != nil {
-		return false, fmt.Errorf("%s=%q is not valid, allowed: true, false", key, v)
-	}
-	return !shown, nil
-}
-
 func envID(key string) (string, bool) {
 	rest, ok := strings.CutPrefix(key, "ARRHUB_")
 	if !ok || key == "ARRHUB_PUBLIC_URL" {
 		return "", false
 	}
-	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME", "_SHORT", "_CALENDAR", "_DASHBOARD"} {
+	for _, suffix := range []string{"_TYPE", "_URL", "_APIKEY", "_NAME"} {
 		if raw, ok := strings.CutSuffix(rest, suffix); ok {
 			return raw, true
 		}
@@ -367,7 +322,6 @@ func (in Instance) validate(name func(field string) string) error {
 		{"TYPE", checkType(in.Type)},
 		{"URL", checkURL(in.URL)},
 		{"APIKEY", checkAPIKey(in.APIKey)},
-		{"SHORT", checkShort(in.Short)},
 	} {
 		if check.err != nil {
 			return fmt.Errorf("%s: %w", name(check.field), check.err)
@@ -379,13 +333,6 @@ func (in Instance) validate(name func(field string) string) error {
 func checkID(id string) error {
 	if !idPattern.MatchString(id) {
 		return fmt.Errorf("instance ID %q is invalid, use 1 to 32 characters from a-z, 0-9, _ and -", id)
-	}
-	return nil
-}
-
-func checkShort(s string) error {
-	if utf8.RuneCountInString(s) > 3 || strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-		return fmt.Errorf("short label %q is invalid, use up to 3 letters or digits, or leave it empty to derive it from the name", s)
 	}
 	return nil
 }
@@ -447,11 +394,6 @@ func readFile(dir string) (file, error) {
 	}
 	if f.Auth.Mode != "" && !slices.Contains(modes, f.Auth.Mode) {
 		return f, fmt.Errorf("%s: login mode %q is unknown, allowed: %s; repair or delete the file", path, f.Auth.Mode, strings.Join(modes, ", "))
-	}
-	for _, t := range f.Tokens {
-		if t.Scope != ScopeRead && t.Scope != ScopeFull {
-			return f, fmt.Errorf("%s: API token %q has unknown scope %q, allowed: %s, %s; repair or delete the file", path, t.ID, t.Scope, ScopeRead, ScopeFull)
-		}
 	}
 	seen := map[string]bool{}
 	for _, in := range f.Instances {
@@ -567,41 +509,6 @@ func (c *Config) Instance(id string) (Instance, bool) {
 		}
 	}
 	return Instance{}, false
-}
-
-func (c *Config) Tokens() []Token {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return slices.Clone(c.file.Tokens)
-}
-
-func (c *Config) AddToken(t Token) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	f := c.file
-	f.Tokens = append(slices.Clone(f.Tokens), t)
-	return c.save(f)
-}
-
-func (c *Config) DeleteToken(id string) (Token, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	i := slices.IndexFunc(c.file.Tokens, func(t Token) bool { return t.ID == id })
-	if i < 0 {
-		return Token{}, fmt.Errorf("%q: %w", id, ErrTokenNotFound)
-	}
-	t := c.file.Tokens[i]
-	f := c.file
-	f.Tokens = slices.Delete(slices.Clone(f.Tokens), i, i+1)
-	return t, c.save(f)
-}
-
-func (c *Config) TouchToken(id string, at time.Time) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if i := slices.IndexFunc(c.file.Tokens, func(t Token) bool { return t.ID == id }); i >= 0 {
-		c.file.Tokens[i].LastUsed = at
-	}
 }
 
 func (c *Config) Add(in Instance) error {

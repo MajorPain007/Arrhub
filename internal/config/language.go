@@ -12,7 +12,7 @@ func (c *Config) Language() string {
 
 func (c *Config) SetLanguage(lang string) error {
 	if !slices.Contains(Languages, lang) {
-		return invalidError("language must be en or de")
+		return ErrInvalidLanguage
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

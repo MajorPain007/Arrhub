@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -17,7 +16,6 @@ import (
 )
 
 type hostEnv struct {
-	a    *auth.Auth
 	h    http.Handler
 	logs *bytes.Buffer
 	hits *atomic.Int32
@@ -36,7 +34,7 @@ func newHostEnv(t *testing.T, kv ...string) *hostEnv {
 		hits.Add(1)
 		w.WriteHeader(http.StatusOK)
 	})
-	return &hostEnv{a: a, h: a.Middleware(next), logs: logs, hits: hits}
+	return &hostEnv{h: a.Middleware(next), logs: logs, hits: hits}
 }
 
 func (e *hostEnv) send(method, path, host string, hdr map[string]string) (*httptest.ResponseRecorder, bool) {
@@ -54,6 +52,8 @@ func (e *hostEnv) send(method, path, host string, hdr map[string]string) (*httpt
 	return rec, e.hits.Load() > 0
 }
 
+func (e *hostEnv) rejected() int { return strings.Count(e.logs.String(), "ARRHUB_HOSTS") }
+
 func TestHostAllowed(t *testing.T) {
 	e := newHostEnv(t, "ARRHUB_HOSTS=arrhub.example.com, NAS.local.")
 	hosts := []string{
@@ -69,8 +69,8 @@ func TestHostAllowed(t *testing.T) {
 			}
 		})
 	}
-	if got := e.a.RejectedHosts(); len(got) != 0 {
-		t.Errorf("RejectedHosts = %v, want none", got)
+	if n := e.rejected(); n != 0 {
+		t.Errorf("%d rejected hosts in the log, want none", n)
 	}
 }
 
@@ -114,7 +114,7 @@ func TestHostRejectedWithoutConfig(t *testing.T) {
 func TestHostRejectedAllPathsAndMethods(t *testing.T) {
 	e := newHostEnv(t)
 	for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete} {
-		for _, p := range []string{"/", "/api/auth/status", "/api/auth/login", "/api/instances", "/api/i/sonarr/api/v3/system/status", "/assets/app.js"} {
+		for _, p := range []string{"/", "/api/auth/status", "/api/auth/login", "/api/instances", "/app/sonarr/api/v3/system/status", "/assets/app.js"} {
 			rec, reached := e.send(m, p, "evil.example", nil)
 			if rec.Code != http.StatusForbidden || reached {
 				t.Errorf("%s %s: status %d reached=%v, want 403 and not reached", m, p, rec.Code, reached)
@@ -129,19 +129,8 @@ func TestHostHealthzExempt(t *testing.T) {
 	if rec.Code != http.StatusOK || !reached {
 		t.Errorf("status %d reached=%v, want 200 and reached", rec.Code, reached)
 	}
-	if got := e.a.RejectedHosts(); len(got) != 0 {
-		t.Errorf("RejectedHosts = %v, want none", got)
-	}
-}
-
-func TestHostBearerExempt(t *testing.T) {
-	e := newHostEnv(t)
-	rec, reached := e.send(http.MethodGet, "/api/instances", "evil.example", map[string]string{"Authorization": "Bearer wrongtoken"})
-	if rec.Code != http.StatusUnauthorized || reached {
-		t.Errorf("status %d reached=%v, want 401 and not reached", rec.Code, reached)
-	}
-	if got := e.a.RejectedHosts(); len(got) != 0 {
-		t.Errorf("RejectedHosts = %v, want none", got)
+	if n := e.rejected(); n != 0 {
+		t.Errorf("%d rejected hosts in the log, want none", n)
 	}
 }
 
@@ -151,7 +140,7 @@ func TestHostRejectedWithSession(t *testing.T) {
 			p := newProxyEnv(t, mode)
 			for host, want := range map[string]int{"evil.example": http.StatusForbidden, "10.0.0.1:9797": http.StatusOK} {
 				p.hits.Store(0)
-				rec := p.do(http.MethodGet, "/api/i/sonarr/api/v3/system/status", nil, withCookie(p.cookie), withHeader("X-Arrhub", "1"), func(r *http.Request) { r.Host = host })
+				rec := p.do(http.MethodGet, "/app/sonarr/api/v3/system/status", nil, withCookie(p.cookie), withHeader("Sec-Fetch-Site", "same-origin"), func(r *http.Request) { r.Host = host })
 				p.want(rec, want)
 				if reached := p.hits.Load() > 0; reached != (want == http.StatusOK) {
 					t.Errorf("Host %s: instance reached = %v", host, reached)
@@ -168,10 +157,6 @@ func TestRejectedHostsListAndLog(t *testing.T) {
 	e.send(http.MethodGet, "/api/instances", "evil.example", nil)
 	e.send(http.MethodPost, "/api/auth/login", "evil.example:1", nil)
 	e.send(http.MethodGet, "/", "another.example", nil)
-	got := e.a.RejectedHosts()
-	if want := []string{"another.example", "evil.example"}; !slices.Equal(got, want) {
-		t.Errorf("RejectedHosts = %v, want %v", got, want)
-	}
 	logs := e.logs.String()
 	if n := strings.Count(logs, "ARRHUB_HOSTS"); n != 2 {
 		t.Errorf("log mentions ARRHUB_HOSTS %d times, want 2 (one per host):\n%s", n, logs)
@@ -193,20 +178,8 @@ func TestRejectedHostsLimit(t *testing.T) {
 	for i := range 30 {
 		e.send(http.MethodGet, "/", "h"+strconv.Itoa(100+i)+".example", nil)
 	}
-	got := e.a.RejectedHosts()
-	if len(got) != 20 {
-		t.Fatalf("len(RejectedHosts) = %d, want 20", len(got))
-	}
-	if !slices.IsSorted(got) {
-		t.Errorf("RejectedHosts not sorted: %v", got)
-	}
-}
-
-func TestRejectedHostsEmpty(t *testing.T) {
-	e := newHostEnv(t)
-	e.send(http.MethodGet, "/", "10.0.0.1", nil)
-	if got := e.a.RejectedHosts(); len(got) != 0 {
-		t.Errorf("RejectedHosts = %v, want none", got)
+	if n := e.rejected(); n != 20 {
+		t.Errorf("%d rejected hosts in the log, want 20", n)
 	}
 }
 
@@ -217,10 +190,7 @@ func TestRejectedHostNameIsShortened(t *testing.T) {
 	if rec.Code != http.StatusForbidden || rec.Body.Len() > 1000 {
 		t.Errorf("status %d, body %d bytes, want 403 with a short body", rec.Code, rec.Body.Len())
 	}
-	if got := e.a.RejectedHosts(); len(got) != 1 || len(got[0]) != 253 {
-		t.Errorf("RejectedHosts = %d entries, want one of 253 bytes", len(got))
-	}
-	if e.logs.Len() > 1000 {
+	if n := strings.Count(e.logs.String(), "a"); n < 253 || e.logs.Len() > 1000 {
 		t.Errorf("log has %d bytes, want the name shortened", e.logs.Len())
 	}
 }

@@ -18,7 +18,7 @@ func addr(i int) string {
 
 func TestLimiterStaysBoundedAndKeepsLocks(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		for range maxFailures {
 			l.fail("192.0.2.1")
 		}
@@ -28,7 +28,7 @@ func TestLimiterStaysBoundedAndKeepsLocks(t *testing.T) {
 				t.Fatalf("%d addresses tracked, want at most %d", len(l.addrs), maxTracked)
 			}
 		}
-		if l.wait("192.0.2.1") <= 0 {
+		if s := l.addrs["192.0.2.1"]; s == nil || !s.lockedUntil.After(time.Now()) {
 			t.Error("locked address was forgotten by the flood")
 		}
 	})
@@ -36,7 +36,7 @@ func TestLimiterStaysBoundedAndKeepsLocks(t *testing.T) {
 
 func TestLimiterStaysBoundedWhenAllAreLocked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		for i := range maxTracked + 10 {
 			for range maxFailures {
 				l.fail(addr(i))
@@ -50,7 +50,7 @@ func TestLimiterStaysBoundedWhenAllAreLocked(t *testing.T) {
 
 func TestLimiterSweepsStaleAddresses(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("login", "login", true, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		for i := range 20 {
 			l.fail(addr(i))
 		}
@@ -106,7 +106,7 @@ func lockFor(l *limiter, ip string) time.Duration {
 
 func TestLimiterStageResetsAfterADayWithoutFailureEvenWithoutSweep(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		if got := lockFor(l, "192.0.2.1"); got != lockTime {
 			t.Fatalf("first lock = %v, want %v", got, lockTime)
 		}
@@ -120,28 +120,28 @@ func TestLimiterStageResetsAfterADayWithoutFailureEvenWithoutSweep(t *testing.T)
 
 func TestLimiterLockEndsExactlyAfterItsDuration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("login", "login", true, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		lockFor(l, "192.0.2.1")
 		time.Sleep(lockTime)
 		if w := l.wait("192.0.2.1"); w > 0 {
 			t.Errorf("wait = %v when the lock ends, want none", w)
 		}
-		if locks := l.locks(); len(locks) != 0 {
-			t.Errorf("locks = %v when the lock ends, want none", locks)
-		}
 		for i := range globalFailures - maxFailures {
 			l.fail(addr(i))
 		}
+		if w := l.wait("192.0.2.2"); w != globalLockTime {
+			t.Errorf("wait = %v during the brake, want %v", w, globalLockTime)
+		}
 		time.Sleep(globalLockTime)
-		if locks := l.locks(); len(locks) != 0 {
-			t.Errorf("locks = %v when the brake ends, want none", locks)
+		if w := l.wait("192.0.2.2"); w > 0 {
+			t.Errorf("wait = %v when the brake ends, want none", w)
 		}
 	})
 }
 
 func TestLimiterFailureExactlyAWindowOldIsDropped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		for range maxFailures - 1 {
 			l.fail("192.0.2.1")
 		}
@@ -157,7 +157,7 @@ func TestLimiterFailureExactlyAWindowOldIsDropped(t *testing.T) {
 
 func TestLimiterPrunesToItsLowMark(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		for i := range maxTracked {
 			l.addrs[addr(i)] = &strikes{last: time.Now(), lockedUntil: time.Now().Add(lockTime)}
 		}
@@ -168,36 +168,9 @@ func TestLimiterPrunesToItsLowMark(t *testing.T) {
 	})
 }
 
-func TestTokenFailuresFromManyAddressesLockNoOtherAddress(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		cfg, err := config.Load([]string{"ARRHUB_CONFIG_DIR=" + t.TempDir()})
-		if err != nil {
-			t.Fatal(err)
-		}
-		a := New(cfg, slog.New(slog.DiscardHandler))
-		for i := range 2 * globalFailures {
-			a.tokens.fail(addr(i))
-		}
-		if w := a.tokens.wait("192.0.2.1"); w > 0 {
-			t.Errorf("fresh address waits %v after wrong tokens from many addresses, want no lock", w)
-		}
-		for _, l := range a.Locks() {
-			if l.IP == allAddresses {
-				t.Errorf("lock for all addresses: %+v", l)
-			}
-		}
-		for i := range 2 * globalFailures {
-			a.logins.fail(addr(i))
-		}
-		if a.logins.wait("192.0.2.1") <= 0 {
-			t.Error("logins have no emergency brake, the test proves nothing")
-		}
-	})
-}
-
 func TestLimiterPruneKeepsLockedAndDropsUnlocked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		now := time.Now()
 		locked := pruneTo - 1
 		for i := range maxTracked {
@@ -221,7 +194,7 @@ func TestLimiterPruneKeepsLockedAndDropsUnlocked(t *testing.T) {
 
 func TestLimiterLockDoublesUpToTheCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLimiter("token", "API token check", false, slog.New(slog.DiscardHandler))
+		l := newLimiter(slog.New(slog.DiscardHandler))
 		for _, want := range []time.Duration{lockTime, 2 * lockTime, 4 * lockTime, 8 * lockTime, maxLockTime, maxLockTime} {
 			if got := lockFor(l, "192.0.2.1"); got != want {
 				t.Fatalf("lock = %v, want %v", got, want)

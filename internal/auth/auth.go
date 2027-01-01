@@ -46,6 +46,10 @@ const (
 	setupWindow = 30 * time.Minute
 )
 
+var dockerNet = netip.MustParsePrefix("172.16.0.0/12")
+
+type userKey struct{}
+
 type session struct {
 	last, confirmed time.Time
 	user            string
@@ -70,13 +74,12 @@ type Auth struct {
 
 	loginMu sync.Mutex
 	logins  *limiter
-	tokens  *limiter
 }
 
 func New(cfg *config.Config, log *slog.Logger) *Auth {
 	a := &Auth{
 		cfg: cfg, log: log, csrf: http.NewCrossOriginProtection(), oidc: oidc.New(), started: time.Now(), party: newParty(cfg.PublicURL), sessions: map[string]session{}, halves: map[string]halfLogin{}, pending: map[string]attempt{}, rejected: map[string]bool{},
-		logins: newLimiter("login", "login", true, log), tokens: newLimiter("token", "API token check", false, log),
+		logins: newLimiter(log),
 	}
 	if cur := cfg.Auth(); cur.PasswordHash == "" && cur.Mode != config.ModeNone {
 		log.Warn("no login set up yet; open arrhub in the browser within 30 minutes to set it up, later restart the container first", "until", a.started.Add(setupWindow).Format(time.TimeOnly))
@@ -111,23 +114,13 @@ func (a *Auth) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/oidc/test", a.testOIDC)
 	mux.HandleFunc("GET /api/auth/oidc/start", a.startOIDC)
 	mux.HandleFunc("GET /api/auth/oidc/callback", a.callbackOIDC)
-	mux.HandleFunc("GET /api/tokens", a.listTokens)
-	mux.HandleFunc("POST /api/tokens", a.createToken)
-	mux.HandleFunc("DELETE /api/tokens/{id}", a.deleteToken)
 	return mux
 }
 
 const OriginalPrefix = "/app/"
 
 func (a *Auth) Middleware(next http.Handler) http.Handler {
-	checked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if slices.ContainsFunc(strings.Split(r.URL.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {
-			respond.Error(w, http.StatusBadRequest, "request rejected: path must not contain . or .. segments")
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-	session := a.csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return a.csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if host := hostName(r.Host); !a.hostAllowed(host) && r.URL.Path != "/healthz" {
 			host = host[:min(len(host), maxHostName)]
 			a.reject(host)
@@ -156,20 +149,12 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			}
 			r = withUser(r, user)
 		}
-		if strings.HasPrefix(p, "/api/i/") && !a.fromInterface(r, p) {
-			a.log.Warn("instance request rejected, not from the web interface", "method", r.Method, "path", p, "fetchSite", r.Header.Get("Sec-Fetch-Site"), "fetchDest", r.Header.Get("Sec-Fetch-Dest"))
-			respond.Error(w, http.StatusForbidden, "request rejected: requests to instances need the header X-Arrhub: 1 from the arrhub web interface, or an API token")
+		if slices.ContainsFunc(strings.Split(r.URL.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {
+			respond.Error(w, http.StatusBadRequest, "request rejected: path must not contain . or .. segments")
 			return
 		}
-		checked.ServeHTTP(w, r)
+		next.ServeHTTP(w, r)
 	}))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if secret, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok && !strings.HasPrefix(path.Clean(r.URL.Path), OriginalPrefix) {
-			a.bearer(w, r, secret, checked)
-			return
-		}
-		session.ServeHTTP(w, r)
-	})
 }
 
 func (a *Auth) status(w http.ResponseWriter, r *http.Request) {
@@ -443,34 +428,6 @@ func sameOrigin(r *http.Request) bool {
 	return err == nil && from.Host == r.Host
 }
 
-func (a *Auth) fromInterface(r *http.Request, p string) bool {
-	site := r.Header.Get("Sec-Fetch-Site")
-	if site != "" && site != "same-origin" {
-		return false
-	}
-	if r.Header.Get("X-Arrhub") == "1" {
-		return true
-	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		return false
-	}
-	if site == "" {
-		ref, err := url.Parse(r.Header.Get("Referer"))
-		if err != nil || ref.Host != r.Host {
-			return false
-		}
-	} else if r.Header.Get("Sec-Fetch-Dest") != "image" {
-		return false
-	}
-	id, rest, _ := strings.Cut(strings.TrimPrefix(p, "/api/i/"), "/")
-	in, _ := a.cfg.Instance(id)
-	return ImagePath(in.Type, rest)
-}
-
-func ImagePath(typ, rest string) bool {
-	return slices.ContainsFunc(imagePaths[typ], func(prefix string) bool { return strings.HasPrefix(rest, prefix) }) && readPathChars.MatchString(rest)
-}
-
 func hostName(h string) string {
 	if host, _, err := net.SplitHostPort(h); err == nil {
 		h = host
@@ -491,12 +448,6 @@ func (a *Auth) reject(host string) {
 	}
 	a.rejected[host] = true
 	a.log.Warn("request for an unknown host name rejected; if arrhub should answer to it, add it to ARRHUB_HOSTS", "host", host)
-}
-
-func (a *Auth) RejectedHosts() []string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return slices.Sorted(maps.Keys(a.rejected))
 }
 
 func (a *Auth) authorized(w http.ResponseWriter, r *http.Request) bool {
@@ -570,6 +521,9 @@ func (a *Auth) check(w http.ResponseWriter, r *http.Request, ok func() bool, sta
 		return true
 	}
 	a.logins.fail(ip)
+	if peer, _ := netip.ParseAddrPort(r.RemoteAddr); len(a.cfg.TrustedProxies) == 0 && dockerNet.Contains(peer.Addr().Unmap()) {
+		a.log.Warn("the failed login came through an address in a Docker network and ARRHUB_TRUSTED_PROXIES is not set; if a reverse proxy forwards the requests, all clients share one failure counter until you set it to the proxy network", "ip", ip)
+	}
 	respond.Coded(w, status, code, msg, nil)
 	return false
 }

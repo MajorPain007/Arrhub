@@ -1,65 +1,24 @@
-export type Instance = {
-  id: string;
-  type: string;
-  name: string;
-  short: string;
-  url: string;
-  source: 'env' | 'file';
-  locked: boolean;
-  hideCalendar: boolean;
-  hideDashboard: boolean;
+import { explain, type Problem } from './api.ts';
+import { t } from './i18n.ts';
+
+export type Instance = { id: string; type: string; name: string; url: string; locked: boolean };
+
+export type Check = Problem & { version: string; errors: number; warnings: number };
+
+export const apps: Record<string, { label: string; port: number }> = {
+  sonarr: { label: 'Sonarr', port: 8989 },
+  radarr: { label: 'Radarr', port: 7878 },
+  sabnzbd: { label: 'SABnzbd', port: 8080 },
+  prowlarr: { label: 'Prowlarr', port: 9696 },
 };
 
-export type InstanceCheck = {
-  id: string;
-  type: string;
-  name: string;
-  reachable: boolean;
-  version: string;
-  responseMs: number;
-  error: string;
-  detail: string;
-};
+const order = Object.keys(apps);
 
-export type Lock = { ip: string; kind: 'login' | 'token'; seconds: number };
-
-export type Diag = {
-  version: string;
-  loginMode: string;
-  configPath: string;
-  notices: string[];
-  instances: InstanceCheck[];
-  locks: Lock[];
-  client: { address: string; peer: string };
-  trustedProxies: string[];
-};
-
-export const onDashboard = <T extends { hideDashboard?: boolean }>(list: T[]): T[] => list.filter((i) => !i.hideDashboard);
-
-export type Group = { type: string; label: string; instances: Instance[] };
-
-export const typeLabels: Record<string, string> = {
-  sonarr: 'Sonarr',
-  radarr: 'Radarr',
-  sabnzbd: 'SABnzbd',
-  prowlarr: 'Prowlarr',
-};
-
-export function groupByType(list: Instance[]): Group[] {
-  return Object.entries(typeLabels)
-    .map(([type, label]) => ({
-      type,
-      label,
-      instances: list.filter((i) => i.type === type).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-    }))
-    .filter((g) => g.instances.length > 0);
+export function sorted(list: Instance[]): Instance[] {
+  return [...list].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-const defaultPorts: Record<string, number> = { sonarr: 8989, radarr: 7878, sabnzbd: 8080, prowlarr: 9696 };
-
-export function urlExample(type: string): string {
-  return `http://${type}:${defaultPorts[type]}`;
-}
+export const urlExample = (type: string): string => `http://${type}:${apps[type].port}`;
 
 export function keyKept(oldURL: string, newURL: string): boolean {
   try {
@@ -69,4 +28,18 @@ export function keyKept(oldURL: string, newURL: string): boolean {
   } catch {
     return false;
   }
+}
+
+export type State = 'ok' | 'warn' | 'err' | 'unknown';
+
+export function stateOf(c: Check | undefined): State {
+  if (!c) return 'unknown';
+  if (c.error || c.errors > 0) return 'err';
+  return c.warnings > 0 ? 'warn' : 'ok';
+}
+
+export function tipOf(name: string, c: Check | undefined): string {
+  if (!c) return name;
+  const counts = [c.errors ? t('health.errors', { count: c.errors }) : '', c.warnings ? t('health.warnings', { count: c.warnings }) : ''].filter(Boolean);
+  return `${name} · ${explain(c) || counts.join(', ') || t('health.ok')}`;
 }

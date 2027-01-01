@@ -8,8 +8,9 @@
 
 <style>
   .notice {
+    margin: var(--s2) 0;
     padding: var(--s2) var(--s3);
-    border: 1px solid var(--line);
+    border: 1px solid var(--line2);
     border-left-width: 4px;
     border-radius: var(--radius);
     background: var(--panel2);

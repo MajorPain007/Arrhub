@@ -1,72 +1,121 @@
 <script lang="ts">
   import Icon from './components/Icon.svelte';
+  import Loading from './components/Loading.svelte';
   import Notice from './components/Notice.svelte';
   import Settings from './pages/Settings.svelte';
-  import { messageOf, request } from './lib/api.ts';
-  import { appIcons } from './lib/apps.ts';
+  import { explain, messageOf, request } from './lib/api.ts';
   import type { AuthStatus } from './lib/auth.ts';
-  import { health, watchHealth } from './lib/health.svelte.ts';
-  import { stateOf, tipOf } from './lib/health.ts';
-  import { frame as t } from './lib/i18n.ts';
-  import { groupByType, type Instance } from './lib/instances.ts';
-  import { hrefFor, parseHash, type Route } from './lib/router.ts';
+  import { keepPages, pageOf, startOf } from './lib/frames.ts';
+  import { t } from './lib/i18n.ts';
+  import type { IconName } from './lib/icons.ts';
+  import { sorted, stateOf, tipOf, type Check, type Instance } from './lib/instances.ts';
+  import { poll } from './lib/poll.ts';
 
   let { status, onlogout, onstatus }: { status: AuthStatus; onlogout: () => void; onstatus: () => Promise<void> } = $props();
-  let route = $state<Route>(parseHash(location.hash));
+  let route = $state(pageOf(location.hash));
   let instances = $state<Instance[] | null>(null);
   let error = $state('');
   let opened = $state<string[]>([]);
+  let checks = $state<Record<string, Check>>({});
+  let frames = $state<Record<string, HTMLIFrameElement>>({});
+  let broken = $state<Record<string, boolean>>({});
 
-  let list = $derived(groupByType(instances ?? []).flatMap((g) => g.instances));
   let settings = $derived(route.page === 'settings' || instances?.length === 0);
-  let current = $derived(settings ? undefined : (list.find((i) => route.page === 'app' && i.id === route.id) ?? list[0]));
+  let current = $derived(settings ? undefined : (instances?.find((i) => route.page === 'app' && i.id === route.id) ?? instances?.[0]));
 
   async function load() {
     try {
-      instances = await request<Instance[]>('GET', '/api/instances');
+      instances = sorted(await request<Instance[]>('GET', '/api/instances'));
       error = '';
     } catch (e) {
       error = messageOf(e);
     }
   }
 
+  async function check({ id }: Instance) {
+    checks[id] = await request<Check>('GET', `/api/instances/${id}/check`);
+    if (broken[id] && !checks[id].error) frames[id].src = startOf(sessionStorage, id);
+  }
+
+  function shown(id: string) {
+    const page = frames[id].contentDocument;
+    broken[id] = !page || page.contentType === 'application/json';
+  }
+
+  function keep() {
+    keepPages(
+      sessionStorage,
+      Object.entries(frames).flatMap(([id, frame]): [string, string][] => {
+        const at = frame?.contentDocument?.location;
+        return at ? [[id, at.pathname + at.search + at.hash]] : [];
+      }),
+    );
+  }
+
+  function reopen() {
+    keep();
+    opened = [];
+  }
+
+  async function changed() {
+    await load();
+    reopen();
+  }
+
   $effect(() => {
     if (current && !opened.includes(current.id)) opened.push(current.id);
   });
-  $effect(() => watchHealth($state.snapshot(instances ?? [])));
+
+  $effect(() => {
+    const list = instances;
+    if (route && list) return poll(() => Promise.all(list.map(check)), 60_000);
+  });
 
   load();
 </script>
 
-<svelte:head><title>{current?.name ?? t('menu.settings')} · arrhub</title></svelte:head>
-<svelte:window onhashchange={() => (route = parseHash(location.hash))} />
+<svelte:head><title>{current?.name ?? t('settings.title')} · arrhub</title></svelte:head>
+<svelte:window onhashchange={() => (route = pageOf(location.hash))} onpagehide={keep} />
 
 <div class="frame">
-  <nav aria-label={t('header.menu')}>
-    {#each list as i (i.id)}
-      <a href={hrefFor({ page: 'app', id: i.id })} title={tipOf(i.name, health[i.id])} aria-current={current?.id === i.id ? 'page' : undefined} style="--app: var(--app-{i.type})">
-        <span class="icon"><Icon name={appIcons[i.type as keyof typeof appIcons] ?? 'server'} size={22} /><b class="dot {stateOf(health[i.id])}"></b></span>
+  <nav aria-label={t('nav.label')}>
+    {#each instances ?? [] as i (i.id)}
+      <a href="#/app/{i.id}" title={tipOf(i.name, checks[i.id])} aria-current={current?.id === i.id ? 'page' : undefined} style="--app: var(--app-{i.type})">
+        <span class="icon"><Icon name={i.type as IconName} size={22} /><b class="dot {stateOf(checks[i.id])}"></b></span>
         <span class="name">{i.name}</span>
       </a>
     {/each}
-    <a class="last" href={hrefFor({ page: 'settings' })} aria-current={settings ? 'page' : undefined}>
-      <span class="icon"><Icon name="settings" size={22} /></span>
-      <span class="name">{t('menu.settings')}</span>
+    <a class="last tool" href="#/settings" title={t('settings.title')} aria-current={settings ? 'page' : undefined}>
+      <Icon name="settings" size={22} />
+      <span class="name">{t('settings.title')}</span>
     </a>
     {#if status.mode !== 'none' && status.username}
-      <button onclick={onlogout}>
-        <span class="icon"><Icon name="logout" size={22} /></span>
-        <span class="name">{t('header.logout')}</span>
+      <button class="tool" title={t('nav.logout')} onclick={onlogout}>
+        <Icon name="logout" size={22} />
+        <span class="name">{t('nav.logout')}</span>
       </button>
     {/if}
   </nav>
   <main>
-    {#each list.filter((i) => opened.includes(i.id)) as i (i.id)}
-      <iframe src="/app/{i.id}/" title={i.name} class:shown={current?.id === i.id}></iframe>
+    {#each (instances ?? []).filter((i) => opened.includes(i.id)) as i (i.id)}
+      <iframe bind:this={frames[i.id]} src={startOf(sessionStorage, i.id)} title={i.name} class:shown={current?.id === i.id} onload={() => shown(i.id)}></iframe>
     {/each}
-    {#if settings || error}
+    {#if current && broken[current.id]}
       <div class="page">
-        {#if settings}<Settings {status} {instances} {error} onchange={load} {onstatus} />{:else}<Notice>{t('settings.instancesFailed', { error })}</Notice>{/if}
+        <Notice>{t('app.unreachable', { name: current.name, error: (checks[current.id] && explain(checks[current.id])) || t('app.noAnswer') })}</Notice>
+        <button class="btn" onclick={() => current && check(current)}>{t('login.tryAgain')}</button>
+      </div>
+    {/if}
+    {#if settings || !instances}
+      <div class="page">
+        {#if error}
+          <Notice>{t('settings.instancesFailed', { error })}</Notice>
+          <button class="btn" onclick={load}>{t('login.tryAgain')}</button>
+        {:else if instances}
+          <Settings {status} {instances} onchange={changed} onlang={reopen} {onstatus} />
+        {:else}
+          <Loading />
+        {/if}
       </div>
     {/if}
   </main>
@@ -89,6 +138,7 @@
     overflow-y: auto;
     border-right: 1px solid var(--line2);
     background: var(--side);
+    color: var(--side-txt);
   }
 
   nav a,
@@ -102,11 +152,12 @@
     border: 0;
     border-radius: 4px;
     background: none;
-    color: var(--side-txt);
+    color: inherit;
     font: inherit;
     font-size: 12px;
     line-height: 1.2;
     text-align: center;
+    text-decoration: none;
     cursor: pointer;
   }
 
@@ -127,7 +178,7 @@
   .icon {
     position: relative;
     display: grid;
-    color: var(--app, currentColor);
+    color: var(--app);
   }
 
   .dot {
@@ -137,6 +188,18 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
+  }
+
+  .dot.ok {
+    background: #27c24c;
+  }
+
+  .dot.warn {
+    background: #ffa500;
+  }
+
+  .dot.err {
+    background: #f05050;
   }
 
   .name {
@@ -166,7 +229,7 @@
   .page {
     position: absolute;
     inset: 0;
-    padding: var(--s4);
+    padding: calc(20px + var(--safe-top)) 20px 20px;
     overflow-y: auto;
     background: var(--bg);
   }
@@ -187,7 +250,9 @@
 
     nav a,
     nav button {
-      flex: 1 0 60px;
+      flex: 1 0 auto;
+      min-width: 52px;
+      max-width: 96px;
       gap: 2px;
       padding: 6px 2px;
       font-size: 11px;
@@ -197,8 +262,14 @@
       box-shadow: inset 0 3px 0 var(--app, var(--acc));
     }
 
-    .last {
+    nav .tool {
+      justify-content: center;
+      min-width: 38px;
       margin-top: 0;
+    }
+
+    .tool .name {
+      display: none;
     }
   }
 </style>

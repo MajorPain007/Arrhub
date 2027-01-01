@@ -44,10 +44,6 @@ func newUpstream(t *testing.T) *upstream {
 			_, _ = io.WriteString(w, `{"keys":[{"kty":"EC","crv":"P-256","kid":"g","x":"axfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpY","y":"T-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU"}]}`)
 			return
 		}
-		if strings.HasSuffix(r.URL.Path, "/api/v3/queue") {
-			_, _ = io.WriteString(w, `{"records":[{"id":1,"seriesId":2,"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":2},"title":"Show.S01E02","quality":{"quality":{"name":"HDTV-720p"}},"size":10,"sizeleft":5,"timeleft":"00:00:05","status":"downloading","trackedDownloadState":"downloading","statusMessages":[{"messages":["slow"]}],"downloadId":"SABnzbd_nzo_x"}]}`)
-			return
-		}
 		_, _ = io.WriteString(w, `{"version":"x.y.z"}`)
 	}))
 	t.Cleanup(u.Close)
@@ -95,7 +91,7 @@ func newApp(t *testing.T, up *upstream, authFile string) *app {
 	}
 	logs := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	a := &app{t: t, h: routes(cfg, log, "test"), logs: logs}
+	a := &app{t: t, h: routes(cfg, log), logs: logs}
 	t.Cleanup(func() {
 		if strings.Contains(a.logs.String(), sonarrKey) || strings.Contains(a.logs.String(), newKey) {
 			t.Error("log contains an API key")
@@ -162,11 +158,10 @@ func TestWithoutLoginOnlyHealthAndAuthAreOpen(t *testing.T) {
 	up := newUpstream(t)
 	a := newApp(t, up, "")
 	for target, want := range map[string]int{
-		"/healthz":                    http.StatusOK,
-		"/api/auth/status":            http.StatusOK,
-		"/api/instances":              http.StatusUnauthorized,
-		"/api/diag":                   http.StatusUnauthorized,
-		"/api/i/sonarr/api/v3/series": http.StatusUnauthorized,
+		"/healthz":         http.StatusOK,
+		"/api/auth/status": http.StatusOK,
+		"/api/instances":   http.StatusUnauthorized,
+		"/app/sonarr/":     http.StatusForbidden,
 	} {
 		t.Run(target, func(t *testing.T) {
 			rec := a.do(http.MethodGet, target, "")
@@ -186,8 +181,8 @@ func TestPathTricksWithoutLoginAreRejected(t *testing.T) {
 	cases := []struct {
 		name, method, target, body string
 	}{
-		{"proxy dot-dot to auth", http.MethodGet, "/api/i/sonarr/%2e%2e/%2e%2e/auth/status", ""},
-		{"proxy plain dot-dot to auth", http.MethodGet, "/api/i/sonarr/../../auth/status", ""},
+		{"proxy dot-dot to auth", http.MethodGet, "/app/sonarr/%2e%2e/%2e%2e/auth/status", ""},
+		{"proxy plain dot-dot to auth", http.MethodGet, "/app/sonarr/../../auth/status", ""},
 		{"instances encoded slash to auth", http.MethodPut, "/api/instances/x%2f..%2f..%2fauth%2fstatus", `{"type":"sonarr","name":"x","url":"http://x:1","apiKey":"k"}`},
 		{"instances dot-dot to auth", http.MethodPut, "/api/instances/x/../../auth/status", `{"type":"sonarr","name":"x","url":"http://x:1","apiKey":"k"}`},
 	}
@@ -212,9 +207,6 @@ func TestModeNoneOpensAPI(t *testing.T) {
 	if rec := a.do(http.MethodGet, "/api/instances", ""); rec.Code != http.StatusOK {
 		t.Errorf("GET /api/instances = %d, want 200", rec.Code)
 	}
-	if rec := a.do(http.MethodGet, "/api/diag", ""); rec.Code != http.StatusOK {
-		t.Errorf("GET /api/diag = %d, want 200", rec.Code)
-	}
 	body := `{"id":"radarr","type":"radarr","name":"R","url":"http://r:7878","apiKey":"` + newKey + `"}`
 	if rec := a.do(http.MethodPost, "/api/instances", body); rec.Code != http.StatusForbidden {
 		t.Errorf("POST without X-Arrhub = %d, want 403", rec.Code)
@@ -231,7 +223,7 @@ func TestModeNoneOpensAPI(t *testing.T) {
 func TestModeNoneProxyReachesUpstreamWithKey(t *testing.T) {
 	up := newUpstream(t)
 	a := newApp(t, up, modeNone)
-	rec := a.do(http.MethodGet, "/api/i/sonarr/api/v3/series", "", "X-Arrhub", "1")
+	rec := a.do(http.MethodGet, "/app/sonarr/api/v3/series", "", "Sec-Fetch-Site", "same-origin")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body %q)", rec.Code, rec.Body.String())
 	}
@@ -244,18 +236,15 @@ func TestModeNoneProxyRejectsRequestsFromOtherSites(t *testing.T) {
 	up := newUpstream(t)
 	a := newApp(t, up, modeNone)
 	for _, site := range []string{"cross-site", "same-site", "none"} {
-		if rec := a.do(http.MethodGet, "/api/i/sonarr/api/v3/series", "", "Sec-Fetch-Site", site, "Sec-Fetch-Dest", "image"); rec.Code != http.StatusForbidden {
+		if rec := a.do(http.MethodGet, "/app/sonarr/api/v3/series", "", "Sec-Fetch-Site", site, "Sec-Fetch-Dest", "image"); rec.Code != http.StatusForbidden {
 			t.Errorf("Sec-Fetch-Site %s = %d, want 403", site, rec.Code)
 		}
 	}
-	if rec := a.do(http.MethodGet, "/api/i/sonarr/api/v3/series", ""); rec.Code != http.StatusForbidden {
-		t.Errorf("without X-Arrhub = %d, want 403", rec.Code)
+	if rec := a.do(http.MethodGet, "/app/sonarr/api/v3/series", "", "X-Arrhub", "1"); rec.Code != http.StatusForbidden {
+		t.Errorf("without any origin = %d, want 403", rec.Code)
 	}
 	if n := up.count(); n != 0 {
 		t.Errorf("upstream received %d rejected requests", n)
-	}
-	if rec := a.do(http.MethodGet, "/api/i/sonarr/MediaCover/1/poster.jpg", "", "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Dest", "image"); rec.Code != http.StatusOK || up.count() != 1 {
-		t.Errorf("image of the web interface = %d, upstream requests %d, want 200 and 1", rec.Code, up.count())
 	}
 }
 
@@ -284,7 +273,7 @@ func TestSecurityHeaders(t *testing.T) {
 	up := newUpstream(t)
 	a := newApp(t, up, modeNone)
 	want := map[string]string{
-		"Content-Security-Policy": "default-src 'self'; img-src 'self' data: https://image.tmdb.org",
+		"Content-Security-Policy": "default-src 'self'",
 		"X-Content-Type-Options":  "nosniff",
 		"Referrer-Policy":         "same-origin",
 		"X-Frame-Options":         "DENY",
@@ -311,7 +300,7 @@ func TestSecurityHeadersOnRejectedRequests(t *testing.T) {
 	if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
 		t.Errorf("X-Frame-Options = %q on 401, want DENY", got)
 	}
-	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'self'; img-src 'self' data: https://image.tmdb.org" {
+	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'self'" {
 		t.Errorf("Content-Security-Policy = %q on 401", got)
 	}
 }

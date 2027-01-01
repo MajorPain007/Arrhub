@@ -49,14 +49,6 @@ services:
     ports:
       - 127.0.0.1:9696:9696
 
-  newznab:
-    build: newznab
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-
   sabnzbd:
     image: lscr.io/linuxserver/sabnzbd:latest
     hostname: sabnzbd
@@ -72,24 +64,12 @@ services:
     ports:
       - 127.0.0.1:8080:8080
 
-  sabspare:
-    image: lscr.io/linuxserver/sabnzbd:latest
-    hostname: sabspare
-    entrypoint: ["/bin/sh", "-c", "[ -f /config/sabnzbd.ini ] || cat /seed/sabnzbd.ini > /config/sabnzbd.ini; exec /init"]
-    environment:
-      PUID: "1000"
-      PGID: "1000"
-    configs:
-      - source: sabspare_ini
-        target: /seed/sabnzbd.ini
-    tmpfs:
-      - /config
-
   arrhub:
     build: ..
     environment:
       ARRHUB_LOG_LEVEL: debug
       ARRHUB_SONARR_TYPE: sonarr
+      ARRHUB_SONARR_NAME: Sonarr
       ARRHUB_SONARR_URL: http://sonarr:8989
       ARRHUB_SONARR_APIKEY: "11111111111111111111111111111111"
       ARRHUB_SONARR2_TYPE: sonarr
@@ -97,12 +77,15 @@ services:
       ARRHUB_SONARR2_URL: http://sonarr2:8989
       ARRHUB_SONARR2_APIKEY: "22222222222222222222222222222222"
       ARRHUB_RADARR_TYPE: radarr
+      ARRHUB_RADARR_NAME: Radarr
       ARRHUB_RADARR_URL: http://radarr:7878
       ARRHUB_RADARR_APIKEY: "33333333333333333333333333333333"
       ARRHUB_PROWLARR_TYPE: prowlarr
+      ARRHUB_PROWLARR_NAME: Prowlarr
       ARRHUB_PROWLARR_URL: http://prowlarr:9696
       ARRHUB_PROWLARR_APIKEY: "44444444444444444444444444444444"
       ARRHUB_SABNZBD_TYPE: sabnzbd
+      ARRHUB_SABNZBD_NAME: SABnzbd
       ARRHUB_SABNZBD_URL: http://sabnzbd:8080
       ARRHUB_SABNZBD_APIKEY: "55555555555555555555555555555555"
     read_only: true
@@ -150,12 +133,6 @@ configs:
       api_key = 55555555555555555555555555555555
       nzb_key = 66666666666666666666666666666666
       host_whitelist = sabnzbd, localhost
-  sabspare_ini:
-    content: |
-      [misc]
-      api_key = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-      nzb_key = bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-      host_whitelist = sabspare, localhost
 
 volumes:
   sonarr:
