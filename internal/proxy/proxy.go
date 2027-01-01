@@ -49,6 +49,7 @@ type Proxy struct {
 	log       *slog.Logger
 	dialer    *net.Dialer
 	transport *http.Transport
+	patient   *http.Transport
 	mu        sync.Mutex
 	guids     map[string]guid
 	lists     map[string]list
@@ -75,7 +76,9 @@ func New(cfg *config.Config, log *slog.Logger) *Proxy {
 	t.DialContext = d.DialContext
 	t.TLSHandshakeTimeout = connectTimeout
 	t.ResponseHeaderTimeout = answerTimeout
-	return &Proxy{cfg: cfg, log: log, dialer: d, transport: t, guids: map[string]guid{}, lists: map[string]list{}}
+	slow := t.Clone()
+	slow.ResponseHeaderTimeout = searchTimeout
+	return &Proxy{cfg: cfg, log: log, dialer: d, transport: t, patient: slow, guids: map[string]guid{}, lists: map[string]list{}}
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -1006,11 +1009,13 @@ func cleanPath(rest string) string {
 	return p
 }
 
-func withoutAPIKey(raw string) string {
+func withoutAPIKey(raw string) string { return withoutParam(raw, "apikey") }
+
+func withoutParam(raw, name string) string {
 	var keep []string
 	for part := range strings.SplitSeq(raw, "&") {
 		key, _, _ := strings.Cut(part, "=")
-		if k, _ := url.QueryUnescape(key); part != "" && !strings.EqualFold(k, "apikey") {
+		if k, _ := url.QueryUnescape(key); part != "" && !strings.EqualFold(k, name) {
 			keep = append(keep, part)
 		}
 	}

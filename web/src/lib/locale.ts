@@ -53,6 +53,18 @@ export function useSavedLang(saved: Lang | undefined): void {
 
 const fetchTexts = () => request<AppTexts>('GET', '/api/language/texts');
 
+function wantedTexts(all: AppTexts): AppTexts {
+  const wanted = new Set(Object.values(appKeys).flatMap((k) => k.split('|')));
+  return Object.fromEntries(Object.entries(all).map(([type, words]) => [type, Object.fromEntries(Object.entries(words).filter(([k]) => wanted.has(k)))]));
+}
+
+export async function readLang(saved: Lang | undefined): Promise<void> {
+  if (!saved) return;
+  keep(TEXTS, JSON.stringify({ lang: saved, build, day: today(), texts: wantedTexts(await fetchTexts()) } satisfies Kept));
+  saveLang(localStorage, saved);
+  show(saved);
+}
+
 async function loadTexts(instances: Instance[], next: Lang): Promise<void> {
   let all = await fetchTexts();
   const missing = instances.filter((i) => isArr(i) && !all[i.type]);
@@ -60,8 +72,7 @@ async function loadTexts(instances: Instance[], next: Lang): Promise<void> {
     await setAppLanguage(missing, next);
     all = await fetchTexts();
   }
-  const wanted = new Set(Object.values(appKeys).flatMap((k) => k.split('|')));
-  const texts = Object.fromEntries(Object.entries(all).map(([type, words]) => [type, Object.fromEntries(Object.entries(words).filter(([k]) => wanted.has(k)))]));
+  const texts = wantedTexts(all);
   const complete = next === 'en' || instances.every((i) => !isArr(i) || all[i.type]);
   keep(TEXTS, JSON.stringify({ lang: next, build, day: complete ? today() : '', texts } satisfies Kept));
 }

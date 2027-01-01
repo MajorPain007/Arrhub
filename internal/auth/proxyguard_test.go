@@ -47,6 +47,10 @@ func newProxyEnv(t *testing.T, mode string) *proxyEnv {
 		hits.Add(1)
 		w.WriteHeader(http.StatusOK)
 	})
+	mux.HandleFunc(auth.OriginalPrefix, func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	})
 	mux.HandleFunc("/api/diag", func(w http.ResponseWriter, r *http.Request) {
 		if auth.ReadOnly(r) {
 			w.Header().Set("X-Read-Only", "1")
@@ -319,4 +323,30 @@ func TestProxyImageWithoutFetchMetadataNeedsOwnReferer(t *testing.T) {
 		{"cover with own referer but cross-site", http.MethodGet, "/api/i/sonarr/MediaCover/1/poster.jpg", hdr("Referer", own, "Sec-Fetch-Site", "cross-site", "Sec-Fetch-Dest", "image"), http.StatusForbidden},
 		{"cover with own referer but same-origin fetch", http.MethodGet, "/api/i/sonarr/MediaCover/1/poster.jpg", hdr("Referer", own, "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Dest", "empty"), http.StatusForbidden},
 	})
+}
+
+func TestOriginalOnlyFromTheInterface(t *testing.T) {
+	runGuardCases(t, []guardCase{
+		{"own frame", http.MethodGet, "/app/sonarr/", hdr("Sec-Fetch-Site", "same-origin", "Sec-Fetch-Dest", "iframe"), http.StatusOK},
+		{"own write without X-Arrhub", http.MethodPut, "/app/sonarr/api/v3/series/1", hdr("Sec-Fetch-Site", "same-origin"), http.StatusOK},
+		{"own socket by origin", http.MethodGet, "/app/sonarr/signalr/messages", hdr("Origin", "http://"+host), http.StatusOK},
+		{"foreign site", http.MethodGet, "/app/sonarr/", hdr("Sec-Fetch-Site", "cross-site"), http.StatusForbidden},
+		{"sister site", http.MethodGet, "/app/sonarr/", hdr("Sec-Fetch-Site", "same-site"), http.StatusForbidden},
+		{"foreign write", http.MethodPost, "/app/sonarr/api/v3/command", hdr("Sec-Fetch-Site", "cross-site"), http.StatusForbidden},
+		{"foreign socket", http.MethodGet, "/app/sonarr/signalr/messages", hdr("Origin", "http://evil.example"), http.StatusForbidden},
+		{"no origin at all", http.MethodGet, "/app/sonarr/", nil, http.StatusForbidden},
+		{"climbing path", http.MethodGet, "/app/sonarr/../radarr/", hdr("Sec-Fetch-Site", "same-origin"), http.StatusBadRequest},
+	})
+}
+
+func TestOriginalNeedsALogin(t *testing.T) {
+	p := newProxyEnv(t, config.ModeLocal)
+	for _, headers := range []map[string]string{
+		hdr("Sec-Fetch-Site", "same-origin"),
+		hdr("Sec-Fetch-Site", "same-origin", "Authorization", "Bearer ah_something"),
+	} {
+		if rec, reached := p.send(http.MethodGet, "/app/sonarr/", headers, false); rec.Code != http.StatusUnauthorized || reached {
+			t.Errorf("%v: status = %d, reached = %v, want 401 and not reached", headers, rec.Code, reached)
+		}
+	}
 }

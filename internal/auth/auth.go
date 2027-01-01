@@ -117,6 +117,8 @@ func (a *Auth) Handler() http.Handler {
 	return mux
 }
 
+const OriginalPrefix = "/app/"
+
 func (a *Auth) Middleware(next http.Handler) http.Handler {
 	checked := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if slices.ContainsFunc(strings.Split(r.URL.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {
@@ -132,16 +134,21 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			respond.Error(w, http.StatusForbidden, fmt.Sprintf("arrhub does not answer to the host name %q; add it to ARRHUB_HOSTS and restart arrhub, or open arrhub by its IP address", host))
 			return
 		}
+		p := path.Clean(r.URL.Path)
+		original := strings.HasPrefix(p, OriginalPrefix)
+		if original && !sameOrigin(r) {
+			respond.Error(w, http.StatusForbidden, "request rejected: open this app inside the arrhub web interface")
+			return
+		}
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
-			if r.Header.Get("X-Arrhub") != "1" {
+			if !original && r.Header.Get("X-Arrhub") != "1" {
 				respond.Error(w, http.StatusForbidden, "request rejected: header X-Arrhub: 1 is missing")
 				return
 			}
 		}
-		p := path.Clean(r.URL.Path)
-		if strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") {
+		if original || strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/api/auth/") {
 			user, ok := a.user(w, r)
 			if !ok {
 				respond.Coded(w, http.StatusUnauthorized, "login_required", "login required", nil)
@@ -157,7 +164,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		checked.ServeHTTP(w, r)
 	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if secret, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+		if secret, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok && !strings.HasPrefix(path.Clean(r.URL.Path), OriginalPrefix) {
 			a.bearer(w, r, secret, checked)
 			return
 		}
@@ -426,6 +433,14 @@ func (a *Auth) mode(w http.ResponseWriter, r *http.Request) {
 		a.log.Info("login enabled", "mode", req.Mode, "user", user)
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func sameOrigin(r *http.Request) bool {
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" {
+		return site == "same-origin"
+	}
+	from, err := url.Parse(cmp.Or(r.Header.Get("Origin"), r.Header.Get("Referer")))
+	return err == nil && from.Host == r.Host
 }
 
 func (a *Auth) fromInterface(r *http.Request, p string) bool {
